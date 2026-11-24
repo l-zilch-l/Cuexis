@@ -167,7 +167,8 @@ function Test-ApprovalComment($Comment, $Record, $Owners) {
     foreach ($key in $Record.Keys) {
         if (@($value.PSObject.Properties.Name) -cnotcontains $key) { return $false }
         if ($key -eq 'pr') {
-            if ($value.$key -isnot [int] -or $value.$key -ne $Record[$key]) { return $false }
+            if (($value.$key -isnot [int] -and $value.$key -isnot [long]) -or
+                [long]$value.$key -ne [long]$Record[$key]) { return $false }
         } elseif ($value.$key -isnot [string] -or $value.$key -cne $Record[$key]) { return $false }
     }
     return $true
