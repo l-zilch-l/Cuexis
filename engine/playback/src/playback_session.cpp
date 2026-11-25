@@ -291,6 +291,14 @@ auto PlaybackSession::reload(PlaybackSource&& replacement, const RuntimeFrame& t
 }
 
 auto PlaybackSession::State::unloadContent() -> core::Result<void> {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // A v3 run binding is content-scoped. It is dropped before the empty-state early return, so a
+    // retained buffer cannot address a run whose content is gone even when no presentation content
+    // was ever committed; the caller's own copies of the dictionary and of the events stay valid.
+    advancePrepared.reset();
+    advanceKernel.reset();
+    advanceRun = {};
+#endif
     if (sessionState == SessionState::Empty) {
         return {};
     }

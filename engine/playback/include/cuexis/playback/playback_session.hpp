@@ -43,6 +43,9 @@ namespace detail {
 struct PresentationAccess;
 struct GameplayPublicationAccess;
 struct FrameLayoutAccess;
+// Build-only v3 settlement seam. It is declared here so the owning settlement buffer can be
+// constructed and projected without exporting the private state; the unit itself is not installed.
+struct GameplaySettlementAccess;
 // Build-only execution-host coordination entry. It is declared, never installed, and forwards
 // to the same-version candidate members without changing any class layout.
 struct ExecutionHostAccess;
@@ -469,6 +472,7 @@ class CUEXIS_PLAYBACK_API PlaybackSession final {
     friend struct detail::HostCoordinationAccess;
     friend struct detail::FrameLayoutAccess;
     friend struct detail::ExecutionHostAccess;
+    friend struct detail::GameplaySettlementAccess;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     [[nodiscard]] auto validateExecutionControlProof(const StepRequest&,
                                                      const ControlReceipt&) const

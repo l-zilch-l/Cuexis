@@ -106,6 +106,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         playback_gameplay_execution_tests.cpp
         playback_gameplay_fixture.hpp
         rr_advance_contract_tests.cpp
+        rr_settlement_buffer_tests.cpp
         rr_t17_session_tests.cpp
         rr_session_unload_lifecycle_tests.cpp
         ../judgement/execution_reference.cpp
@@ -116,6 +117,16 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
             CUEXIS_ENABLE_CHART_V5_CANDIDATE=1
             CUEXIS_S7A78_FIXTURE_DIR="${PROJECT_BINARY_DIR}/s7a78-public-fixture"
     )
+    # The post-seal projection window is measured with the F135 allocation probe. The probe
+    # replaces the replaceable global allocation functions process-wide, so it joins only this
+    # executable and only in static builds: a shared Playback DLL allocates outside the probe
+    # boundary, so the window stays out of the shared executable and the report records it as not
+    # executed rather than as a pass.
+    if(CUEXIS_LIBRARY_TYPE STREQUAL "STATIC")
+        target_sources(cuexis_playback_tests PRIVATE ../support/f135_allocation_probe.cpp)
+        target_compile_definitions(cuexis_playback_tests
+            PRIVATE CUEXIS_SETTLEMENT_BUFFER_ALLOCATION_PROBE=1)
+    endif()
 endif()
 
 include(Catch)

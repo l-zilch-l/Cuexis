@@ -11,9 +11,12 @@
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/playback_source.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -23,6 +26,130 @@
 #if !defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #error The experimental Playback Gameplay surface requires the candidate SDK flavor.
 #endif
+
+namespace cuexis::playback {
+
+namespace detail {
+struct GameplaySettlementAccess;
+struct GameplaySettlementBufferState;
+} // namespace detail
+
+CUEXIS_ABI_WARNING_PUSH
+
+// The owning Playback values of one v3 advance call. Every field mirrors the runtime judgement
+// value it names, by value and field for field: the types are copied explicitly and never
+// reinterpreted, so no judgement type is reachable from this header.
+struct GameplayRunKey final {
+    std::uint64_t sessionScope{0}, runEpoch{0};
+    friend auto operator==(GameplayRunKey, GameplayRunKey) noexcept -> bool = default;
+};
+
+// The state one completed advance call reports.
+enum class GameplayAdvanceStatus : std::uint8_t { Ongoing = 0, Completed = 1, Faulted = 2 };
+
+// Where a fault was observed: in the kernel transaction, in the independent Fold, or in the
+// surrounding control step.
+enum class GameplayAdvanceFaultStage : std::uint8_t { None = 0, Kernel = 1, Fold = 2, Control = 3 };
+
+// What kind of fault it was: a resource failure, a checked-arithmetic failure or an invariant
+// violation. The detailed diagnostic is observed after the call returns.
+enum class GameplayAdvanceFaultReason : std::uint8_t {
+    None = 0,
+    Resource = 1,
+    Arithmetic = 2,
+    Invariant = 3
+};
+
+// The fault pair projected from the run. Both values are enumerations, so an outcome without a
+// fault spells it as `None/None` instead of an absent optional.
+struct GameplayFaultCode final {
+    GameplayAdvanceFaultStage stage{GameplayAdvanceFaultStage::None};
+    GameplayAdvanceFaultReason reason{GameplayAdvanceFaultReason::None};
+};
+
+// The direction of one observed error. Absent when the phase has no evidence.
+enum class GameplayTimingDirection : std::uint8_t { Early = 0, Exact = 1, Late = 2 };
+
+// The original integer counters and denominators of one completed run. The four ratios can be
+// reconstructed exactly; this is not a floating-point score.
+struct GameplayNormalizedScoreResult final {
+    std::uint64_t j{0}, jMax{0}, c{0}, cMax{0};
+    std::uint32_t mj{0}, mc{0}, score{0}, combo{0}, maxCombo{0};
+};
+
+// One sealed settlement fact, by value. `tick` is the settlement instant and `error` is the
+// observation tick minus the phase target. The host looks `phaseIndex`/`gradeIndex` up in the
+// dictionary; the event deliberately carries no dictionary strings.
+struct GameplaySettlementEvent final {
+    GameplayTick tick{};
+    std::uint32_t phaseIndex{0};
+    // UINT32_MAX: the phase has no selected grade table.
+    std::uint32_t gradeIndex{std::numeric_limits<std::uint32_t>::max()};
+    GameplayOutcome outcome{GameplayOutcome::Hit};
+    std::optional<std::int64_t> error;
+    std::optional<GameplayTimingDirection> direction;
+};
+
+// One dictionary entry: the phase instance and its declaration kind.
+struct GameplaySettlementPhase final {
+    GameplayRequirementRef requirement;
+    GameplayPhase phase{GameplayPhase::Tap};
+};
+
+// The owning explanation of a settlement buffer. The host copies it before the run starts, so the
+// values stay usable after the session is unloaded. `phases` is indexed by the event `phaseIndex`
+// and `grades` by the event `gradeIndex`.
+struct GameplaySettlementDictionary final {
+    std::vector<GameplaySettlementPhase> phases;
+    std::vector<std::string> grades;
+};
+
+// The result of one advance call. `written` counts the slots actually filled this call; the slots
+// outside `written` keep their previous value. `score` is present only on the first normal
+// completion of a v3 run.
+struct GameplayAdvanceOutcome final {
+    GameplayRunKey run{};
+    std::size_t written{0};
+    std::optional<GameplayTick> processedThrough;
+    GameplayAdvanceStatus status{GameplayAdvanceStatus::Ongoing};
+    GameplayFaultCode fault{};
+    std::optional<GameplayNormalizedScoreResult> score;
+};
+
+// One owning settlement buffer of one bound v3 run. The dictionary and the kernel slots are
+// allocated before the run starts; `at`/`dictionary` read them after the seal without allocating.
+// The class exports only its destructor, its moves and its two readers: the private construction
+// and the implementation type stay inside the library.
+class GameplaySettlementBuffer final {
+  public:
+    CUEXIS_PLAYBACK_API GameplaySettlementBuffer(GameplaySettlementBuffer&&) noexcept;
+    CUEXIS_PLAYBACK_API auto operator=(GameplaySettlementBuffer&&) noexcept
+        -> GameplaySettlementBuffer&;
+    CUEXIS_PLAYBACK_API ~GameplaySettlementBuffer() noexcept;
+
+    GameplaySettlementBuffer(const GameplaySettlementBuffer&) = delete;
+    auto operator=(const GameplaySettlementBuffer&) -> GameplaySettlementBuffer& = delete;
+
+    // The event of one slot inside the last successful call's `[0, written)` prefix; `nullopt`
+    // for any other index and for a moved-from buffer.
+    [[nodiscard]] CUEXIS_PLAYBACK_API auto at(std::size_t index) const noexcept
+        -> std::optional<GameplaySettlementEvent>;
+    // The owning dictionary of this buffer; a moved-from buffer returns an empty one.
+    [[nodiscard]] CUEXIS_PLAYBACK_API auto dictionary() const noexcept
+        -> const GameplaySettlementDictionary&;
+
+  private:
+    friend struct detail::GameplaySettlementAccess;
+
+    explicit GameplaySettlementBuffer(
+        std::unique_ptr<detail::GameplaySettlementBufferState> state) noexcept;
+
+    std::unique_ptr<detail::GameplaySettlementBufferState> state_;
+};
+
+CUEXIS_ABI_WARNING_POP
+
+} // namespace cuexis::playback
 
 namespace cuexis::playback::experimental {
 
@@ -85,6 +212,15 @@ prepareGameplayReload(PlaybackSession& session, PlaybackSource&& source,
 advanceGameplay(PlaybackSession& session, GameplayTick advancementTick,
                 GameplayPresentationTick presentationTick, const RuntimeFrame& frame)
     -> core::Result<void>;
+// The bound v3 entries. The buffer is prepared once per run and then passed to every advance call
+// of that run; `advanceGameplay` is distinguished from the legacy overload by the run key and the
+// buffer from their types, so the two never resolve to one another.
+[[nodiscard]] CUEXIS_PLAYBACK_API auto
+prepareGameplaySettlementBuffer(const PlaybackSession& session)
+    -> core::Result<GameplaySettlementBuffer>;
+[[nodiscard]] CUEXIS_PLAYBACK_API auto
+advanceGameplay(PlaybackSession& session, GameplayTick advancementTick, GameplayRunKey run,
+                GameplaySettlementBuffer& buffer) -> core::Result<GameplayAdvanceOutcome>;
 [[nodiscard]] CUEXIS_PLAYBACK_API auto gameplayState(const PlaybackSession& session)
     -> core::Result<GameplayState>;
 [[nodiscard]] CUEXIS_PLAYBACK_API auto

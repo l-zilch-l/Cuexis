@@ -139,6 +139,22 @@ struct AdvanceSummary final {
     std::optional<NormalizedScoreResult> normalized;
 };
 
+//  Maps the kernel's transaction summary onto the value contract of one advance call. `run` is the
+//  caller's bound run: the summary is the kernel-side diagnostic (raw counters and the sealed
+//  prefix) and carries no run of its own, while the outcome names the run it belongs to. The
+//  mapping only copies fixed-size fields; the single renamed field is `normalized -> score`.
+[[nodiscard]] inline auto toAdvanceOutcome(const AdvanceSummary& summary, RunKey run) noexcept
+    -> AdvanceOutcome {
+    AdvanceOutcome outcome;
+    outcome.run = run;
+    outcome.written = summary.written;
+    outcome.processedThrough = summary.processedThrough;
+    outcome.status = summary.status;
+    outcome.fault = summary.fault;
+    outcome.score = summary.normalized;
+    return outcome;
+}
+
 class AdvanceKernel final {
   public:
     //  An unprepared kernel carries no prepared handle and refuses every mutating call with

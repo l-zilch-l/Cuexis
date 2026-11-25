@@ -87,17 +87,17 @@ set(experimental_function_pattern
 set(experimental_mangled_functions
     "18computeContentRect|18computeFrameLayout|16preparedFramings|19extractLaidOutFrame|21relayoutRetainedFrame")
 if(CUEXIS_GAMEPLAY_CANDIDATE)
-    string(APPEND public_class_pattern "|GameplayContent|GameplayResult|GameplayCheckpoint|GameplayReplay|GameplaySnapshot")
-    string(APPEND public_mangled_classes "|15GameplayContent|14GameplayResult|18GameplayCheckpoint|14GameplayReplay|16GameplaySnapshot")
+    string(APPEND public_class_pattern "|GameplayContent|GameplayResult|GameplayCheckpoint|GameplayReplay|GameplaySnapshot|GameplaySettlementBuffer")
+    string(APPEND public_mangled_classes "|15GameplayContent|14GameplayResult|18GameplayCheckpoint|14GameplayReplay|16GameplaySnapshot|24GameplaySettlementBuffer")
     string(APPEND public_function_pattern "|gameplayCapabilities|encodeGameplayConfiguration|decodeGameplayConfiguration|computeGameplayReconciliationIdentity")
     string(APPEND public_mangled_functions "|20gameplayCapabilities|27encodeGameplayConfiguration|27decodeGameplayConfiguration|37computeGameplayReconciliationIdentity")
     # RR-4 experimental Playback Gameplay facade: one entry per fully qualified function name from
     # the Gameplay compatibility table. No namespace-wide allowance is granted: a name that is not
     # listed here remains outside the allowlist even when it lives in the experimental namespace.
     set(candidate_experimental_functions
-        "fromCxcFileGameplayEntry|fromCxcMemoryGameplayEntry|fromFilesystemGameplayEntry|fromGameplayEntry|fromGameplayPacked|fromGameplayGraph|prepareGameplayLoad|prepareGameplayReload|submitGameplay|advanceGameplay|gameplayState|queryGameplayCapability|queryGameplay|queryGameplayPresentation|gameplayFeedback|sampleGameplayPresentation|controlGameplay|archiveGameplay|snapshotGameplay|evaluateGameplayReplay|restoreGameplay|seekGameplay|checkpointGameplay|gameplayReplayCut|computeGameplayReconciliationIdentity|invalidateGameplayClock|mapGameplayClock|beginRealtimeGameplay|beginRealtimeTail|deliverGameplayCapture|requestGameplayAdvance|queryGameplayAdvance|retireGameplayAdvance|gameplayAdvanceReceipt|acceptGameplayControl|pauseRealtimeGameplay|resumeRealtimeGameplay|gameplayExecutionLag")
+        "fromCxcFileGameplayEntry|fromCxcMemoryGameplayEntry|fromFilesystemGameplayEntry|fromGameplayEntry|fromGameplayPacked|fromGameplayGraph|prepareGameplayLoad|prepareGameplayReload|prepareGameplaySettlementBuffer|submitGameplay|advanceGameplay|gameplayState|queryGameplayCapability|queryGameplay|queryGameplayPresentation|gameplayFeedback|sampleGameplayPresentation|controlGameplay|archiveGameplay|snapshotGameplay|evaluateGameplayReplay|restoreGameplay|seekGameplay|checkpointGameplay|gameplayReplayCut|computeGameplayReconciliationIdentity|invalidateGameplayClock|mapGameplayClock|beginRealtimeGameplay|beginRealtimeTail|deliverGameplayCapture|requestGameplayAdvance|queryGameplayAdvance|retireGameplayAdvance|gameplayAdvanceReceipt|acceptGameplayControl|pauseRealtimeGameplay|resumeRealtimeGameplay|gameplayExecutionLag")
     set(candidate_experimental_mangled_functions
-        "24fromCxcFileGameplayEntry|26fromCxcMemoryGameplayEntry|27fromFilesystemGameplayEntry|17fromGameplayEntry|18fromGameplayPacked|17fromGameplayGraph|19prepareGameplayLoad|21prepareGameplayReload|14submitGameplay|15advanceGameplay|13gameplayState|23queryGameplayCapability|13queryGameplay|25queryGameplayPresentation|16gameplayFeedback|26sampleGameplayPresentation|15controlGameplay|15archiveGameplay|16snapshotGameplay|22evaluateGameplayReplay|15restoreGameplay|12seekGameplay|18checkpointGameplay|17gameplayReplayCut|37computeGameplayReconciliationIdentity|23invalidateGameplayClock|16mapGameplayClock|21beginRealtimeGameplay|17beginRealtimeTail|22deliverGameplayCapture|22requestGameplayAdvance|20queryGameplayAdvance|21retireGameplayAdvance|22gameplayAdvanceReceipt|21acceptGameplayControl|21pauseRealtimeGameplay|22resumeRealtimeGameplay|20gameplayExecutionLag")
+        "24fromCxcFileGameplayEntry|26fromCxcMemoryGameplayEntry|27fromFilesystemGameplayEntry|17fromGameplayEntry|18fromGameplayPacked|17fromGameplayGraph|19prepareGameplayLoad|21prepareGameplayReload|31prepareGameplaySettlementBuffer|14submitGameplay|15advanceGameplay|13gameplayState|23queryGameplayCapability|13queryGameplay|25queryGameplayPresentation|16gameplayFeedback|26sampleGameplayPresentation|15controlGameplay|15archiveGameplay|16snapshotGameplay|22evaluateGameplayReplay|15restoreGameplay|12seekGameplay|18checkpointGameplay|17gameplayReplayCut|37computeGameplayReconciliationIdentity|23invalidateGameplayClock|16mapGameplayClock|21beginRealtimeGameplay|17beginRealtimeTail|22deliverGameplayCapture|22requestGameplayAdvance|20queryGameplayAdvance|21retireGameplayAdvance|22gameplayAdvanceReceipt|21acceptGameplayControl|21pauseRealtimeGameplay|22resumeRealtimeGameplay|20gameplayExecutionLag")
     # Build-only execution-host coordination entries. They are static members of one named detail
     # class, so the allowlist names both the class and every method instead of the detail namespace.
     set(candidate_detail_functions
@@ -159,7 +159,8 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
         foreach(required_name IN ITEMS
                 fromCxcFileGameplayEntry fromCxcMemoryGameplayEntry
                 fromFilesystemGameplayEntry fromGameplayEntry fromGameplayPacked
-                fromGameplayGraph prepareGameplayLoad prepareGameplayReload submitGameplay
+                fromGameplayGraph prepareGameplayLoad prepareGameplayReload
+                prepareGameplaySettlementBuffer submitGameplay
                 advanceGameplay gameplayState queryGameplayCapability queryGameplay
                 queryGameplayPresentation gameplayFeedback sampleGameplayPresentation
                 controlGameplay archiveGameplay snapshotGameplay evaluateGameplayReplay
@@ -175,6 +176,20 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
                 message(FATAL_ERROR
                     "Experimental Playback shared library does not export "
                     "cuexis::playback::experimental::${required_name}")
+            endif()
+        endforeach()
+        # T-10: the owning settlement buffer exports exactly the members the contract names. The
+        # private construction and the implementation type are absent by design.
+        foreach(required_symbol IN ITEMS
+                "?at@GameplaySettlementBuffer@playback@cuexis@@"
+                "?dictionary@GameplaySettlementBuffer@playback@cuexis@@"
+                "??0GameplaySettlementBuffer@playback@cuexis@@"
+                "??1GameplaySettlementBuffer@playback@cuexis@@"
+                "??4GameplaySettlementBuffer@playback@cuexis@@")
+            string(FIND "${required_symbol_output}" "${required_symbol}" position)
+            if(position EQUAL -1)
+                message(FATAL_ERROR
+                    "Experimental Playback shared library does not export ${required_symbol}")
             endif()
         endforeach()
         foreach(required_method IN ITEMS
@@ -195,8 +210,9 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
     elseif(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "objdump")
         foreach(required_name IN ITEMS
                 fromCxcFileGameplayEntry fromGameplayPacked prepareGameplayLoad
-                archiveGameplay seekGameplay computeGameplayReconciliationIdentity
-                beginRealtimeGameplay requestGameplayAdvance resumeRealtimeGameplay)
+                prepareGameplaySettlementBuffer archiveGameplay seekGameplay
+                computeGameplayReconciliationIdentity beginRealtimeGameplay
+                requestGameplayAdvance resumeRealtimeGameplay)
             set(required_symbol "_ZN6cuexis8playback12experimental")
             string(LENGTH "${required_name}" name_length)
             string(APPEND required_symbol "${name_length}${required_name}")
@@ -205,6 +221,21 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
                 message(FATAL_ERROR
                     "Experimental Playback shared library does not export "
                     "cuexis::playback::experimental::${required_name}")
+            endif()
+        endforeach()
+        # T-10: the settlement buffer members the contract names. The Itanium class name is 24
+        # bytes (not 25); MinGW x64 mangles `size_t` as `y`. `C1`/`D1` are the constructor and
+        # destructor spellings a shared library exports.
+        foreach(required_symbol IN ITEMS
+                "_ZN6cuexis8playback24GameplaySettlementBufferC1EOS1_"
+                "_ZN6cuexis8playback24GameplaySettlementBufferD1Ev"
+                "_ZN6cuexis8playback24GameplaySettlementBufferaSEOS1_"
+                "_ZNK6cuexis8playback24GameplaySettlementBuffer2atEy"
+                "_ZNK6cuexis8playback24GameplaySettlementBuffer10dictionaryEv")
+            string(FIND "${required_symbol_output}" "${required_symbol}" position)
+            if(position EQUAL -1)
+                message(FATAL_ERROR
+                    "Experimental Playback shared library does not export ${required_symbol}")
             endif()
         endforeach()
         foreach(required_method IN ITEMS
@@ -224,8 +255,9 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
     else()
         foreach(required_name IN ITEMS
                 fromCxcFileGameplayEntry fromGameplayPacked prepareGameplayLoad
-                archiveGameplay seekGameplay computeGameplayReconciliationIdentity
-                beginRealtimeGameplay requestGameplayAdvance resumeRealtimeGameplay)
+                prepareGameplaySettlementBuffer archiveGameplay seekGameplay
+                computeGameplayReconciliationIdentity beginRealtimeGameplay
+                requestGameplayAdvance resumeRealtimeGameplay)
             string(LENGTH "${required_name}" name_length)
             set(required_symbol "_ZN6cuexis8playback12experimental${name_length}${required_name}")
             string(FIND "${required_symbol_output}" "${required_symbol}" position)
@@ -233,6 +265,20 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
                 message(FATAL_ERROR
                     "Experimental Playback shared library does not export "
                     "cuexis::playback::experimental::${required_name}")
+            endif()
+        endforeach()
+        # T-10: the settlement buffer members the contract names. This branch reads `nm -D -C`, so
+        # each pattern accepts the demangled spelling it prints and the platform's mangled spelling
+        # as a fallback; the Itanium class name is 24 bytes and `size_t` is `m` on LP64.
+        foreach(required_pattern IN ITEMS
+                "GameplaySettlementBuffer::~GameplaySettlementBuffer|_ZN6cuexis8playback24GameplaySettlementBufferD1Ev"
+                "GameplaySettlementBuffer::GameplaySettlementBuffer|_ZN6cuexis8playback24GameplaySettlementBufferC1EOS1_"
+                "GameplaySettlementBuffer::operator=|_ZN6cuexis8playback24GameplaySettlementBufferaSEOS1_"
+                "GameplaySettlementBuffer::at\\(|_ZNK6cuexis8playback24GameplaySettlementBuffer2atE[my]"
+                "GameplaySettlementBuffer::dictionary\\(\\)|_ZNK6cuexis8playback24GameplaySettlementBuffer10dictionaryEv")
+            if(NOT required_symbol_output MATCHES "${required_pattern}")
+                message(FATAL_ERROR
+                    "Experimental Playback shared library does not export ${required_pattern}")
             endif()
         endforeach()
     endif()

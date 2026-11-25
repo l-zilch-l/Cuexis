@@ -19,6 +19,7 @@
 #include "gameplay_internal.hpp"
 #include "playback_candidate_internal.hpp"
 #include "presentation_projection.hpp"
+#include <cuexis/judgement/advance_kernel.hpp>
 #include <cuexis/judgement/execution_scheduler.hpp>
 #include <cuexis/playback/replay_identity.hpp>
 #endif
@@ -249,6 +250,13 @@ struct PlaybackSession::State final {
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     GameplayContent gameplayContent;
     std::unique_ptr<judgement::JudgementSession> gameplay;
+    // v3 run binding. The legacy gameplay session and this binding are mutually exclusive: one
+    // session carries either one legacy Fold session or one v3 advance kernel, never both. The
+    // prepared handle stays beside the kernel so the owning buffer can compare the prepared
+    // identity it was built for; the production binding path belongs to the v3 prepare slice.
+    std::optional<judgement::runtime::PreparedGameplay> advancePrepared;
+    std::optional<judgement::runtime::AdvanceKernel> advanceKernel;
+    judgement::RunKey advanceRun{};
     GameplayState gameplayState{GameplayState::Inactive};
     std::unique_ptr<judgement::ExecutionScheduler> executionScheduler;
     // Transfer only across explicit state replacement; the active scheduler owns the frontier.
