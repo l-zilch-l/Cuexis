@@ -23,6 +23,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string_view>
 
 namespace cuexis::player {
@@ -41,10 +42,16 @@ struct PlayerCommand final {
         player_support::PlayerReloadPolicy::KeepChartTime};
     // Explicit replacement source. When empty the controller asks its configured source port.
     std::optional<playback::PlaybackSource> source{};
-    // Explicit target mode for Load. When empty the controller resolves the mode from the source
-    // instead of guessing from a failed load.
+    // Explicit target mode for Load, or for a Reload that must recover before the first bundle.
     std::optional<playback::PlaybackMode> mode{};
+    // Pause/Resume source. Zero means no source; one is the window player and every other
+    // participant uses its own non-zero value. The controller rejects a zero-source pause from a
+    // classified entry, while unclassified direct callers keep their legacy duplicate handling.
+    std::uint64_t pauseSource{};
 };
+
+// The window player's pause source. Other participants allocate their own non-zero values.
+inline constexpr std::uint64_t windowPauseSource = 1;
 
 // Operations the control layer cannot implement itself. The assembly layer supplies them.
 struct PlayerControlPorts final {
@@ -126,6 +133,10 @@ class PlayerController final {
     void markFailed(std::string_view reason);
 
     [[nodiscard]] auto state() const noexcept -> player_support::PlayerAppState;
+    // Controller-local generation of the current run. Retry and Reload start a new generation and
+    // retire the previous pause reasons; the HostContext RunKey migration is a separate owner
+    // slice.
+    [[nodiscard]] auto runEpoch() const noexcept -> std::uint64_t;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     [[nodiscard]] auto gameplay() noexcept -> PlayerGameplay* {
         return gameplay_ ? &*gameplay_ : nullptr;
@@ -155,6 +166,10 @@ class PlayerController final {
     [[nodiscard]] auto shutdown() -> core::Result<void>;
 
   private:
+    // Why the application entered Failed. Rebuild clears only a presentation fault; any audio or
+    // run fault keeps the application Failed after the presentation repair.
+    enum class PlayerFailureKind : std::uint8_t { None, Presentation, Audio, Run };
+
     [[nodiscard]] auto runLoad(PlayerCommand& command) -> core::Result<void>;
     [[nodiscard]] auto runReload(PlayerCommand& command) -> core::Result<void>;
     [[nodiscard]] auto runRebuild(PlayerCommand& command) -> core::Result<void>;
@@ -163,6 +178,12 @@ class PlayerController final {
     [[nodiscard]] auto runStop() -> core::Result<void>;
     [[nodiscard]] auto runSeek(double targetMs) -> core::Result<void>;
     [[nodiscard]] auto runRetry() -> core::Result<void>;
+
+    // Retry helpers. `reconnectAudioForRetry` reuses the healthy decoded clip and only reopens the
+    // seat when the device is missing or reported an error.
+    [[nodiscard]] auto reconnectAudioForRetry() -> core::Result<void>;
+    [[nodiscard]] auto rewindRunToZero() -> core::Result<void>;
+    [[nodiscard]] auto startRunAfterRetry() -> core::Result<void>;
 
     // Fills the pure context from the facts this adapter actually owns: active content, locked
     // source, initial-install marker, gameplay use, and the pause classification it can prove.
@@ -175,9 +196,9 @@ class PlayerController final {
                                     playback::PreparedPlayback&& prepared,
                                     playback::PlaybackMode mode,
                                     player_support::ResolvedSessionConfig config,
-                                    bool restartTimeline) -> core::Result<void>;
+                                    bool restartTimeline, bool keepPaused) -> core::Result<void>;
     void discardClip(const std::optional<audio::AudioClipHandle>& clip);
-    void publishFailure(std::string_view reason) noexcept;
+    void publishFailure(std::string_view reason, PlayerFailureKind kind) noexcept;
     [[nodiscard]] auto seekChartClock(double targetMs) -> core::Result<void>;
     [[nodiscard]] auto seekAudio(double targetMs) -> core::Result<void>;
 
@@ -190,12 +211,31 @@ class PlayerController final {
 
     player_support::PlayerAppState state_{player_support::PlayerAppState::Empty};
     bool transactionInProgress_{};
+    // True while the owning transaction is a Retry or Reload that will establish a new run. A
+    // qualified Pause received during it registers as PendingNewRun.
+    bool newRunTransaction_{};
     // True once a bundle has been committed and until shutdown unloads it. The session object
     // itself outlives shutdown so callers can still query its empty state.
     bool hasActiveContent_{};
     // True until the table accepts the initial Load. A failed transaction does not restore it.
     bool initialLoad_{true};
+    // True after the first successful source resolution. Reload re-reads the locked configured
+    // source instead of accepting a different one.
+    bool sourceLocked_{};
     bool bundleReplaced_{};
+    PlayerFailureKind failureKind_{PlayerFailureKind::None};
+    // True when a presentation fault interrupted a Playing application. D-14 may resume that
+    // ordinary playback once the picture is repaired and no pause reason remains.
+    bool wasPlayingBeforePresentationFault_{};
+    std::uint64_t runEpoch_{};
+    // Pause reasons held by the current run, keyed by their source. Zero-source direct callers do
+    // not register a reason and keep the legacy duplicate handling.
+    std::set<std::uint64_t> pauseSources_;
+    // Pause reasons accepted while a Retry/Reload transaction was pending. They bind to the new
+    // run only when that transaction commits.
+    std::set<std::uint64_t> pendingPauseSources_;
+    std::optional<playback::PlaybackMode> requestedMode_;
+    std::optional<player_support::PlayerAppState> rebuildSuccessState_;
     playback::PlaybackMode activeMode_{playback::PlaybackMode::ChartClock};
     player_support::ResolvedSessionConfig sessionConfig_{};
     double timingOffsetMs_{};

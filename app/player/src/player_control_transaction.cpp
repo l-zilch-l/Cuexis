@@ -16,12 +16,6 @@ namespace {
 
 using control_internal::TransactionGuard;
 
-[[nodiscard]] auto reloadPolicyFor(player_support::PlayerReloadPolicy policy)
-    -> playback::ReloadPolicy {
-    return policy == player_support::PlayerReloadPolicy::RestartAtZero
-               ? playback::ReloadPolicy::RestartAtZero
-               : playback::ReloadPolicy::KeepChartTime;
-}
 [[nodiscard]] auto identityText(const std::array<std::uint8_t, 32>& identity) -> std::string {
     std::string text(identity.size() * 2, '0');
     for (std::size_t index = 0; index < identity.size(); ++index) {
@@ -34,34 +28,31 @@ using control_internal::TransactionGuard;
 }
 
 // The owner publishes a success state from the policy instead of writing `decision.state`
-// unconditionally. This synchronous adapter still holds the pre-owner state machine, so the
-// policies it cannot yet prove keep the legacy publication; the owner slice supplies the pending
-// pause sources and fault facts those policies read at commit time.
-[[nodiscard]] auto publishedState(player_support::PlayerSuccessStatePolicy policy,
-                                  player_support::PlayerAppState decisionState,
-                                  player_support::PlayerAppState previousState)
+// unconditionally. Fixed publishes the table's state; the remaining policies read the facts this
+// adapter can prove at commit time: held pause reasons, the presentation-fault repair result, and
+// the new run epoch. Device confirmation facts still belong to the owner/device slice.
+[[nodiscard]] auto
+publishedState(player_support::PlayerSuccessStatePolicy policy,
+               player_support::PlayerAppState decisionState,
+               player_support::PlayerAppState previousState, bool hasRemainingPauseReasons,
+               const std::optional<player_support::PlayerAppState>& rebuildSuccessState)
     -> player_support::PlayerAppState {
     switch (policy) {
     case player_support::PlayerSuccessStatePolicy::Fixed:
         return decisionState;
     case player_support::PlayerSuccessStatePolicy::ResumeAfterReasons:
-        // No pause-reason registry exists here, so the requesting source is the only one.
-        return player_support::PlayerAppState::Playing;
+        // The requesting source was already released; only the remaining reasons keep Paused.
+        return hasRemainingPauseReasons ? player_support::PlayerAppState::Paused
+                                        : player_support::PlayerAppState::Playing;
     case player_support::PlayerSuccessStatePolicy::RetryAfterDevices:
-        // A retry starts at zero once its own devices are confirmed and no independent pause is
-        // pending; this adapter records neither, so the confirmed retry plays.
-        return player_support::PlayerAppState::Playing;
+        return hasRemainingPauseReasons ? player_support::PlayerAppState::Paused
+                                        : player_support::PlayerAppState::Playing;
     case player_support::PlayerSuccessStatePolicy::ReloadPaused:
-        // The legacy Reload keeps the previous application state; the owner publishes the
-        // contract's silent Paused@0 when pending pauses bind to the new content.
-        return previousState;
+        // Reload always commits silently paused at zero, regardless of the previous state or the
+        // legacy policy value the caller passed.
+        return player_support::PlayerAppState::Paused;
     case player_support::PlayerSuccessStatePolicy::RebuildAfterFacts:
-        // The legacy rebuild re-prepares content and re-attaches the device path, so success
-        // clears the recorded failure. A faulted run without that repair keeps Failed in the
-        // owner slice.
-        return previousState == player_support::PlayerAppState::Failed
-                   ? player_support::PlayerAppState::Loaded
-                   : previousState;
+        return rebuildSuccessState.value_or(previousState);
     }
     return decisionState;
 }
@@ -73,17 +64,30 @@ auto PlayerController::commandContext(const PlayerCommand& command) const
     context.state = state_;
     context.transactionInProgress = transactionInProgress_;
     context.hasActiveContent = hasActiveContent_;
-    context.hasConfiguredSource =
-        command.source.has_value() || static_cast<bool>(ports_.makeSource);
+    // Reload with active content re-reads the exact source that first resolved successfully.
+    // Before that lock the configured factory is still the startup source for the initial Load and
+    // for an F5 retry after a source-stage failure, which is the contract's one re-resolution.
+    const bool mayResolveSource = !hasActiveContent_;
+    context.hasConfiguredSource = command.source.has_value() || sourceLocked_ ||
+                                  (mayResolveSource && static_cast<bool>(ports_.makeSource));
     context.initialLoad = initialLoad_;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     context.realtimeGameplay = gameplay_.has_value();
 #endif
-    // This adapter has no pause-source registry: only a Playing Pause adds the window source, and
-    // it cannot register a source while its own synchronous transaction owns the application. An
-    // already paused application stays unclassified and keeps the table's duplicate rejection.
-    if (!transactionInProgress_ && state_ == player_support::PlayerAppState::Playing) {
-        context.pauseAdmission = player_support::PlayerPauseAdmission::CurrentRun;
+    if (command.kind == player_support::PlayerCommandKind::Pause && command.pauseSource != 0) {
+        if (transactionInProgress_) {
+            context.pauseAdmission = newRunTransaction_
+                                         ? player_support::PlayerPauseAdmission::PendingNewRun
+                                         : player_support::PlayerPauseAdmission::None;
+        } else if (state_ == player_support::PlayerAppState::Paused) {
+            context.pauseAdmission = pauseSources_.contains(command.pauseSource)
+                                         ? player_support::PlayerPauseAdmission::AlreadyHeld
+                                         : player_support::PlayerPauseAdmission::CurrentRun;
+        } else if (state_ == player_support::PlayerAppState::Playing ||
+                   state_ == player_support::PlayerAppState::Loaded ||
+                   state_ == player_support::PlayerAppState::Stopped) {
+            context.pauseAdmission = player_support::PlayerPauseAdmission::CurrentRun;
+        }
     }
     return context;
 }
@@ -91,58 +95,53 @@ auto PlayerController::commandContext(const PlayerCommand& command) const
 auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
     const auto context = commandContext(command);
     auto decision = player_support::evaluatePlayerCommand(context, command.kind);
-
-    // The synchronous adapter still owns two legacy entries that the owner migration replaces:
-    // explicit replacement Load in a non-Empty application, and Rebuild on a Failed application
-    // that never published content (which keeps its old fresh-Load fallback). Their old outcomes
-    // stay until the owner slice takes over. The table remains authoritative for the new owner.
     if (!decision) {
-        const auto code = decision.error().code();
-        if (command.kind == player_support::PlayerCommandKind::Load &&
-            code == "player.command.load_initial_only") {
-            decision = player_support::PlayerCommandDecision{
-                .state = player_support::PlayerAppState::Loaded,
-                .duplicate = false,
-                .effect = player_support::PlayerCommandEffect::Execute,
-                .successPolicy = player_support::PlayerSuccessStatePolicy::Fixed};
-        } else if (command.kind == player_support::PlayerCommandKind::Rebuild &&
-                   context.state == player_support::PlayerAppState::Failed &&
-                   !context.hasActiveContent && code == "player.command.not_loaded") {
-            decision = player_support::PlayerCommandDecision{
-                .state = player_support::PlayerAppState::Loaded,
-                .duplicate = false,
-                .effect = player_support::PlayerCommandEffect::Execute,
-                .successPolicy = player_support::PlayerSuccessStatePolicy::Fixed};
-        } else {
-            return core::unexpected(std::move(decision.error()));
-        }
+        return core::unexpected(std::move(decision.error()));
     }
 
-    // A Failed application still rejects Reload in this adapter; the owner uses the locked source
-    // to build the new content bundle instead of appending to the failed run.
-    if (context.state == player_support::PlayerAppState::Failed &&
-        command.kind == player_support::PlayerCommandKind::Reload) {
-        return core::unexpected(
-            core::Error{"player.command.failed", "A failed application requires recovery first"});
-    }
-
-    // Consume the effect: an already held pause source needs no second freeze and publishes
-    // nothing; RegisterPause and Execute both run the command's own transaction below.
-    switch (decision->effect) {
-    case player_support::PlayerCommandEffect::AlreadySatisfied:
+    // A qualified Pause received while a Retry/Reload transaction owns the application is
+    // registered against that future run. The transaction binds it on commit and answers with
+    // the shared terminal.
+    if (decision->effect == player_support::PlayerCommandEffect::RegisterPause &&
+        transactionInProgress_) {
+        pendingPauseSources_.insert(command.pauseSource);
         return {};
-    case player_support::PlayerCommandEffect::RegisterPause:
-    case player_support::PlayerCommandEffect::Execute:
-        break;
     }
-
-    // The initial-install marker is spent as soon as the table accepts the Load; a failed
-    // transaction does not restore it.
-    if (command.kind == player_support::PlayerCommandKind::Load) {
-        initialLoad_ = false;
+    // A pause source that is already held needs no second freeze and publishes nothing.
+    if (decision->effect == player_support::PlayerCommandEffect::AlreadySatisfied) {
+        return {};
     }
 
     const auto previousState = state_;
+    if (command.kind == player_support::PlayerCommandKind::Load) {
+        // The initial-install marker is spent as soon as the table accepts the Load; a failed
+        // transaction does not restore it, and Load is never admitted again.
+        initialLoad_ = false;
+        requestedMode_ = command.mode;
+    }
+
+    // Retry and Reload start a new run: the previous run's player pause reasons retire and the
+    // future epoch is locked before the transaction begins.
+    const bool newRun = command.kind == player_support::PlayerCommandKind::Retry ||
+                        command.kind == player_support::PlayerCommandKind::Reload;
+    if (newRun) {
+        newRunTransaction_ = true;
+        pauseSources_.clear();
+        pendingPauseSources_.clear();
+    }
+
+    // Play from Paused releases only the requesting source. Any remaining reason keeps the
+    // application paused and no unfreeze is attempted.
+    if (command.kind == player_support::PlayerCommandKind::Play &&
+        previousState == player_support::PlayerAppState::Paused) {
+        if (command.pauseSource != 0) {
+            pauseSources_.erase(command.pauseSource);
+        }
+        if (!pauseSources_.empty()) {
+            return {};
+        }
+    }
+
     core::Result<void> result = {};
     switch (command.kind) {
     case player_support::PlayerCommandKind::Load:
@@ -171,9 +170,31 @@ auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
         break;
     }
     if (!result) {
+        if (newRun) {
+            newRunTransaction_ = false;
+            pendingPauseSources_.clear();
+        }
         return core::unexpected(std::move(result.error()));
     }
-    state_ = publishedState(decision->successPolicy, decision->state, previousState);
+
+    if (newRun) {
+        ++runEpoch_;
+        pauseSources_ = std::move(pendingPauseSources_);
+        pendingPauseSources_.clear();
+        newRunTransaction_ = false;
+    }
+    if (newRun || command.kind == player_support::PlayerCommandKind::Load) {
+        // A recovered entry starts from a clean failure ledger.
+        failureKind_ = PlayerFailureKind::None;
+        wasPlayingBeforePresentationFault_ = false;
+    }
+    if (command.kind == player_support::PlayerCommandKind::Pause && command.pauseSource != 0) {
+        // RegisterPause for the current run: the source stays held until a matching Resume.
+        pauseSources_.insert(command.pauseSource);
+    }
+    state_ = publishedState(decision->successPolicy, decision->state, previousState,
+                            !pauseSources_.empty(), rebuildSuccessState_);
+    rebuildSuccessState_.reset();
     return {};
 }
 
@@ -181,13 +202,21 @@ auto PlayerController::sourceFor(PlayerCommand& command) -> core::Result<playbac
     if (command.source.has_value()) {
         auto source = std::move(*command.source);
         command.source.reset();
+        sourceLocked_ = true;
         return source;
     }
     if (!ports_.makeSource) {
         return core::unexpected(core::Error{"player.command.source_unavailable",
                                             "No playback source factory is configured"});
     }
-    return ports_.makeSource();
+    auto source = ports_.makeSource();
+    if (source) {
+        // The first successful resolution locks the exact configured source for every later
+        // Reload. The assembly factory owns the exact path; this flag is what the command layer
+        // can prove about it.
+        sourceLocked_ = true;
+    }
+    return source;
 }
 
 auto PlayerController::discardClip(const std::optional<audio::AudioClipHandle>& clip) -> void {
@@ -204,6 +233,7 @@ auto PlayerController::runLoad(PlayerCommand& command) -> core::Result<void> {
 
     auto source = sourceFor(command);
     if (!source) {
+        publishFailure("load_source", PlayerFailureKind::Run);
         return core::unexpected(std::move(source.error()));
     }
     auto bundle = preparePlayerLoadBundle(std::move(*source),
@@ -213,7 +243,9 @@ auto PlayerController::runLoad(PlayerCommand& command) -> core::Result<void> {
         bundle.error().code() == "playback.mode.content_mismatch") {
         // The mode is never guessed from a failed load and the source is never prepared twice.
         // Content that needs another clock must name it on Load, which is the explicit switch
-        // ADR 0042 requires. An explicit source cannot be re-read either, so both paths refuse.
+        // ADR 0042 requires. A refused load is a stopped Failed application, never a silent
+        // downgrade.
+        publishFailure("load_mode_required", PlayerFailureKind::Run);
         return core::unexpected(
             core::Error{"player.command.mode_required",
                         "Content whose clock differs from the default must be loaded with an "
@@ -221,88 +253,163 @@ auto PlayerController::runLoad(PlayerCommand& command) -> core::Result<void> {
                 .withCause(std::move(bundle.error())));
     }
     if (!bundle) {
+        publishFailure("load_prepare", PlayerFailureKind::Run);
         return core::unexpected(std::move(bundle.error()).withContext("command", "load"));
     }
     // The session object outlives this call because `commitBundle` takes ownership of it. Reading
     // the raw pointer first keeps the reference independent of argument evaluation order.
     auto* const loaded = bundle->session.get();
-    return commitBundle(*loaded, std::move(bundle->session), std::move(bundle->prepared),
-                        bundle->mode, bundle->config, true);
+    auto result = commitBundle(*loaded, std::move(bundle->session), std::move(bundle->prepared),
+                               bundle->mode, bundle->config, true, false);
+    if (!result && state_ != player_support::PlayerAppState::Failed) {
+        // A prepare/precheck failure during the first installation stops the application as
+        // Failed; F5 Reload is the recovery entry.
+        publishFailure("load_commit", PlayerFailureKind::Run);
+    }
+    return result;
 }
 
 auto PlayerController::runReload(PlayerCommand& command) -> core::Result<void> {
+    // Failed before the first bundle: F5 re-resolves the configured source once, commits it, and
+    // stays silent at the zero point. A normal Empty application has nothing to reload.
     if (session_ == nullptr || !timeline_.has_value() || !chartClock_.has_value()) {
-        return core::unexpected(core::Error{"player.command.not_loaded", "No content is loaded"});
-    }
-    TransactionGuard guard{transactionInProgress_};
-
-    auto source = sourceFor(command);
-    if (!source) {
-        return core::unexpected(std::move(source.error()));
-    }
-    const auto policy = reloadPolicyFor(command.reloadPolicy);
-    auto prepared = session_->prepareReload(std::move(*source), lastFrame_, policy);
-    if (!prepared) {
-        auto error = std::move(prepared.error());
-        if (error.code() == "playback.mode.content_mismatch") {
-            // Reload never changes PlaybackMode. Switching between content with and without an
-            // audio track is an explicit Load.
-            error = core::Error{"player.command.mode_change_requires_load",
-                                "Reload keeps the active PlaybackMode; use Load to switch"}
-                        .withCause(std::move(error));
-        }
-        return core::unexpected(std::move(error).withContext("command", "reload"));
-    }
-    // The restart policy also decides where the audio replacement and the chart clock resume.
-    const bool restartTimeline = policy == playback::ReloadPolicy::RestartAtZero;
-    return commitBundle(*session_, nullptr, std::move(*prepared), activeMode_, sessionConfig_,
-                        restartTimeline);
-}
-
-auto PlayerController::runRebuild(PlayerCommand& command) -> core::Result<void> {
-    if (session_ == nullptr) {
         if (state_ != player_support::PlayerAppState::Failed) {
             return core::unexpected(
                 core::Error{"player.command.not_loaded", "No content is loaded"});
         }
-        // The application failed before the first bundle existed, so there is nothing to rebuild.
-        // Reopening the configured source is the recovery the command table promises for Failed.
-        return runLoad(command);
+        TransactionGuard guard{transactionInProgress_};
+        auto source = sourceFor(command);
+        if (!source) {
+            return core::unexpected(std::move(source.error()));
+        }
+        const auto mode = command.mode.value_or(requestedMode_.value_or(activeMode_));
+        auto bundle = preparePlayerLoadBundle(std::move(*source), mode, profileCorrectionUs_);
+        if (!bundle) {
+            auto error = std::move(bundle.error());
+            if (!command.mode.has_value() && error.code() == "playback.mode.content_mismatch") {
+                error = core::Error{"player.command.mode_required",
+                                    "Content whose clock differs from the default must be reloaded "
+                                    "with an explicit mode"}
+                            .withCause(std::move(error));
+            }
+            return core::unexpected(std::move(error).withContext("command", "reload"));
+        }
+        auto* const loaded = bundle->session.get();
+        auto committed =
+            commitBundle(*loaded, std::move(bundle->session), std::move(bundle->prepared),
+                         bundle->mode, bundle->config, true, true);
+        if (!committed) {
+            return committed;
+        }
+        chartResumeMs_ = 0.0;
+        pendingChartSeekMs_ = 0.0;
+        return {};
     }
     TransactionGuard guard{transactionInProgress_};
 
-    // The rebuild invalidates the active presentation and every renderer token, so the rest of
-    // this transaction must succeed for the application to keep a renderable frame.
-    if (auto rebuilt = renderer_.rebuild(); !rebuilt) {
-        publishFailure("renderer_rebuild");
-        return core::unexpected(std::move(rebuilt.error()).withContext("command", "rebuild"));
-    }
-    // A rebuild also recreates the device path. Closing the seat here is what makes Rebuild the
-    // recovery for a device failure that left the transport in its error state: the transaction
-    // then opens a fresh seat instead of reusing the failed one.
-    if (audioSeat_ != nullptr) {
-        if (auto unloaded = audioSeat_->unload(); !unloaded) {
-            logger_.warn("player.audio", "The rebuilt audio seat could not be closed cleanly");
-        }
-        audioSeat_.reset();
-    }
     auto source = sourceFor(command);
     if (!source) {
-        publishFailure("renderer_rebuild_source");
         return core::unexpected(std::move(source.error()));
     }
+    // Reload always restarts the timeline at zero. The legacy policy value remains accepted so
+    // existing callers keep compiling, but the contract's F5 entry and every Reload publish the
+    // new content silently paused at zero.
     auto prepared = session_->prepareReload(std::move(*source), lastFrame_,
-                                            playback::ReloadPolicy::KeepChartTime);
+                                            playback::ReloadPolicy::RestartAtZero);
     if (!prepared) {
-        publishFailure("renderer_rebuild_prepare");
-        return core::unexpected(std::move(prepared.error()).withContext("command", "rebuild"));
+        auto error = std::move(prepared.error());
+        if (error.code() == "playback.mode.content_mismatch") {
+            // Reload never changes PlaybackMode; the same configured source must keep the same
+            // clock. A different clock belongs to a new process entry, not F5.
+            error = core::Error{"player.command.mode_change_requires_load",
+                                "Reload keeps the active PlaybackMode"}
+                        .withCause(std::move(error));
+        }
+        return core::unexpected(std::move(error).withContext("command", "reload"));
     }
-    auto result =
-        commitBundle(*session_, nullptr, std::move(*prepared), activeMode_, sessionConfig_, false);
-    if (!result) {
-        publishFailure("renderer_rebuild_commit");
+    auto committed = commitBundle(*session_, nullptr, std::move(*prepared), activeMode_,
+                                  sessionConfig_, true, true);
+    if (!committed) {
+        return committed;
     }
-    return result;
+    // The same-device replacement continues a playing stream; the application still commits
+    // silently paused, so freeze the replacement at its committed position.
+    if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_ != nullptr) {
+        const auto sample = audioSeat_->transport().snapshot();
+        if (sample.source.state == audio::PlaybackState::Playing) {
+            if (auto paused = audioSeat_->transport().pause(); !paused) {
+                return core::unexpected(std::move(paused.error()).withContext("command", "reload"));
+            }
+        }
+    }
+    return {};
+}
+
+auto PlayerController::runRebuild(PlayerCommand& command) -> core::Result<void> {
+    if (session_ == nullptr) {
+        // Failed recovery without A is Reload's F5 path. Rebuild only repairs the presentation of
+        // the prepared active content.
+        return core::unexpected(core::Error{"player.command.not_loaded", "No content is loaded"});
+    }
+    TransactionGuard guard{transactionInProgress_};
+    if (state_ != player_support::PlayerAppState::Failed) {
+        // The in-place B entry keeps the pre-owner transaction: it rebuilds the presentation and
+        // the device path from the configured source without changing the application state.
+        if (auto rebuilt = renderer_.rebuild(); !rebuilt) {
+            publishFailure("renderer_rebuild", PlayerFailureKind::Presentation);
+            return core::unexpected(std::move(rebuilt.error()).withContext("command", "rebuild"));
+        }
+        if (audioSeat_ != nullptr) {
+            if (auto unloaded = audioSeat_->unload(); !unloaded) {
+                logger_.warn("player.audio", "The rebuilt audio seat could not be closed cleanly");
+            }
+            audioSeat_.reset();
+        }
+        auto source = sourceFor(command);
+        if (!source) {
+            publishFailure("renderer_rebuild_source", PlayerFailureKind::Run);
+            return core::unexpected(std::move(source.error()));
+        }
+        auto prepared = session_->prepareReload(std::move(*source), lastFrame_,
+                                                playback::ReloadPolicy::KeepChartTime);
+        if (!prepared) {
+            publishFailure("renderer_rebuild_prepare", PlayerFailureKind::Run);
+            return core::unexpected(std::move(prepared.error()).withContext("command", "rebuild"));
+        }
+        auto result = commitBundle(*session_, nullptr, std::move(*prepared), activeMode_,
+                                   sessionConfig_, false, false);
+        if (!result) {
+            publishFailure("renderer_rebuild_commit", PlayerFailureKind::Run);
+        }
+        return result;
+    }
+    // Failed: repair the picture only. The prepared content and the audio device are untouched; a
+    // pure picture fault may be cleared, while an audio or run fault keeps the application Failed.
+    // Restoring presentation resources from the retained content is an engine-side owner
+    // capability, so this adapter does not re-read the source to force it.
+    if (auto rebuilt = renderer_.rebuild(); !rebuilt) {
+        publishFailure("renderer_rebuild", PlayerFailureKind::Presentation);
+        return core::unexpected(std::move(rebuilt.error()).withContext("command", "rebuild"));
+    }
+    if (failureKind_ != PlayerFailureKind::Presentation) {
+        rebuildSuccessState_ = player_support::PlayerAppState::Failed;
+        return {};
+    }
+    failureKind_ = PlayerFailureKind::None;
+    const bool resume = wasPlayingBeforePresentationFault_ && pauseSources_.empty();
+    wasPlayingBeforePresentationFault_ = false;
+    if (resume) {
+        // D-14: ordinary playback that a presentation fault froze resumes once from the frozen
+        // position because no other reason remains.
+        if (auto played = runPlay(); !played) {
+            publishFailure("rebuild_resume", PlayerFailureKind::Run);
+            return core::unexpected(std::move(played.error()).withContext("command", "rebuild"));
+        }
+        rebuildSuccessState_ = player_support::PlayerAppState::Playing;
+        return {};
+    }
+    rebuildSuccessState_ = player_support::PlayerAppState::Loaded;
+    return {};
 }
 
 auto PlayerController::runPlay() -> core::Result<void> {
@@ -315,7 +422,7 @@ auto PlayerController::runPlay() -> core::Result<void> {
         }
         auto control = session_->controlGameplay(playback::GameplayControl::Resume);
         if (!control) {
-            publishFailure("gameplay_play_control");
+            publishFailure("gameplay_play_control", PlayerFailureKind::Run);
             return core::unexpected(std::move(control.error()));
         }
         if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_)
@@ -346,7 +453,7 @@ auto PlayerController::runPause() -> core::Result<void> {
         }
         auto control = session_->controlGameplay(playback::GameplayControl::Pause);
         if (!control) {
-            publishFailure("gameplay_pause_control");
+            publishFailure("gameplay_pause_control", PlayerFailureKind::Run);
             return core::unexpected(std::move(control.error()));
         }
         if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_)
@@ -375,7 +482,7 @@ auto PlayerController::runStop() -> core::Result<void> {
         }
         auto control = session_->controlGameplay(playback::GameplayControl::Stop);
         if (!control) {
-            publishFailure("gameplay_stop_control");
+            publishFailure("gameplay_stop_control", PlayerFailureKind::Run);
             return core::unexpected(std::move(control.error()));
         }
         gameplay_->reset(true);
@@ -411,19 +518,83 @@ auto PlayerController::runSeek(double targetMs) -> core::Result<void> {
     return seekChartClock(targetMs);
 }
 
+auto PlayerController::reconnectAudioForRetry() -> core::Result<void> {
+    if (activeMode_ != playback::PlaybackMode::CuexisAudio) {
+        return {};
+    }
+    if (!activeClip_.has_value()) {
+        return core::unexpected(core::Error{"player.command.retry_unavailable",
+                                            "Retry has no healthy decoded audio clip to reuse"});
+    }
+    bool unhealthy = audioSeat_ == nullptr;
+    if (audioSeat_ != nullptr) {
+        const auto sample = audioSeat_->transport().snapshot();
+        unhealthy = sample.source.state == audio::PlaybackState::Error ||
+                    sample.source.state == audio::PlaybackState::Empty;
+    }
+    if (!unhealthy) {
+        return {};
+    }
+    if (audioSeat_ != nullptr) {
+        if (auto unloaded = audioSeat_->unload(); !unloaded) {
+            logger_.warn("player.audio", "The failed audio seat could not be closed for Retry");
+        }
+        audioSeat_.reset();
+    }
+    auto opened = ports_.openAudio(*activeClip_, gain_, 0.0);
+    if (!opened) {
+        return core::unexpected(std::move(opened.error()).withContext("command", "retry"));
+    }
+    audioSeat_ = std::move(*opened);
+    return {};
+}
+
+auto PlayerController::rewindRunToZero() -> core::Result<void> {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    if (gameplay_) {
+        // A retry is a new run: judge/input/score state resets with the run.
+        gameplay_->reset(true);
+    }
+#endif
+    if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_ != nullptr) {
+        if (auto stopped = audioSeat_->transport().stop(); !stopped) {
+            return core::unexpected(std::move(stopped.error()).withContext("command", "retry"));
+        }
+    }
+    lastFrame_ = {};
+    lastSourcePositionMs_ = 0.0;
+    chartResumeMs_ = 0.0;
+    pendingChartSeekMs_ = 0.0;
+    if (chartClock_.has_value()) {
+        chartClock_->markDiscontinuity();
+    }
+    return {};
+}
+
 auto PlayerController::runRetry() -> core::Result<void> {
     if (session_ == nullptr) {
         return core::unexpected(
             core::Error{"player.command.not_loaded", "Retry needs prepared active content"});
     }
-    // Retry reuses the prepared content and the healthy audio seat; this adapter has no separate
-    // run epoch, so it rewinds the existing transport to zero and starts again. Stop returns the
-    // audio stream to frame zero and the chart clock to zero, and Play starts from there.
-    if (auto stopped = runStop(); !stopped) {
-        return core::unexpected(std::move(stopped.error()).withContext("command", "retry"));
+    // A retry that cannot restore its devices or start the new run publishes Failed; it never
+    // leaves the application advertised as Playing/Paused after the old transport was stopped.
+    const auto fail = [this](core::Error error, PlayerFailureKind kind) -> core::Result<void> {
+        publishFailure("retry", kind);
+        return core::unexpected(std::move(error).withContext("command", "retry"));
+    };
+    if (auto reconnected = reconnectAudioForRetry(); !reconnected) {
+        return fail(std::move(reconnected.error()), PlayerFailureKind::Audio);
+    }
+    if (auto rewound = rewindRunToZero(); !rewound) {
+        return fail(std::move(rewound.error()), PlayerFailureKind::Audio);
+    }
+    // An independent pause accepted before commit wins: the new run is visible already paused and
+    // no frame or audio sample is emitted first.
+    if (!pendingPauseSources_.empty()) {
+        return {};
     }
     if (auto played = runPlay(); !played) {
-        return core::unexpected(std::move(played.error()).withContext("command", "retry"));
+        return fail(std::move(played.error()), PlayerFailureKind::Run);
     }
     return {};
 }
@@ -463,7 +634,8 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
                                     playback::PreparedPlayback&& prepared,
                                     playback::PlaybackMode mode,
                                     player_support::ResolvedSessionConfig config,
-                                    bool restartTimeline) -> core::Result<void> {
+                                    bool restartTimeline, [[maybe_unused]] bool keepPaused)
+    -> core::Result<void> {
     // Step 1: validate the content metadata and freeze this operation's time and configuration.
     const auto* info = prepared.contentInfo();
     if (info == nullptr) {
@@ -540,7 +712,7 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
         if (!opened) {
             discardClip(replacementClip);
             renderer_.discard(std::move(*candidate));
-            publishFailure("audio_activation");
+            publishFailure("audio_activation", PlayerFailureKind::Audio);
             return core::unexpected(
                 std::move(opened.error()).withContext("stage", "audio_activate"));
         }
@@ -549,7 +721,7 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
         if (auto activated = audioSeat_->activateReplacement(); !activated) {
             discardClip(replacementClip);
             renderer_.discard(std::move(*candidate));
-            publishFailure("audio_activation");
+            publishFailure("audio_activation", PlayerFailureKind::Audio);
             return core::unexpected(
                 std::move(activated.error()).withContext("stage", "audio_activate"));
         }
@@ -559,7 +731,7 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
     if (auto committed = session.commit(std::move(prepared)); !committed) {
         discardClip(replacementClip);
         renderer_.discard(std::move(*candidate));
-        publishFailure("commit");
+        publishFailure("commit", PlayerFailureKind::Run);
         return core::unexpected(std::move(committed.error()).withContext("stage", "commit"));
     }
     renderer_.activate(std::move(*candidate));
@@ -573,7 +745,7 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
         if (!gameplay_)
             gameplay_.emplace(*ports_.gameplay);
         gameplay_->reset(restartTimeline);
-        const auto control = state_ == player_support::PlayerAppState::Playing
+        const auto control = !keepPaused && state_ == player_support::PlayerAppState::Playing
                                  ? playback::GameplayControl::Resume
                                  : playback::GameplayControl::Pause;
         auto controlled = session_->controlGameplay(control);
@@ -664,6 +836,12 @@ auto PlayerController::shutdown() -> core::Result<void> {
     }
     // The application owns no bundle after this point, so no later command may report content.
     hasActiveContent_ = false;
+    pauseSources_.clear();
+    pendingPauseSources_.clear();
+    newRunTransaction_ = false;
+    failureKind_ = PlayerFailureKind::None;
+    wasPlayingBeforePresentationFault_ = false;
+    rebuildSuccessState_.reset();
     state_ = player_support::PlayerAppState::Empty;
     return first;
 }

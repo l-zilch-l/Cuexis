@@ -2,7 +2,7 @@
 
 // Seek, reload, device observation, input and shutdown cases.
 
-TEST_CASE("PlayerController preserves the chart time across consecutive reloads",
+TEST_CASE("PlayerController reloads restart at zero and publish Paused",
           "[player][control][command][reload]") {
     Fixture fixture;
     REQUIRE(fixture.load(chartClockProject).has_value());
@@ -10,7 +10,6 @@ TEST_CASE("PlayerController preserves the chart time across consecutive reloads"
     fixture.controller->noteRuntimeFrame(
         cuexis::playback::RuntimeFrame{.chartTimeMs = 3000.0, .simulationDeltaTimeMs = 16.0});
 
-    const auto before = snapshotBundle(fixture);
     for (int attempt = 0; attempt < 3; ++attempt) {
         fixture.sourceProject = (attempt % 2 == 0) ? std::string{otherChartClockProject}
                                                    : std::string{chartClockProject};
@@ -19,25 +18,26 @@ TEST_CASE("PlayerController preserves the chart time across consecutive reloads"
                                << (reloaded ? std::string{"ok"}
                                             : std::string{reloaded.error().code()}));
         REQUIRE(reloaded.has_value());
-        CHECK(fixture.controller->state() == PlayerAppState::Playing);
+        CHECK(fixture.controller->state() == PlayerAppState::Paused);
         CHECK(fixture.controller->mode() == PlaybackMode::ChartClock);
         CHECK(fixture.controller->consumeBundleReplaced());
         CHECK_FALSE(fixture.controller->consumeBundleReplaced());
-        // KeepChartTime resumes where the previous bundle stopped.
+        // Every Reload, including the legacy KeepChartTime default, starts the replacement at
+        // chart time zero.
         auto target = fixture.controller->consumeChartSeekTarget();
         REQUIRE(target.has_value());
-        CHECK(*target == Catch::Approx(before.chartTimeMs));
+        CHECK(*target == Catch::Approx(0.0));
         fixture.controller->noteRuntimeFrame(
             cuexis::playback::RuntimeFrame{.chartTimeMs = 3000.0, .simulationDeltaTimeMs = 16.0});
     }
 
-    // RestartAtZero is the explicit exception: it rewinds the chart clock instead.
+    // The explicit restart policy produces the same zero point and paused state.
     const auto restarted = fixture.reload(PlayerReloadPolicy::RestartAtZero);
     REQUIRE(restarted.has_value());
     const auto target = fixture.controller->consumeChartSeekTarget();
     REQUIRE(target.has_value());
     CHECK(*target == Catch::Approx(0.0));
-    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
     CHECK(fixture.renderer.status().active);
     CHECK_FALSE(fixture.renderer.status().candidateOutstanding);
 }
@@ -86,7 +86,7 @@ TEST_CASE("PlayerController still rejects a non-finite or negative ChartClock se
     CHECK_FALSE(fixture.controller->consumeChartSeekTarget().has_value());
 }
 
-TEST_CASE("PlayerController reload never switches the active PlaybackMode",
+TEST_CASE("PlayerController reload never switches the active PlaybackMode and Load is initial-only",
           "[player][control][command][reload]") {
     Fixture fixture;
     REQUIRE(fixture.loadAudio(audioProject).has_value());
@@ -101,12 +101,15 @@ TEST_CASE("PlayerController reload never switches the active PlaybackMode",
     CHECK(contextValue(rejected.error(), "command") == "reload");
     checkBundleUnchanged(fixture, before);
 
-    // Load is the explicit switch, and it closes the previous audio seat.
-    REQUIRE(fixture.load(chartClockProject).has_value());
-    CHECK(fixture.controller->mode() == PlaybackMode::ChartClock);
+    // Load is the process entry, not an in-process switch: after the initial installation every
+    // Load is rejected, so the clock and the active seat stay as they were.
+    const auto switched = fixture.load(chartClockProject);
+    REQUIRE_FALSE(switched.has_value());
+    CHECK(switched.error().code() == "player.command.load_initial_only");
+    CHECK(fixture.controller->mode() == PlaybackMode::CuexisAudio);
     CHECK(fixture.controller->state() == PlayerAppState::Loaded);
-    CHECK(fixture.controller->audio() == nullptr);
-    CHECK(fixture.store.metrics().registeredClips == 0);
+    CHECK(fixture.controller->audio() != nullptr);
+    CHECK(fixture.store.metrics().registeredClips == 1);
 }
 
 TEST_CASE("PlayerController seeks an audio session in the source domain",
@@ -161,11 +164,9 @@ TEST_CASE("PlayerController folds device observations into the application state
 TEST_CASE("PlayerController loads content with no audio track and no object",
           "[player][control][command]") {
     Fixture fixture;
-    REQUIRE(fixture.loadAudio(audioProject).has_value());
-    REQUIRE(fixture.controller->mode() == PlaybackMode::CuexisAudio);
-    CHECK(fixture.store.metrics().registeredClips == 1);
 
-    // Switching to content without an audio track is an explicit Load, and it drops the device.
+    // The objectless ChartClock document is this process entry's content: it has no audio track,
+    // no object, and still produces a valid frame.
     fixture.sourceProject.clear();
     fixture.explicitChart = std::string{objectlessChart};
     const auto loaded = fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Load});
@@ -174,7 +175,6 @@ TEST_CASE("PlayerController loads content with no audio track and no object",
     CHECK(fixture.controller->state() == PlayerAppState::Loaded);
     CHECK(fixture.controller->mode() == PlaybackMode::ChartClock);
     CHECK(fixture.controller->audio() == nullptr);
-    CHECK(fixture.audio.unloadCalls == 1);
     CHECK(fixture.store.metrics().registeredClips == 0);
     CHECK(fixture.renderer.status().active);
 
@@ -275,7 +275,7 @@ TEST_CASE("PlayerController keeps the discontinuity contract when input replaces
     const auto ran = runPlayerFrameLoop(loop);
     INFO("frame loop: " << (ran ? std::string{"ok"} : std::string{ran.error().code()}));
     REQUIRE(ran.has_value());
-    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
 }
 
 TEST_CASE("PlayerController shuts audio, the clip, and the session down in order",

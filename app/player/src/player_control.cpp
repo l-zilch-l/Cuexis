@@ -136,6 +136,9 @@ auto playerCommandForInput(PlayerInputAction action, player_support::PlayerAppSt
         command.kind = state == player_support::PlayerAppState::Playing
                            ? player_support::PlayerCommandKind::Pause
                            : player_support::PlayerCommandKind::Play;
+        // Space is the window player's pause/resume source. A Play from Paused releases that same
+        // source so another remaining reason can keep the application paused.
+        command.pauseSource = windowPauseSource;
         return command;
     case PlayerInputAction::Stop:
         command.kind = player_support::PlayerCommandKind::Stop;
@@ -175,6 +178,10 @@ PlayerController::~PlayerController() = default;
 
 auto PlayerController::state() const noexcept -> player_support::PlayerAppState {
     return state_;
+}
+
+auto PlayerController::runEpoch() const noexcept -> std::uint64_t {
+    return runEpoch_;
 }
 
 auto PlayerController::session() -> playback::PlaybackSession& {
@@ -255,13 +262,40 @@ void PlayerController::observeTransport(const audio::SourceClockSample& sample) 
         break;
     }
     state_ = player_support::observeTransportState(state_, observation);
+    if (observation == player_support::PlayerTransportObservation::Error &&
+        state_ == player_support::PlayerAppState::Failed) {
+        publishFailure("transport_error", PlayerFailureKind::Audio);
+    } else if (observation == player_support::PlayerTransportObservation::Ended) {
+        // The run is over; its pause reasons retire with it.
+        pauseSources_.clear();
+    }
 }
 
 void PlayerController::markFailed(std::string_view reason) {
-    publishFailure(reason);
+    publishFailure(reason, PlayerFailureKind::Presentation);
 }
 
-void PlayerController::publishFailure(std::string_view reason) noexcept {
+void PlayerController::publishFailure(std::string_view reason, PlayerFailureKind kind) noexcept {
+    if (kind == PlayerFailureKind::Presentation &&
+        state_ == player_support::PlayerAppState::Playing) {
+        // Freeze the run at its last observed position so a later D-14 repair can resume from the
+        // interruption point instead of replaying from zero.
+        wasPlayingBeforePresentationFault_ = true;
+        chartResumeMs_ = lastFrame_.chartTimeMs;
+        if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_ != nullptr) {
+            if (auto paused = audioSeat_->transport().pause(); !paused) {
+                logger_.warn("player.command",
+                             "Freezing the run after a presentation fault failed");
+            }
+        }
+    } else if (kind != PlayerFailureKind::Presentation) {
+        wasPlayingBeforePresentationFault_ = false;
+    }
+    if (kind != PlayerFailureKind::Presentation) {
+        failureKind_ = kind;
+    } else if (failureKind_ == PlayerFailureKind::None) {
+        failureKind_ = kind;
+    }
     state_ = player_support::PlayerAppState::Failed;
     logger_.warn("player.command",
                  std::string{"Application entered Failed: "} + std::string{reason});
@@ -296,10 +330,14 @@ auto PlayerController::adoptStartupLoad(PlayerLoadBundle&& load) -> core::Result
     // the raw pointer first keeps the reference independent of argument evaluation order.
     auto* const loaded = load.session.get();
     if (auto committed = commitBundle(*loaded, std::move(load.session), std::move(load.prepared),
-                                      load.mode, load.config, true);
+                                      load.mode, load.config, true, false);
         !committed) {
         return committed;
     }
+    // The startup Load resolved the configured source before this adoption, so future Reloads
+    // re-read that exact locked source.
+    sourceLocked_ = true;
+    requestedMode_ = load.mode;
     // apply() publishes the decision state after a command. Adoption bypasses the command table
     // only because the startup Load is not a user command, so it publishes the same state and
     // spends the initial-install marker itself.
