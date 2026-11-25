@@ -970,6 +970,14 @@ GP-03 内核面经实现与两轮独立复核关闭，提交 `a0575ae9`。方向
 
 未关闭：D2 同局恢复（无 restore）、Playback owning DTO/摘要投影、`AdvanceOutcome` 边界（采用方案 B：`AdvanceSummary` 留内核，session/Playback 边界 `toAdvanceOutcome`）、A1 平凡性与 I2 非空终局断言缺口、`frontier` 与 `processedThrough` 口径待钉死。`arithmetic` 分支目前只有注入可达；完全相同的 `(scope,epoch)` 没有实例 token，无法区分。
 
+## 47. T-10 Playback owning DTO 与投影（2026-11-25）
+
+Playback owning DTO 与投影落地，提交 `30cf935d`。实验头新增 `GameplayRunKey`、`GameplayAdvanceOutcome`、`GameplaySettlementBuffer` 等值类型与 `prepareGameplaySettlementBuffer`、新 `advanceGameplay(session, horizon, run, buffer)` 重载；buffer 只导出析构、move、`at`、`dictionary`，seal 后 `project` 为 `noexcept` 且只复制定长字段。内核 `AdvanceSummary` 布局不变，`toAdvanceOutcome(summary, run)` 在边界补 `run` 与 `score` 命名。
+
+验证：static 定向 556 assertions、全量 196 cases/36634 assertions；shared 定向 531、全量 187 cases/29971 assertions；分配窗口单 section 25 assertions，对照段证明探针生效且窗口内零分配；候选 shared 只新增 7 个允许符号，默认库 0；MinGW Itanium 符号名已用 g++ 探针核对。两轮独立复核均判四项修复成立。
+
+未关闭：安装消费者真实构造 buffer 依赖 T-13 的 v3 prepared；legacy 内核输入切换与 v3 运行归 `JudgementSession` 未做；同局恢复（D2）仍缺 restore；T-14 需要的 `run()/preparedIdentity()/capacity()` 访问器与合同导出面待同卡扩展；短 Hold 的 `break/Early/−151` 字面场景由内核 GP-02 覆盖，Playback 测试当前用无选表场景验证 −151 的 error 与空 grade/direction。
+
 ## 附录 处置记录（按日期保留，§12–§16）
 
 本附录保留各轮审查的处置记录，按当时时点成立，不改写结论；编号沿用历史顺序，故排在 §17 之后阅读。
