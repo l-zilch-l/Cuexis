@@ -45,8 +45,14 @@ struct BeatScoreSelection final {
 };
 
 //  One authored requirement: the exact source beats of its timing plus every selection.
+//
+//  `entityOrdinal` is the requirement owner's ordinal in the canonical `staticChart.entities`
+//  table (sorted by canonical identity bytes). The Chart adapter supplies the true value; 0 is a
+//  legal ordinal and is never a "not assigned" placeholder. The compile entry rejects an ordinal
+//  that is not below the view's `entityCount`.
 struct BeatRequirementSource final {
     RequirementIdentity identity;
+    std::uint32_t entityOrdinal{};
     CompiledBeatKeys beats;
     std::vector<BeatWindow> successWindows;
     std::optional<std::string> noteType;
@@ -86,6 +92,9 @@ struct BeatGameplaySourceView final {
     std::span<const PatternDeclaration> patternDefinitions;
     std::span<const BeatMeasureDefinition> measureDefinitions;
     std::span<const BeatRequirementSource> requirements;
+    //  Size of the canonical `staticChart.entities` table. The Chart adapter supplies the real
+    //  count; an ordinal at or above it is a dangling owner and is rejected, not repaired.
+    std::uint32_t entityCount{};
     std::span<const BeatGradeTable> gradeTables;
     std::span<const BeatNoteType> noteTypes;
     const ScoreMode& scoreMode;

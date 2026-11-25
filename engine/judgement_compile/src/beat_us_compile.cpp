@@ -2,6 +2,8 @@
 
 #include <cuexis/judgement/timebase_tick.hpp>
 
+#include "compiled_gameplay_rows_builder.hpp"
+
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -469,6 +471,18 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
             relationError("timing_source_mismatch", "/timing",
                           "the timing map was compiled from a different timing source"));
     }
+    for (std::size_t index = 0; index < view.requirements.size(); ++index) {
+        if (view.requirements[index].entityOrdinal >= view.entityCount) {
+            return core::unexpected(relationError(
+                "invalid_relation",
+                "/gameplay/requirements/" + std::to_string(index) + "/entityOrdinal",
+                "the requirement entity ordinal is not below the canonical entity count"));
+        }
+    }
+    auto tables = compile_detail::buildCanonicalGraphTables(view);
+    if (!tables) {
+        return core::unexpected(std::move(tables.error()));
+    }
 
     BeatGameplayProduct product;
     product.latePolicy = convertLatePolicy(view.latePolicy);
@@ -517,7 +531,6 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
             namedPatterns[definition.patternId].push_back(index);
         }
     }
-    std::vector<bool> patternUsed(view.patternDefinitions.size(), false);
     for (auto& requirement : bound) {
         if (requirement.source->pattern.patternId.empty()) {
             requirement.pattern = &requirement.source->pattern;
@@ -535,31 +548,10 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
                 "a named pattern declaration matches more than one definition body"));
         }
         requirement.pattern = &view.patternDefinitions[it->second.front()];
-        patternUsed[it->second.front()] = true;
     }
-    for (const auto& entry : namedPatterns) {
-        for (const std::size_t index : entry.second) {
-            if (!patternUsed[index]) {
-                return core::unexpected(
-                    relationError("orphan_pattern_definition",
-                                  "/gameplay/common/patternDefinitions/" + std::to_string(index),
-                                  "a named pattern definition has no declaration"));
-            }
-        }
-    }
-
-    //  Named Measure definition bodies are validated for a unique name; the requirement-side
-    //  correspondence is part of the canonical-row projection, which this delivery does not emit.
-    std::set<std::string> measureNames;
-    for (std::size_t index = 0; index < view.measureDefinitions.size(); ++index) {
-        const auto& definition = view.measureDefinitions[index];
-        if (definition.id && !measureNames.insert(*definition.id).second) {
-            return core::unexpected(
-                relationError("duplicate_measure_definition",
-                              "/gameplay/common/measureDefinitions/" + std::to_string(index),
-                              "named Measure definition bodies must have unique names"));
-        }
-    }
+    //  Declared-but-unused definitions are legal and stay in GPD0. The declaration-to-definition
+    //  one-to-one check (missing, orphan, duplicate) belongs to the canonical table builder, which
+    //  sees the merged namespace; only the requirement-to-body resolution above is runtime input.
 
     auto scoreMode = buildScoreMode(view.scoreMode);
     if (!scoreMode) {
@@ -907,8 +899,11 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
     }
     product.timers = std::move(*timers);
 
-    //  Canonical GPH0/GPR0/GPD0/GRC0 row emission is not part of this delivery; the row groups stay
-    //  empty so the product can only be consumed as an unterminated result.
+    auto rows = compile_detail::buildCanonicalRows(view, *tables);
+    if (!rows) {
+        return core::unexpected(std::move(rows.error()));
+    }
+    product.rows = std::move(*rows);
     return product;
 }
 

@@ -458,6 +458,7 @@ struct BeatGradeSelection final { PhaseKind phase; std::string gradeTable; };
 struct BeatScoreSelection final { PhaseKind phase; std::optional<std::string> unit; }; // null: disabled
 struct BeatRequirementSource final {
     RequirementIdentity identity;
+    std::uint32_t entityOrdinal; // canonical staticChart.entities ordinal, supplied by the adapter
     CompiledBeatKeys beats;
     std::vector<BeatWindow> successWindows;
     std::optional<std::string> noteType;
@@ -481,6 +482,7 @@ struct BeatGameplaySourceView final {
     std::span<const PatternDeclaration> patternDefinitions;
     std::span<const BeatMeasureDefinition> measureDefinitions;
     std::span<const BeatRequirementSource> requirements;
+    std::uint32_t entityCount; // size of the canonical staticChart.entities table
     std::span<const BeatGradeTable> gradeTables;
     std::span<const BeatNoteType> noteTypes;
     const ScoreMode& scoreMode;
@@ -499,6 +501,8 @@ struct GameplayCompileContext final {
 ```
 
 `sources` 借合并前的已有 v3 graph 声明和已展开实例；每个实例的完整 `RequirementIdentity` 唯一匹配一个 `requirements` 项，拍已按 invocation 平移；旧 `RequirementRecord::timing` 必须为空，禁止双定义。版本/profile 由此入口固定，GPH0 镜像由模式派生。先 `map.matchesSource(view.timing)`，失败用 `judgement.execution.relation_invalid`、`reason=timing_source_mismatch`、`fieldPath=/timing`，不生成 rows；每个 `BeatWindow.phase` 保留源 `PhaseDeclaration` 的 `kind` 与 `declarationOrdinal`；先在对应 requirement 的 `phases` 中按两字段全等校验，失败报 `judgement.execution.relation_invalid / invalid_relation`，`fieldPath` 指向原 `requirements[i].timing.successWindows[j].phase` 的 JSON Pointer，不产出 rows。通过才按 `phase.kind` 找该阶段 target。`phaseTargets` 继续使用 `PhaseKind`；不增加运行或 wire 字段。随后只查 `boundaries().anchors` 的已存锚，不走插值 fallback。新入口无身份输入、不调用旧图出版物/Hasher。产物用[成品拥有关系](prepared-artifact.md#拥有关系与入口)的 `BeatGameplayProduct`，只含 owning 未终结 rows、beat keys、运行数组、late 及 score；其分母由 T-10 纯函数导出。T-13 的[身份终结](prepared-artifact.md#身份终结)才求 digest、绑定内容和 prepared 身份、调用最终 `prepareCompiledGameplay`；T-12 独立目标不链接后继终结器，验收直接核对未终结结果。
+
+`entityOrdinal` 是 requirement owner 在 canonical `staticChart.entities` 表（按 canonical identity bytes 排序）中的 ordinal，`entityCount` 是该表大小，两者都由 Chart 适配器填真值。编译入口在产出任何 row 前拒绝 `entityOrdinal >= entityCount`：`judgement.execution.relation_invalid / invalid_relation`，`fieldPath=/gameplay/requirements/i/entityOrdinal`，不生成 rows；0 是合法 ordinal，不是未赋值或缺失的占位。`rows` 是自含原子的 Graph2 行形态：`GraphAtom` 的 string 拥有 bytes、引用是 `{kind, token}`、canonical 表索引写 u32 ordinal、投影写完整结构键 token；字段序列镜像 `gameplay_capsule_visit_internal.hpp::visitFields`、各 `*Row` 遍历与 `gameplay_graph_writer_internal.hpp::GraphOutput`，不自行发明 wire 布局。GPH0 的 counts 只含 requirement、pattern、measure、domain、mergedDeclaration、resource、relation、solverProfile、factBinding、claim 十项，必须等于实际 row 数；旧物理 REF0 的 `referenceCount` 不是 owning row 字段，由 Writer 在编码时按实际字典派生。`compiled_gameplay_row_writer.*` 是唯一 GraphAtom 构造点，枚举 registry 是 `gameplay_capsule_visit_internal.hpp::registry` 的冻结副本，投影与 claim key 继续使用 `engine/judgement/src` 的同一结构键编码器（PRIVATE include，T-10 搬迁后收敛，不复制算法）。T-12 在 `judgement_compile` 内按旧 `mergeNamespace` 规则本地合并 `mergedDeclarations`（稳定 ID/具名唯一、引用可解析、required 集合规范排序），并按旧 `patternLess`/`measureLess` 生成保留未用定义的 GPD0 表；GPD0 每个 Measure component 的 `gradeTokens` 必须为空。
 
 两个定义 span 由 [Chart/CXT 源适配器](prepared-artifact.md#源输入与-lowering) 按既有 stable merge 交接，包含未被实例引用的定义体。编译侧沿 `gameplay_author.cpp` 的双向校验：每个 `patternDefinition` / `measureDefinition` 声明与同种、同名定义体恰好一对一；具名定义跨两种共用名称唯一约束，缺失、孤立或重复均按原定义关系错误拒绝。空 `patternId`、缺席 Measure `id` 不参与具名匹配，既有 inline 声明路径不变。`BeatMeasureDefinition` 属本编译头，复用现有 `MeasureSpecDeclaration` 类型，无 Packed 头依赖。编译以这些输入和 merged declarations 生成完整 canonical GPD0，保留未用定义；v3 Measure 声明行 `gradeTokens` 仍为空，实例选表独立处理。
 

@@ -36,13 +36,32 @@ using cuexis::chart::ChartTimingSource;
 using cuexis::judgement::BeatGameplaySourceView;
 using cuexis::judgement::BeatGradeSelection;
 using cuexis::judgement::BeatGradeTable;
+using cuexis::judgement::BeatMeasureDefinition;
+using cuexis::judgement::BeatNoteType;
 using cuexis::judgement::BeatRequirementSource;
 using cuexis::judgement::BeatWindow;
+using cuexis::judgement::CapabilityRef;
+using cuexis::judgement::ClosureContributions;
 using cuexis::judgement::CompileCapabilityContext;
 using cuexis::judgement::CompiledBeatKeys;
 using cuexis::judgement::ContentProfileLimits;
+using cuexis::judgement::DeclarationKind;
+using cuexis::judgement::DeclarationRef;
+using cuexis::judgement::DeclaredCapabilitySet;
+using cuexis::judgement::FeatureClosure;
+using cuexis::judgement::FeatureRef;
+using cuexis::judgement::FrameResolution;
 using cuexis::judgement::GameplayCompileContext;
 using cuexis::judgement::GameplaySource;
+using cuexis::judgement::GraceDeclaration;
+using cuexis::judgement::GraceResolutionPolicy;
+using cuexis::judgement::GraphAtom;
+using cuexis::judgement::GraphReference;
+using cuexis::judgement::GraphRow;
+using cuexis::judgement::JudgementAxisRange;
+using cuexis::judgement::JudgementDomainRecord;
+using cuexis::judgement::LatePolicyParameters;
+using cuexis::judgement::LocalDeclaration;
 using cuexis::judgement::MatchPolicy;
 using cuexis::judgement::MeasureComponentDeclaration;
 using cuexis::judgement::MeasureSpecDeclaration;
@@ -51,9 +70,16 @@ using cuexis::judgement::PatternNodeDeclaration;
 using cuexis::judgement::PatternPrimitive;
 using cuexis::judgement::PhaseDeclaration;
 using cuexis::judgement::PhaseKind;
+using cuexis::judgement::PreparedGrace;
+using cuexis::judgement::ReferenceScope;
+using cuexis::judgement::RequiredRefs;
+using cuexis::judgement::RequirementIdentity;
 using cuexis::judgement::RequirementRecord;
 using cuexis::judgement::ScoreMode;
 using cuexis::judgement::ScoreRuleRow;
+using cuexis::judgement::SourceForm;
+using cuexis::judgement::StableDeclarationId;
+using cuexis::judgement::TickSpan;
 using cuexis::timing::RationalBeat;
 using cuexis::timing::TimingMap;
 using cuexis::timing::TimingSourceView;
@@ -109,6 +135,11 @@ struct AuthoredFixture final {
     std::vector<cuexis::judgement::BeatNoteType> noteTypes;
     std::vector<GameplaySource> sources;
     std::vector<PhaseDeclaration> phases;
+    //  The view borrows these sets; the fixture owns them so the reference members stay valid for
+    //  the whole synchronous compile call.
+    cuexis::judgement::DeclaredCapabilitySet declaredCapabilities;
+    cuexis::judgement::FeatureClosure declaredFeatures;
+    cuexis::judgement::ClosureContributions closureContributions;
 
     AuthoredFixture() {
         source.form = cuexis::judgement::SourceForm::memory;
@@ -179,13 +210,14 @@ struct AuthoredFixture final {
                                       patterns,
                                       measures,
                                       {&authored, 1},
+                                      1,
                                       gradeTables,
                                       noteTypes,
                                       mode,
                                       latePolicy,
-                                      cuexis::judgement::DeclaredCapabilitySet{},
-                                      cuexis::judgement::FeatureClosure{},
-                                      cuexis::judgement::ClosureContributions{},
+                                      declaredCapabilities,
+                                      declaredFeatures,
+                                      closureContributions,
                                       "gameplay.execution.beat-us.v1",
                                       "gameplay.normalization.beat-us.v1",
                                       "coordinator.policy.greedy_v1"};
@@ -417,6 +449,10 @@ struct RuntimeAuthorFixture final {
     ContentProfileLimits contentLimits;
     cuexis::judgement::PatternCompileBudget patternBudget;
     rt::PrepareGameplayLimits prepareLimits;
+    //  The view borrows these sets; the fixture owns them for the synchronous compile call.
+    cuexis::judgement::DeclaredCapabilitySet declaredCapabilities;
+    cuexis::judgement::FeatureClosure declaredFeatures;
+    cuexis::judgement::ClosureContributions closureContributions;
     std::uint32_t nextOrdinal{0};
 
     RuntimeAuthorFixture() {
@@ -522,13 +558,14 @@ struct RuntimeAuthorFixture final {
                                                          {},
                                                          {},
                                                          rows,
+                                                         1,
                                                          gradeTables,
                                                          noteTypes,
                                                          mode,
                                                          latePolicy,
-                                                         cuexis::judgement::DeclaredCapabilitySet{},
-                                                         cuexis::judgement::FeatureClosure{},
-                                                         cuexis::judgement::ClosureContributions{},
+                                                         declaredCapabilities,
+                                                         declaredFeatures,
+                                                         closureContributions,
                                                          "gameplay.execution.beat-us.v1",
                                                          "gameplay.normalization.beat-us.v1",
                                                          "coordinator.policy.greedy_v1"};
@@ -774,6 +811,288 @@ auto makeGp04GroupFixture(bool stagger) -> RuntimeAuthorFixture {
     return fixture;
 }
 
+//  ---------------------------------------------------------------------------------------------
+//  Canonical row fixtures and atom comparison.
+//  ---------------------------------------------------------------------------------------------
+
+auto u32Atom(std::uint32_t value) -> GraphAtom {
+    return GraphAtom{static_cast<std::uint64_t>(value)};
+}
+
+auto intAtom(std::int64_t value) -> GraphAtom {
+    if (value < 0) {
+        return GraphAtom{value};
+    }
+    return GraphAtom{static_cast<std::uint64_t>(value)};
+}
+
+auto textAtom(std::string value) -> GraphAtom {
+    return GraphAtom{std::move(value)};
+}
+
+auto refAtom(std::uint8_t kind, std::string token) -> GraphAtom {
+    return GraphAtom{GraphReference{kind, std::move(token)}};
+}
+
+void appendU32(std::string& bytes, std::uint32_t value) {
+    for (unsigned shift = 0; shift < 32; shift += 8) {
+        bytes.push_back(static_cast<char>((value >> shift) & 255U));
+    }
+}
+
+void appendProjectionText(std::string& bytes, std::string_view text) {
+    appendU32(bytes, static_cast<std::uint32_t>(text.size()));
+    bytes.append(text.data(), text.size());
+}
+
+//  The independent reimplementation of `structuralProjectionFields` +
+//  `formatStructuralProjectionKey` used by the graph: one tag byte, length-framed tokens and the
+//  six E fields.
+auto projectionToken(std::uint8_t subdomain, std::initializer_list<std::string_view> tokens,
+                     const RequirementIdentity* identity = nullptr) -> std::string {
+    std::string bytes;
+    bytes.push_back(static_cast<char>(subdomain));
+    for (const auto token : tokens) {
+        appendProjectionText(bytes, token);
+    }
+    if (identity != nullptr) {
+        appendProjectionText(bytes, identity->chartEntryId);
+        appendProjectionText(bytes, identity->invocationId);
+        appendProjectionText(bytes, identity->moduleId);
+        appendProjectionText(bytes, identity->exportId);
+        appendU32(bytes, static_cast<std::uint32_t>(identity->emissionPath.size()));
+        for (const auto& step : identity->emissionPath) {
+            appendProjectionText(bytes, step.nodeId);
+            appendU32(bytes, step.repeatIndex);
+        }
+        appendProjectionText(bytes, identity->requirementLocalId);
+    }
+    constexpr char digits[] = "0123456789abcdef";
+    std::string key{"cxgp2:"};
+    key.reserve(key.size() + 2 * bytes.size());
+    for (const unsigned char byte : bytes) {
+        key.push_back(digits[byte >> 4U]);
+        key.push_back(digits[byte & 15U]);
+    }
+    return key;
+}
+
+auto sameAtom(const GraphAtom& left, const GraphAtom& right) -> bool {
+    if (left.index() != right.index()) {
+        return false;
+    }
+    if (const auto* value = std::get_if<bool>(&left)) {
+        return *value == std::get<bool>(right);
+    }
+    if (const auto* value = std::get_if<std::int64_t>(&left)) {
+        return *value == std::get<std::int64_t>(right);
+    }
+    if (const auto* value = std::get_if<std::uint64_t>(&left)) {
+        return *value == std::get<std::uint64_t>(right);
+    }
+    if (const auto* value = std::get_if<std::string>(&left)) {
+        return *value == std::get<std::string>(right);
+    }
+    const auto& leftRef = std::get<GraphReference>(left);
+    const auto& rightRef = std::get<GraphReference>(right);
+    return leftRef.kind == rightRef.kind && leftRef.token == rightRef.token;
+}
+
+auto describeAtom(const GraphAtom& atom) -> std::string {
+    if (const auto* value = std::get_if<bool>(&atom)) {
+        return *value ? "bool(true)" : "bool(false)";
+    }
+    if (const auto* value = std::get_if<std::int64_t>(&atom)) {
+        return "i64(" + std::to_string(*value) + ")";
+    }
+    if (const auto* value = std::get_if<std::uint64_t>(&atom)) {
+        return "u64(" + std::to_string(*value) + ")";
+    }
+    if (const auto* value = std::get_if<std::string>(&atom)) {
+        return "str(" + *value + ")";
+    }
+    const auto& ref = std::get<GraphReference>(atom);
+    return "ref(" + std::to_string(ref.kind) + "," + ref.token + ")";
+}
+
+auto describeRow(const GraphRow& row) -> std::string {
+    std::string text{"["};
+    for (std::size_t index = 0; index < row.size(); ++index) {
+        if (index != 0) {
+            text += ", ";
+        }
+        text += describeAtom(row[index]);
+    }
+    text += ']';
+    return text;
+}
+
+void checkRow(std::string_view label, const GraphRow& actual, const GraphRow& expected) {
+    INFO(label);
+    INFO(describeRow(actual));
+    REQUIRE(actual.size() == expected.size());
+    for (std::size_t index = 0; index < expected.size(); ++index) {
+        INFO("atom " << index);
+        CHECK(sameAtom(actual[index], expected[index]));
+    }
+}
+
+//  One v3 source with every canonical declaration kind, two named Pattern bodies, two named Measure
+//  bodies, one domain and one requirement that resolves `p.used`/`m.used`.
+struct RowFixture final {
+    TimingFixture timing;
+    GameplaySource source;
+    BeatRequirementSource authored;
+    std::vector<PatternDeclaration> patternDefinitions;
+    std::vector<BeatMeasureDefinition> measureDefinitions;
+    ScoreMode mode;
+    LatePolicyParameters latePolicy;
+    std::vector<BeatGradeTable> gradeTables;
+    std::vector<BeatNoteType> noteTypes;
+    DeclaredCapabilitySet declaredCapabilities;
+    FeatureClosure declaredFeatures;
+    ClosureContributions closureContributions;
+    RequirementRecord requirement;
+
+    RowFixture() {
+        source.form = SourceForm::memory;
+        source.provenanceToken = "t-12-rows";
+        source.document.sourceDocumentId = "doc";
+        source.document.chartVersion = 5;
+        source.document.gameplayVersion = 3;
+
+        const auto declaration = [](std::uint32_t ordinal, DeclarationKind kind, std::string name,
+                                    std::vector<DeclarationRef> references, RequiredRefs required) {
+            LocalDeclaration row;
+            row.stableId = StableDeclarationId{"doc", ordinal};
+            row.kind = kind;
+            row.localName = std::move(name);
+            row.references = std::move(references);
+            row.required = std::move(required);
+            return row;
+        };
+        source.document.declarations.push_back(
+            declaration(1, DeclarationKind::patternDefinition, "p.unused", {}, {}));
+        source.document.declarations.push_back(
+            declaration(2, DeclarationKind::patternDefinition, "p.used", {},
+                        RequiredRefs{{FeatureRef{"feat.b"}}, {}}));
+        source.document.declarations.push_back(
+            declaration(3, DeclarationKind::measureDefinition, "m.used", {}, {}));
+        source.document.declarations.push_back(
+            declaration(4, DeclarationKind::measureDefinition, "m.unused", {}, {}));
+        source.document.declarations.push_back(
+            declaration(5, DeclarationKind::requirement, "req",
+                        {DeclarationRef{ReferenceScope::sameDocument, "", 3}}, {}));
+
+        requirement.stableId = StableDeclarationId{"doc", 5};
+        requirement.identity = RequirementIdentity{"chart.rows",  "inv.rows", "module.rows",
+                                                   "export.rows", {},         "local.rows"};
+        requirement.phases = {PhaseDeclaration{PhaseKind::tap, 0}};
+        requirement.pattern =
+            PatternDeclaration{"p.used",
+                               MatchPolicy::leftmostFirst,
+                               PatternNodeDeclaration{PatternPrimitive::instant, {}},
+                               {}};
+        requirement.measure.components.push_back(
+            MeasureComponentDeclaration{PhaseKind::tap, "", {}, std::nullopt});
+        requirement.grace = GraceDeclaration{GraceResolutionPolicy::explicitDeclaration, "", false};
+        requirement.preparedGrace = PreparedGrace{TickSpan{1000}};
+        requirement.judgementDomainId = "domain.a";
+        requirement.required = RequiredRefs{{FeatureRef{"feat.a"}}, {CapabilityRef{"cap.a", ""}}};
+        source.document.requirements.push_back(requirement);
+
+        JudgementDomainRecord domain;
+        domain.domainId = "domain.a";
+        domain.coordinateSystemToken = "axis.xy";
+        domain.axes.push_back(JudgementAxisRange{"x", -5, 5});
+        domain.frameResolution = FrameResolution::staticDeclaration;
+        source.document.judgementDomains.push_back(std::move(domain));
+
+        patternDefinitions.push_back(
+            PatternDeclaration{"p.unused",
+                               MatchPolicy::leftmostFirst,
+                               PatternNodeDeclaration{PatternPrimitive::skip, {}},
+                               {}});
+        patternDefinitions.push_back(
+            PatternDeclaration{"p.used", MatchPolicy::leftmostFirst,
+                               PatternNodeDeclaration{PatternPrimitive::instant, {}},
+                               RequiredRefs{{FeatureRef{"feat.b"}}, {}}});
+        measureDefinitions.push_back(BeatMeasureDefinition{"m.used", requirement.measure});
+        MeasureSpecDeclaration unusedMeasure;
+        unusedMeasure.components.push_back(
+            MeasureComponentDeclaration{PhaseKind::head, "", {}, std::nullopt});
+        measureDefinitions.push_back(BeatMeasureDefinition{"m.unused", std::move(unusedMeasure)});
+
+        authored.identity = requirement.identity;
+        authored.entityOrdinal = 0;
+        authored.beats.end = beat(2, 1);
+        authored.beats.phaseTargets.push_back({PhaseKind::tap, beat(1, 1)});
+        authored.successWindows.push_back(
+            BeatWindow{PhaseDeclaration{PhaseKind::tap, 0}, -50.0, 50.0});
+
+        mode = gp01Mode();
+        mode.id = "mode.rows";
+        latePolicy = queueLatePolicy();
+        declaredFeatures.features = {FeatureRef{"feat.d"}};
+        declaredCapabilities.capabilities = {CapabilityRef{"cap.d", ""}};
+        closureContributions.features = {FeatureRef{"feat.c"}};
+        closureContributions.capabilities = {CapabilityRef{"cap.c", ""}};
+    }
+
+    [[nodiscard]] auto view() const -> BeatGameplaySourceView {
+        return BeatGameplaySourceView{timing.view(),
+                                      {&source, 1},
+                                      patternDefinitions,
+                                      measureDefinitions,
+                                      {&authored, 1},
+                                      1,
+                                      gradeTables,
+                                      noteTypes,
+                                      mode,
+                                      latePolicy,
+                                      declaredCapabilities,
+                                      declaredFeatures,
+                                      closureContributions,
+                                      "gameplay.execution.beat-us.v1",
+                                      "gameplay.normalization.beat-us.v1",
+                                      "coordinator.policy.greedy_v1"};
+    }
+
+    [[nodiscard]] auto map() const -> cuexis::core::Result<TimingMap> {
+        const std::vector<RationalBeat> anchors{beat(2, 1), beat(1, 1)};
+        return TimingMap::compile(timing.view(), anchors);
+    }
+
+    [[nodiscard]] auto compile() const -> cuexis::core::Result<BeatGameplayProduct> {
+        auto compiled = map();
+        if (!compiled) {
+            return cuexis::core::unexpected(compiled.error());
+        }
+        const CompileCapabilityContext capabilities;
+        const ContentProfileLimits contentLimits;
+        const cuexis::judgement::PatternCompileBudget patternBudget;
+        const cuexis::judgement::runtime::PrepareGameplayLimits prepareLimits;
+        return cuexis::judgement::compileBeatGameplay(
+            view(), *compiled,
+            GameplayCompileContext{capabilities, contentLimits, patternBudget, prepareLimits});
+    }
+};
+
+auto compileRowView(const RowFixture& fixture, const BeatGameplaySourceView& view)
+    -> cuexis::core::Result<BeatGameplayProduct> {
+    auto map = fixture.map();
+    if (!map) {
+        return cuexis::core::unexpected(map.error());
+    }
+    const CompileCapabilityContext capabilities;
+    const ContentProfileLimits contentLimits;
+    const cuexis::judgement::PatternCompileBudget patternBudget;
+    const cuexis::judgement::runtime::PrepareGameplayLimits prepareLimits;
+    return cuexis::judgement::compileBeatGameplay(
+        view, *map,
+        GameplayCompileContext{capabilities, contentLimits, patternBudget, prepareLimits});
+}
+
 } // namespace
 
 TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
@@ -935,18 +1254,22 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         const auto prepareLimits = fixture.prepareLimits;
         std::vector<GameplaySource> sources{fixture.authored.source};
         std::vector<BeatRequirementSource> authoredRows{mistyped};
+        cuexis::judgement::DeclaredCapabilitySet declaredCapabilities;
+        cuexis::judgement::FeatureClosure declaredFeatures;
+        cuexis::judgement::ClosureContributions closureContributions;
         const auto view = BeatGameplaySourceView{fixture.timing.view(),
                                                  sources,
                                                  {},
                                                  {},
                                                  authoredRows,
+                                                 1,
                                                  fixture.authored.gradeTables,
                                                  {},
                                                  fixture.authored.mode,
                                                  fixture.authored.latePolicy,
-                                                 cuexis::judgement::DeclaredCapabilitySet{},
-                                                 cuexis::judgement::FeatureClosure{},
-                                                 cuexis::judgement::ClosureContributions{},
+                                                 declaredCapabilities,
+                                                 declaredFeatures,
+                                                 closureContributions,
                                                  "gameplay.execution.beat-us.v1",
                                                  "gameplay.normalization.beat-us.v1",
                                                  "coordinator.policy.greedy_v1"};
@@ -1011,9 +1334,12 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         auto fixture = makeGp01Fixture(false, false, true, true, gp01Mode());
         auto product = fixture.compile();
         REQUIRE(product);
-        CHECK(product->rows.gph0.empty());
+        CHECK_FALSE(product->rows.gph0.empty());
+        //  The GPR0/GRC0 groups are the follow-up slice; the product stays a valid unterminated
+        //  result with the GPD0/GPH0 groups present.
         CHECK(product->rows.gpr0.empty());
-        CHECK(product->rows.gpd0Patterns.empty());
+        CHECK_FALSE(product->rows.gpd0Patterns.empty());
+        CHECK_FALSE(product->rows.gpd0Measures.empty());
         REQUIRE(product->normalizedScore.units.size() == 1);
         auto prepared = prepareProduct(*product);
         REQUIRE(prepared);
