@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-11-24
+更新日期：2026-11-25
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -16,19 +16,19 @@ authority: owns
 
 ## 当前任务
 
-T-06 第一轮只完成帧对象、GL 实验桥、安装面与 F135 场景 1/2/3/5，交付记为部分成立，见[部分交付](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-06-frame-bridge-partial.md)。T-10 已完成九轮：值层、计分、作者 CLI、运行 records/Prepared 存储、`cuexis_judgement_compile` 骨架与 `runtime::AdvanceKernel`（编号/Stop、GP-02 四向量、单元耗尽 Fold、GP-04 多单元、最小 replay）；GP-03 内核面已关闭并经独立复核（§46），Playback owning DTO/投影已落地（§47）；剩余 legacy 输入切换、同局恢复与 T-14 访问器。T-12 部分完成：timing 库、编译闭包、chart 时间适配、beat-us 消费者、GP-01/02/04 轨迹与 F302 安装隔离成立，canonical 行未做。F508 已按登记册 §42 的拆分落地（§43）：内容卸载保留控制身份，Close 终态清理，`rr_session_unload_lifecycle` 六 SECTION 通过；F135 已按形状 2 实现并独立复核（§44），`Error` 112 B、零分配与持续 OOM 成立；SDK API 已升到 0.10.0。治理树引导 PR 48 已合并（`43eb0c94`），master 已并入分支并把 build 升到 26.11.24-2；PR 47 已推送 `662b03e7` 并代发 owner 审批评论。CI 随后暴露三类问题：文档链接指向未入库的 `out/`、F135 探针的 `new int` 在 -O2 下被优化掉、只替换 plain new/delete 与 libstdc++ 的 nothrow 分配/ sized 释放不配对触发 ASan mismatch。MinGW release 的失败就是第二类，日志被截断才看起来像中断。三类修复已推送 `8bc2ec97`，PR 47 CI 40 项全绿、4 项跳过；后续本地提交待成批推送。波次 5 的交付报告在 [T-02](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-02-state-facts.md)、[T-05](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-05-frame-layout.md)与 [T-17](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md)。
+T-06 第一轮只完成帧对象、GL 实验桥、安装面与 F135 场景 1/2/3/5，交付记为部分成立，见[部分交付](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-06-frame-bridge-partial.md)。T-10 已完成九轮：值层、计分、作者 CLI、运行 records/Prepared 存储、`cuexis_judgement_compile` 骨架与 `runtime::AdvanceKernel`（编号/Stop、GP-02 四向量、单元耗尽 Fold、GP-04 多单元、最小 replay）；GP-03 内核面已关闭并经独立复核（§46），Playback owning DTO/投影已落地（§47）；剩余 legacy 输入切换、同局恢复与 T-14 访问器。T-12 停在本地检查点 `039d1a83`：Graph2 行 writer、图值收集、GPH0/GPD0 发射完成，`cuexis_rr_timing_contract` 6901 断言通过；GPR0/GRC0、精确原子断言与负例、`InternalJudgementCompile` 实验安装未做。owner 已安排其他 agent 接续，交接见 `out/review/stage-07-rr/T-12/rows/checkpoint.md`。T-14 中间切片 `5d76a0ba` 已本地提交：Reload/Rebuild/Retry/Pause 准入与首装限制接通，debug 36 cases/596 assertions、candidate 41/828、P4-01 debug/headless 各 1/1；task-22 正在修 exact-path 锁定与 D-14 实时/剩余原因分支，复核判 T-14 仍部分成立。T-08、T-11、T-17 主体完成；T-07、T-13、T-15、T-16 未开始。T-09 退场草稿完成，结论为退场不成立（18 项缺口），Stage 7-RR 保持 active。F508 已按登记册 §42 的拆分落地（§43）：内容卸载保留控制身份，Close 终态清理，`rr_session_unload_lifecycle` 六 SECTION 通过；F135 已按形状 2 实现并独立复核（§44），`Error` 112 B、零分配与持续 OOM 成立；SDK API 已升到 0.10.0。治理树引导 PR 48 已合并（`43eb0c94`），master 已并入分支并把 build 升到 26.11.24-2；PR 47 远端 head 为 `20ae3831`，CI 40 项通过、4 项跳过；审批评论 `7146160357` 绑定该 head 与 UTC 2026-11-24。本地另有 6 个未推送提交：`a2fbf7ed`、`30cf935d`、`1085b5f7`、`224f23f7`、`5d76a0ba`、`039d1a83`，按 owner 指示暂不推送。CI 随后暴露三类问题：文档链接指向未入库的 `out/`、F135 探针的 `new int` 在 -O2 下被优化掉、只替换 plain new/delete 与 libstdc++ 的 nothrow 分配/ sized 释放不配对触发 ASan mismatch。MinGW release 的失败就是第二类，日志被截断才看起来像中断。`8bc2ec97` 之后的三类修复已推送并复验；`20ae3831` 的 CI 40 项全绿、4 项跳过；后续本地提交待成批推送。波次 5 的交付报告在 [T-02](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-02-state-facts.md)、[T-05](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-05-frame-layout.md)与 [T-17](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md)。
 
 T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readiness/2026-11-23-t-01-dispatch-baseline.md)；T-03 证据在 [合同与诊断交付](stage_reports/stages/stage-07-rr/implementation/2026-11-23-t-03-contracts-and-diagnostics.md)；T-04 证据在 [构建闭包拆分与隔离门禁](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-04-build-isolation.md)。派单输入的规范哈希取基线 blob，见 [hashes.txt](stage_reports/stages/stage-07-rr/evidence/t-01-baseline/hashes.txt)，独立 checkout 复算不需要 `out/`。
 
 ## 下一步
 
-1. 恢复后先推送本地修复（文档外链、F135 探针、本机构建入口）并重跑 PR 47 的失败 job，确认 MinGW 测试中断是否复发；推送会改变 head，绑定 `662b03e7` 的审批评论随之失效，恢复时若 UTC 日期已变，先把日期构建推进到当天再重发审批评论。之后按[唯一调度](stage_plans/active/stage-07-rr/schedule.md)继续 T-06、T-08，T-10 的 Playback owning DTO/投影、legacy 输入切换与同局恢复，T-12 的 canonical 行；F302 安装隔离已完成。
+1. 等 T-14 task-22 完成后复核 exact-path 与 D-14 修复并在本地提交；T-12 由 owner 指定的 agent 从 `039d1a83` 与 `out/review/stage-07-rr/T-12/rows/checkpoint.md` 接续，先做 GPR0/GRC0，再做精确原子断言、负例与 `InternalJudgementCompile` 实验安装。之后按[唯一调度](stage_plans/active/stage-07-rr/schedule.md)继续 T-06、T-08、T-13、T-15、T-16。
 2. 每卡按其任务级验收取证并回写发现处置；文档变更收尾前运行文档总入口、事实、命名与生成物检查。
 3. 实际发布、SDK 晋升与旧 API 退役仍各自单独取得；设备与实体听音项留给 owner。
 
 ## 阻塞与待决
 
-owner 于 2026-11-24 暂停本阶段，预计下月流量恢复后继续；PR 47 保持未合并，恢复后先推送本地修复并重跑失败 job。F135 会让 SDK 公共布局变化，按 0.10.0 处理；owner 的版本审批评论已按授权代发（绑定 `662b03e7` 与 UTC 2026-11-24），再次推送后需重发。GL 边界门禁已由 task-25 修复，`cuexis_rr_playback_isolation` 的 Chart 源表漂移已修（`f00439c3`）。F132 的旧身份字节需要 T-10 在改动前 dump（改动前基线已采集，见[身份字节基线](stage_reports/stages/stage-07-rr/evidence/t-03/identity-baseline/identity-baseline.md)）；F135 的五类故障注入与安装消费者分别归 T-06、T-08。D-20 的正式发行判定语料在仓库内为空集，历史发行资料是否存在无法核实，缺口已具名交 T-09；两套外部包的当前实现重放已完成，见[只读重放证据](stage_reports/stages/stage-07-rr/evidence/external-corpus/replay-current/replay-current.md)。
+owner 于 2026-11-25 决定 T-12 暂由其他 agent 接续，当前停在 `039d1a83`；T-14 仍在 task-22 修 exact-path 与 D-14，设备/窗口、真实音频重连与 renderer 活动资源恢复留给实机或 T-15。T-09 退场不成立，18 项缺口；T-07、T-13、T-15、T-16 未开始。PR 47 保持未合并，按 owner 指示本地提交暂不推送；再次推送会更换 head，需重发审批评论并重跑 CI。审批评论 `7146160357` 只对 `20ae3831` 与 UTC 2026-11-24 有效。F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 旧身份字节基线、D-20 正式语料缺口、F135 五类故障与安装消费者的分工保持不变。
 
 ## 验证状态
 
