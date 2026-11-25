@@ -146,8 +146,13 @@ TEST_CASE("PlayerController keeps the active bundle when content preparation fai
     CHECK(rejected.error().code() != "player.command.not_loaded");
     CHECK_FALSE(rejected.error().code() == "player.command.transaction_in_progress");
 
-    checkBundleUnchanged(fixture, before);
-    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    checkBundleUnchanged(fixture, before, PlayerAppState::Failed);
+    CHECK(fixture.controller->state() == PlayerAppState::Failed);
+    CHECK(fixture.controller->lastRuntimeFrame().chartTimeMs == Catch::Approx(4200.0));
+
+    // The configured source is still the locked one; F5 recovers without the bad replacement.
+    REQUIRE(fixture.reload().has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
 }
 
 TEST_CASE("PlayerController keeps the active bundle when the renderer candidate fails",
@@ -244,10 +249,10 @@ TEST_CASE("PlayerController Load refuses audio content under the default clock w
     CHECK(fixture.controller->audio() == nullptr);
     CHECK_FALSE(fixture.renderer.status().candidateOutstanding);
 
-    // F5 re-resolves the locked source once. Naming the clock on the Reload is the explicit entry
-    // the ADR requires, and it commits silently paused.
-    const auto accepted = fixture.apply(
-        PlayerCommand{.kind = PlayerCommandKind::Reload, .mode = PlaybackMode::CuexisAudio});
+    // F5 production carries no mode. The failed default load remembers the clock the content
+    // requires, so the recovery reload of the same locked source succeeds and commits silently
+    // paused instead of repeating mode_required forever.
+    const auto accepted = fixture.reload();
     REQUIRE(accepted.has_value());
     CHECK(fixture.controller->mode() == PlaybackMode::CuexisAudio);
     CHECK(fixture.controller->state() == PlayerAppState::Paused);
@@ -309,15 +314,22 @@ TEST_CASE("PlayerController keeps the published bundle when a decoder-stage relo
     REQUIRE(before.audioHandle.has_value());
 
     // Reloading with a failing decoder must not disturb the active bundle, its identity, or its
-    // audio handle. Only the audio activation step may publish a physical failure.
+    // audio handle. It is a content prepare failure, so the contract keeps A, stops its output,
+    // and publishes Failed.
     fixture.failClipPreparation = true;
     const auto rejected = fixture.reload();
     REQUIRE_FALSE(rejected.has_value());
     CHECK(rejected.error().code() == "test.clip.decode_failed");
 
-    checkBundleUnchanged(fixture, before, PlayerAppState::Playing);
+    checkBundleUnchanged(fixture, before, PlayerAppState::Failed);
     CHECK(fixture.store.metrics().registeredClips == 1);
     CHECK(fixture.audio.unloadCalls == 0);
+    CHECK(fixture.audio.transport->snapshot().source.state == cuexis::audio::PlaybackState::Paused);
+
+    // F5 with a healthy decoder recovers the same locked source and commits silently paused.
+    fixture.failClipPreparation = false;
+    REQUIRE(fixture.reload().has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
 }
 
 TEST_CASE("PlayerController enters Failed when audio activation fails and keeps the old bundle",
@@ -552,6 +564,64 @@ TEST_CASE("PlayerController rebuild repairs a picture fault and applies D-14 to 
     REQUIRE(target.has_value());
     CHECK(*target == Catch::Approx(1750.0));
     CHECK(sourceReads == 0);
+}
+
+TEST_CASE("PlayerController keeps remaining pause reasons after a picture repair",
+          "[player][control][command][rebuild][pause]") {
+    Fixture fixture;
+    REQUIRE(fixture.load(chartClockProject).has_value());
+    REQUIRE(fixture.play().has_value());
+    REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Pause, .pauseSource = 1})
+                .has_value());
+    REQUIRE(fixture.controller->state() == PlayerAppState::Paused);
+
+    fixture.controller->markFailed("present");
+    REQUIRE(fixture.controller->state() == PlayerAppState::Failed);
+    REQUIRE(fixture.rebuild().has_value());
+
+    // The repaired picture does not turn a paused run into Loaded or Playing while an independent
+    // pause reason is still held.
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Play}).has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Play, .pauseSource = 1})
+                .has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+}
+
+TEST_CASE("PlayerController explicit mode Reload recovers audio content",
+          "[player][control][command][mode][reload]") {
+    Fixture fixture;
+    REQUIRE_FALSE(fixture.load(audioProject).has_value());
+    REQUIRE(fixture.controller->state() == PlayerAppState::Failed);
+
+    const auto accepted = fixture.apply(
+        PlayerCommand{.kind = PlayerCommandKind::Reload, .mode = PlaybackMode::CuexisAudio});
+    REQUIRE(accepted.has_value());
+    CHECK(fixture.controller->mode() == PlaybackMode::CuexisAudio);
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    CHECK(fixture.controller->audio() != nullptr);
+}
+
+TEST_CASE("PlayerController retries the configured source after a source-stage failure",
+          "[player][control][command][failure][source]") {
+    Fixture fixture;
+    // The first Load fails before a source identity exists: no lock is recorded.
+    fixture.failSourceMake = true;
+    REQUIRE_FALSE(fixture.loadAudio(audioProject).has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Failed);
+    CHECK(fixture.sourceMakeCalls == 1);
+    CHECK(fixture.controller->audio() == nullptr);
+
+    // F5 asks the factory again because nothing was locked yet, then the audio content is prepared
+    // with the clock remembered by the failed first load.
+    fixture.failSourceMake = false;
+    REQUIRE(fixture.reload().has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    CHECK(fixture.controller->mode() == PlaybackMode::CuexisAudio);
+    CHECK(fixture.sourceMakeCalls == 2);
+    CHECK(fixture.controller->audio() != nullptr);
+    CHECK(fixture.store.metrics().registeredClips == 1);
 }
 
 TEST_CASE("PlayerController retry starts a new run from each prepared entry",

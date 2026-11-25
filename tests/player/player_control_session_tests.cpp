@@ -2,38 +2,55 @@
 
 // Seek, reload, device observation, input and shutdown cases.
 
-TEST_CASE("PlayerController reloads restart at zero and publish Paused",
-          "[player][control][command][reload]") {
+TEST_CASE("PlayerController reload reopens the first locked source",
+          "[player][control][command][reload][source]") {
     Fixture fixture;
     REQUIRE(fixture.load(chartClockProject).has_value());
+    const auto loadedInfo = fixture.controller->session().contentInfo();
+    REQUIRE(loadedInfo.has_value());
+    const auto firstChartId = loadedInfo->chartId;
+    REQUIRE(fixture.sourceMakeCalls == 1);
+    // Reload from Playing must still commit paused at zero; this is also the legacy entry the
+    // exact-path lock has to preserve.
     REQUIRE(fixture.play().has_value());
     fixture.controller->noteRuntimeFrame(
         cuexis::playback::RuntimeFrame{.chartTimeMs = 3000.0, .simulationDeltaTimeMs = 16.0});
 
+    // The configured path changes after the first resolution. Reload must reopen the locked
+    // source, never the factory: even a path that cannot be opened is ignored.
     for (int attempt = 0; attempt < 3; ++attempt) {
         fixture.sourceProject = (attempt % 2 == 0) ? std::string{otherChartClockProject}
-                                                   : std::string{chartClockProject};
+                                                   : std::string{"missing_project"};
         const auto reloaded = fixture.reload();
-        INFO("reload attempt " << attempt << " of " << fixture.sourceProject << " -> "
+        INFO("reload attempt " << attempt << " with sourceProject " << fixture.sourceProject
+                               << " -> "
                                << (reloaded ? std::string{"ok"}
                                             : std::string{reloaded.error().code()}));
         REQUIRE(reloaded.has_value());
+        const auto info = fixture.controller->session().contentInfo();
+        REQUIRE(info.has_value());
+        CHECK(info->chartId == firstChartId);
+        CHECK(fixture.sourceMakeCalls == 1);
+        CHECK(fixture.lockedSourceOpenCalls == static_cast<std::size_t>(attempt + 1));
         CHECK(fixture.controller->state() == PlayerAppState::Paused);
         CHECK(fixture.controller->mode() == PlaybackMode::ChartClock);
         CHECK(fixture.controller->consumeBundleReplaced());
         CHECK_FALSE(fixture.controller->consumeBundleReplaced());
-        // Every Reload, including the legacy KeepChartTime default, starts the replacement at
-        // chart time zero.
-        auto target = fixture.controller->consumeChartSeekTarget();
+        // Every Reload starts the replacement at chart time zero.
+        const auto target = fixture.controller->consumeChartSeekTarget();
         REQUIRE(target.has_value());
         CHECK(*target == Catch::Approx(0.0));
-        fixture.controller->noteRuntimeFrame(
-            cuexis::playback::RuntimeFrame{.chartTimeMs = 3000.0, .simulationDeltaTimeMs = 16.0});
     }
 
-    // The explicit restart policy produces the same zero point and paused state.
+    // The explicit restart policy reopens the same locked source and produces the same zero point.
+    fixture.sourceProject = std::string{otherChartClockProject};
     const auto restarted = fixture.reload(PlayerReloadPolicy::RestartAtZero);
     REQUIRE(restarted.has_value());
+    const auto info = fixture.controller->session().contentInfo();
+    REQUIRE(info.has_value());
+    CHECK(info->chartId == firstChartId);
+    CHECK(fixture.sourceMakeCalls == 1);
+    CHECK(fixture.lockedSourceOpenCalls == 4);
     const auto target = fixture.controller->consumeChartSeekTarget();
     REQUIRE(target.has_value());
     CHECK(*target == Catch::Approx(0.0));
@@ -93,9 +110,12 @@ TEST_CASE("PlayerController reload never switches the active PlaybackMode and Lo
     REQUIRE(fixture.controller->mode() == PlaybackMode::CuexisAudio);
     const auto before = snapshotBundle(fixture);
 
-    // Content without an audio track cannot be reloaded into an audio-clock session.
-    fixture.sourceProject = std::string{chartClockProject};
-    const auto rejected = fixture.reload();
+    // Content without an audio track cannot be reloaded into an audio-clock session. An explicit
+    // source reaches the prepare pipeline even though the configured source is already locked.
+    auto chartSource = projectSource(chartClockProject);
+    REQUIRE(chartSource.has_value());
+    const auto rejected = fixture.apply(
+        PlayerCommand{.kind = PlayerCommandKind::Reload, .source = std::move(*chartSource)});
     REQUIRE_FALSE(rejected.has_value());
     CHECK(rejected.error().code() == "player.command.mode_change_requires_load");
     CHECK(contextValue(rejected.error(), "command") == "reload");

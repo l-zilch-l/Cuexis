@@ -32,6 +32,7 @@ add_executable(cuexis_player_control_tests
     frame_diagnostics_loop_tests.cpp
     player_control_load_tests.cpp
     player_control_session_tests.cpp
+    player_control_source_tests.cpp
     player_candidate_options_tests.cpp
     "${PROJECT_SOURCE_DIR}/app/player/src/player_options.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control.cpp"

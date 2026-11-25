@@ -298,6 +298,9 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
     if (!startupLoad) {
         return core::unexpected(std::move(startupLoad.error()).withContext("command", "load"));
     }
+    // The startup load resolved this exact source. Recording its locator lets every later Reload
+    // reopen the same source instead of re-resolving the configured path.
+    startupLoad->sourceLocator = configuredPlaybackSourceLocator(options);
     startup.mark("content_prepared");
 
     if (!deviceFirst) {
@@ -325,6 +328,10 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
     ports.gameplay = std::move(gameplayProfile);
 #endif
     ports.makeSource = [&options]() { return openConfiguredPlaybackSource(options); };
+    ports.sourceLocator = [&options]() { return configuredPlaybackSourceLocator(options); };
+    ports.openLockedSource = [&options](std::string_view locator) {
+        return openConfiguredPlaybackSourceAt(options, locator);
+    };
     ports.prepareClip = [](playback::PreparedPlayback& prepared, audio::AudioClipStore& store) {
         return preparePlayerAudioClip(prepared, store);
     };

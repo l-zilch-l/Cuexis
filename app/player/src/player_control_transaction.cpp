@@ -16,6 +16,25 @@ namespace {
 
 using control_internal::TransactionGuard;
 
+[[nodiscard]] auto errorContextValue(const core::Error& error, std::string_view key)
+    -> std::string_view {
+    for (const auto& entry : error.context()) {
+        if (entry.key == key) {
+            return entry.value;
+        }
+    }
+    return {};
+}
+
+// Reload's prepare pipeline nests the renderer candidate. A lost device or stale token is a
+// presentation fault that the in-place rebuild entry may repair; every other prepare failure is a
+// content/run fault and must stop the active playback before the application publishes Failed.
+[[nodiscard]] auto isPresentationPrepareFailure(const core::Error& error) -> bool {
+    return error.code().starts_with("presentation.") ||
+           errorContextValue(error, "operation") == "prepare_presentation" ||
+           errorContextValue(error, "stage") == "precheck";
+}
+
 [[nodiscard]] auto identityText(const std::array<std::uint8_t, 32>& identity) -> std::string {
     std::string text(identity.size() * 2, '0');
     for (std::size_t index = 0; index < identity.size(); ++index) {
@@ -68,7 +87,7 @@ auto PlayerController::commandContext(const PlayerCommand& command) const
     // Before that lock the configured factory is still the startup source for the initial Load and
     // for an F5 retry after a source-stage failure, which is the contract's one re-resolution.
     const bool mayResolveSource = !hasActiveContent_;
-    context.hasConfiguredSource = command.source.has_value() || sourceLocked_ ||
+    context.hasConfiguredSource = command.source.has_value() || lockedSourceLocator_.has_value() ||
                                   (mayResolveSource && static_cast<bool>(ports_.makeSource));
     context.initialLoad = initialLoad_;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -202,19 +221,29 @@ auto PlayerController::sourceFor(PlayerCommand& command) -> core::Result<playbac
     if (command.source.has_value()) {
         auto source = std::move(*command.source);
         command.source.reset();
-        sourceLocked_ = true;
         return source;
+    }
+    if (lockedSourceLocator_.has_value()) {
+        if (!ports_.openLockedSource) {
+            return core::unexpected(core::Error{"player.command.source_unavailable",
+                                                "The locked source cannot be reopened"});
+        }
+        // A Reload reopens the source resolved first; it never asks the factory again, so a
+        // changed configured path cannot substitute different content.
+        return ports_.openLockedSource(*lockedSourceLocator_);
     }
     if (!ports_.makeSource) {
         return core::unexpected(core::Error{"player.command.source_unavailable",
                                             "No playback source factory is configured"});
     }
     auto source = ports_.makeSource();
-    if (source) {
-        // The first successful resolution locks the exact configured source for every later
-        // Reload. The assembly factory owns the exact path; this flag is what the command layer
-        // can prove about it.
-        sourceLocked_ = true;
+    if (source && ports_.sourceLocator) {
+        // The first successful resolution names the exact source for every later Reload. The
+        // assembly factory owns the path; the locator is the controller's proof of identity.
+        auto locator = ports_.sourceLocator();
+        if (!locator.empty()) {
+            lockedSourceLocator_ = std::move(locator);
+        }
     }
     return source;
 }
@@ -242,9 +271,10 @@ auto PlayerController::runLoad(PlayerCommand& command) -> core::Result<void> {
     if (!bundle && !command.mode.has_value() &&
         bundle.error().code() == "playback.mode.content_mismatch") {
         // The mode is never guessed from a failed load and the source is never prepared twice.
-        // Content that needs another clock must name it on Load, which is the explicit switch
-        // ADR 0042 requires. A refused load is a stopped Failed application, never a silent
-        // downgrade.
+        // The default clock is ChartClock, so a mismatch proves the content carries main music;
+        // remember the clock the F5 recovery must use instead of asking for a mode that the
+        // production startup command does not have.
+        requestedMode_ = playback::PlaybackMode::CuexisAudio;
         publishFailure("load_mode_required", PlayerFailureKind::Run);
         return core::unexpected(
             core::Error{"player.command.mode_required",
@@ -309,7 +339,10 @@ auto PlayerController::runReload(PlayerCommand& command) -> core::Result<void> {
 
     auto source = sourceFor(command);
     if (!source) {
-        return core::unexpected(std::move(source.error()));
+        auto error = std::move(source.error());
+        stopPlaybackAfterFailure();
+        publishFailure("reload_source", PlayerFailureKind::Run);
+        return core::unexpected(std::move(error).withContext("command", "reload"));
     }
     // Reload always restarts the timeline at zero. The legacy policy value remains accepted so
     // existing callers keep compiling, but the contract's F5 entry and every Reload publish the
@@ -324,13 +357,31 @@ auto PlayerController::runReload(PlayerCommand& command) -> core::Result<void> {
             error = core::Error{"player.command.mode_change_requires_load",
                                 "Reload keeps the active PlaybackMode"}
                         .withCause(std::move(error));
+            return core::unexpected(std::move(error).withContext("command", "reload"));
+        }
+        if (!isPresentationPrepareFailure(error)) {
+            // The contract keeps A on a pre-commit failure, stops its output, and publishes
+            // Failed; only the rejected B is discarded. A presentation fault keeps the previous
+            // in-place replay path because this adapter cannot restore presentation resources
+            // from retained content yet.
+            stopPlaybackAfterFailure();
+            publishFailure("reload_prepare", PlayerFailureKind::Run);
         }
         return core::unexpected(std::move(error).withContext("command", "reload"));
     }
     auto committed = commitBundle(*session_, nullptr, std::move(*prepared), activeMode_,
                                   sessionConfig_, true, true);
     if (!committed) {
-        return committed;
+        auto error = std::move(committed.error());
+        if (state_ != player_support::PlayerAppState::Failed &&
+            !isPresentationPrepareFailure(error)) {
+            // The commit-stage failure also leaves A published. Stop its output and enter Failed;
+            // a presentation failure keeps the in-place replay path until retained-content
+            // presentation recovery exists.
+            stopPlaybackAfterFailure();
+            publishFailure("reload_commit", PlayerFailureKind::Run);
+        }
+        return core::unexpected(std::move(error).withContext("command", "reload"));
     }
     // The same-device replacement continues a playing stream; the application still commits
     // silently paused, so freeze the replacement at its committed position.
@@ -396,11 +447,17 @@ auto PlayerController::runRebuild(PlayerCommand& command) -> core::Result<void> 
         return {};
     }
     failureKind_ = PlayerFailureKind::None;
-    const bool resume = wasPlayingBeforePresentationFault_ && pauseSources_.empty();
+    const bool wasFrozenPlaying = wasPlayingBeforePresentationFault_;
     wasPlayingBeforePresentationFault_ = false;
-    if (resume) {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    const bool realtimeGameplay = gameplay_.has_value();
+#else
+    constexpr bool realtimeGameplay = false;
+#endif
+    if (wasFrozenPlaying && pauseSources_.empty() && !realtimeGameplay) {
         // D-14: ordinary playback that a presentation fault froze resumes once from the frozen
-        // position because no other reason remains.
+        // position because no other reason remains. Realtime gameplay never resumes here: its
+        // frozen run waits for an explicit Resume.
         if (auto played = runPlay(); !played) {
             publishFailure("rebuild_resume", PlayerFailureKind::Run);
             return core::unexpected(std::move(played.error()).withContext("command", "rebuild"));
@@ -408,7 +465,12 @@ auto PlayerController::runRebuild(PlayerCommand& command) -> core::Result<void> 
         rebuildSuccessState_ = player_support::PlayerAppState::Playing;
         return {};
     }
-    rebuildSuccessState_ = player_support::PlayerAppState::Loaded;
+    // A run that was playing before the fault but still holds pause reasons, or that belongs to
+    // realtime gameplay, stays visibly paused. The remaining reasons are preserved so a later Play
+    // still has to release each one.
+    rebuildSuccessState_ = (wasFrozenPlaying || !pauseSources_.empty())
+                               ? player_support::PlayerAppState::Paused
+                               : player_support::PlayerAppState::Loaded;
     return {};
 }
 
@@ -836,6 +898,7 @@ auto PlayerController::shutdown() -> core::Result<void> {
     }
     // The application owns no bundle after this point, so no later command may report content.
     hasActiveContent_ = false;
+    lockedSourceLocator_.reset();
     pauseSources_.clear();
     pendingPauseSources_.clear();
     newRunTransaction_ = false;

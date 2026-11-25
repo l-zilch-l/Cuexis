@@ -56,6 +56,13 @@ inline constexpr std::uint64_t windowPauseSource = 1;
 // Operations the control layer cannot implement itself. The assembly layer supplies them.
 struct PlayerControlPorts final {
     std::function<core::Result<playback::PlaybackSource>()> makeSource;
+    // Identifies the source the factory just resolved. The controller stores this value on the
+    // first successful resolution so every later Reload can reopen that exact source without
+    // asking the factory again.
+    std::function<std::string()> sourceLocator;
+    // Reopens the source named by a previously returned locator. The assembly must reopen that
+    // locator exactly and must not fall back to the currently configured path.
+    std::function<core::Result<playback::PlaybackSource>(std::string_view)> openLockedSource;
     std::function<core::Result<audio::AudioClipHandle>(playback::PreparedPlayback&,
                                                        audio::AudioClipStore&)>
         prepareClip;
@@ -90,6 +97,9 @@ struct PlayerLoadBundle final {
     playback::PreparedPlayback prepared;
     playback::PlaybackMode mode{playback::PlaybackMode::ChartClock};
     player_support::ResolvedSessionConfig config;
+    // Exact source identity resolved by the startup path. Interactive Load fills the controller's
+    // lock from the source factory instead.
+    std::string sourceLocator;
 };
 
 // Prepares one Load bundle without touching a renderer or an audio device. The caller owns the
@@ -199,6 +209,8 @@ class PlayerController final {
                                     bool restartTimeline, bool keepPaused) -> core::Result<void>;
     void discardClip(const std::optional<audio::AudioClipHandle>& clip);
     void publishFailure(std::string_view reason, PlayerFailureKind kind) noexcept;
+    // Stops the active output after a transaction fails before commit without discarding A.
+    void stopPlaybackAfterFailure() noexcept;
     [[nodiscard]] auto seekChartClock(double targetMs) -> core::Result<void>;
     [[nodiscard]] auto seekAudio(double targetMs) -> core::Result<void>;
 
@@ -219,9 +231,9 @@ class PlayerController final {
     bool hasActiveContent_{};
     // True until the table accepts the initial Load. A failed transaction does not restore it.
     bool initialLoad_{true};
-    // True after the first successful source resolution. Reload re-reads the locked configured
+    // True after the first successful source resolution. Reload reopens the locked configured
     // source instead of accepting a different one.
-    bool sourceLocked_{};
+    std::optional<std::string> lockedSourceLocator_;
     bool bundleReplaced_{};
     PlayerFailureKind failureKind_{PlayerFailureKind::None};
     // True when a presentation fault interrupted a Playing application. D-14 may resume that
@@ -307,6 +319,18 @@ struct PlayerFrameLoop final {
 };
 
 [[nodiscard]] auto openConfiguredPlaybackSource(const PlayerOptions& options)
+    -> core::Result<playback::PlaybackSource>;
+
+// Stable identity of the source the current options resolve to. The controller stores this value
+// after the first successful resolution and later reopens only that locked source.
+[[nodiscard]] auto configuredPlaybackSourceLocator(const PlayerOptions& options) -> std::string;
+
+// Reopens a source previously identified by configuredPlaybackSourceLocator. The function
+// rebuilds pinned options from the locator and ignores the currently configured path, so a later
+// configuration change cannot silently select a different source. It refuses only when the
+// locator is malformed or the locked source can no longer be opened.
+[[nodiscard]] auto openConfiguredPlaybackSourceAt(const PlayerOptions& options,
+                                                  std::string_view locator)
     -> core::Result<playback::PlaybackSource>;
 
 [[nodiscard]] auto runPlayerFrameLoop(PlayerFrameLoop& loop) -> core::Result<void>;

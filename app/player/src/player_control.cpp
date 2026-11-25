@@ -108,6 +108,99 @@ auto openConfiguredPlaybackSource(const PlayerOptions& options)
     return playback::PlaybackSource::fromChartText(std::move(*chartText));
 }
 
+namespace {
+
+struct PlaybackSourceLocator final {
+    std::string kind;
+    std::string path;
+    // Explicit candidate/gameplay entry selected by the command line.
+    std::optional<std::string> candidateEntry;
+};
+
+[[nodiscard]] auto parsePlaybackSourceLocator(std::string_view text) -> PlaybackSourceLocator {
+    PlaybackSourceLocator parsed;
+    const auto colon = text.find(':');
+    if (colon == std::string_view::npos) {
+        return parsed;
+    }
+    parsed.kind = std::string{text.substr(0, colon)};
+    auto rest = text.substr(colon + 1);
+    constexpr std::string_view candidateMarker = "|candidate:";
+    const auto candidateAt = rest.find(candidateMarker);
+    parsed.path = std::string{rest.substr(0, candidateAt)};
+    if (candidateAt != std::string_view::npos) {
+        auto value = rest.substr(candidateAt + candidateMarker.size());
+        if (!value.empty()) {
+            parsed.candidateEntry = std::string{value};
+        }
+    }
+    return parsed;
+}
+
+[[nodiscard]] auto locatorKindText(const PlayerOptions& options, std::string_view carrier) {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    if (options.gameplayConfiguration && !options.gameplayPacked) {
+        return std::string{"gameplay-"} + std::string{carrier};
+    }
+#else
+    static_cast<void>(options);
+#endif
+    return std::string{carrier};
+}
+
+} // namespace
+
+auto configuredPlaybackSourceLocator(const PlayerOptions& options) -> std::string {
+    const auto withEntry = [&options](std::string text) {
+        if (options.candidateEntry.has_value()) {
+            text += "|candidate:";
+            text += *options.candidateEntry;
+        }
+        return text;
+    };
+    if (options.cxcPath.has_value()) {
+        return withEntry(locatorKindText(options, "cxc") + ":" + options.cxcPath->generic_string());
+    }
+    if (options.projectPath.has_value()) {
+        return withEntry(locatorKindText(options, "project") + ":" +
+                         options.projectPath->generic_string());
+    }
+    return "chart:" + options.chartPath->generic_string();
+}
+
+auto openConfiguredPlaybackSourceAt(const PlayerOptions& options, std::string_view locator)
+    -> core::Result<playback::PlaybackSource> {
+    const auto parsed = parsePlaybackSourceLocator(locator);
+    auto carrier = parsed.kind;
+    constexpr std::string_view gameplayPrefix = "gameplay-";
+    if (carrier.starts_with(gameplayPrefix)) {
+        carrier.erase(0, gameplayPrefix.size());
+    }
+    if (parsed.path.empty() || (carrier != "project" && carrier != "cxc" && carrier != "chart")) {
+        return core::unexpected(
+            core::Error{"player.source.locator_invalid", "The locked source locator is malformed"});
+    }
+
+    // Reopen from the locator, not from the currently configured paths. The pinned options keep
+    // the non-source configuration (gameplay budgets, correction, etc.) but replace every source
+    // selection with the locked value.
+    PlayerOptions pinned = options;
+    pinned.chartPath.reset();
+    pinned.projectPath.reset();
+    pinned.cxcPath.reset();
+    pinned.candidateEntry.reset();
+    if (carrier == "project") {
+        pinned.projectPath = std::filesystem::path{parsed.path};
+    } else if (carrier == "cxc") {
+        pinned.cxcPath = std::filesystem::path{parsed.path};
+    } else {
+        pinned.chartPath = std::filesystem::path{parsed.path};
+    }
+    if (parsed.candidateEntry.has_value()) {
+        pinned.candidateEntry = parsed.candidateEntry;
+    }
+    return openConfiguredPlaybackSource(pinned);
+}
 auto playerInputActionName(PlayerInputAction action) -> std::string_view {
     switch (action) {
     case PlayerInputAction::PlayPause:
@@ -301,6 +394,22 @@ void PlayerController::publishFailure(std::string_view reason, PlayerFailureKind
                  std::string{"Application entered Failed: "} + std::string{reason});
 }
 
+void PlayerController::stopPlaybackAfterFailure() noexcept {
+    if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_ != nullptr) {
+        const auto sample = audioSeat_->transport().snapshot();
+        if (sample.source.state == audio::PlaybackState::Playing) {
+            if (auto paused = audioSeat_->transport().pause(); !paused) {
+                logger_.warn("player.command",
+                             "Stopping playback after a failed transaction failed");
+            }
+        }
+        return;
+    }
+    // A ChartClock has no transport. Remember the last presented position so diagnostics and a
+    // later recovery do not imply the run is still advancing.
+    chartResumeMs_ = lastFrame_.chartTimeMs;
+}
+
 auto preparePlayerLoadBundle(playback::PlaybackSource source, playback::PlaybackMode mode,
                              std::int64_t profileCorrectionUs) -> core::Result<PlayerLoadBundle> {
     auto session = std::make_unique<playback::PlaybackSession>();
@@ -335,8 +444,10 @@ auto PlayerController::adoptStartupLoad(PlayerLoadBundle&& load) -> core::Result
         return committed;
     }
     // The startup Load resolved the configured source before this adoption, so future Reloads
-    // re-read that exact locked source.
-    sourceLocked_ = true;
+    // reopen that exact locked source instead of consulting the factory again.
+    if (!load.sourceLocator.empty()) {
+        lockedSourceLocator_ = load.sourceLocator;
+    }
     requestedMode_ = load.mode;
     // apply() publishes the decision state after a command. Adoption bypasses the command table
     // only because the startup Load is not a user command, so it publishes the same state and
