@@ -2,9 +2,11 @@
 
 状态：candidate
 
-更新日期：2026-11-23
+更新日期：2026-11-29
 
 实现状态：未实施。[T-13](../tasks/T-13.md) 仍属 `NEXT`；设计、采用和发行分开登记，[唯一派单授权入口](../plan.md#唯一派单授权入口)与 D-05 范围不变。
+
+维护范围（2026-11-29）：按 [ADR 0048](../../../../adr/0048-latest-chart-gameplay-only.md)，当前目标为 Chart v5＋Gameplay v3，后继版本替换前任。本文的必交范围是当前目标源/成品一致性、显式版本和不支持拒绝；旧无源成品直读和跨代兼容不再扩项。现役旧 Reader/codec 仍编译或被调用时，原测试与失败门禁保留，只有实际退役并清理调用后才可按退役证据不适用。
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.contract-prepared-artifact
@@ -405,6 +407,6 @@ T-13 新增 `schemas/candidate/cuexis.gameplay-entry.v2.schema.json`（本节三
 
 明确删 `(1/8,62500)` 并保留 `hide.only`，`relatedFieldPath` 指该 BHV1 Step。独立 T-12 用同一组 Beat keys（只含 0 时连 anchor ticks 也相同）将 120 BPM 的 map 绑到 121 BPM 的 view，拒绝 `timing_source_mismatch`。对已有合法 score unit 的样本再加入一个只含「选表无合格结果」的**非 ObserveOnly** phase（安排为未参加任何 unit，保留全套不合格 0/keep 规则），变异只将该 phase 作为新单独 unit，保留旧分母值；预期 `score_unit_unqualified`，不能仅验分母。对 GRC0 两个有效独立样本各设 `terminalAfterTermination=false/true`，用同一 claim 与相同稳定排序；两 Reader 投影保持原值并验证释放后可复用/终止的区别。Graph 分别用 `\u0030` 替换 payload 的一个 `0`（接受，同 digest）、`\u0041`（解为大写 `A`，拒绝）、奇长（拒绝），以及原全文超 `maxBytes`（SAX 前拒绝）。default camera 增 Euler/Quat 双声明、补量非法 scale、Graph 静态投影非 identity quat 均拒绝。
 
-**PA-05，包矩阵。** 使用同一项目分别构造 source-only（bootstrap 指源）、compiled-only（bootstrap 指任一成品）、同包多难度/混合载体（显式选择非首项）。容器均接受；source 入口启用时与裸谱/工程使用同一 compile，未启用时 SDK 回 `unsupported_feature`，参考 Player 回 `player.source.encoding_unsupported`。单个候选且 bootstrap 指向它，无 `--entry` 仍报 `player.source.entry_required`。删除已列 source/CXT/成品/所用动态材质/其依赖各一次，均按实际引用报 `missing_entry`；替换文件且不改 manifest 报 hash，不跳去测试能力。只保留空 entry directory、缺必需扩展、跨条目重复路径、错 artifactIdentity、交换 Capsule/Graph encoding 字段、改 selected metadata 的只读 mode/count/asset/binding 字段，均拒绝且不尝试其他条目。添加未引用的成品文件即 `unreachable_entry`；合法 source-only 仍接受。旧默认 CXC 保持可接受原样，显式 v1 candidate 的 source/encoding 对照不变。
+**PA-05，包矩阵。** 使用同一项目分别构造 source-only（bootstrap 指源）、compiled-only（bootstrap 指任一当前成品）、同包多难度/混合载体（显式选择非首项）。容器均接受；source 入口启用时与裸谱/工程使用同一 compile，未启用时 SDK 回 `unsupported_feature`，参考 Player 回 `player.source.encoding_unsupported`。单个候选且 bootstrap 指向它，无 `--entry` 仍报 `player.source.entry_required`。删除已列 source/CXT/成品/所用动态材质/其依赖各一次，均按实际引用报 `missing_entry`；替换文件且不改 manifest 报 hash，不跳去测试能力。只保留空 entry directory、缺必需扩展、跨条目重复路径、错 artifactIdentity、交换 Capsule/Graph encoding 字段、改 selected metadata 的只读 mode/count/asset/binding 字段，均拒绝且不尝试其他条目。添加未引用的成品文件即 `unreachable_entry`；合法 source-only 仍接受。旧默认 CXC 和显式 v1 candidate 的现役路径继续运行既有测试；ADR 0048 不再要求扩旧编码矩阵，退役并清理调用后才可按证据调整专属测试。
 
-**PA-06，闭包与兼容。** 独立消费者只链接 `cuexis::gameplay_packed_read`，不提供源文件、作者上下文或 Playback；测试可解码两种载体、查询准备数据、释放输入 bytes 后仍读取。独立阴性编译单元 include `compiled_source.hpp`、`compiled_writer.hpp`、任一作者头、`gameplay_capsule.hpp` 均须找不到声明头；另外用手工窄声明在有效 TU 引用 `compilePreparedArtifact`、旧装配/重装配、Playback binding 投影符号，须编译过而链接失败。记录 link map、include roots 和 allowed dependencies。对同一有效载体改变一个可接受且没有内容镜像的 host identity token，使 static prepared identity 改而 compiled digest/scoreDigest 和输出字节不改；明示 token 如 `session.loadoutToken`。修改场景/动画/触发属性使其超出新 profile 或请求旧静态输出时，断言无输出替换。保留原 Packed1、旧 Capsule/Graph、旧 Behavior source 的黄金 bytes、接受集与回放对照。
+**PA-06，闭包与当前版本。** 独立消费者只链接 `cuexis::gameplay_packed_read`，不提供源文件、作者上下文或 Playback；测试可解码当前两种载体、查询准备数据、释放输入 bytes 后仍读取。独立阴性编译单元 include `compiled_source.hpp`、`compiled_writer.hpp`、任一作者头、`gameplay_capsule.hpp` 均须找不到声明头；另外用手工窄声明在有效 TU 引用 `compilePreparedArtifact`、旧装配/重装配、Playback binding 投影符号，须编译过而链接失败。记录 link map、include roots 和 allowed dependencies。对同一有效载体改变一个可接受且没有内容镜像的 host identity token，使 static prepared identity 改而 compiled digest/scoreDigest 和输出字节不改；明示 token 如 `session.loadoutToken`。修改场景/动画/触发属性使其超出新 profile 或请求旧静态输出时，断言无输出替换。原 Packed1、旧 Capsule/Graph、旧 Behavior source 的既有 fixture、接受事实和回放测试保留为在役证据；不据此扩未来兼容，只有代码实际退役且调用清理后才可按退役证据调整。

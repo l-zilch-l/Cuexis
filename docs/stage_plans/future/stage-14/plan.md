@@ -2,7 +2,7 @@
 
 状态：future；未启动，仅为方向提纲
 
-更新日期：2026-11-23
+更新日期：2026-11-29
 
 <!-- cuexis-meta
 id: PLAN-future.stage-14.plan
@@ -12,7 +12,7 @@ authority: none
 
 本文件是**未启动阶段的提纲**，不是执行计划。启动本阶段时，用 [plan.md](../../../templates/plan.md)（详细规划协议）重写，并在变更记录里注明替换关系。
 
-归档来源：原 Stage 12 稳定 ABI 计划的重新编号版本，旧路径映射见 [legacy-paths](../../legacy-paths.md)；阶段位置见 [ROADMAP](../../../ROADMAP.md) 与 [Stage 13](../stage-13/plan.md) 的可选能力边界。
+归档来源：[ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md)、原 Stage 12 稳定 ABI 计划的重新编号版本，旧路径映射见 [legacy-paths](../../legacy-paths.md)；阶段位置见 [ROADMAP](../../../ROADMAP.md) 与 [Stage 13](../stage-13/plan.md) 的可选能力边界。
 
 ## 阶段目标
 
@@ -22,17 +22,17 @@ authority: none
 
 - 稳定 C ABI 的唯一归属阶段是 Stage 14；Stage 7A/7.5/8 只交付 C++ typed preview（见 [ROADMAP](../../../ROADMAP.md)）。
 - 本阶段不增加第二套 Playback、Judgement、Replay 或 Presentation 语义，也不必等待 Stage 13 全部可选能力完成。
-- 承接 [RR §24](../../active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)实际接受的公共类型分类、兼容迁移和内部头治理；稳定 C ABI 在此基础上冻结，不重新建立一套 SDK/应用基础架构。RR 实验验证、Stage 8 的 Chart v5 + Gameplay v3 正式发行与 Judgement 默认 SDK 晋升分别取证；正式 v3 作为新创作默认和已验证播放组合，不使所有实验接口自动公开，也不替代 SDK 成熟度与逐组退役条件。已承诺旧内容兼容保留，不再要求完整新交付 v2 正式化。
+- 承接 [RR §24](../../active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)实际接受的公共类型分类、SDK API 过渡和内部头治理；稳定 C ABI 在此基础上冻结，不重新建立一套 SDK/应用基础架构。RR 实验验证、Stage 8 的 Chart v5 + Gameplay v3 正式发行与 Judgement 默认 SDK 晋升分别取证；正式 v3 作为新创作默认和已验证播放组合，不使所有实验接口自动公开，也不替代 SDK 成熟度与逐组退役条件。旧谱持续兼容不作为 ABI 基线；通用 SDK API/ABI 过渡窗口仍按各现行合同执行。
 - 与 [Stage 13](../stage-13/plan.md) 的边界：只纳入已接受的高级表现 capability，v1 不因该阶段其余可选能力未完成而阻塞。
 
 ## 入口条件
 
 - Stage 7A 公共生命周期、external consumer 与确定性回放门禁完成。
-- Stage 8 Chart v5 + Gameplay v3 正式发行合同及验收完成，纳入 v1 的 Stage 7.5 capability 已明确；旧内容兼容范围有具名验证。
+- Stage 8 Chart v5 + Gameplay v3 正式发行合同及验收完成，纳入 v1 的 Stage 7.5 capability 已明确；当前目标版本识别与未知/旧输入拒绝边界已验证。
 - [Stage 9](../stage-09/plan.md)、[Stage 11](../stage-11/plan.md) 与 [Stage 12](../stage-12/plan.md) 的 Presentation、性能和目标平台矩阵已被接受。
 - 公共 FrameSnapshot、JudgementResult、ReplayData、ContentProvider 与错误生命周期无开放语义问题。
 - 若纳入 Stage 13 的高级表现能力，其 capability 与预算合同已接受。
-- RR 公共面清单、旧/新消费者对照、逐组迁移记录和内部依赖边界可复核；尚未满足退出条件的旧入口继续有具名保留策略。v1 纳入的默认/实验能力及 Judgement 成熟度决定明确，不能以 RR 已实现、Stage 8 正式 v3 验收或本阶段启动自动晋升公共接口。
+- RR 公共面清单、旧/新 SDK 消费者对照、逐组 API 过渡记录和内部依赖边界可复核；尚未满足退出条件的旧 API 入口继续有具名保留策略。该要求约束 SDK API/ABI，不恢复旧谱兼容义务。v1 纳入的默认/实验能力及 Judgement 成熟度决定明确，不能以 RR 已实现、Stage 8 正式 v3 验收或本阶段启动自动晋升公共接口。
 
 ## 已确认约束
 
@@ -64,6 +64,8 @@ authority: none
 
 ## 验收标准
 
+对稳定 SDK 选入的二维遮罩能力，用安装后的消费者验证能力查询、缺少所需能力时的诊断，以及 Stage 9/11 样谱的呈现与回放结果。
+
 启动时定义。当前只写方向性判据：
 
 - C consumer 不依赖 C++ 标准库、异常、RTTI 或第三方实现类型。
@@ -71,7 +73,7 @@ authority: none
 - C++ wrapper 与 C consumer 对相同输入产生相同 FrameSnapshot/Judgement/Replay 结果。
 - `1.x` 版本政策有接受的 ADR；实际 `1.0.0`、同 SHA 证据和 owner acceptance 完整。
 - 至少一个正式宿主 adapter 与纯 C external consumer 可作为消费证据。
-- 安装包独立消费者不能取得 app/内部头或作者工具依赖；保留组旧消费者与获准退出组的新消费者分别验证。每个删除组有实际过渡发布、稳定性与接受记录，Judgement 晋升有独立决定；不以 ABI 测试通过代替格式发行、平台性能或未测旧语料认证。
+- 安装包独立消费者不能取得 app/内部头或作者工具依赖；保留组旧 SDK 消费者与获准退出组的新消费者分别验证。每个删除组有实际过渡发布、稳定性与接受记录，Judgement 晋升有独立决定；不以 ABI 测试通过代替格式发行或平台性能。旧路径仍被构建或当前调用时，其专属测试和安装消费者门禁继续运行。
 
 具体矩阵、命令、数值与证据形式在启动时由 owner 与规划模型制定，本提纲不承诺。
 

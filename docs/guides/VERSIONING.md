@@ -2,7 +2,7 @@
 
 状态：已接受
 
-更新日期：2026-11-24
+更新日期：2026-11-29
 
 <!-- cuexis-meta
 id: GUIDE-VERSIONING
@@ -88,6 +88,8 @@ Chart/Project/Asset format 各自持久化 format + version
 ReplayData format          尚未冻结；随正式 Replay 合同与 Stage 14 稳定化处理
 simulationVersion          粒子等确定性算法版本
 ```
+
+Chart 与 Gameplay 的版本标识独立，不代表同时维护多个版本。按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)，持续维护集合仅包含当前一份 Chart 与一份 Gameplay；目标见 [CURRENT_STATUS](../CURRENT_STATUS.md)。后继目标替换前任，不维护跨代兼容矩阵，切换后的入口拒绝旧格式和未知版本。保留版本字段用于识别与拒绝；构建配置、当前目标的载体一致性、测试与 SDK API/ABI 纪律继续执行。
 
 当前 `CUEXIS_SDK_API_VERSION` 是 CMake package version 的唯一来源，生成头通过
 `cuexis::version::sdkApi` 暴露，package config 同时设置 `Cuexis_VERSION` 和

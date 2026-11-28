@@ -111,6 +111,7 @@ authority: index
 | [adr/0042-stage-6-productization-boundaries.md](adr/0042-stage-6-productization-boundaries.md) | accepted | owns | ADR 0042：Stage 6 产品化的实施边界与长期维护决策 |
 | [adr/0046-realtime-playback-coordination.md](adr/0046-realtime-playback-coordination.md) | accepted | owns | ADR 0046: 实时播放的时间、执行与发布边界 |
 | [adr/0047-pd-feedback-lifetime-and-delivery-retirement.md](adr/0047-pd-feedback-lifetime-and-delivery-retirement.md) | accepted | owns | ADR 0047: PD 反馈寿命、交付许可与回收边界 |
+| [adr/0048-latest-chart-gameplay-only.md](adr/0048-latest-chart-gameplay-only.md) | accepted | owns | ADR 0048：只维护当前 Chart 与 Gameplay 目标 |
 | [formats/ANIMATION_MIXING.md](formats/ANIMATION_MIXING.md) | accepted | owns | Cuexis Animation Mixing 规范 |
 | [formats/CHART_V4_FORMAT.md](formats/CHART_V4_FORMAT.md) | accepted | owns | Cuexis Chart Format v4 |
 | [formats/CXC_FORMAT.md](formats/CXC_FORMAT.md) | accepted | owns | Cuexis CXC v1 |
@@ -193,7 +194,7 @@ authority: index
 | [stage_plans/future/stage-08/plan.md](stage_plans/future/stage-08/plan.md) | future | none | Stage 8 计划（提纲）：Chart v5 正式发行与语义收敛 |
 | [stage_plans/future/stage-09/plan.md](stage_plans/future/stage-09/plan.md) | future | none | Stage 9 计划（提纲）：Presentation Foundation 与 Chart v6 |
 | [stage_plans/future/stage-10/plan.md](stage_plans/future/stage-10/plan.md) | future | none | Stage 10 计划（提纲）：Studio 与创作/发行工作流 |
-| [stage_plans/future/stage-11/plan.md](stage_plans/future/stage-11/plan.md) | future | none | Stage 11 计划（提纲）：Chart v7 几何表现 |
+| [stage_plans/future/stage-11/plan.md](stage_plans/future/stage-11/plan.md) | future | none | Stage 11 计划（提纲）：Chart v7 几何表现与二维判定遮罩 |
 | [stage_plans/future/stage-12/plan.md](stage_plans/future/stage-12/plan.md) | future | none | Stage 12 计划（提纲）：规模化、桌面性能与目标平台 |
 | [stage_plans/future/stage-13/plan.md](stage_plans/future/stage-13/plan.md) | future | none | Stage 13 计划（提纲）：高级表现与 Chart v8 |
 | [stage_plans/future/stage-14/plan.md](stage_plans/future/stage-14/plan.md) | future | none | Stage 14 计划（提纲）：稳定 ABI 与 Playback SDK v1 |

@@ -15,6 +15,8 @@ authority: owns
 [CURRENT_STATUS](../CURRENT_STATUS.md)。内部状态与恢复设计见
 [架构参考](../architecture/execution-state-and-recovery.md)。
 
+2026-11-29 维护范围：按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)，仅维护当前一份 Chart 与一份 Gameplay。本文 V2 合同及旧兼容矩阵待办用于解释既有实现，不再要求新主线补齐多代格式互换；当前目标仍须验证身份、载体、profile、资源与预算，现役旧代码既有测试继续执行。SDK API/ABI 版本规则仍按[版本政策](../guides/VERSIONING.md)。
+
 ## S7A-7/8 公共首用补充 revision 1（2026-10-07）
 
 本轮实施授权选择 P78 原推荐组合及 R78-01–08 A、09a B、09b A、10a B、10b A。

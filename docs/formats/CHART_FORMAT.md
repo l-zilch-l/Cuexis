@@ -1,6 +1,6 @@
 # Cuexis Chart Format v1/v2/v3
 
-状态：v1/v2/v3 已实现并继续作为 Playback 生产格式族。方案 B 已于阶段 2A.1 移除。ADR 0038
+状态：v1/v2/v3 已有实现，持续维护范围已由 ADR 0048 调整。方案 B 已于阶段 2A.1 移除。ADR 0038
 
 已接受 CXC v1、Chart v4 与 CXT v1。显式迁移默认仍输出 v3；`--target 4` 可将合法
 v1/v2/v3 提升为静态空动画 v4。Chart v4 字段见 [CHART_V4_FORMAT.md](CHART_V4_FORMAT.md)，
@@ -11,6 +11,8 @@ id: FORMAT-CHART_FORMAT
 status: active
 authority: owns
 -->
+
+维护范围（2026-11-29）：[ADR 0048](../adr/0048-latest-chart-gameplay-only.md) 已取消本格式的持续旧版本兼容维护要求。本文保留字段与已有实现的解释；当前目标见 [CURRENT_STATUS](../CURRENT_STATUS.md)。现存旧代码不代表新线长期兼容承诺，但在役期间保留原有检查；实际退役后才移除专属测试，切换按原构建/测试矩阵验收。
 
 更新日期：2026-11-23
 

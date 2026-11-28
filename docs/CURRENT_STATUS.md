@@ -11,13 +11,15 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 状态：current
 
-更新日期：2026-11-24
+更新日期：2026-11-29
 
 当前任务、下一步与阻塞见 [交接页](HANDOFF.md)。
 
 本文只维护当前阶段、正在进行的任务和未解决的问题。实施与测量细节见带日期的阶段报告。
 
 ## 当前任务
+
+维护范围于 2026-11-29 按 [ADR 0048](adr/0048-latest-chart-gameplay-only.md) 调整：只维护当前选定的 Chart v5＋Gameplay v3；维护集合仅含一份 Chart 与一份 Gameplay，不维护跨代版本兼容矩阵；旧格式不属于新主线支持集，不再为持续旧谱兼容、旧规则运行和通用跨代迁移新增维护义务。已有旧实现仍在，退役前其构建与测试继续执行；默认入口和新目标尚待完成切换与实测；此决定不代表 v5/v3 已正式发行，也不改变当前阶段。
 
 当前为 [Stage 7-RR](stage_plans/active/stage-07-rr/plan.md)，包含合同与正确性修正、架构减重、完整结构清理、Gameplay v3 实验实现，以及文档治理。发现与处置以[登记册](stage_plans/active/stage-07-rr/findings.md)为准，任务与依赖见[阶段目录](stage_plans/active/stage-07-rr/README.md)和[唯一调度](stage_plans/active/stage-07-rr/schedule.md)。
 
@@ -31,7 +33,7 @@ RR 产品任务已完成本轮设计裁定与实施准备复查。T-01 已完成
 | --- | --- | --- |
 | Stage 7-RR | 当前阶段；T-01、T-03、T-04 与波次 5 完成；T-17 主体完成（F508 第二轮；shared 与设备未做），T-11 主体完成，T-06/T-08/T-10/T-12 部分完成，F135 已实现并独立复核（余项为运行覆盖、安装消费者与 shared/Release 全量验证，见登记册 §44） | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
-| Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
+| Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 
 Stage 7 已按原范围受限退出，旧失败、未认证范围和 testOnly 状态继续有效；原高级能力由 Stage 7.5 承接。历史阶段和批次通过[计划索引](stage_plans/README.md)与[Stage 7 报告索引](stage_reports/stages/stage-07/README.md)追溯。
 
@@ -53,8 +55,8 @@ Stage 7 已按原范围受限退出，旧失败、未认证范围和 testOnly �
 ## 当前格式与 SDK 合同
 
 - 当前 SDK API 与日期构建身份见[版本权威](../cmake/CuexisVersion.cmake)，SDK 仍处于 preview。当前消费者的兼容和重建要求见[版本政策](guides/VERSIONING.md)，稳定 C ABI 归 [Stage 14](stage_plans/future/stage-14/plan.md)。
-- Gameplay v2 是当前实施基线，顶层合同仍为 candidate；局部实现不等于整批验收。见 [V2 Spec](formats/GAMEPLAY_V2_SPEC.md)、[ABI](api/GAMEPLAY_V2_ABI.md)及 [RPA 合同](formats/rpa-execution-contract.md)。
-- Chart v1–v4 的既有兼容路径保留；Chart v5、CXT v2、Packed Chart 与 Canonical Gameplay Graph 仍为显式候选路径。RR 的 Gameplay v3 实验实现与 Stage 8 的正式发行分别验收；旧内容按已承诺规则、时间及身份兼容。
+- Gameplay v2 是仍在代码中的旧实施基线，按 ADR 0048 不再承担持续版本维护；顶层合同仍为 candidate，局部实现不等于整批验收。见 [V2 Spec](formats/GAMEPLAY_V2_SPEC.md)、[ABI](api/GAMEPLAY_V2_ABI.md)及 [RPA 合同](formats/rpa-execution-contract.md)。
+- 当前维护目标为 Chart v5＋Gameplay v3；Chart v1–v4 与旧 Gameplay 路径的现存代码不再构成持续兼容承诺。Chart v5、CXT v2、Packed Chart 与 Canonical Gameplay Graph 的实际支持仍以实现和测试为准。构建、测试、阶段交接和正式发行门禁保持；旧路径实际退役后才移除其专属验收，不以政策调整豁免现有失败。新目标切换后旧格式明确拒绝，必要样谱按需重制。
 
 格式能力状态与权威入口见[格式索引](formats/README.md)，Playback SDK、Player 与 Studio 的职责见[产品边界 ADR](adr/0027-playback-sdk-product-boundary.md)及 [API 索引](api/README.md)。
 

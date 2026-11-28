@@ -10,6 +10,8 @@ status: candidate
 authority: owns
 -->
 
+维护范围（2026-11-29）：按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)只维护当前选定目标。本文旧候选路径说明不承诺持续维护旧 Gameplay；当前目标及实际交付见 [CURRENT_STATUS](../CURRENT_STATUS.md)，新玩法字段沿 [RR 运行合同](../stage_plans/active/stage-07-rr/contracts/runtime-timing.md)。旧样谱可按需重制，不能只改版本号继续使用旧语义。
+
 [v4 原文](../archive/CHART_V4_AUTHORING_2026-09-02.md)保留供旧格式使用。
 
 本指南说明如何把轨道、文字、判定线和音符写进内容实体，使用包内资源及明确的编译入口。

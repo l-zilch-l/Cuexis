@@ -13,9 +13,11 @@ Note 表现或渲染后端提升为核心玩法语义。判定域、动作、有
 状态：active；跨阶段 Chart v5 总工作包；不是当前下一实施阶段。Foundation、Stage 6、
 Stage 7A、RPA、Stage 7-RR、Stage 7.5和Stage 8分别按各自计划执行；正式发行门禁归 Stage 8
 
-更新日期：2026-11-23
+更新日期：2026-11-29
 
-2026-11-23 owner 最新裁定：Chart v5 + Gameplay v3 为 Stage 8 正式主线，面向新创作默认与验证过的播放组合；取代此前同日“完整 v2 正式化、v3 仅实验”的发行目标。RR 仍按[运行合同](../stage-07-rr/contracts/runtime-timing.md#范围与授权)完整实现并实验验证 v3，Stage 7.5 完成其计划完整范围的验收与接受，Stage 8 从已验能力中选择发行组合并完成正式化。已承诺旧内容按原版本兼容；此次决定不自动晋升实验构建、Judgement 默认 SDK 或退役旧 API。CXT2/Clip2/Event2/render.alpha 的 v5 作者规则保持。
+2026-11-23 owner 最新裁定：Chart v5 + Gameplay v3 为 Stage 8 正式主线，面向新创作默认与验证过的播放组合；取代此前同日“完整 v2 正式化、v3 仅实验”的发行目标。RR 仍按[运行合同](../stage-07-rr/contracts/runtime-timing.md#范围与授权)完整实现并实验验证 v3，Stage 7.5 完成其计划完整范围的验收与接受，Stage 8 从已验能力中选择发行组合并完成正式化。CXT2/Clip2/Event2/render.alpha 的 v5 作者规则保持。
+
+2026-11-29 [ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md) 将维护范围收束到当前 Chart v5＋Gameplay v3，并部分替代本计划下方的旧兼容、旧 Reader/Writer 保留和跨代迁移必交语句；历史决定与原失败保留。本计划仅维护当前一份 Chart 与一份 Gameplay，旧格式直读、旧 Writer 兼容窗口和跨代兼容矩阵退出后续交付。正文仍保留既有字段语义和测试向量，现役旧路径的构建、测试、安装消费者和阶段门禁继续执行，既有测试缺口保持开放；这些检查不恢复旧格式的持续支持承诺。旧代码暂不主动删除。
 
 SDK 版本遵循 [版本规范](../../../guides/VERSIONING.md)。本文“v5 发行 SDK 版本”指 Stage 8
 按实际集成基线（包含 Stage 7A 等前序交付）和公共合同差异批准的具体版本，不预留 `0.8.0`，
@@ -31,12 +33,12 @@ SDK 版本遵循 [版本规范](../../../guides/VERSIONING.md)。本文“v5 发
 前置交接为7A既有成果 → 诊断独立前置N3退出 → RPA 受限退出及明确交接 → Stage 7-RR 实际验收 → [Stage 7.5](../stage-07-5/plan.md)实施与验收
 → Stage 8发行收敛。本跨阶段工作包不复制分册计划，也不因归属调整接受生产预算。
 
-2026-11-23 衔接：RR [T-13](../stage-07-rr/tasks/T-13.md)承担 [CXT2 Animation 源适配与 Animator 绑定](../../../formats/CXT_V2_FORMAT.md#91-chart-v5-动画导入与-animator-映射)及 v3 实验成品。Stage 8 消费实际验收的 Capsule rev5/Graph2、BHV1/ANI1 等统一路径，完成正式 wire、能力、Writer 和默认组合验收；旧 ANM0 等仅按兼容实际需要保留，不为旧 v2 正式目标强制双套新实现。当前设计接受不代表已实现或已正式发行。
+2026-11-23 衔接：RR [T-13](../stage-07-rr/tasks/T-13.md)承担 [CXT2 Animation 源适配与 Animator 绑定](../../../formats/CXT_V2_FORMAT.md#91-chart-v5-动画导入与-animator-映射)及 v3 实验成品。Stage 8 消费实际验收的 Capsule rev5/Graph2、BHV1/ANI1 等统一路径，完成正式 wire、能力、Writer 和默认组合验收；旧 ANM0 等只在仍被构建或调用时保留原有检查，不为旧 v2 正式目标强制双套新实现。当前设计接受不代表已实现或已正式发行。
 
 ## 计划定位
 
 本文是 Chart v5 的跨阶段总工作包和详细设计汇总，用于维护 v5 的目标、格式方向、
-容量门禁、迁移要求和跨阶段交接。它不直接决定当前应启动的阶段。
+容量门禁、版本替换/拒绝边界和跨阶段交接。它不直接决定当前应启动的阶段。
 
 阶段依赖如下；当前完成状态见[CURRENT_STATUS](../../../CURRENT_STATUS.md)：
 
@@ -60,8 +62,7 @@ Stage 7A 的 v2、Release/tail、early/late bridge 与 capacity=1 resource 等�
 源规则沿 [CXT v2](../../../formats/CXT_V2_FORMAT.md)，新成品设计沿 RR [成品合同](../stage-07-rr/contracts/prepared-artifact.md)；[Packed Chart](../../../formats/PACKED_CHART_FORMAT.md) 中既有版本合同继续约束对应旧组合。正式化时同步相应 Spec/schema/版本及拒绝集合，本文不另造一套 wire。
 
 本阶段负责 Chart v5 的格式合同、对象层整数 alpha、扩展后的 CXT v2、在沿用 v4 旋转与相机姿态语义
-前提下的作者可表达性、高密度谱面表达、迁移、默认 Writer 切换，以及旧格式的 Playback 兼容与弃用
-窗口。Foundation 先交付 Core/Packed 物理模型，Stage 6 负责 v5-first candidate path，Stage 7A
+前提下的作者可表达性、高密度谱面表达、默认 Writer 切换、旧输入拒绝与必要样谱重制。Foundation 先交付 Core/Packed 物理模型，Stage 6 负责 v5-first candidate path，Stage 7A
 冻结最小判定接口，Stage 8 完成正式发行和语义收敛。对象 alpha 是本阶段
 确认的新可动画字段：作者层为整数 `[0,255]`，JSON 属性为 `render.alpha`，在 Reader 与显式迁移
 边界 `/ 255` 一次后进入既有 `PropertyId::MaterialOpacity [0,1]` 采样路径。CXT v2 包含
@@ -92,10 +93,9 @@ accepted 后，本计划可以为 v5 Core/Packed candidate path 实施必要的 
 - 交付包含 Animation Extension 与 Chart Template/Pattern Core 的 **CXT v2**。Chart v5 只 import
   CXT v2；Chart v4 只 import CXT v1。
   Chart v5 遇到 CXT v1 稳定拒绝，不在 prepare 做 v1 lowering。
-- 将 v5 设为默认写出格式。Playback 继续直接求值未迁移的 v1–v4（结果与历史一致）；v4 仍走
-  `material.opacity [0,1]`，不经 v5 alpha 路径。`--target 4` 在窗口内显式保留，且**不得**从 v5
-  下调；`--target 3` 去掉。删除旧 Reader、Schema 和长期兼容路径不构成本阶段关闭条件，另按已接受
-  的退出政策执行。
+- Stage 8 验收关闭后，新创作默认写出 v5/v3，新主线拒绝旧格式与旧玩法组合；不交付旧 Writer
+  兼容窗口或通用迁移链。旧代码暂时保留，其既有语义及测试继续约束现役实现；删除旧 Reader、
+  Schema 和旧路径不构成本阶段关闭条件。
 - v4 输入的采样结果、canonical identity 与 FrameDigest v3 不因 v5 采样器改写而变化。
 
 ## 2. 当前基线、前置条件与 V5-0 门禁
@@ -138,14 +138,13 @@ Additive opacity        已拒绝
   Replay identity；原7A剩余关闭工作归RPA。消费 RPA 与 RR 的实际验收交接，再按 Stage 7.5 计划推进；其当前计划范围
   完成并接受后才进入Stage 8；能力是否默认发行由Stage 8矩阵决定。
 - Stage 8 关闭并经 owner acceptance 后，后续新增能力以 v5 typed/portable/Packed 谱面作为基线。
-  兼容窗口内 Playback 仍直接求值未迁移的 v1–v4；默认写出与正式发行入口只在 Stage 8 关闭后切换到 v5。
+  默认写出与正式发行入口只在 Stage 8 关闭后切换到 v5/v3；切换后的新主线拒绝旧输入，现役旧路径保留原有测试。
 - Stage 6 的 candidate path 可以在本计划关闭前存在，但必须明确标记 candidate，不得把候选读取
   路径写成默认发行支持。
-- 对仓库内 v1/v2/v3/v4 fixture、示例、CXT、CXC 和外部 consumer 进行资产盘点。盘点与迁移报告是删除旧
-  Reader 的前置，不是本阶段开工或关闭的前置。
-- 按 [RR §24](../stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)接收实际实现提交、v3 源/成品与 capability 正反例、旧谱独立预期和 Writer 损失/迁移证据，注明适用组合及残余。以 v3 成果为正式化输入，补发行配置、正式 wire、默认能力和消费者证据；不再要求完整 v2 正式化，旧路兼容另验。
+- 对仓库内 v1/v2/v3/v4 fixture、示例、CXT、CXC 和外部 consumer 进行资产盘点，用于识别现役旧路径和需重制的当前目标样谱，不新增旧谱兼容或迁移入场要求。
+- 按 [RR §24](../stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)接收实际实现提交、v5/v3 源/成品与 capability 正反例、版本识别和未知/旧输入拒绝证据，注明适用组合及残余。现役旧路径原测试缺口继续开放。
 - 在改变默认 Writer 前，完成 v5 Schema、typed Reader/Writer、canonical identity、capability preflight
-  和独立的 v4->v5 migration report。
+  和旧/未知输入稳定拒绝；通用 v4→v5 迁移不是本阶段关闭条件。
 - 对象 alpha 的作者边界已确认为整数 `[0,255]`。其余数值范围沿用 v4；实现期用 golden 验证，不得把
   测试当成重新选择值域的入口。
 
@@ -185,12 +184,12 @@ capability：cuexis.chart.v5；CXT v2 import 时 cuexis.source.cxt.v2
   非空 v5 动画：cuexis.animation.clip.v2 + cuexis.animation.layers.v1
   非空 v5 Behavior：cuexis.behavior.event.v2
   默认 allCapabilities() 含上述新 ID；裁剪 Session 仍可拒绝
-Playback 继续直接求值 v1–v4；不删除旧 Reader；不实现 Studio
+切换后的 Playback 新主线只接受 v5/v3，拒绝旧输入；暂不删除旧 Reader；不实现 Studio
 Writer：先 --target 5，再切默认；允许从默认 v3 直接切到 v5（拒绝核验提案 1「先切默认 v4」）
-窗口内保留 --target 4，仅用于写出 v4（v1/v2/v3→v4 或已是 v4）；v5 输入 --target 4 稳定失败
+不交付 --target 4 兼容窗口；现役旧 Writer 的原有拒绝和回归测试继续执行
 去掉 --target 3
 --target 5 的 Chart 外壳链不要求中间文件；Gameplay v3 必需信息独立校验，缺失不得猜造；打开文件不隐式迁移
-迁 Chart 不改写 CXT bytes；有 CXT v1 import 时 Chart 迁移稳定失败，须先跑独立 CXT v1→v2 工具
+当前目标拒绝 CXT v1；必要样谱重制为 CXT v2，不交付通用转换工具；现役迁移代码原有测试保留
 ```
 
 **ADR 与生产 Spec 按上表记录，并须附正例/失败例：**
@@ -210,9 +209,9 @@ Writer：先 --target 5，再切默认；允许从默认 v3 直接切到 v5（�
 | `allCapabilities()` | 在 0.7 集合上增加 `cuexis.chart.v5`、`cuexis.source.cxt.v2`、`cuexis.animation.clip.v2`、`cuexis.behavior.event.v2`；裁剪 Session 仍可拒绝 |
 | 公共观察面 | 见第 3.7 节 |
 | 安全预算 | 沿用字段依 v4/CXT v1 原表；CXT Core 展开与 Packed decoded/峰值预算由 Foundation 独立冻结，不隐式放宽旧路径 |
-| 默认 Writer | 先显式 `--target 5`，再把新创作默认设为 Chart v5 / Gameplay v3；Chart 默认不先切 v4。兼容旧内容不因此强制升级；窗口内 `--target 4` 不接受 v5 输入，去掉 `--target 3` |
-| 弃用窗口 | 从 v5 发行 SDK 版本起默认写出 v5。Playback 继续直接求值未迁移的 v1–v4。窗口用实际 SDK 版本表达，本阶段不写日历删除日 |
-| 迁移 | 旋转/相机/`fovY` 恒等复制。opacity/`render.alpha` 有损舍入。`--target 5` 一条链。Chart 迁移遇 CXT v1 import 则失败。迁 Chart 不改写 CXT bytes |
+| 默认 Writer | 先显式 `--target 5`，再把新创作默认设为 Chart v5 / Gameplay v3；Chart 默认不先切 v4。旧内容按需重制，不交付旧 Writer 兼容窗口；现役旧 Writer 的原有检查继续执行 |
+| 旧格式退出支持 | 从 v5 正式发行切换后只接受当前目标，不设旧格式兼容窗口或多版本矩阵；旧代码暂时保留，在役测试继续执行 |
+| 样谱重制 | 必要旧样谱按当前目标重制，建立新身份与独立预期；不交付通用转换链。现役迁移代码及其已有失败/损失检查继续按原合同执行 |
 
 未关闭 V5-0 时，文档和代码只能称 Chart v5 / CXT v2 为候选，不能声称已获得正式发行支持。
 Foundation 和 Stage 6 可以在明确的 candidate 范围内提供可加载路径，但必须稳定拒绝未支持的
@@ -230,7 +229,7 @@ Foundation 历史 V5-0A 结果继续约束原 profile；新主线正式发行前
 ```text
 作者层 JSON/CXT 与完整规范化声明、表现/时间/玩法运行表的语义等价关系
 同一拥有型准备产物与 Capsule rev5 / Graph2 的无损投影关系
-Gameplay semantic revision `3` 与 outer Chart v5、Capsule revision 5、Graph2、capability revision 的分层关系；旧 revision 独立兼容
+Gameplay semantic revision `3` 与 outer Chart v5、Capsule revision 5、Graph2、capability revision 的分层关系；新主线拒绝旧 revision，不维护跨代兼容矩阵
 Packed Chart 的 magic、version、section table 和 checksum
 SCN1/BHV1/ANI1、TIM1/JPR1/RES1 与适用共享表的局部索引、引用及稳定身份
 Object/component mask、表现字段和玩法运行表布局
@@ -472,6 +471,8 @@ CXT 的 Track/Segment 字段权威就是外层 Chart / CXT 文件版本所绑定
 只懂 v4 的已安装宿主必须在 Reader 或 prepare 最早可判定点稳定拒绝 v5，带版本与 capability 诊断，
 不得半加载或降级为 v4 语义。
 
+现行范围说明：上文旧 Chart/CXT 转换工具的字段变换规则仅用于解释现役实现、原有测试或必要样谱重制；按 ADR 0048 不再把这些工具列为新主线必交。原有舍入、斜率、错误拒绝及回归向量继续执行。
+
 ### 3.7 公共观察面
 
 实现前冻结宿主可见面；本阶段不增加 Playback 公共 C++ 类型，也不把 ChartRuntime / World / EnTT 暴露给
@@ -489,7 +490,7 @@ project-document table、CXC file/memory source、per-prepare ParameterSet 的�
 缺 cuexis.chart.v5、cuexis.source.cxt.v2、cuexis.animation.clip.v2 或 cuexis.behavior.event.v2 时，
   在资源获取和 World 发布之前稳定失败（按文档实际需要）
 当前 SDK 0.10.0；v5 prepare 不是已发行契约，consumer 不得假定 SameMinorVersion 会接受它
-Playback 继续直接求值未迁移的 v1–v4；打开 v1–v3 不拒绝
+切换后的 Playback 新主线只接受当前目标；现役旧 Reader 保留原测试，不形成持续兼容承诺
 ```
 
 Seek、循环、零持续、相邻边界和 timeDiscontinuity 沿用既有绝对 Beat 规则。对象 alpha 必须同样不依赖
@@ -511,11 +512,11 @@ Capsule rev5 or Graph2               -> decode / validate / finalize
                                     -> same prepare / execution path
 ```
 
-Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实现为正式化基础，Stage 8 仍须接受具体 wire、profile、capability、身份、预算和跨消费者证据。CXC 容器保持 v1，目录/entry 按适用版本明确选择；纯成品不依赖源工程或重编。旧 ANM0 等仅按兼容实际需要保留，不为了旧 v2 目标再新建第二套成品或动画实现。
+Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实现为正式化基础，Stage 8 仍须接受具体 wire、profile、capability、身份、预算和跨消费者证据。CXC 容器保持 v1，目录/entry 按适用版本明确选择；纯成品不依赖源工程或重编。旧 ANM0 等只在仍被构建或调用时保留原有检查，不为了旧 v2 目标再新建第二套成品或动画实现。
 
-旧 v2 路线的 Tap/Hold/Release、TimebaseProfile、资源、Fact/Ruleset、Snapshot/Seek/Replay 与 early/late bridge 保持各自原规则。已承诺旧成品无源时仍通过具名旧 Reader 执行，不自动升级或按新时间/计分重算；原不支持组合继续拒绝，历史候选组合不因进入兼容测试成为正式保证。兼容结论绑定实际文件/hash、原规则、同输入和独立预期，资料缺失如实登记。
+旧 v2 路线的 Tap/Hold/Release、TimebaseProfile、资源、Fact/Ruleset、Snapshot/Seek/Replay 与 early/late bridge 保持各自原规则。现役旧 Reader 的原有测试继续绑定实际文件/hash、原规则、同输入和独立预期，资料缺失如实登记；新主线不承担旧成品无源直读或旧规则运行承诺，不新增跨代兼容矩阵。
 
-作者选择迁移时显式编译到 v3，不能从旧 tick 或成绩猜新拍位、Exact、计分模式；缺必要信息或目标不能保真时按损失/拒绝合同停止并保留原文件。新创作默认 v3 不取消旧路，也不自动晋升 Judgement SDK 或授权删除旧公共入口。
+必要样谱按 v3 重制，不能从旧 tick 或成绩猜新拍位、Exact、计分模式；缺信息时停止并保留原文件。新主线只接受当前目标，不要求通用迁移或旧格式回退；现役旧代码保留原测试。Judgement SDK 晋升与无关公共 API 退出仍按各自合同处理。
 
 
 ## 4. 数值与作者能力：本阶段冻结 / 沿用 v4 / 不实现
@@ -575,7 +576,7 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 
 ## 5. 实施批次
 
-以下为跨阶段工作包。Stage 8 按 RR 实际验收成果核对已交付部分，补正式 v5/v3 所需差量并在发行配置复验；不重建源适配、时间/成品基础或内部 Writer。正式成品基于 Capsule rev5/Graph2 与 BHV1/ANI1 等统一收敛，具体 wire、profile 和预算仍须本阶段接受。旧 v2 工作包收窄到既有承诺的兼容，不以历史候选可读推导正式支持；缺失实现或证据须明确登记。
+以下为跨阶段工作包。Stage 8 按 RR 实际验收成果核对已交付部分，补正式 v5/v3 所需差量并在发行配置复验；不重建源适配、时间/成品基础或内部 Writer。正式成品基于 Capsule rev5/Graph2 与 BHV1/ANI1 等统一收敛，具体 wire、profile 和预算仍须本阶段接受。旧 v2 工作包不再新增兼容开发；现役旧路径仍按原构建、测试和既有缺口门禁处理。
 
 ### V5-A：基线和作者用例
 
@@ -601,7 +602,7 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 
 - 产出 v5 ADR、`CHART_V5_FORMAT.md` 和 CXT v2 Spec，将第 2.3 节门禁表逐项打勾。
 - 已锁定方向只许记录进 ADR，不得改回 Euler XYZ、未展开多圈、`fovY (0,180)`、参数化 alpha、CXT v1
-  塞新属性、Chart v5 import CXT v1、打开 v1–v3 即拒绝、clip v1 或 `behavior.event` v1 一名两义、
+  塞新属性、Chart v5 import CXT v1、要求新主线直读旧格式、clip v1 或 `behavior.event` v1 一名两义、
   Runtime `[0,255]` 混合、新 PropertyId、斜率 `* 255`、v5→v4 下调，或先切默认 Writer 到 v4。
 - 将第 2.3 节已选定表写入 ADR 与 Spec，每项附正例和失败例，包括 `render.alpha`、`cuexis.renderable.alpha`、
   Chart v5 拒绝 CXT v1、`--target 5` 外壳链及 Gameplay v3 缺信息拒绝、`--target 4` 拒绝 v5 输入。
@@ -657,23 +658,13 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 
 ### V5-E：迁移、默认 Writer 和弃用窗口
 
-消费 [RR T-16](../stage-07-rr/tasks/T-16.md)实际内部 Writer 的字段损失、往返和迁移提交证据，复用适用实现与失败保留用例。T-16 不交付正式 canonical v5 Writer、默认 v5 切换或本计划的 CXT v1→v2 工具；下列 v5 迁移及已接受的 alpha 有损换算仍须独立验收，不能拿旧目标的损失拒交用例代替。
+标题保留用于既有链接。ADR 0048 之后，本批次不再交付通用 v4→v5、CXT v1→v2 或旧 Gameplay→v3 迁移链，也不以兼容窗口退出作为关闭条件。
 
-- 实现 v4 -> v5 显式迁移；旋转与静态相机 `pitch` / `yaw` / `roll` 按 v4 语义恒等复制，不把
-  Quaternion 动画改写成欧拉角。`material.opacity` 改为 `render.alpha` 并按第 3.4 节有损换算端点；
-  斜率照抄，禁止 `* 255`。静态 opacity 初值写入 `cuexis.renderable.alpha`。`behavior.event` v1 升为
-  v2。迁后 digest 允许因 opacity 与源 v4 不同。
-- 迁 Chart **不改写** CXT 文件。若源 Chart 仍 import CXT v1，迁移稳定失败并列出路径；须先运行独立
-  CXT v1→v2 工具（端点舍入、斜率照抄、`clip.version` 2、属性改为 `render.alpha`），再迁 Chart。
-  该工具不是 Chart 迁移的隐式步骤。
-- `--target 5` 的 Chart 外壳迁移复用既有 v1/v2→v3→v4→v5 链，不要求用户写出中间文件；Gameplay 迁移单独验证 v3 必需拍位、等级/计分等作者信息，不能从旧 tick 或成绩猜造，缺项报告并拒绝，不因外壳升级隐式升级玩法；
-  不得在打开文件时隐式迁移。
-- 先将 v5 Writer 作为显式 `--target 5`，再切换为默认 Writer；从当前默认 v3 直接切到 v5（拒绝核验
-  提案 1 的「先切默认 v4」）。窗口内保留 `--target 4`，仅接受写出 v4 的输入；v5 输入加 `--target 4`
-  稳定失败。去掉 `--target 3`（v1–v3 不再写出）。
-- 从 v5 发行 SDK 版本起，新创作默认写出 Chart v5 / Gameplay v3；已承诺旧内容原版本保存/读取与显式迁移按其兼容合同处理，不为保存强制升级。Playback **继续直接求值** 未迁移的 v1–v4：v4 走 `material.opacity
-  [0,1]`；v1–v3 结果与历史一致，文档标明不再承接新字段并推荐迁 v5，打开不拒绝。
-- 盘点外部资产、提交迁移报告，并在 v5 发行 SDK 合同中用实际版本记录弃用窗口；删除时间点另立退出，不在本阶段关闭。
+- 消费 [RR T-16](../stage-07-rr/tasks/T-16.md)实际内部 Writer、字段损失和原子提交证据，交付当前目标 canonical v5 Writer；T-16 不代表正式 Writer 或默认切换完成。
+- 新创作默认写出 Chart v5 / Gameplay v3；当前主线 Reader/prepare 只接受当前目标，旧格式、旧玩法组合和未知版本稳定拒绝。
+- 必要旧样谱重制为当前目标，绑定当前实现、独立行为预期和身份；原始文件不得静默覆盖，旧成绩与 Replay 不承诺等价。
+- 现役旧 Reader/Writer、迁移入口和 fixture 及其测试缺口保持原门禁；只有代码实际退役且调用清理后，才可撤除只覆盖退役路径的测试。
+- 通用 SDK API/ABI 过渡、安装消费者和版本递增仍按各自现行合同执行。
 
 ### V5-F：作者指南和工具链
 
@@ -682,12 +673,12 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
   原 v4 作者指南入口为 [v5 指南](../../../guides/CHART_V5_AUTHORING.md)；
   [旧路径](../../../guides/CHART_V4_AUTHORING.md)作为兼容页，完整 v4 文本保留在 archive。
   当前指南区分可执行 candidate 与未实现动态合同，不据文档更新声明 V5-F 退出。
-- Validator、Migrator 和 Player 使用同一 v5 语义和示例。Player / Playback 仍直接加载未迁移的 v4。
+- Validator、Writer 和 Player 使用当前目标的同一语义和示例；切换后的入口拒绝旧格式。现役 Migrator 和旧 Player/Playback 路径继续执行原有测试，不新增兼容工具交付。
 - 不实现 Studio 编辑器或 Studio Preview；Studio 约束见第 8 节。
 
 ### V5-G：关闭和交接
 
-- 明确正式 Chart v5 / Gameplay v3 的新创作默认、Capsule/Graph wire/profile 与实际播放组合，旧兼容组合保留原支持等级。Judgement 默认 SDK 晋升独立接受；旧 API 逐组核对实际过渡发布、替代稳定和消费者证据，格式正式化不授权统一删除。
+- 明确正式 Chart v5 / Gameplay v3 的新创作默认、Capsule/Graph wire/profile 与实际播放组合；旧格式退出新主线支持，现役旧路径继续执行原有测试。Judgement 默认 SDK 晋升独立接受；旧 API 逐组核对实际过渡发布、替代稳定和消费者证据，格式正式化不授权统一删除。
 - 完成 focused、architecture、package、external consumer、跨平台和 deterministic 验证。
 - 在同一候选 SHA 上完成 hosted 验证。精度/确定性证据针对：`255/255 = 1.0`、`1/255` 的 Snapshot
   double 往返、半数远离零端点、斜率不缩放、默认 `255` 与 v4 默认 opacity 等价、合法 v4 输入的
@@ -697,7 +688,7 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
   `find_package` 请求使用具备该合同的具体最低版本；验证过高 patch、跨 minor/major 请求拒绝。
   同 minor 的 package 匹配不自动证明正式 v5 能力存在；旧版及 candidate-only consumer
   仍须遵循格式/capability 拒绝合同，不得把 experimental 支持冒充正式支持。
-- 旧格式删除不作为本批次或本阶段关闭门禁；只记录弃用窗口与后续退出所需的盘点/报告入口。
+- 旧格式删除不作为本批次或本阶段关闭门禁；暂不安排主动删除，也不建立旧格式兼容窗口；现役旧路径保留原有检查。
 
 ## 6. 验收标准
 
@@ -705,7 +696,7 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 - V5-0 在正式发行 Schema/Reader 之前关闭；ADR 与 Spec 覆盖第 2.3 节全部缺口，且未重开第 3/4.1 节已锁定方向。
 - v5 对相同旋转与相机姿态输入的求值与 v4 一致；Seek、Reload、逐帧播放和不同采样帧率下，v4 旋转
   golden 仍然成立。
-- v4 → v5 迁移后，静态相机 `pitch` / `yaw` / `roll` 与实体 `transform.rotation` Quaternion 保持语义恒等。
+- 当前 v5 目标重制样谱中的静态相机 `pitch` / `yaw` / `roll` 与实体 `transform.rotation` Quaternion 按冻结语义复现；通用 v4→v5 迁移不作为验收项。
 - v5 `camera.fovY` 与 v4 相同，接受 `(0,179)`，拒绝 `0`、`179` 和越界值。
 - v5 对象 alpha 静态字段为 `cuexis.renderable.alpha`，动画/Behavior/CXT/mask 为 `render.alpha`，
   省略默认 `255`；静态值和关键帧端点为 JSON 整数 `[0,255]`（拒绝 `255.0`）。`/ 255` 只在文档
@@ -713,9 +704,7 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
   与材质/纹理 alpha 按既有公式合成，不与 `material.opacity` 乘两次。`0.5 → 128` 是有损迁移规范，
   迁后 digest 可以变。斜率照抄。空 v5 默认 `255` 与 v4 默认 opacity `1.0` 在 snapshot/digest 上等价。
 - 不为表达多圈而把 Quaternion 烘焙成多段事件；旋转相关 identity 不因烘焙策略变化。
-- 新创作默认写 Chart v5 / Gameplay v3；Playback 继续直接求值未迁移的 Chart v1–v4，并在已承诺范围内无源直读旧 v2 成品，不自动升级或重算。固定旧文件/hash、原规则、标准输入和独立预期均须核对；缺失历史材料不由当前输出补造。v4 不经 v5 alpha 路径。默认 Writer 为 v5；`--target 4` 保留
-  且拒绝 v5 输入；`--target 3` 去掉。`--target 5` 的外壳链不猜造 Gameplay v3 必需信息。迁 Chart 不改写 CXT。删除旧 Reader 不是
-  本阶段验收项。
+- 新创作默认写 Chart v5 / Gameplay v3；当前主线入口明确拒绝未知/旧输入，不隐式迁移或按 v5/v3 重算旧成绩。必要旧样谱重制并绑定独立预期。旧 Writer 输出和通用迁移不列为新增验收项；现役旧路径测试缺口保持开放。删除旧 Reader 不是本阶段验收项，也不是政策自动结果。
 - 新建的 v5 作者指南、Schema、Reader、Writer、Validator 和 Player 对旋转（沿用 v4）、相机姿态（沿用
   v4）和 alpha 的语义一致。既有 v4 手写指南不被改写。
 - 40,000 语义实体容量基线在 JSON source、Packed file、decoded chart 和 prepare 峰值四个维度均有报告；
@@ -743,8 +732,8 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
   先以 v5-first candidate path 完成并保留 v4 回退，随后本阶段消费 Stage 6 的稳定 Playback/Player 合同。
 - Studio 编辑器、Viewport、Timeline 和 Preview 实现。本阶段只把 v5 typed authoring model 与“必须经
   PlaybackSession 预览”写入交接，不在本阶段实现 Studio。
-- Vulkan adapter、第二套 Judgement/Replay 实现、稳定 C ABI 和运行时脚本/逐帧回调；已有 v3 路径的正式化与兼容验证属于本阶段。
-- 完整 v2 正式化或为其新建与 v3 并行的动画/成品实现；已承诺旧路继续按原合同兼容。
+- Vulkan adapter、第二套 Judgement/Replay 实现、稳定 C ABI 和运行时脚本/逐帧回调；当前 v5/v3 目标的正式化与版本拒绝验证属于本阶段；旧路径测试缺口不作为豁免项。
+- 完整 v2 正式化或为其新建与 v3 并行的动画/成品实现；现役旧路继续按原合同验证，不新增持续兼容交付。
 - 通过隐式表达式、脚本、随机数或运行时回调扩展 v5 的曲线能力。
 - 修改 Chart v4 的旋转表示、默认相机姿态合成、shortest-path slerp 或 quaternion-log Additive；不为
   未展开多圈角度引入新的作者层旋转曲线。
@@ -753,8 +742,8 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
   `behavior.event` version 1 同时表示 v4 与 v5 两套属性白名单。
 - 在 Mixer、HostOverride 或 PropertyResolver 中以 `[0,255]` 为 Runtime 单位；新增
   `world::PropertyId` 或 `HostPropertyId`；迁移或 CXT v1→v2 时把 Hermite 斜率 `* 255`。
-- 打开未迁移的 v1–v3 即拒绝；去掉 `--target 4`；从 v5 `--target 4` 下调；迁 Chart 时改写 CXT
-  源文件；打开文件时隐式迁移。
+- 新主线继续承诺旧格式直读、旧 Writer 兼容窗口或通用迁移；从 v5 下调旧目标、迁 Chart 时改写 CXT
+  源文件、打开文件时隐式迁移。现役旧 Writer 的原有失败与回归检查继续执行。
 - 第 4.3 节：Hermite 放宽、`fovY (0,180)`、镜像/零缩放、参数化扩展到 rotation/拓扑/alpha，以及为
   position/scale/Beat 新设与 v4 不同的作者值域。
 - 未关闭 V5-0 即落地正式发行 Schema、Reader/Writer，或把候选 Chart v5 写成已获得正式支持。
@@ -766,17 +755,15 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 
 ## 8. 交接
 
-阶段关闭后，v5 是唯一默认写出和新增能力的格式，并作为 Stage 8 之后的开发基线。Playback 继续直接
-求值未迁移的 v1–v4；窗口结束后的 Reader、Schema、迁移入口和 fixture 删除另立退出门禁，按
-[ADR 0041](../../../adr/0041-legacy-format-exit-policy.md) 与后续版本决策执行，不在本阶段完成。
+阶段关闭后，v5 是唯一默认写出和新增能力的格式，并作为 Stage 8 之后的开发基线。当前主线只接受 v5/v3；旧 Reader、Schema、迁移入口和 fixture 仅在现役期间保留原测试与门禁，实际退役和调用清理另行执行，不由 ADR 0048 自动完成。
 
 交接给 Stage 8 之后的开发阶段的接手清单：
 
 ```text
 SDK API 使用批准的 v5 发行版本；默认写出 Chart v5；新模板 CXT v2；CXC 仍为 v1，发行入口为已验证的
 Capsule rev5 或 Graph2 成品 entry（以 Stage 8 接受的正式 wire/profile 为准）；两者进入同一 prepared/执行路径
-gameplay.version = 3 为新创作/正式主线；承诺内旧 v2 无源直读按原规则，不自动升级
-旧候选组合保留原支持等级与拒绝集合，不自动获得正式兼容保证
+gameplay.version = 3 为新创作/当前目标；旧谱直读与迁移不新增维护承诺
+旧候选组合不自动获得正式兼容保证；现役旧路径测试缺口保持开放
 AnimationClip v2（随 Chart v5 / CXT v2）；v4 / CXT v1 仍为 clip v1
 behavior.event v2（随 Chart v5）；v3 / v4 仍为 v1
 cuexis.chart.v5 / cuexis.source.cxt.v2 / cuexis.animation.clip.v2 / cuexis.behavior.event.v2
@@ -790,18 +777,18 @@ render.alpha / renderable.alpha 作者层 [0,255]；省略默认 255；canonical
 Hermite 斜率仍为进度斜率；Chart/CXT 迁移斜率照抄
 opacity 迁移有损；未迁移 v4 digest 不变
 FrameSnapshot 不增字段；FrameDigest v1–v3 对合法 v4 输入不变
-Playback 继续直接求值 v1–v4；v4 走 material.opacity [0,1]
-Writer 默认 v5；--target 4 保留且拒绝 v5 输入；已去掉 --target 3
-迁 Chart 不改写 CXT；CXT v1→v2 为独立工具；Chart 迁移遇 CXT v1 import 则失败
-不删除 Reader
+当前主线稳定拒绝未知/旧输入；现役旧路径测试按原门禁保留
+Writer 默认 v5；旧目标输出不作为新增维护承诺
+旧样谱按需重制；通用跨代迁移不作为交付项
+旧 Reader 仅在代码实际退役并清理调用后删除
 日期构建版本门禁、后端中立渲染、常用媒体支持仍归 Stage 6
 纹理 pixel alpha 不得改写 Chart 对象 alpha 合同
 ```
 
-上述清单是 Stage 8 关闭后的正式 v5/v3 交接目标。RR 的实验成果是其输入，正式 wire、具体播放组合和默认能力必须在 Stage 8 验证接受；Judgement 默认 SDK 晋升另经成熟度决定，旧 API 逐组过渡发布、稳定和退役条件不变。已承诺旧内容继续原路运行，不强制迁移为 v3。
+上述清单是 Stage 8 关闭后的正式 v5/v3 交接目标。RR 的实验成果是其输入，正式 wire、具体播放组合和默认能力必须在 Stage 8 验证接受；Judgement 默认 SDK 晋升另经成熟度决定，旧 API 逐组过渡发布、稳定和退役条件不变。旧内容不新增兼容或迁移承诺，现役旧路径在退役前继续执行原构建、测试和既有缺口门禁。
 Stage 6 的 v5-first candidate path 使用 Foundation 已接受的 subset，保留当前 SDK API（见
 `cmake/CuexisVersion.cmake`）兼容基线；不得把主要开发基线改回 v4。正式默认 Writer 和发行入口仍要等 Stage 8 关闭。
 
-Stage 10 Studio 以正式 Chart v5 / Gameplay v3 的 typed authoring model 为新创作对象，接入 Stage 8 正式 v5 Writer，通过 PlaybackSession 预览；兼容旧内容按其版本处理。旋转与默认相机
+Stage 10 Studio 以正式 Chart v5 / Gameplay v3 的 typed authoring model 为新创作对象，接入 Stage 8 正式 v5 Writer，通过 PlaybackSession 预览；旧内容由新主线拒绝，必要样谱按当前目标重制。旋转与默认相机
 姿态必须与 v4/Playback 同一套求值，不得另造欧拉曲线或从 Quaternion 反推未展开角度，也不得维护第二套
 alpha 求值语义或 `[0,255]` Mixer。Studio 排在 Stage 6 的 Playback/Player 路径稳定之后。

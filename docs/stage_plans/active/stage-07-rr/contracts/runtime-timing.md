@@ -2,7 +2,7 @@
 
 状态：candidate
 
-更新日期：2026-11-23
+更新日期：2026-11-29
 
 实现状态：未实施。
 
@@ -12,13 +12,15 @@ status: candidate
 authority: references
 -->
 
+维护范围（2026-11-29）：按 [ADR 0048](../../../../adr/0048-latest-chart-gameplay-only.md)，当前目标为 Chart v5＋Gameplay v3。D-20 旧规则、旧 Replay/成绩等价和旧无源成品不再扩维护义务；现役旧实现仍编译或被调用时，其时间、判定、Replay、成品和安装消费者测试继续运行，失败不得降级。只有旧代码实际退役并清理调用后才可按退役证据调整专属测试。
+
 ## 范围与授权
 
-本页是 [P1/P3](../simplification-proposal.md) 的技术设计基线。D-05 的 RR-3 仍仅包含 R1/R5/R6；本页在 RR-3 内只排 R1。实施及发布分别依计划门禁授权。保持 D-20 的旧谱行为、D-21 的量化与反查、D-22 的等级目标和 D-24 的当次结算交付。新增 API、target、wire、诊断和命令未实施。源码基线 `9623efa3`。
+本页是 [P1/P3](../simplification-proposal.md) 的技术设计基线。D-05 的 RR-3 仍仅包含 R1/R5/R6；本页在 RR-3 内只排 R1。实施及发布分别依计划门禁授权。D-21 的量化与反查、D-22 的等级目标和 D-24 的当次结算交付继续有效；D-20 的旧兼容新增义务按 ADR 0048 撤销，现役旧路径测试与失败保留。新增 API、target、wire、诊断和命令未实施。源码基线 `9623efa3`。
 
-2026-11-21 的 [D-22](../architecture-design.md#d-22-谱师自定义判定等级)计分、误差与方向共识在下文落为实施候选合同。`NEXT` 保留为技术范围码；2026-11-23 owner 已将该包纳入本轮实验实现与验证，调度及基线采用见计划。旧 delta Fold 仅沿 D-20 的旧分支读取和运行。
+2026-11-21 的 [D-22](../architecture-design.md#d-22-谱师自定义判定等级)计分、误差与方向共识在下文落为实施候选合同。`NEXT` 保留为技术范围码；2026-11-23 owner 已将该包纳入本轮实验实现与验证，调度及基线采用见计划。旧 delta Fold 仅作为现役旧路径的兼容实现事实保留，不再扩展新兼容义务。
 
-**发行方向（2026-11-23 owner 续议已接受，未实施）。** Stage 8 正式主线改为 Chart v5＋Gameplay v3，替代先前保留 v2 正式目标的选择；RR 仍完整实现并通过独立实验入口验证 v3。同一 Chart v5 显式声明 `gameplay.version=3`，按本页及[成品合同](prepared-artifact.md)的具名组合编译与装载，不靠字段猜版本。[Stage 8](../../../future/stage-08/plan.md#已确认约束)负责正式规范、默认创作输出与经过验证的播放组合；[Chart v5 计划 §3.8](../../chart-format-update-for-v5/plan.md#38-gameplay-v2-route-selected-for-stage-7a8)保留旧 v2 路线的兼容边界。正式目标接受不代表实验编码已正式发布或默认 SDK 已晋升，RR 的构建/默认能力及任务验收边界不因此提前改变。决定见[续议记录](../findings.md#stage-8-正式主线续议2026-11-23)，任务仍按统一调度执行。Stage 7.5 新能力以 v3 为主线，Chart v6 保持表现扩展职责。原 v5 作者表现规则继续适用，不接受旧动画语法特许。
+**当前方向（2026-11-29 ADR 0048 修订，未实施）。** 当前维护目标为 Chart v5＋Gameplay v3，后继版本替换前任；同一 Chart v5 显式声明 `gameplay.version=3`，按本页及[成品合同](prepared-artifact.md)编译与装载，不靠字段猜版本。旧 v2 路线、旧规则/Replay、无源旧成品和跨代迁移不再扩维护义务；现役代码仍编译或被调用时，原测试与安装消费者继续执行。RR 仍完整实现并通过独立实验入口验证 v3，Stage 8 负责正式规范、默认创作输出与对外发行。正式目标接受不代表实验编码已正式发布或默认 SDK 已晋升。原 v5 作者表现规则继续适用，不接受旧动画语法特许。
 
 ## 构建、头与安装
 
@@ -552,7 +554,7 @@ D-04 先接受 Spec/ADR 再改 schema/实现。两个新增 Stop 码及容量码
 | horizon 逆转 | `judgement.timebase.time_reversal` / `invalid_relation`。 |
 | 预检后执行故障 | 当次只返回无分配的 `FaultCode`；Fold 的详细观察沿 `ruleset.transaction_failed` / `invalid_relation` + `session_faulted`；其它原内核故障诊断不改。 |
 
-迁移顺序：先冻结 v1–v4/v5 candidate、v2 Graph1/rev2–4 的接受与拒绝 fixture、wire/hash/replay golden；再注册上表新增码并生成 `python -B tools/verification/gen_docs_codes.py`，跑诊断门禁；接 timing/作者 schema 与新 Reader 并保持旧 readiness。Stage 8 将 v3 收敛为正式主线时，在 Chart v5 计划与发行矩阵明确正式组合、默认能力和旧内容兼容范围，更新 `CHART_V5_FORMAT`、Gameplay v3 Spec/ABI、`GAMEPLAY_GRAPH_*_FORMAT`、`GAMEPLAY_CAPSULE_*_FORMAT`、`CHART_ENTRY_V1_FORMAT`、`PACKED_CHART_FORMAT`、`TIMING_MODEL`、新版 schema/诊断/兼容说明，记录新创作默认 v3、旧版本直接读取及所用正式编码的接受证据；不再将 v2 完整正式化列作新交付。无 playback 路径自动转换旧输入；离线 Writer 只在字段、窗口、身份与能力可证明无损时生成新目标，失败保留原字节及当前会话。
+迁移顺序：先冻结 v1–v4/v5 candidate、v2 Graph1/rev2–4 的接受与拒绝 fixture、wire/hash/replay golden；再注册上表新增码并生成 `python -B tools/verification/gen_docs_codes.py`，跑诊断门禁；接 timing/作者 schema 与新 Reader 并保持旧 readiness。Stage 8 将 v3 收敛为正式主线时，在 Chart v5 计划与发行矩阵明确唯一目标、默认能力和旧输入拒绝边界，更新 `CHART_V5_FORMAT`、Gameplay v3 Spec/ABI、`GAMEPLAY_GRAPH_*_FORMAT`、`GAMEPLAY_CAPSULE_*_FORMAT`、`CHART_ENTRY_V1_FORMAT`、`PACKED_CHART_FORMAT`、`TIMING_MODEL`、新版 schema/诊断/兼容说明，记录新创作默认 v3、旧版本拒绝及所用正式编码的接受证据；不再将 v2 完整正式化列作新交付。无 playback 路径自动转换旧输入；离线 Writer 只在字段、窗口、身份与能力可证明无损时生成新目标，失败保留原字节及当前会话。
 
 ## 验收向量与任务前置
 
@@ -598,4 +600,4 @@ GP-01 作者 fixture：从 `tests/fixtures/gameplay_author/inline_prototype.json
 | [T-13](../tasks/T-13.md#任务级验收) | 依[成品验收](prepared-artifact.md)，跨源/Packed/Graph 核对 TT-05/06、GP-01/02/04 与变异分母拒绝。独立成品消费者无作者头或源即可准备。 |
 | [T-14](../tasks/T-14.md#任务级验收) | CLK-01…03、P4-07、P4-11～13。T-14 提供具名 Retry 生产命令及唯一 owner 消费，两个 Pause 与 Retry 各回一次终态；R/F5 键位接线归 T-15。准入拒绝不影响普通/旧映射；真实异步捕获、Pause/Resume/Stop seal 单次交付，Resume 同局换 segment，旧对照不变。 |
 
-**实施与发行门禁。** v5 增字段、v3 发行分支、诊断、SDK 窗口仍按计划取得采用与发行裁定。生产 late/scheduling 参数须通过具名实测行与 D-12/D-15 守卫，试验值不晋升；新 seek 仍延期。实施时验证源与成品的同一会话结果、独立 Reader 闭包、旧 ABI 及旧回放兼容。
+**实施与发行门禁。** v5/v3 的当前目标分支、诊断和 SDK 窗口仍按计划取得采用与发行裁定。生产 late/scheduling 参数须通过具名实测行与 D-12/D-15 守卫，试验值不晋升；新 seek 仍延期。实施时验证当前源与成品的同一会话结果、显式版本识别、不支持拒绝、独立 Reader 闭包及通用 SDK ABI；现役旧路径测试保留到实际退役和调用清理。
