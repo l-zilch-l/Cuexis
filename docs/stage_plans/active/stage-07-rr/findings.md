@@ -2,7 +2,7 @@
 
 状态：active；登记原始发现、核验与处置，不代替修复证据或实施授权
 
-更新日期：2026-11-23
+更新日期：2026-12-03
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.findings
@@ -133,7 +133,7 @@ authority: owns
 | RR-F204 | 层域优先级是 Initial<Behavior<Animation<Gameplay<Host<Preview，枚举值只有 Gameplay 错位，不是“相反”；`seenLayers` 仅作同层重复写检测与 layerValue，不参与排序；实际顺序靠 `runtime_session.cpp:372-431` 显式调用序 | `property.hpp:63-70`；`GAMEPLAY_V2_SPEC.md:31`；`property_helpers.hpp:31-33`<br>原证据状态：已核实（“相反”改为“Gameplay 枚举值与优先级位置不符”） | 未复核 | 开放 | T-07 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
 | RR-F205 | `add/append` 返回 bool 但未标 `[[nodiscard]]`；engine+app 135 处调用中 88 处裸丢弃。但截断有兜底：达上限插入 limit diagnostic 且 `limitReached()` 公开（20 处调用）。CODE_POLICY 引用有误 | `diagnostic.hpp:63,66`；`diagnostic.cpp:56-60,104-106`<br>原证据状态：已核实（删“无从得知”；修正引用） | 未复核 | 开放 | T-07 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
 | RR-F206 | 三处 `shared_ptr<X>{new X{...}}`，同文件已有 `make_shared<Data>`；但标准保证控制块分配失败会 delete 指针，不是“非异常安全”；真实问题是多一次控制块分配，且构造函数私有使 make_shared 不能直接替换 | `content_provider.cpp:144-145,213,241`、`:197`<br>原证据状态：已核实（改为“多一次分配”，删除异常安全断言） | 未复核 | 开放 | T-07 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
-| RR-F207 | `request()` 394 行；五类 acquire 分支 `:218-307` 与五段 fallback `:332-465` 除 handle 类型外近乎逐字重复；小组件 `requestMesh` 等只是薄包装 | `resource_scope.cpp:79-472`<br>原证据状态：已核实（补重复行数） | 未复核 | 开放 | T-06 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
+| RR-F207 | `request()` 394 行；五类 acquire 分支 `:218-307` 与五段 fallback `:332-465` 除 handle 类型外近乎逐字重复；小组件 `requestMesh` 等只是薄包装 | `resource_scope.cpp:79-472`<br>原证据状态：已核实（补重复行数） | 已核实 | 已修 | T-06 | 依据：§50、ResourceScope 合同与 T-06 测试域补充；复核者：Kuhn（2026-12-02 独立验证，owner 回传）；复核证据：[受控动态复核](../../../stage_reports/stages/stage-07-rr/verification/2026-12-03-t-06-f207-controlled-dynamic.md)及[F207 controlled results](../../../stage_reports/stages/stage-07-rr/evidence/t-06/2026-12-02/f207-controlled-results.txt)；理由：五类共用实现与合同全路径已由普通、注入、Runtime/Portable 和局部守卫证据覆盖；决定依据：合同 §ResourceScope 实现去重、T-06 卡及 owner 委托的测试域裁定；改动修订：生产去重 fd48ab09981627dd9ca23e2a5616305c433a174c，测试域快照 HEAD ef9793d78f293b95f7ee0a681e3adcce898d5f22，代码集 SHA-256 673B9CC2C95DD77FB5408A29BC02D7E890ACD20462705AA776DDA6D14AE7D44F；实际验证：普通 28/357、注入 2/110、CTest 21/21、Runtime/Portable 4/4；五类 fallback 均走公开请求，三层 dependency_failed 到 dependency_cycle，状态回滚与恢复成立；限制：本地 Windows MSVC debug 与指定 Runtime/Portable 切片，不提升为阶段接受；先前状态：未复核 / 开放，历史见 §40、§49 |
 | RR-F208 | capability 预检先于 chart 预算（compile 内 `chart_runtime.cpp:546-552`）与 presentation 预算；presentation 解析后还有第二次 capability 检查，文档阶段顺序未分列 | `playback_session_prepare.cpp:270-279,292-297,352-358`；`playback_session_prepare_stages.cpp:443-467`<br>原证据状态：已核实（位置与分列说明） | 未复核 | 开放 | T-04 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
 | RR-F209 | `sessionState` 只有 Running/Empty/Ready 写入点，无 Failed 赋值；文档赋予“不可继续”语义；参考宿主存在等待 Failed 的死分支 | `playback_session.hpp:170-175`；`playback_session.cpp:165,347`；`docs/api/playback-session.md:55-62`<br>原证据状态：已修（文档：Failed 标为从不进入；宿主死分支待代码修） | 已核实 | 开放 | T-07/T-08 | 依据：§22 与 §24 的分项承接；复核者：Codex-G02（2026-11-23）；复核证据：[Playback 会话](../../../api/playback-session.md)；理由：Failed 保留枚举且当前从不进入的文档已核对；宿主死分支仍由 T-07/T-08 承接，本轮没有实现验收；核验边界：仅确认文档订正及残余归属，不证明产品修复 |
 | RR-F210 | `ShaderStage`、`shaderGlslEs300` 全仓仅声明处命中；`playback.presentation.shader.stage_unsupported` 在 C++ 0 命中，仅 `MATERIAL_SHADER.md:606` 说明未产出 | `presentation.hpp:41-44,208`<br>原证据状态：已核实 | 未复核 | 开放 | T-07/T-08 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
@@ -273,7 +273,7 @@ authority: owns
 <!-- cuexis-findings: definitions -->
 | ID | 原始发现 | 原始依据 | 核验状态 | 处置状态 | 责任/任务 | 当前处置依据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| RR-F427 | `detachCandidate` 是唯一没有 owner 校验的实现；唯一入站路径是公开值类型 `PreparedPresentation` 的析构/move-assign，跨线程时静默改 `pending/outstanding`，而 `activate/discard` 同场景会 terminate | `presentation_renderer.cpp:521-536`<br>原证据状态：已核实（潜在，非已发生） | 未复核 | 开放 | T-06/T-14 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
+| RR-F427 | `detachCandidate` 是唯一没有 owner 校验的实现；唯一入站路径是公开值类型 `PreparedPresentation` 的析构/move-assign，跨线程时静默改 `pending/outstanding`，而 `activate/discard` 同场景会 terminate | `presentation_renderer.cpp:521-536`<br>原证据状态：已核实（潜在，非已发生） | 已核实 | 已修 | T-06/T-14 | 依据：§49 与 T-06 卡 RR-F427 验收；复核者：owner 回传的两个 F427 实施代理运行；复核证据：[T-06 验收专项复核](../../../stage_reports/stages/stage-07-rr/verification/2026-12-02-t-06-acceptance-review.md)及[F427 results](../../../stage_reports/stages/stage-07-rr/evidence/t-06/2026-12-02/f427-results.txt)；理由：detach 在任何 pending/outstanding 修改前执行 owner 守卫并 terminate；决定依据：T-06 卡要求错线程 detach 不改变状态且 owner 路径继续工作；改动修订：fd48ab09981627dd9ca23e2a5616305c433a174c；实际验证：Windows MSVC debug/真实 GL 两后端各 6 assertions，析构与 move-assign 错线程均 exit=91 且完整 marker，owner 控制 exit=0，相邻生命周期 4/4；限制：仅本次本地运行，不表示跨平台或阶段级接受 |
 | RR-F428 | `rebuild()` 无 closed 守卫并置 `closed=false`；OpenGL 后端 close 后 context/window 已销毁，rebuild 仍返回成功，下一次 present 报 `render.opengl.backend_unavailable`；测试把该行为编码为预期 | `presentation_renderer.cpp:464-480`；`open_gl_presentation_frame.cpp:417-454`；`open_gl_backend.cpp:680,706-711`<br>原证据状态：已核实（两处假成功） | 未复核 | 开放 | T-06/T-14 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
 | RR-F429 | 注释承诺“非主线程泄漏日志”，实现两处静默 return；真正带告警的是 `:691-695`；两个入口都先做线程检查，故静默分支当前不可达，实质后果是错误线程 close 只返错、GPU 资源泄漏且无告警 | `open_gl_backend.cpp:663-670`；文件头 `:6`<br>原证据状态：已核实（注释与实现不符） | 未复核 | 开放 | T-07 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
 | RR-F430 | 8 次重试全失败时返回 thread-local 上次成功样本（陈旧）；首次调用返回 `Stopped/0` 的默认样本，不是 Empty；头文件只说“不分配不抛”，未声明 stale 回退 | `audio_transport.cpp:59-89`；`audio_transport.hpp:62-64`<br>原证据状态：已核实 | 未复核 | 开放 | T-14 | 依据：[§22 归口](#22-旧问题承接2026-11-22)与[§24 后续处置](#24-统一实施前设计裁定2026-11-23)；迁移说明：保留原始字段，本轮未取得实现关闭证据；原设计接受继续有效，T-09 按证据核退出 |
@@ -985,6 +985,25 @@ owner 在本次对话明确选择路线五：“只维护最新的谱面格式�
 此前 §24 及后续记录中的旧谱直读、旧规则/Replay 等价、兼容窗口及通用跨代迁移要求，在当前与后继开发线的持续维护范围内由本决定替代。owner 随后明确“测试和构建约束不能松，省下的只能是旧代码和维护负担”。D-20 正式旧谱语料缺口、F132 旧身份对照及旧 Writer 专属验收保留原未核实状态；相关旧代码实际退役并验证调用关系后才能改记不适用，不能凭本决定直接关闭。仍服务当前目标的共享路径、身份、损失检查与原子输出继续按修订任务卡验证，原有构建和测试强度保持。
 
 本次是范围调整，未执行旧代码删除或默认入口切换，不把原发现改为已修，不把未复核改为已核实，也不改写旧报告及原始断言。新版本自身的正确性、失败行为和不支持版本拒绝仍须实际取证。
+
+## 49. T-06 验收专项复核（2026-12-02）
+
+本节保留初轮静态复核，并追加同日 owner 回传与产品运行证据；不改写 §36、§38、§40 的历史结论。T-06 总体仍为**部分成立**，非空作者画幅表跨 T-11/T-13 保留。
+
+- RR-F207 受验切片：**成立（仅正常资源路径）**。headless-debug 的 7 个选定 ResourceScope 用例 7/7、128 assertions 通过，覆盖 key index、五类共享加载、传递闭包、缓存 fallback、depth/type、部分失败回滚与 Required 不复用 fallback。`fallback_failed` 的 owner guard 与 scope 级 `dependency_cycle` 的建库拒环仍静态不可达，动态命中证据仍缺失；原有检查和测试保留，不新增破坏不变量的探针。整体 finding 维持原“未复核 / 开放”，不升级为已修，也不代 owner 接受例外。
+- RR-F427：**成立（局部验收）**。Windows MSVC debug/真实 GL 下，presentation renderer 与 OpenGL 后端各 6 assertions 通过；析构和 move-assign 两个错线程场景均 `exit=91` 且完整 marker 匹配，owner 控制路径 `exit=0`，相邻生命周期 4/4。只覆盖本次本地环境，不提升为跨平台或阶段接受。
+- 真实 Player smoke：修复前 shared-debug 重建复现成功 reload 发布 Paused 后 Frame 5 未到 625 ms，失败为 `player.smoke_test.transparent_frame_invalid`。修复只在 smoke reload 后显式 Play；shared-debug、candidate-shared-debug、static debug 均完成 6 帧，Frame 5 摘要 `18316288860163381829`，消费者摘要 `ea6dc57b97c837da`。
+- 格式门禁：中途曾在 21:19 因 `player_smoke.cpp` 未格式化失败；格式化后整仓 `cuexis_format_check` 于 21:29 退出 0，最终工作树格式状态通过。
+
+关键 out 回执已压缩为 `docs/stage_reports/stages/stage-07-rr/evidence/t-06/2026-12-02/` 下的简短结果摘要，最终格式回执另保留为脱敏摘要；来源与 SHA-256 见[证据清单](../../../stage_reports/stages/stage-07-rr/evidence/t-06/2026-12-02/manifest.txt)。独立 checkout 不依赖原始 `out/` 路径。完整说明见 [T-06 验收专项复核](../../../stage_reports/stages/stage-07-rr/verification/2026-12-02-t-06-acceptance-review.md)。
+
+## 50. RR-F207 受控动态测试域（2026-12-03 补录）
+
+本节保留 §40、§49 与原报告的时点结论，只追加最终测试域闭环。F207 专用对象位于 `tests/assets`：专用 target `cuexis_assets_scope_injected_tests` 编译从产品 `resource_scope.cpp` 生成的输入副本，生成器要求恰好一个 fallback 注入点和两个记录查找点；测试头以 scoped input replacement 与旁路错误观察触发完整公开 scope `request()` 事务。普通 `cuexis_assets_tests` 仍链接产品库，生产源、安装头、合同、产品范围与旧门禁均未改变；根 active-target 与依赖 allowlist 均登记最终 target。
+
+Kuhn 于 2026-12-02 完成最终独立验证：普通套件 28/357、注入套件 2/110、ResourceScope/ResourceManager CTest 21/21、Runtime/Portable 4/4。五类 fallback 65 assertions 均从公开请求触发并检查诊断、回滚与恢复；cycle 45 assertions 验证三层 `assets.resource.dependency_failed` 完整指向 `assets.resource.dependency_cycle`，同时核对既有 lease、manager metrics 和后续恢复。owner guard 14、真实 `AssetDatabase::create` 建库拒环 6、manager expiration 9 与 manager fallback failure 46 assertions 同时成立。
+
+F207 因此记 `已核实 / 已修`；该处置只关闭本 finding，不把 T-06 或阶段矩阵提升为完成。完整来源与代码哈希见[F207 controlled results](../../../stage_reports/stages/stage-07-rr/evidence/t-06/2026-12-02/f207-controlled-results.txt)。
 
 ## 附录 处置记录（按日期保留，§12–§16）
 

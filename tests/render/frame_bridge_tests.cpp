@@ -1,8 +1,10 @@
 // Experimental OpenGL frame bridge: owning prepare with framings, target/identity validation and
-// borrowed-framebuffer drawing. Requires a real GL context; the test skips with a warning when the
-// driver/window is unavailable.
+// borrowed-framebuffer drawing. A missing SDL video device is a skip; any later fixture setup
+// failure is a test failure.
 
+#include "../support/subprocess_probe.hpp"
 #include "frame_layout_test_support.hpp"
+#include "lifecycle_probe_entry.hpp"
 #include "presentation_fixture.hpp"
 #include <cuexis/playback/frame_layout_access.hpp>
 
@@ -17,10 +19,14 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <future>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -31,6 +37,8 @@ using cuexis::playback::experimental::FrameRotation;
 using cuexis::playback::experimental::FrameTarget;
 using cuexis::playback::experimental::PixelRect;
 using cuexis::render_opengl::test_support::GlObjectPool;
+
+constexpr std::string_view videoUnavailableMarker{"video-unavailable: platform.sdl.init_failed\n"};
 
 void clearVideoDriverOverride() {
 #if defined(_WIN32)
@@ -46,17 +54,23 @@ struct GlFixture final {
     cuexis::render_opengl::OpenGlBackend backend;
 };
 
-auto requireGlFixture() -> std::unique_ptr<GlFixture> {
+struct GlFixtureCreation final {
+    std::unique_ptr<GlFixture> fixture;
+    std::string stage;
+    std::string error;
+    bool videoUnavailable{};
+};
+
+auto createGlFixture() -> GlFixtureCreation {
     clearVideoDriverOverride();
     auto runtime = cuexis::platform_sdl::SdlRuntime::create();
     if (!runtime) {
-        WARN("real SDL video runtime unavailable: " << runtime.error().message());
-        return nullptr;
+        const bool videoUnavailable = runtime.error().code() == "platform.sdl.init_failed";
+        return {nullptr, "sdl_video", std::string{runtime.error().message()}, videoUnavailable};
     }
     auto configuration = cuexis::render_opengl::configureOpenGlContext(*runtime);
     if (!configuration) {
-        WARN("OpenGL context configuration unavailable: " << configuration.error().message());
-        return nullptr;
+        return {nullptr, "opengl_context", std::string{configuration.error().message()}, false};
     }
     cuexis::platform_sdl::WindowConfig windowConfig;
     windowConfig.title = "Cuexis frame bridge probe";
@@ -67,25 +81,153 @@ auto requireGlFixture() -> std::unique_ptr<GlFixture> {
     windowConfig.openGl = true;
     auto window = cuexis::platform_sdl::SdlWindow::create(*runtime, windowConfig);
     if (!window) {
-        WARN("OpenGL window unavailable: " << window.error().message());
-        return nullptr;
+        return {nullptr, "opengl_window", std::string{window.error().message()}, false};
     }
     auto backend = cuexis::render_opengl::OpenGlBackend::create(*window, std::move(*configuration));
     if (!backend) {
-        WARN("OpenGL backend unavailable: " << backend.error().message());
-        return nullptr;
+        return {nullptr, "opengl_backend", std::string{backend.error().message()}, false};
     }
-    return std::make_unique<GlFixture>(
-        GlFixture{std::move(*runtime), std::move(*window), std::move(*backend)});
+    return {std::make_unique<GlFixture>(
+                GlFixture{std::move(*runtime), std::move(*window), std::move(*backend)}),
+            {},
+            {},
+            false};
+}
+
+[[noreturn]] void rejectGlFixture(const GlFixtureCreation& creation) {
+    const std::string detail =
+        "OpenGL fixture unavailable at " + creation.stage + ": " + creation.error;
+    if (creation.videoUnavailable) {
+        SKIP(detail);
+    }
+    FAIL(detail);
+}
+
+auto requireGlFixture() -> std::unique_ptr<GlFixture> {
+    auto creation = createGlFixture();
+    if (!creation.fixture) {
+        rejectGlFixture(creation);
+    }
+    return std::move(creation.fixture);
+}
+
+[[nodiscard]] auto failedLifecycleProbe(std::string_view markerPath, std::string_view stage,
+                                        std::string_view detail) -> int {
+    const std::string marker =
+        "setup-failed " + std::string{stage} + ": " + std::string{detail} + "\n";
+    cuexis::test_support::appendMarker(std::string{markerPath}.c_str(), marker);
+    return 2;
+}
+
+[[nodiscard]] auto runLifecycleProbe(std::string_view mode, std::string_view markerPath) -> int {
+    auto creation = createGlFixture();
+    if (!creation.fixture) {
+        if (creation.videoUnavailable) {
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               videoUnavailableMarker);
+            return cuexis::test_support::probeUnavailableExitCode;
+        }
+        return failedLifecycleProbe(markerPath, creation.stage, creation.error);
+    }
+    auto fixture = std::move(creation.fixture);
+    auto& backend = fixture->backend;
+    cuexis::playback::PlaybackSession session;
+    auto source = cuexis::playback::PlaybackSource::fromFilesystemProject(
+        std::filesystem::path{CUEXIS_SOURCE_DIR} / "assets" / "projects" / "stage3_project");
+    if (!source) {
+        return failedLifecycleProbe(markerPath, "playback_source", source.error().code());
+    }
+    auto prepared =
+        session.prepareLoad(std::move(*source), cuexis::playback::PlaybackMode::ChartClock);
+    if (!prepared) {
+        return failedLifecycleProbe(markerPath, "prepare_project", prepared.error().code());
+    }
+
+    auto initial = backend.prepare(*prepared);
+    if (!initial) {
+        return failedLifecycleProbe(markerPath, "prepare_candidate", initial.error().code());
+    }
+    auto candidate =
+        std::make_unique<cuexis::presentation_renderer::PreparedPresentation>(std::move(*initial));
+    cuexis::test_support::appendMarker(std::string{markerPath}.c_str(), "candidate-ready\n");
+
+    if (mode == "destruct-foreign") {
+        cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                           "before destruct-foreign\n");
+        std::thread worker{[&candidate, markerPath]() {
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               "worker-start destruct\n");
+            cuexis::test_support::installTerminateProbe();
+            candidate.reset();
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               "worker-returned destruct\n");
+        }};
+        worker.join();
+        return failedLifecycleProbe(markerPath, "destruct-foreign",
+                                    "worker returned without terminating");
+    }
+
+    if (mode == "move-assign-foreign") {
+        cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                           "before move-assign-foreign\n");
+        std::thread worker{[&candidate, markerPath]() {
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               "worker-start move\n");
+            cuexis::test_support::installTerminateProbe();
+            *candidate = cuexis::presentation_renderer::PreparedPresentation{};
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               "worker-returned move\n");
+        }};
+        worker.join();
+        return failedLifecycleProbe(markerPath, "move-assign-foreign",
+                                    "worker returned without terminating");
+    }
+
+    if (mode == "owner-control") {
+        candidate.reset();
+        auto afterDestruct = backend.prepare(*prepared);
+        if (!afterDestruct) {
+            return failedLifecycleProbe(markerPath, "owner_destruct_prepare_again",
+                                        afterDestruct.error().code());
+        }
+        backend.discard(std::move(*afterDestruct));
+
+        auto beforeMove = backend.prepare(*prepared);
+        if (!beforeMove) {
+            return failedLifecycleProbe(markerPath, "owner_move_prepare",
+                                        beforeMove.error().code());
+        }
+        auto moved = std::move(*beforeMove);
+        moved = cuexis::presentation_renderer::PreparedPresentation{};
+        if (moved.valid()) {
+            return failedLifecycleProbe(markerPath, "owner_move_assign",
+                                        "detach did not clear the candidate");
+        }
+        auto afterMove = backend.prepare(*prepared);
+        if (!afterMove) {
+            return failedLifecycleProbe(markerPath, "owner_move_prepare_again",
+                                        afterMove.error().code());
+        }
+        backend.discard(std::move(*afterMove));
+        cuexis::test_support::appendMarker(std::string{markerPath}.c_str(), "owner-complete\n");
+        return 0;
+    }
+
+    return failedLifecycleProbe(markerPath, "mode", mode);
 }
 
 } // namespace
 
+namespace cuexis::test_support {
+
+auto runRenderOpenGlLifecycleProbe(std::string_view mode, std::string_view markerPath) -> int {
+    return runLifecycleProbe(mode, markerPath);
+}
+
+} // namespace cuexis::test_support
+
 TEST_CASE("rr_frame_layout_gl_bridge", "[render][opengl][frame-layout][bridge]") {
     const auto fixture = requireGlFixture();
-    if (!fixture) {
-        return;
-    }
     auto& backend = fixture->backend;
 
     cuexis::playback::PlaybackSession session;
@@ -127,10 +269,7 @@ TEST_CASE("rr_frame_layout_gl_bridge", "[render][opengl][frame-layout][bridge]")
     GlObjectPool objects;
     const auto borrowedFramebuffer =
         objects.completeColorDepthFramebuffer(target.extent.width, target.extent.height);
-    if (!cuexis::render_opengl::test_support::framebufferComplete()) {
-        WARN("borrowed framebuffer could not be completed; GPU frame checks skipped");
-        return;
-    }
+    REQUIRE(cuexis::render_opengl::test_support::framebufferComplete());
     cuexis::render_opengl::test_support::bindFramebuffer(borrowedFramebuffer.name);
     cuexis::render_opengl::test_support::clearFramebuffer(borrowedFramebuffer.name, 0, 0.0F, 1.0F,
                                                           0.0F);
@@ -187,9 +326,6 @@ TEST_CASE("rr_frame_layout_gl_bridge", "[render][opengl][frame-layout][bridge]")
 
 TEST_CASE("rr_frame_capabilities_initialization", "[render][opengl][capabilities]") {
     const auto fixture = requireGlFixture();
-    if (!fixture) {
-        return;
-    }
     auto& backend = fixture->backend;
     // Before the owner's first query nothing is initialized. A worker running before that point
     // reports the uninitialized set; it must not be read as a device without any capability.
@@ -219,9 +355,6 @@ TEST_CASE("rr_frame_capabilities_initialization", "[render][opengl][capabilities
 
 TEST_CASE("rr_frame_lifecycle_after_close", "[render][opengl][lifecycle]") {
     const auto fixture = requireGlFixture();
-    if (!fixture) {
-        return;
-    }
     auto& backend = fixture->backend;
     REQUIRE(backend.close().has_value());
     const auto closedGeneration = backend.identity().generation;
@@ -240,4 +373,40 @@ TEST_CASE("rr_frame_lifecycle_after_close", "[render][opengl][lifecycle]") {
     // Neither control path can continue the session on the closed backend.
     CHECK_FALSE(backend.present().has_value());
     CHECK_FALSE(backend.submit(cuexis::playback::FrameSnapshot{}, nullptr).has_value());
+}
+
+TEST_CASE("F427 OpenGL candidate detach terminates off owner and permits owner control",
+          "[render][opengl][lifecycle][subprocess]") {
+    const std::filesystem::path probe{CUEXIS_RENDER_OPENGL_TEST_BINARY};
+    constexpr std::string_view childArgument{"--render-opengl-lifecycle-probe-child"};
+
+    const auto destructForeign =
+        cuexis::test_support::runProbe(probe, "destruct-foreign", childArgument);
+    if (destructForeign.exitCode == cuexis::test_support::probeUnavailableExitCode) {
+        INFO("exit=" << destructForeign.exitCode << " marker:\n" << destructForeign.marker);
+        REQUIRE(destructForeign.marker == videoUnavailableMarker);
+        SKIP("OpenGL lifecycle probe unavailable: " << destructForeign.marker);
+    }
+    {
+        INFO("exit=" << destructForeign.exitCode << " marker:\n" << destructForeign.marker);
+        CHECK(destructForeign.exitCode == cuexis::test_support::probeTerminateExitCode);
+        CHECK(destructForeign.marker ==
+              "candidate-ready\nbefore destruct-foreign\nworker-start destruct\n");
+    }
+
+    const auto moveForeign =
+        cuexis::test_support::runProbe(probe, "move-assign-foreign", childArgument);
+    {
+        INFO("exit=" << moveForeign.exitCode << " marker:\n" << moveForeign.marker);
+        CHECK(moveForeign.exitCode == cuexis::test_support::probeTerminateExitCode);
+        CHECK(moveForeign.marker ==
+              "candidate-ready\nbefore move-assign-foreign\nworker-start move\n");
+    }
+
+    const auto ownerControl = cuexis::test_support::runProbe(probe, "owner-control", childArgument);
+    {
+        INFO("marker:\n" << ownerControl.marker);
+        CHECK(ownerControl.exitCode == 0);
+        CHECK(ownerControl.marker == "candidate-ready\nowner-complete\n");
+    }
 }

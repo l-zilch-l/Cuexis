@@ -1,9 +1,61 @@
+# The Prepared framing attach seam is private and must be compiled from one source definition for
+# both the Playback library and the shared render test object. Keeping it in an object target avoids
+# a hand-copied validator in tests without changing the installed or exported surface.
+add_library(cuexis_playback_frame_layout_attach_object OBJECT
+    src/frame_layout_attach.cpp
+)
+target_compile_features(cuexis_playback_frame_layout_attach_object PRIVATE cxx_std_20)
+set_target_properties(cuexis_playback_frame_layout_attach_object PROPERTIES
+    POSITION_INDEPENDENT_CODE ON)
+target_include_directories(cuexis_playback_frame_layout_attach_object PRIVATE
+    "${PROJECT_BINARY_DIR}/generated"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../core/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/experimental_include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../chart/internal"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../chart/codec_include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../chart/tools_include"
+)
+target_link_libraries(cuexis_playback_frame_layout_attach_object
+    PRIVATE
+        cuexis::audio
+        cuexis::content
+        cuexis::core
+        cuexis::animation
+        cuexis::assets
+        cuexis::chart
+        cuexis::cxc
+        cuexis::filesystem
+        cuexis::project
+        cuexis::runtime
+        cuexis::render
+        cuexis::world
+)
+if(CUEXIS_LIBRARY_TYPE STREQUAL "STATIC")
+    target_compile_definitions(cuexis_playback_frame_layout_attach_object
+        PRIVATE CUEXIS_PLAYBACK_STATIC_DEFINE)
+else()
+    target_compile_definitions(cuexis_playback_frame_layout_attach_object
+        PRIVATE CUEXIS_PLAYBACK_EXPORTS)
+endif()
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_compile_definitions(cuexis_playback_frame_layout_attach_object
+        PRIVATE CUEXIS_ENABLE_CHART_V5_CANDIDATE=1 CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE=1)
+    target_include_directories(cuexis_playback_frame_layout_attach_object
+        PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../judgement/internal")
+    target_link_libraries(cuexis_playback_frame_layout_attach_object
+        PRIVATE cuexis::judgement cuexis::gameplay_packed cuexis::json_support)
+endif()
+
 add_library(cuexis_playback ${CUEXIS_LIBRARY_TYPE}
     src/frame_digest.cpp
     src/frame_digest_internal.hpp
     src/frame_digest_version.cpp
     src/frame_layout.cpp
     src/frame_layout_bridge.cpp
+    $<TARGET_OBJECTS:cuexis_playback_frame_layout_attach_object>
     src/frame_layout_internal.hpp
     src/presentation.cpp
     src/presentation_identity.cpp
@@ -45,7 +97,7 @@ endif()
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     target_compile_definitions(cuexis_playback PRIVATE CUEXIS_ENABLE_CHART_V5_CANDIDATE=1)
     target_compile_definitions(cuexis_playback PUBLIC CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE=1)
-    target_include_directories(cuexis_playback PRIVATE ${PROJECT_SOURCE_DIR}/engine/judgement/internal)
+    target_include_directories(cuexis_playback PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../judgement/internal)
     # Experimental R5 frame construction surface. Only the opt-in flavor publishes the same
     # physical header through the SDK header file set and the build interface; the default flavor
     # keeps its PRIVATE include root and its installed surface unchanged.
@@ -128,12 +180,12 @@ target_link_libraries(cuexis_playback
         cuexis::world
 )
 
-target_include_directories(cuexis_playback PRIVATE "${PROJECT_SOURCE_DIR}/engine/runtime/internal")
+target_include_directories(cuexis_playback PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../runtime/internal")
 # Build-only internal root for the execution-host access bridge and the replay identity entry.
 # It is never part of the installed include tree or the SDK header file set.
 target_include_directories(cuexis_playback PRIVATE
-    "${PROJECT_SOURCE_DIR}/engine/playback/internal")
+    "${CMAKE_CURRENT_SOURCE_DIR}/internal")
 # The experimental frame layout header is consumed only by compiled Playback translation units in
 # the default build. Experimental SDK packaging adds the same root to its installed header set.
 target_include_directories(cuexis_playback PRIVATE
-    "${PROJECT_SOURCE_DIR}/engine/playback/experimental_include")
+    "${CMAKE_CURRENT_SOURCE_DIR}/experimental_include")

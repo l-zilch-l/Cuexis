@@ -12,10 +12,17 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <string>
 #include <string_view>
 
 namespace cuexis::playback::detail {
+
+[[nodiscard]] inline auto reducedAspect(experimental::AspectRatio aspect) noexcept
+    -> experimental::AspectRatio {
+    const auto divisor = std::gcd(aspect.width, aspect.height);
+    return experimental::AspectRatio{aspect.width / divisor, aspect.height / divisor};
+}
 
 [[nodiscard]] inline auto frameProjectionError(std::string_view field) -> core::Error {
     return core::Error{"playback.snapshot.camera_invalid",

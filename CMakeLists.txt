@@ -247,6 +247,7 @@ set(CUEXIS_ACTIVE_TARGETS
     cuexis_debug
     cuexis_runtime
     cuexis_playback
+    cuexis_playback_frame_layout_attach_object
     cuexis_presentation_renderer
     cuexis_player_support
 )
@@ -329,6 +330,7 @@ if(CUEXIS_BUILD_TESTS)
         cuexis_timing_tests
         cuexis_project_tests
         cuexis_assets_tests
+        cuexis_assets_scope_injected_tests
         cuexis_chart_tests
         cuexis_animation_tests
         cuexis_cxc_tests
@@ -1354,6 +1356,25 @@ cuexis_verify_target_dependencies(cuexis_playback
         cuexis::chart_codec
         cuexis::chart_tools
 )
+cuexis_verify_target_dependencies(cuexis_playback_frame_layout_attach_object
+    ALLOWED
+        cuexis::audio
+        cuexis::content
+        cuexis::core
+        cuexis::animation
+        cuexis::assets
+        cuexis::chart
+        cuexis::cxc
+        cuexis::filesystem
+        cuexis::project
+        cuexis::runtime
+        cuexis::render
+        cuexis::world
+        cuexis::judgement
+        cuexis::gameplay_packed
+        cuexis::json_support
+)
+
 cuexis_verify_target_dependencies(cuexis_presentation_renderer
     ALLOWED
         cuexis::core
@@ -1533,6 +1554,11 @@ if(CUEXIS_BUILD_TESTS)
             cuexis::assets
             Catch2::Catch2WithMain
     )
+    cuexis_verify_target_dependencies(cuexis_assets_scope_injected_tests
+        ALLOWED
+            cuexis::assets
+            Catch2::Catch2WithMain
+    )
     cuexis_verify_target_dependencies(cuexis_chart_tests
         ALLOWED
             cuexis::chart
@@ -1651,10 +1677,11 @@ if(CUEXIS_BUILD_TESTS)
     if(TARGET cuexis_render_opengl_tests)
         cuexis_verify_target_dependencies(cuexis_render_opengl_tests
             ALLOWED
+                cuexis_playback_frame_layout_attach_object
                 cuexis::playback
                 cuexis::platform_sdl
                 cuexis::render_opengl
-                Catch2::Catch2WithMain
+                Catch2::Catch2
         )
     endif()
     if(TARGET cuexis_player_diagnostics_tests)
@@ -1689,7 +1716,7 @@ if(CUEXIS_BUILD_TESTS)
     cuexis_verify_target_dependencies(cuexis_presentation_renderer_tests
         ALLOWED
             cuexis::presentation_renderer
-            Catch2::Catch2WithMain
+            Catch2::Catch2
     )
     cuexis_verify_target_dependencies(cuexis_player_support_tests
         ALLOWED

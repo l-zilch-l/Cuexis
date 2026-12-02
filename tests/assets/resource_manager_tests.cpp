@@ -80,6 +80,25 @@ auto hasDiagnostic(const cuexis::core::Diagnostics& diagnostics, std::string_vie
     return false;
 }
 
+auto hasDiagnosticContext(const cuexis::core::Diagnostics& diagnostics, std::string_view code,
+                          std::string_view key, std::string_view value) -> bool {
+    for (const auto& diagnostic : diagnostics.items()) {
+        if (diagnostic.code() != code) {
+            continue;
+        }
+        for (const auto& context : diagnostic.context()) {
+            if (context.key == key && context.value == value) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+template <typename Request> auto runWorkerRequest(Request request) {
+    return std::async(std::launch::async, std::move(request)).get();
+}
+
 auto basicDatabase(ResourceFixture& fixture) -> cuexis::assets::AssetDatabase {
     fixture.write("mesh.bin", "mesh");
     fixture.write("material.bin", "material");
@@ -583,15 +602,34 @@ TEST_CASE("ResourceScope loads all five kinds through the shared typed path",
     REQUIRE(shaderResource.has_value());
     CHECK((*shaderResource)->id.value == "cuexis.builtin.fallback.shader");
 
-    // Required and Optional never register; the fallback entries above stay untouched.
-    const auto requiredMesh = scope.requestMesh({"mesh.absent"});
-    CHECK_FALSE(requiredMesh.hasValue());
-    CHECK(hasDiagnostic(requiredMesh.diagnostics, "assets.resource.required_failed"));
-    const auto optionalAudio = scope.requestAudioSource({"audio.absent"}, ResourcePolicy::Optional);
-    CHECK_FALSE(optionalAudio.hasValue());
-    CHECK(optionalAudio.succeeded());
-    CHECK(hasDiagnostic(optionalAudio.diagnostics, "assets.resource.optional_skipped"));
-    CHECK(scope.size() == 10);
+    // Required and Optional never reuse a cached fallback; each kind reaches the same decision
+    // and leaves the ten fallback entries untouched.
+    const auto checkCachedPolicy = [&scope](const auto& result, ResourcePolicy policy) {
+        CHECK_FALSE(result.hasValue());
+        if (policy == ResourcePolicy::Required) {
+            CHECK_FALSE(result.succeeded());
+            CHECK(hasDiagnostic(result.diagnostics, "assets.resource.required_failed"));
+        } else {
+            CHECK(result.succeeded());
+            CHECK(hasDiagnostic(result.diagnostics, "assets.resource.optional_skipped"));
+        }
+        CHECK(scope.size() == 10);
+    };
+    checkCachedPolicy(scope.requestMesh({"mesh.absent"}), ResourcePolicy::Required);
+    checkCachedPolicy(scope.requestMaterial({"material.absent"}), ResourcePolicy::Required);
+    checkCachedPolicy(scope.requestTexture({"texture.absent"}), ResourcePolicy::Required);
+    checkCachedPolicy(scope.requestAudioSource({"audio.absent"}), ResourcePolicy::Required);
+    checkCachedPolicy(scope.requestShader({"shader.absent"}), ResourcePolicy::Required);
+    checkCachedPolicy(scope.requestMesh({"mesh.absent"}, ResourcePolicy::Optional),
+                      ResourcePolicy::Optional);
+    checkCachedPolicy(scope.requestMaterial({"material.absent"}, ResourcePolicy::Optional),
+                      ResourcePolicy::Optional);
+    checkCachedPolicy(scope.requestTexture({"texture.absent"}, ResourcePolicy::Optional),
+                      ResourcePolicy::Optional);
+    checkCachedPolicy(scope.requestAudioSource({"audio.absent"}, ResourcePolicy::Optional),
+                      ResourcePolicy::Optional);
+    checkCachedPolicy(scope.requestShader({"shader.absent"}, ResourcePolicy::Optional),
+                      ResourcePolicy::Optional);
 
     // Releasing the scope retires every kind and invalidates the old handles.
     const auto meshHandle = *mesh.handle;
@@ -601,6 +639,119 @@ TEST_CASE("ResourceScope loads all five kinds through the shared typed path",
     const auto stale = manager.get(meshHandle);
     REQUIRE_FALSE(stale.has_value());
     CHECK(stale.error().code() == "assets.resource.stale_handle");
+}
+
+TEST_CASE("ResourceManager reports fallback acquisition failure without state changes",
+          "[assets][resource][fallback][thread]") {
+    using namespace cuexis::assets;
+    ResourceFixture fixture;
+    fixture.write("mesh.bin", "mesh");
+    fixture.write("material.bin", "material");
+    fixture.write("texture.bin", "texture");
+    fixture.write("audio.bin", "audio");
+    fixture.write("shader.bin", "shader");
+    ResourceManager manager{fixture.database(
+        {
+            {.id = {"mesh.note"}, .type = AssetType::Mesh, .source = "mesh.bin"},
+            {.id = {"material.basic"}, .type = AssetType::Material, .source = "material.bin"},
+            {.id = {"texture.white"}, .type = AssetType::Texture, .source = "texture.bin"},
+            {.id = {"audio.note"}, .type = AssetType::Audio, .source = "audio.bin"},
+            {.id = {"shader.note"}, .type = AssetType::Shader, .source = "shader.bin"},
+        },
+        3)};
+    const auto before = manager.metrics();
+    const auto checkFailure = [](const auto& result, std::string_view assetId) {
+        CHECK_FALSE(result.hasValue());
+        CHECK_FALSE(result.succeeded());
+        REQUIRE(result.diagnostics.size() == 1);
+        const auto& diagnostic = result.diagnostics.items().front();
+        CHECK(diagnostic.severity() == cuexis::core::DiagnosticSeverity::Error);
+        CHECK(diagnostic.fieldPath() == "$");
+        CHECK(hasDiagnostic(result.diagnostics, "assets.resource.fallback_failed"));
+        CHECK(hasDiagnosticContext(result.diagnostics, "assets.resource.fallback_failed", "assetId",
+                                   assetId));
+        CHECK(hasDiagnosticContext(result.diagnostics, "assets.resource.fallback_failed", "cause",
+                                   "assets.resource.not_owner_thread"));
+    };
+
+    const auto mesh = runWorkerRequest(
+        [&manager] { return manager.requestMesh({"mesh.note"}, ResourcePolicy::Fallback); });
+    const auto material = runWorkerRequest([&manager] {
+        return manager.requestMaterial({"material.basic"}, ResourcePolicy::Fallback);
+    });
+    const auto texture = runWorkerRequest(
+        [&manager] { return manager.requestTexture({"texture.white"}, ResourcePolicy::Fallback); });
+    const auto audio = runWorkerRequest([&manager] {
+        return manager.requestAudioSource({"audio.note"}, ResourcePolicy::Fallback);
+    });
+    const auto shader = runWorkerRequest(
+        [&manager] { return manager.requestShader({"shader.note"}, ResourcePolicy::Fallback); });
+
+    checkFailure(mesh, "mesh.note");
+    checkFailure(material, "material.basic");
+    checkFailure(texture, "texture.white");
+    checkFailure(audio, "audio.note");
+    checkFailure(shader, "shader.note");
+    const auto after = manager.metrics();
+    CHECK(after.slots == before.slots);
+    CHECK(after.ready == before.ready);
+    CHECK(after.failed == before.failed);
+    CHECK(after.strongReferences == before.strongReferences);
+    CHECK(after.loadedBytes == before.loadedBytes);
+    CHECK(manager.database().size() == 5);
+}
+
+TEST_CASE("ResourceScope request rejects owner-thread use without changing state",
+          "[assets][resource][scope][thread]") {
+    using namespace cuexis::assets;
+    ResourceFixture fixture;
+    ResourceManager manager{basicDatabase(fixture)};
+    auto scope = manager.createScope();
+    const auto before = manager.metrics();
+
+    const auto rejected = runWorkerRequest([&scope] { return scope.requestMesh({"mesh.note"}); });
+    CHECK_FALSE(rejected.hasValue());
+    CHECK_FALSE(rejected.succeeded());
+    REQUIRE(rejected.diagnostics.size() == 1);
+    const auto& diagnostic = rejected.diagnostics.items().front();
+    CHECK(diagnostic.severity() == cuexis::core::DiagnosticSeverity::Error);
+    CHECK(diagnostic.fieldPath() == "$");
+    CHECK(diagnostic.code() == "assets.resource.not_owner_thread");
+    CHECK(scope.empty());
+    const auto after = manager.metrics();
+    CHECK(after.slots == before.slots);
+    CHECK(after.ready == before.ready);
+    CHECK(after.failed == before.failed);
+    CHECK(after.strongReferences == before.strongReferences);
+    CHECK(after.loadedBytes == before.loadedBytes);
+
+    const auto recovered = scope.requestMesh({"mesh.note"});
+    REQUIRE(recovered.hasValue());
+    CHECK(scope.size() == 1);
+}
+
+TEST_CASE("ResourceScope request reports manager expiration",
+          "[assets][resource][scope][expired]") {
+    using namespace cuexis::assets;
+    ResourceFixture fixture;
+    auto scope = [&fixture] {
+        ResourceManager manager{basicDatabase(fixture)};
+        return manager.createScope();
+    }();
+
+    const auto rejected = scope.requestMesh({"mesh.note"});
+    CHECK_FALSE(rejected.hasValue());
+    CHECK_FALSE(rejected.succeeded());
+    REQUIRE(rejected.diagnostics.size() == 1);
+    const auto& diagnostic = rejected.diagnostics.items().front();
+    CHECK(diagnostic.severity() == cuexis::core::DiagnosticSeverity::Error);
+    CHECK(diagnostic.fieldPath() == "$");
+    CHECK(diagnostic.code() == "assets.resource.manager_expired");
+    CHECK(scope.empty());
+
+    const auto repeated = scope.requestMesh({"mesh.note"});
+    CHECK_FALSE(repeated.hasValue());
+    CHECK(hasDiagnostic(repeated.diagnostics, "assets.resource.manager_expired"));
 }
 
 TEST_CASE("ResourceScope rejects depth and type mismatches and fallback covers the refusal",

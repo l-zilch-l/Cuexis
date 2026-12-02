@@ -1,0 +1,64 @@
+T-06 evidence manifest
+=====================
+
+Snapshot
+--------
+HEAD: ef9793d78f293b95f7ee0a681e3adcce898d5f22
+Production F207/F427 change revision: fd48ab09981627dd9ca23e2a5616305c433a174c
+Final code evidence set SHA-256: B008323570C5C9817735C14D71779DE3177FEDA97681674478DBF2589C3C354C
+Validation: 20/20 files recomputed from the worktree. The ordered hash/path rows below,
+joined with LF and a final LF, reproduce the set digest above.
+
+Final worktree code hashes
+--------------------------
+93D5A8DD579BCEC35D2DF60378F3F878B53CA2F446D3C243EF2BFF42D1F99926  CMakeLists.txt
+C688B16A3BB62656AD03000FB97E4E7B70F61FBE292C7C4EBCE712359CEFC416  app/player/src/player_control_frame_loop.cpp
+96CDEC20A5C626FB76F6919BAF1F230352E3B02F97D4976DE03C2E1640D497D2  app/player/src/player_control_transaction.cpp
+A43BB5CD30451576E118BA45DDF61F44A7C140046DDBB92CDF5CB05F169598F0  app/player/src/player_smoke.cpp
+D45C314A6329D8D173D8357EBA9B7FFE1E72265CDDD905E453043B5E0728736B  engine/assets/src/asset_database.cpp
+AA1F4555D881B476D909957AF4E149F40FDB7BA18AFC4B3F3FF24A3962D7510D  engine/assets/src/resource_manager_state_internal.hpp
+146E45C6E624FE1FBBAA315B94F1BE7F205DBB4B27638ADD43BE29A1CFE0F16E  engine/assets/src/resource_scope.cpp
+525D6BF8651E2A5E2AE7B05DFCF264C604E6798263B6C51DEBACE2CD7A8FFF7C  engine/presentation_renderer/src/presentation_renderer.cpp
+2F428B24A26E1F46856215FCF042EE5296D6074E74C1CB02FED61693029751DD  engine/render_opengl/src/open_gl_presentation_frame.cpp
+E983B1598456F6A51FC6B2F578F2A8A660507D2904C474D636C81AFB9D5B5D49  tests/assets/resource_manager_tests.cpp
+2D193CA58FD595E8BB749ECA1757F497AA1C37BE785A04FFBC4972055486CFFA  tests/presentation_renderer/CMakeLists.txt
+F4095E1037CEA15C64C7666A1B7C9D5A5C924B50CD489461D536AF6BE2D9D87C  tests/presentation_renderer/lifecycle_probe_entry.hpp
+3B711D053BC5EF20FC4AE0B7E133EA010C8D68E4099454AF167AC07A4E301FAF  tests/presentation_renderer/presentation_renderer_tests.cpp
+18933D89F63ADCF27887E7954862528655794A0391620479C5074F4E097639A1  tests/presentation_renderer/test_main.cpp
+E683AF3BDF405138932ACE8EAA0143C03A42F98E8FFE95A0C4D3285A9C154968  tests/render/CMakeLists.txt
+AF0563E6743509A969565372C6395FCE84E742395CD9CBE4380CBE10D98F4366  tests/render/frame_bridge_tests.cpp
+2D5B722E11134F9A423B84A7988222DD0427582728A4690F407479F92BC22D46  tests/render/lifecycle_probe_entry.hpp
+5B89C2F1C6AD5375EE56EF838D639BD006093311CF1A2708C33BA5BF533A2CA1  tests/render/test_main.cpp
+FCAF59328F4AE2FE97918FFB92FB6DD7ED4A04A70F8C8D0DE4A83242F798AE6A  tests/support/subprocess_probe.hpp
+562CE5EC7AE35CA2E66A8F2E3ADE53229F2D361E005F72E0576F1253DAA8E87B  tests/support/subprocess_probe_main.hpp
+
+Source receipt hashes
+---------------------
+f207_last_test: 9615B3B3640B9B1DA12DA7C2A7749B8C72EA508954F7C21423544154052E96E8  out/build/headless-debug/Testing/Temporary/LastTest.log
+f427_adjacent: EB51DB91E3260C22EB2E21262A9C0516D82BCBA26168FACC86D75339B818E06F  out/review/stage-07-rr/T-06/20261202-f427/f427-and-adjacent-final.log
+f427_architecture: 6EE36713CC53F783F935BE2E0D5133B927ECE9D10335CBF864DB7B977F16A1DB  out/review/stage-07-rr/T-06/20261202-f427/architecture-gate-final.log
+f427_ctest_list: 76B2DF17F53359B4F91245128D81D6BEE2C05313A0BD058F1B537D8D3E209D92  out/review/stage-07-rr/T-06/20261202-f427/ctest-list-f427.log
+f427_opengl: 9004BD2E719AE869CE28A10186D5F26E039F325A33E60F161DA2C23BC24B032A  out/review/stage-07-rr/T-06/20261202-f427/f427-opengl-success.log
+f427_presentation: 72421298F1BAA58A4BF849A8F35D14C3121CBE574B5C29F7C2971A1A9FAB385F  out/review/stage-07-rr/T-06/20261202-f427/f427-presentation-success.log
+format_check: 6D1F5C541351000AB594A00E6890BEECBDE8148C4F63E262A0499B5299E16034  out/review/stage-07-rr/T-06/20261202-smoke/cuexis_format_check.log
+smoke_before: D263DCBBAEF7CD480D9A13142CFAFA5A4D990F34D514FBB5D72AC7E2533EF11A  out/review/stage-07-rr/T-06/20261202-smoke/shared-debug-rr_frame_layout_shared-post-rebuild.log
+smoke_candidate: 98018F005302B18A8046053D77B3245C8F53C6BAEA09630A6AAAB4B3562329DA  out/review/stage-07-rr/T-06/20261202-smoke/candidate-shared-debug-rr_frame_layout_shared-shared-gate-verbose.log
+smoke_shared: 0F69594F0146D400B8E8489269DF1077CADF9A8ED9CF18D3319AC5211618AAFF  out/review/stage-07-rr/T-06/20261202-smoke/shared-debug-rr_frame_layout_shared-shared-gate-verbose.log
+smoke_static: 1026FF5F42430C4077098D90F1BFCD292577FE23BEB4D305C552D97E720B2804  out/review/stage-07-rr/T-06/20261202-smoke/debug-rr_frame_layout_shared-static-preserved-verbose.log
+smoke_static_list: CF7AD3F648D20B63E9199C6573AD34D99EDDF1AE7CD94EE3AC95CA50A54185FB  out/review/stage-07-rr/T-06/20261202-smoke/rr-smoke-static-ctest-list.log
+
+Archive files
+-------------
+f427-results.txt - curated result summary without machine-local absolute paths.
+f207-results.txt - verified ResourceScope slice; overall F207 remains open.
+smoke-results.txt - before/after smoke summary and final formatting result.
+format-check-summary.txt - sanitized format receipt with source path, source hash, scope, time, and exit 0.
+f207-controlled-results.txt - final F207 controlled-dynamic results, fresh debug target facts and worktree code hash set.
+
+Independent checkout
+--------------------
+out/review and out/build are runtime evidence roots and do not exist in independent checkouts.
+This manifest and the curated files are the reviewable evidence snapshot.
+No machine serial number, user name, environment dump, or long absolute-path log is included.
+The raw format log is not archived because it contains machine-local checkout and toolchain paths.
+Its SHA-256 above binds the source receipt; the sanitized summary preserves the outcome without an environment path dump.

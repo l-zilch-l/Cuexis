@@ -2,7 +2,7 @@
 
 状态：current；覆盖 Stage 7-RR 的现行构建、安装与质量门禁规范
 
-更新日期：2026-11-24
+更新日期：2026-12-03
 
 <!-- cuexis-meta
 id: GUIDE-BUILDING
@@ -71,6 +71,7 @@ cuexis_json_support_tests
 cuexis_timing_tests
 cuexis_project_tests
 cuexis_assets_tests
+cuexis_assets_scope_injected_tests
 cuexis_chart_tests
 cuexis_animation_tests
 cuexis_cxc_tests
