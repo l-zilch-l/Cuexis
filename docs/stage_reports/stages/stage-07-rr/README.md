@@ -50,6 +50,7 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-03 | [T-08 最终 full CTest 矩阵验收与 F310 展示](verification/2026-12-03-t-08-final-matrix-acceptance.md) | Windows MSVC Debug 四配置 5,106 项：5,092 通过、14 跳过、0 失败；记录冻结 manifest 同源组合证据、两个 default 事后回绑边界与 F310 1,381 行最终展示 |
 | 2026-12-03 | [T-08 导出门禁与矩阵独立复核底稿](verification/2026-12-03-t-08-export-gate-independent-review-draft.md) | 当前导出门禁正例通过；比较器、变异、矩阵回执和 F310 分类缺口待最小补证 |
 | 2026-12-03 | [T-08 F135 shared owning Error 独立回归](verification/2026-12-03-t-08-f135-shared-owning-error.md) | 精确复现 `0 > 0`，核对 EXE/DLL new/delete 边界；Debug 四配置与 Release static/shared 的 F135/core 切片通过，T-08 其余补证仍开放 |
 | 2026-12-03 | [T-06 F207 受控动态复核](verification/2026-12-03-t-06-f207-controlled-dynamic.md) | 普通 28/357、注入 2/110、CTest 21/21、Runtime/Portable 4/4；五类 fallback、三层 dependency_failed→dependency_cycle、状态回滚与恢复成立，F207 记已核实/已修 |
