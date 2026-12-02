@@ -23,7 +23,7 @@ date: 2026-12-03
 
 ## 范围与方法
 
-读取 [T-08 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-08.md)、[F135 用例](../../../../../tests/core/f135_interned_error_tests.cpp)、[测试探针声明](../../../../../tests/support/f135_allocation_probe.hpp)、[测试探针实现](../../../../../tests/support/f135_allocation_probe.cpp)和[core 测试接线](../../../../../tests/core/CMakeLists.txt)。以 2026-12-03 的原始 shared Debug 红项为起点，先用现有二进制复现，再分解 exe/DLL 的分配符号与导入导出边界。
+读取 [T-08 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-08.md)、[F135 用例](../../../../../tests/core/f135_interned_error_tests.cpp)、[测试探针声明](../../../../../tests/support/f135_allocation_probe.hpp)、[测试探针实现](../../../../../tests/support/f135_allocation_probe.cpp)和[core 测试接线](../../../../../tests/core/CMakeLists.txt)。本 checkpoint 的可审查摘要见[evidence manifest](../evidence/t-08/2026-12-03/manifest.txt)。以 2026-12-03 的原始 shared Debug 红项为起点，先用现有二进制复现，再分解 exe/DLL 的分配符号与导入导出边界。
 
 最终快照为 HEAD `ef9793d78f293b95f7ee0a681e3adcce898d5f22`，工作树仍有其他并行修改。补丁只改 `tests/core`、`tests/support` 和三份审查文档；没有修改产品源码、公共头、安装面或 `out/build/**`。所有新构建与日志均在 `out/review/stage-07-rr/F135/20261203-independent/` 下完成。candidate shared 的原生测试 exe 缺失，因此使用现有 candidate DLL/import library 与当前测试源定向重链；产品 DLL 未重建或改写。
 

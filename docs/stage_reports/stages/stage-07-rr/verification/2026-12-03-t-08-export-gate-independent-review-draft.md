@@ -24,7 +24,7 @@ date: 2026-12-03
 
 ## 范围与方法
 
-读取了 [T-08 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-08.md)、[运行时机合同安装与窗口](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#安装与窗口)、[RR-4 逐符号迁移](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#rr-4-逐符号兼容迁移)、[F310 分类](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#公共类型分类与兼容清理f310)、当前 CMake/测试源码，以及 `out/review/stage-07-rr/T-08/20261203/` 下的状态、日志和 ledger。
+读取了 [T-08 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-08.md)、[运行时机合同安装与窗口](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#安装与窗口)、[RR-4 逐符号迁移](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#rr-4-逐符号兼容迁移)、[F310 分类](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#公共类型分类与兼容清理f310)、当前 CMake/测试源码，以及 `out/review/stage-07-rr/T-08/20261203/` 下的状态、日志和 ledger。本 checkpoint 的可审查摘要见[evidence manifest](../evidence/t-08/2026-12-03/manifest.txt)。
 
 本轮没有改产品代码、T-08 卡、登记册或 HANDOFF，也没有启动新的 clean build 或全量 CTest；本轮开始时 worker 仍在 `out/build` 并发运行，随后完成了 `full/headless-debug` 和 `full/headless-shared-debug`；测试源码又在 02:36 发生变更，最终稳定快照仍未冻结。所有需要封存的新构建均留待稳定后执行。独立执行的只有不需要重新编译的接收器检查：当前 symbol gate 的默认/候选正例、比较脚本失败、变异脚本参数绑定失败。评审快照为 HEAD `ef9793d78f293b95f7ee0a681e3adcce898d5f22`，工作树不是干净树。
 
