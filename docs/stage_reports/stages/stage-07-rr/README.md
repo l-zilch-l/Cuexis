@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-11-23
+更新日期：2026-12-03
 
 <!-- cuexis-meta
 id: INDEX-reports.stage-07-rr
@@ -50,6 +50,10 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-03 | [T-08 导出门禁与矩阵独立复核底稿](verification/2026-12-03-t-08-export-gate-independent-review-draft.md) | 当前导出门禁正例通过；比较器、变异、矩阵回执和 F310 分类缺口待最小补证 |
+| 2026-12-03 | [T-08 F135 shared owning Error 独立回归](verification/2026-12-03-t-08-f135-shared-owning-error.md) | 精确复现 `0 > 0`，核对 EXE/DLL new/delete 边界；Debug 四配置与 Release static/shared 的 F135/core 切片通过，T-08 其余补证仍开放 |
+| 2026-12-03 | [T-06 F207 受控动态复核](verification/2026-12-03-t-06-f207-controlled-dynamic.md) | 普通 28/357、注入 2/110、CTest 21/21、Runtime/Portable 4/4；五类 fallback、三层 dependency_failed→dependency_cycle、状态回滚与恢复成立，F207 记已核实/已修 |
+| 2026-12-02 | [T-06 验收专项复核](verification/2026-12-02-t-06-acceptance-review.md) | F207 正常资源切片 7/7、F427 两后端局部验收与六帧 smoke 已补录；F207 整体仍开放，整仓格式门禁通过，非空作者画幅表继续跨卡 |
 | 2026-11-23 | [T-01 调度正反例与基线复核](verification/2026-11-23-t-01-schedule-controls.md) | 17 次独立运行复现调度正反例与正本完整性，并交叉核对派单清单、checkout 与历史差异 |
 | 2026-11-23 | [T-01 独立冷启动](verification/2026-11-23-t-01-cold-start.md) | T-04/T-06/T-13 的链接、锚点、target、命令与停止条件抽查；T-13 四项补注 |
 | 2026-11-23 | [T-13 冷启动缺口复验](verification/2026-11-23-t-01-cold-start-recheck.md) | 四项补注逐项核对成立、七段结构与链接未坏，T-13 可派单 |

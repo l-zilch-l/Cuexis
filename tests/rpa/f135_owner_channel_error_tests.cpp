@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <new>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -29,6 +30,76 @@ auto internedFailure() -> Error {
 
 TEST_CASE("F135 OwnerChannel poll copies interned errors with zero allocations",
           "[rpa][f135][channel]") {
+    // OwnerChannel::poll is header-only, but Error copies cross into the shared core DLL. The
+    // executable-local replacement cannot observe that boundary, so unsupported topologies skip
+    // rather than treating a local zero as cross-module evidence.
+    if (!f135_probe::hasReliableAllocationObserver()) {
+        SKIP("shared Release/non-MSVC allocation probe cannot inject or observe DLL allocations");
+    }
+
+    std::uint64_t controlAttempts = 0;
+    std::uint64_t controlSuccesses = 0;
+    {
+        const f135_probe::CountScope scope;
+        void* value = ::operator new(8);
+        ::operator delete(value);
+        controlAttempts = f135_probe::attemptCount();
+        controlSuccesses = f135_probe::successCount();
+    }
+    REQUIRE(controlAttempts == 1);
+    REQUIRE(controlSuccesses == 1);
+
+    bool controlThrew = false;
+    std::uint64_t failedControlAttempts = 0;
+    std::uint64_t failedControlSuccesses = 1;
+    {
+        const f135_probe::FailScope scope;
+        try {
+            void* value = ::operator new(8);
+            ::operator delete(value);
+        } catch (const std::bad_alloc&) {
+            controlThrew = true;
+        }
+        failedControlAttempts = f135_probe::attemptCount();
+        failedControlSuccesses = f135_probe::successCount();
+    }
+    REQUIRE(controlThrew);
+    REQUIRE(failedControlAttempts == 1);
+    REQUIRE(failedControlSuccesses == 0);
+
+    // The owning copy executes in core DLL; these controls prove the process hook also observes
+    // that module before the zero-allocation OwnerChannel path runs.
+    std::uint64_t dllCopyAttempts = 0;
+    bool dllCopyMatches = false;
+    {
+        const Error source{"core.asset.load_failed", "The owning message survives a copy"};
+        const f135_probe::CountScope scope;
+        const Error copy = source;
+        dllCopyMatches = copy.code() == "core.asset.load_failed";
+        dllCopyAttempts = f135_probe::attemptCount();
+    }
+    REQUIRE(dllCopyMatches);
+    REQUIRE(dllCopyAttempts > 0);
+
+    bool dllCopyThrew = false;
+    std::uint64_t failedDllCopyAttempts = 0;
+    std::uint64_t failedDllCopySuccesses = 1;
+    {
+        const Error source{"core.asset.load_failed", "The owning message survives a copy"};
+        const f135_probe::FailScope scope;
+        try {
+            const Error copy = source;
+            static_cast<void>(copy);
+        } catch (const std::bad_alloc&) {
+            dllCopyThrew = true;
+        }
+        failedDllCopyAttempts = f135_probe::attemptCount();
+        failedDllCopySuccesses = f135_probe::successCount();
+    }
+    REQUIRE(dllCopyThrew);
+    REQUIRE(failedDllCopyAttempts > 0);
+    REQUIRE(failedDllCopySuccesses == 0);
+
     OwnerChannel<int, Result<int>> channel{2, 0};
     const auto posted = channel.post(1, false);
     REQUIRE(posted);

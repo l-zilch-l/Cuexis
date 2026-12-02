@@ -1,6 +1,8 @@
-// F135: interned core::Error storage. The allocation probe replaces the global allocation
-// functions for this executable, so each case can assert the exact number of allocations made by
-// construction, copying and optional<Result> error-state delivery.
+// F135: interned core::Error storage. Static builds observe the whole linked image through the
+// global allocation replacements, MSVC Debug shared builds use a process-wide CRT hook, and Linux
+// ELF shared builds interpose DSO allocations through the executable's global replacements.
+// Unsupported shared topologies skip count-based cases; owning copies still require separate
+// heap storage.
 
 #include "../support/f135_allocation_probe.hpp"
 
@@ -44,6 +46,11 @@ TEST_CASE("F135 interned Error keeps its fixed code, message and stage", "[core]
 }
 
 TEST_CASE("F135 interned Error construction and copy allocate nothing", "[core][error][f135]") {
+    if (!f135_probe::hasReliableAllocationObserver()) {
+        SKIP("shared topology without a cross-module allocation observer cannot prove DLL zero "
+             "allocation");
+    }
+
     std::uint64_t attempts = 0;
     std::size_t contextSize = 0;
     std::string_view copiedCode;
@@ -80,6 +87,11 @@ TEST_CASE("F135 interned Error construction and copy allocate nothing", "[core][
 }
 
 TEST_CASE("F135 optional Result error-state copy allocates nothing", "[core][error][f135]") {
+    if (!f135_probe::hasReliableAllocationObserver()) {
+        SKIP("shared topology without a cross-module allocation observer cannot prove DLL zero "
+             "allocation");
+    }
+
     using Result = cuexis::core::Result<int>;
     std::optional<Result> source{std::in_place, cuexis::core::unexpected(internedError())};
 
@@ -112,6 +124,11 @@ TEST_CASE("F135 optional Result error-state copy allocates nothing", "[core][err
 
 TEST_CASE("F135 interned Error move and copy stay usable under sustained OOM",
           "[core][error][f135]") {
+    if (!f135_probe::hasReliableAllocationObserver()) {
+        SKIP("shared topology without a cross-module allocation observer cannot inject or observe "
+             "DLL allocations");
+    }
+
     static_assert(std::is_nothrow_move_constructible_v<Error>);
     static_assert(std::is_nothrow_move_assignable_v<Error>);
 
@@ -145,9 +162,22 @@ TEST_CASE("F135 interned Error move and copy stay usable under sustained OOM",
     CHECK_FALSE(copyHasValue);
 }
 
-TEST_CASE("F135 allocation probe fails every allocation and counts attempts",
+TEST_CASE("F135 allocation probe records successful and failed allocation attempts",
           "[core][error][f135]") {
-    std::uint64_t attempts = 0;
+    std::uint64_t successfulAttempts = 0;
+    std::uint64_t successfulAllocations = 0;
+    {
+        const f135_probe::CountScope scope;
+        void* value = ::operator new(8);
+        ::operator delete(value);
+        successfulAttempts = f135_probe::attemptCount();
+        successfulAllocations = f135_probe::successCount();
+    }
+    CHECK(successfulAttempts == 1);
+    CHECK(successfulAllocations == 1);
+
+    std::uint64_t failedAttempts = 0;
+    std::uint64_t failedAllocations = 0;
     bool threw = false;
     {
         const f135_probe::FailScope scope;
@@ -157,10 +187,12 @@ TEST_CASE("F135 allocation probe fails every allocation and counts attempts",
         } catch (const std::bad_alloc&) {
             threw = true;
         }
-        attempts = f135_probe::attemptCount();
+        failedAttempts = f135_probe::attemptCount();
+        failedAllocations = f135_probe::successCount();
     }
     CHECK(threw);
-    CHECK(attempts == 1);
+    CHECK(failedAttempts == 1);
+    CHECK(failedAllocations == 0);
 }
 
 TEST_CASE("F135 owning Error construction remains compatible and may allocate",
@@ -188,7 +220,19 @@ TEST_CASE("F135 owning Error construction remains compatible and may allocate",
         attempts = f135_probe::attemptCount();
     }
     REQUIRE(copy);
-    CHECK(attempts > 0);
+    // Storage identity is required in every topology. These strings exceed the small-string
+    // optimization threshold, so distinct buffers prove that the owning copy allocated separate
+    // storage.
+    CHECK(copy->code().data() != error.code().data());
+    CHECK(copy->message().data() != error.message().data());
+    // Allocation count is a separate claim. An unsupported shared topology's zero is
+    // executable-local and cannot prove that the DLL performed no allocation, so it is never
+    // asserted as evidence.
+    if (f135_probe::hasReliableAllocationObserver()) {
+        CHECK(attempts > 0);
+    } else {
+        CHECK(f135_probe::usesStorageIdentityFallback());
+    }
     CHECK_FALSE(copiedInterned);
     CHECK(copy->code() == "core.asset.load_failed");
     CHECK(copy->context().size() == 1);

@@ -75,6 +75,14 @@ target_include_directories(cuexis_execution_host_tests PRIVATE
 target_compile_definitions(cuexis_execution_host_tests PRIVATE CUEXIS_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
     CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION=1)
 target_link_libraries(cuexis_execution_host_tests PRIVATE cuexis::execution_host_support cuexis::playback cuexis::presentation_renderer cuexis::render cuexis::judgement cuexis::gameplay_packed Catch2::Catch2WithMain)
+if(MSVC AND CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
+    # OwnerChannel::poll is header-only, but its Error copy crosses into the shared core DLL.
+    # The executable-local allocation replacement cannot observe that boundary; reuse the
+    # F135 process-wide hook so the OwnerChannel zero-allocation assertion remains meaningful.
+    target_compile_definitions(cuexis_execution_host_tests PRIVATE
+        $<$<CONFIG:Debug>:CUEXIS_F135_USE_CRT_HOOK=1>
+    )
+endif()
 catch_discover_tests(cuexis_execution_host_tests ADD_TAGS_AS_LABELS PROPERTIES LABELS "execution-host")
 
 # RR-4 shared Player evidence: the real Player and the in-repo host tests must consume the same
