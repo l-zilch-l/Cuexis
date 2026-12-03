@@ -1,30 +1,32 @@
 #pragma once
 
-//  Chart v5 candidate source document (base shell).
+//  Chart v5 candidate source document.
 //
 //  Build-only typed view of the explicit v5 author path. The v4 loader, the canonical
 //  Chart reader and every existing Playback/Player entry keep their current acceptance
 //  sets; nothing selects this header or `ChartV5Loader` implicitly.
 //
-//  T-11 owns the base shell: root format dispatch, the gameplay v3 author payload
-//  (including Stop/grade/scoring source values and the success-window phase ordinal),
-//  the author framings and the local presentation shapes whose versions v5 changes
-//  (Clip v2, Behavior Event v2, integer `render.alpha`, Animator component version 1).
-//  CXT document resolution, `presentationBindings` and the animation program stay with
-//  T-13; no external CXT document is read here.
+//  Local Clip v2, Behavior Event v2 and Animator values are typed here. CXT documents
+//  are resolved separately against the caller's project snapshot.
 
-#include <cuexis/chart/chart_document.hpp>
+#include <cuexis/chart/animation_program_input.hpp>
+#include <cuexis/chart/animation_template_document.hpp>
+#include <cuexis/chart/cxt_v2_loader.hpp>
 #include <cuexis/chart/limits.hpp>
 #include <cuexis/chart/rational_beat.hpp>
 #include <cuexis/core/diagnostic.hpp>
-#include <cuexis/json/value.hpp>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
+namespace cuexis::json::gameplay { struct AuthorSource; }
 namespace cuexis::chart {
+
+struct ProjectDocument;
 
 //  The four Author phase kinds, in the order the contract lists them.
 enum class BeatPhaseKind : std::uint8_t { tap, head, body, tail };
@@ -197,6 +199,7 @@ struct GameplayAuthorSource final {
     std::string sourceDocumentId;
     GameplayCommonSource common;
     std::vector<BeatRequirementSource> requirements;
+    std::shared_ptr<const json::gameplay::AuthorSource> graphFields;
 };
 
 //  Author framing: the exact author pair and whether `verticalScale` was written.
@@ -214,40 +217,41 @@ struct NormalizedFramingSource final {
     double verticalScale{1.0};
 };
 
-struct AnimationClipSummary final {
-    std::string id;
-    std::uint32_t version{2};
-};
-
-struct BehaviorSummary final {
-    std::string id;
-    std::uint32_t version{2};
-    std::vector<BehaviorStepEvent> stepEvents{};
-};
-
-struct AnimatorBindingSummary final {
+// Effective object component. Its byte remains exact for CanonicalRenderable::alpha.
+struct ChartV5StaticRenderable final {
     std::string ownerId;
-    std::string bindingId;
-    std::string templateId;
+    std::uint8_t alpha{255};
+    std::string fieldPath;
 };
 
-struct AnimatorMaskSummary final {
-    std::string ownerId;
-    std::vector<std::string> properties;
-    std::vector<std::string> prefixes;
+struct ChartCoreInstance final {
+    CxtV2Invocation invocation;
+    std::string exportKind;
 };
-
+struct ChartCoreGameplay final {
+    std::string moduleId;
+    GameplayAuthorSource gameplay;
+};
 struct ChartV5SourceDocument final {
+    std::vector<AnimationTemplateImport> coreImports;
+    std::vector<ChartCoreInstance> coreInstances;
+    std::vector<ChartCoreGameplay> coreGameplay;
     std::string chartId;
     ChartTimingSource timing;
     GameplayAuthorSource gameplay;
     std::vector<ChartFramingSource> framings;
     std::vector<NormalizedFramingSource> normalizedFramings;
-    std::vector<std::string> animationTemplateImports;
-    std::vector<AnimationClipSummary> animationClips;
-    std::vector<BehaviorSummary> behaviors;
-    std::vector<AnimatorBindingSummary> animatorBindings;
-    std::vector<AnimatorMaskSummary> animatorMasks;
+    std::vector<ChartV5StaticRenderable> staticRenderables;
+    CameraData camera;
+    std::optional<ChartAudioData> audio;
+    std::vector<ChartObject> objects;
+    std::vector<AnimatorSource> effectiveAnimators;
+    std::vector<std::string> capabilityRequirements;
+    std::vector<AnimationTemplateImport> animationTemplateImports;
+    std::vector<AnimationClip> animationClips;
+    std::vector<ChartBehavior> behaviors;
+    std::vector<ChartParameterDeclaration> parameters;
+    std::vector<AnimatorSource> animators;
     OpaqueJson canonicalSource;
 };
 
@@ -259,6 +263,56 @@ struct ChartV5SourceResult final {
         return document.has_value() && !diagnostics.hasErrors();
     }
 };
+
+// All material references, including those in definitions that are never exported or bound.
+// The Source compiler checks these against its owning asset snapshot before publication.
+struct ChartV5ImportedMaterial final {
+    AssetId id;
+    std::string source;
+    std::string fieldPath;
+};
+
+struct ChartV5AnimationImportDocument final {
+    std::string importId;
+    std::string source;
+    AnimationTemplateDocument animation;
+};
+
+struct ChartV5AnimationImports final {
+    std::vector<ChartV5AnimationImportDocument> templates;
+    std::vector<ChartV5ImportedMaterial> materials;
+};
+
+struct ChartV5AnimationImportResult final {
+    std::optional<ChartV5AnimationImports> imports;
+    core::Diagnostics diagnostics;
+
+    [[nodiscard]] auto hasValue() const noexcept -> bool {
+        return imports.has_value() && !diagnostics.hasErrors();
+    }
+};
+
+// Resolve explicit animation imports from the same validated Chart source and a project
+// snapshot. Each CXT is validated in full even if no Animator uses its export.
+[[nodiscard]] auto resolveChartV5AnimationImports(const ChartV5SourceDocument& source,
+                                                  std::span<const ProjectDocument> documents,
+                                                  const ChartLimits& limits)
+    -> ChartV5AnimationImportResult;
+
+// Single source read plus project-bound animation resolution for the candidate Source compiler.
+struct ChartV5CompiledSource final {
+    ChartV5SourceDocument source;
+    std::vector<CanonicalEntity> generatedEntities;
+    AnimationProgramInput animation;
+    std::vector<ChartV5ImportedMaterial> importedMaterials;
+};
+struct ChartV5CompileResult final {
+    std::optional<ChartV5CompiledSource> value;
+    core::Diagnostics diagnostics;
+};
+[[nodiscard]] auto compileChartV5Source(std::string_view text,
+                                        std::span<const ProjectDocument> documents,
+                                        const ChartLimits& limits) -> ChartV5CompileResult;
 
 //  Explicit v5 candidate entry. The version alone decides whether this loader is
 //  interested; callers are expected to hold the text for the real parse.

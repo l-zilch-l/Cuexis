@@ -155,6 +155,12 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_BUILD_DEVELOPER_TOOLS OR
         PRIVATE
             src/chart_migrator.cpp
             src/chart_v5_loader.cpp
+            src/chart_v5_core_reader.cpp
+            src/chart_v5_compiler.cpp
+            src/chart_v5_static_reader.cpp
+            src/chart_v5_static_reader_internal.hpp
+            src/cxt_v2_animation_adapter.cpp
+            src/cxt_v2_animation_adapter.hpp
             src/cxt_v2_loader.cpp
             src/cxt_v2_loader_expand.cpp
             src/cxt_v2_loader_parse_nodes.cpp

@@ -2,11 +2,18 @@
 
 #include <cuexis/chart/uuid.hpp>
 #include <cuexis/json/parse.hpp>
+#include <cuexis/json/gameplay_author.hpp>
 #include <cuexis/json/reader.hpp>
 #include <cuexis/json/schema.hpp>
 
-#include "behavior_step_reader.hpp"
+#include "canonical_chart_event_reader_internal.hpp"
+#include "chart_project_path_internal.hpp"
+#include "chart_v4_animation_reader_internal.hpp"
+#include "chart_v4_loader_helpers_internal.hpp"
+#include "chart_v5_core_reader_internal.hpp"
 #include "chart_v5_schema.hpp"
+#include "chart_v5_static_reader_internal.hpp"
+#include "cxt_v2_animation_adapter.hpp"
 #include "diagnostic_limit.hpp"
 
 #include <algorithm>
@@ -818,11 +825,12 @@ void readRequirementSelections(const Value& requirement, BeatRequirementSource& 
                       });
 }
 
-void readGameplay(const Value& root, ChartV5SourceDocument& document,
-                  core::Diagnostics& diagnostics) {
-    const auto& gameplay = *member(root, "gameplay");
+void readGameplay(const Value& gameplay, GameplayAuthorSource& source,
+                  core::Diagnostics& diagnostics, const Value* module = nullptr) {
+    auto graph = json::gameplay::readBeatGraphFields(gameplay, module);
+    if (!graph) { addParseError(diagnostics, graph.error()); return; }
+    source.graphFields = std::make_shared<const json::gameplay::AuthorSource>(std::move(*graph));
     const auto gameplayPath = std::string{"$/gameplay"};
-    auto& source = document.gameplay;
     static_cast<void>(asString(member(gameplay, "sourceDocumentId"), source.sourceDocumentId));
     const auto* common = member(gameplay, "common");
     if (asObject(common) == nullptr) {
@@ -939,357 +947,108 @@ void readGameplay(const Value& root, ChartV5SourceDocument& document,
 //  Local presentation shapes (Clip v2 / Behavior Event v2 / render.alpha / mask / bindings)
 //  ------------------------------------------------------------------------------------------
 
-auto alphaEndpointValid(const Value* value) -> bool {
-    std::int64_t endpoint{};
-    return exactI64(value, endpoint) && endpoint >= 0 && endpoint <= 255;
-}
-
-constexpr std::array kMaskableProperties{
-    std::string_view{"transform.position.x"}, std::string_view{"transform.position.y"},
-    std::string_view{"transform.position.z"}, std::string_view{"transform.rotation"},
-    std::string_view{"transform.scale"},      std::string_view{"render.alpha"},
-    std::string_view{"render.visible"},       std::string_view{"render.material"},
-    std::string_view{"camera.fovY"}};
-
-auto maskTokenValid(std::string_view token) -> bool {
-    return std::ranges::find(kMaskableProperties, token) != kMaskableProperties.end();
-}
-
-auto maskPrefixValid(std::string_view prefix) -> bool {
-    if (prefix.empty() || prefix.back() != '.') {
-        return false;
-    }
-    return std::ranges::any_of(kMaskableProperties, [&](std::string_view property) {
-        return property.starts_with(prefix);
-    });
-}
-
-void readMask(const Value& mask, std::vector<std::string>& properties,
-              std::vector<std::string>& prefixes, core::Diagnostics& diagnostics,
-              const std::string& path) {
-    if (const auto* items = asArray(member(mask, "properties")); items != nullptr) {
-        for (std::size_t index = 0; index < items->size(); ++index) {
-            std::string token;
-            if (!asString(&(*items)[index], token)) {
-                addShapeError(diagnostics, "Mask property must be a string",
-                              json::appendIndexPath(path + "/properties", index));
-                continue;
-            }
-            if (!maskTokenValid(token)) {
-                addRelationError(diagnostics,
-                                 "Mask property is not part of the v5 author property whitelist",
-                                 json::appendIndexPath(path + "/properties", index));
-                continue;
-            }
-            properties.push_back(std::move(token));
-        }
-    }
-    if (const auto* items = asArray(member(mask, "prefixes")); items != nullptr) {
-        for (std::size_t index = 0; index < items->size(); ++index) {
-            std::string token;
-            if (!asString(&(*items)[index], token)) {
-                addShapeError(diagnostics, "Mask prefix must be a string",
-                              json::appendIndexPath(path + "/prefixes", index));
-                continue;
-            }
-            if (!maskPrefixValid(token)) {
-                addRelationError(diagnostics, "Mask prefix does not match a v5 author property",
-                                 json::appendIndexPath(path + "/prefixes", index));
-                continue;
-            }
-            prefixes.push_back(std::move(token));
-        }
-    }
-    std::ranges::sort(properties);
-    std::ranges::sort(prefixes);
-}
-
-void readAnimator(const Value& component, const std::string& ownerId,
-                  std::set<std::string, std::less<>>& bindingIds,
-                  std::set<std::string, std::less<>>& layerIds,
-                  std::set<std::string, std::less<>>& importIds,
-                  std::set<std::string, std::less<>>& clipIds, ChartV5SourceDocument& document,
-                  core::Diagnostics& diagnostics, const std::string& path) {
-    const auto* version = member(component, "version");
-    std::int64_t versionValue{};
-    if (version == nullptr || !exactI64(version, versionValue) || versionValue != 1) {
-        addRelationError(diagnostics,
-                         "The Animator component keeps component version 1 on the v5 path", path);
+void validateSharedImportPaths(const ChartV5SourceDocument& source,
+                               core::Diagnostics& diagnostics) {
+    if (source.coreImports.empty() || source.animationTemplateImports.empty()) {
         return;
     }
-    if (const auto* bindings = asArray(member(component, "templateBindings"));
-        bindings != nullptr) {
-        for (std::size_t index = 0; index < bindings->size(); ++index) {
-            const auto& binding = (*bindings)[index];
-            const auto bindingPath = json::appendIndexPath(path + "/templateBindings", index);
-            std::string bindingId, templateId;
-            if (!asString(member(binding, "bindingId"), bindingId)) {
-                addShapeError(diagnostics, "Template binding id is missing", bindingPath);
-                continue;
-            }
-            if (!bindingIds.emplace(bindingId).second) {
-                addRelationError(diagnostics, "Template binding id is duplicated",
-                                 bindingPath + "/bindingId");
-            }
-            const auto* reference = member(binding, "template");
-            std::string domain;
-            if (asObject(reference) == nullptr || !asString(member(*reference, "domain"), domain) ||
-                domain != "animation-template" || !asString(member(*reference, "id"), templateId)) {
-                addShapeError(diagnostics, "Template binding reference shape is invalid",
-                              bindingPath + "/template");
-                continue;
-            }
-            if (!importIds.contains(templateId)) {
-                addRelationError(diagnostics,
-                                 "Template binding refers to an unknown animation template import",
-                                 bindingPath + "/template");
-            }
-            document.animatorBindings.push_back(
-                AnimatorBindingSummary{ownerId, bindingId, templateId});
-        }
+    std::set<std::string> animationPaths;
+    for (const auto& item : source.animationTemplateImports) {
+        animationPaths.insert(detail::portableProjectPathCaseKey(item.source));
     }
-    if (const auto* layers = asArray(member(component, "layers")); layers != nullptr) {
-        for (std::size_t index = 0; index < layers->size(); ++index) {
-            const auto& layer = (*layers)[index];
-            const auto layerPath = json::appendIndexPath(path + "/layers", index);
-            std::string layerId;
-            if (!asString(member(layer, "layerId"), layerId)) {
-                addShapeError(diagnostics, "Animation layer id is missing", layerPath);
-                continue;
-            }
-            if (!layerIds.emplace(layerId).second) {
-                addRelationError(diagnostics, "Animation layer id is duplicated",
-                                 layerPath + "/layerId");
-            }
-            AnimatorMaskSummary mask{ownerId, {}, {}};
-            if (const auto* maskValue = member(layer, "propertyMask"); maskValue != nullptr) {
-                readMask(*maskValue, mask.properties, mask.prefixes, diagnostics,
-                         layerPath + "/propertyMask");
-                document.animatorMasks.push_back(std::move(mask));
-            }
-            if (const auto* groups = asArray(member(layer, "blendGroups")); groups != nullptr) {
-                for (std::size_t groupIndex = 0; groupIndex < groups->size(); ++groupIndex) {
-                    const auto& group = (*groups)[groupIndex];
-                    const auto groupPath =
-                        json::appendIndexPath(layerPath + "/blendGroups", groupIndex);
-                    const auto* instances = asArray(member(group, "instances"));
-                    if (instances == nullptr) {
-                        continue;
-                    }
-                    for (std::size_t instanceIndex = 0; instanceIndex < instances->size();
-                         ++instanceIndex) {
-                        const auto& instance = (*instances)[instanceIndex];
-                        const auto instancePath =
-                            json::appendIndexPath(groupPath + "/instances", instanceIndex);
-                        const auto* reference = member(instance, "clip");
-                        std::string domain, clipId;
-                        if (asObject(reference) != nullptr &&
-                            asString(member(*reference, "domain"), domain) &&
-                            domain == "animation" && asString(member(*reference, "id"), clipId)) {
-                            if (!clipIds.contains(clipId)) {
-                                addRelationError(
-                                    diagnostics,
-                                    "Clip instance refers to an unknown local AnimationClip",
-                                    instancePath + "/clip");
-                            }
-                        }
-                        if (const auto* maskValue = member(instance, "propertyMask");
-                            maskValue != nullptr) {
-                            AnimatorMaskSummary instanceMask{ownerId, {}, {}};
-                            readMask(*maskValue, instanceMask.properties, instanceMask.prefixes,
-                                     diagnostics, instancePath + "/propertyMask");
-                            document.animatorMasks.push_back(std::move(instanceMask));
-                        }
-                    }
-                }
-            }
+    for (const auto& item : source.coreImports) {
+        if (animationPaths.contains(detail::portableProjectPathCaseKey(item.source))) {
+            addError(diagnostics, "cxt.import.duplicate",
+                     "Core and Animation imports refer to the same project path",
+                     item.fieldPath + "/source");
         }
     }
 }
 
-void readPresentation(const Value& root, ChartV5SourceDocument& document, const ChartLimits& limits,
-                      core::Diagnostics& diagnostics) {
-    std::set<std::string, std::less<>> importIds;
-    if (const auto* imports = asArray(member(root, "animationTemplateImports"));
-        imports != nullptr) {
-        for (std::size_t index = 0; index < imports->size(); ++index) {
-            const auto& item = (*imports)[index];
-            const auto itemPath = json::appendIndexPath("$/animationTemplateImports", index);
-            std::string id;
-            if (!asString(member(item, "id"), id)) {
-                addShapeError(diagnostics, "Animation template import requires an id", itemPath);
-                continue;
-            }
-            if (!importIds.emplace(id).second) {
-                addRelationError(diagnostics, "Animation template import id is duplicated",
-                                 itemPath + "/id");
-                continue;
-            }
-            document.animationTemplateImports.push_back(id);
-        }
-        std::ranges::sort(document.animationTemplateImports);
+void readPresentation(const Value& root, ChartV5SourceDocument& document,
+                      core::Diagnostics& diagnostics, const ChartLimits& limits) {
+    const json::Reader reader{root, diagnostics};
+    if (const auto imports = reader.requiredField("animationTemplateImports")) {
+        document.animationTemplateImports =
+            loader_internal::readImports(*imports, limits, diagnostics);
     }
-
-    std::set<std::string, std::less<>> clipIds;
-    if (const auto* clips = asArray(member(root, "animationClips")); clips != nullptr) {
-        for (std::size_t index = 0; index < clips->size(); ++index) {
-            const auto& clip = (*clips)[index];
-            const auto clipPath = json::appendIndexPath("$/animationClips", index);
-            std::string id;
-            std::int64_t version{};
-            if (!asString(member(clip, "id"), id) || !exactI64(member(clip, "version"), version)) {
-                addShapeError(diagnostics, "Animation clip requires an id and version", clipPath);
-                continue;
-            }
-            if (version != 2) {
-                addRelationError(diagnostics,
-                                 "Chart v5 local AnimationClips require clip version 2", clipPath);
-                continue;
-            }
-            if (!clipIds.emplace(id).second) {
-                addRelationError(diagnostics, "Animation clip id is duplicated", clipPath + "/id");
-            }
-            document.animationClips.push_back(AnimationClipSummary{id, 2});
-            if (const auto* tracks = asArray(member(clip, "tracks")); tracks != nullptr) {
-                for (std::size_t trackIndex = 0; trackIndex < tracks->size(); ++trackIndex) {
-                    const auto& track = (*tracks)[trackIndex];
-                    const auto trackPath = json::appendIndexPath(clipPath + "/tracks", trackIndex);
-                    std::string property;
-                    if (!asString(member(track, "property"), property)) {
-                        addShapeError(diagnostics, "Animation track property is missing",
-                                      trackPath);
-                        continue;
-                    }
-                    if (property != "render.alpha") {
-                        continue;
-                    }
-                    const auto* segments = asArray(member(track, "segments"));
-                    if (segments == nullptr) {
-                        continue;
-                    }
-                    for (std::size_t segmentIndex = 0; segmentIndex < segments->size();
-                         ++segmentIndex) {
-                        const auto& segment = (*segments)[segmentIndex];
-                        const auto segmentPath =
-                            json::appendIndexPath(trackPath + "/segments", segmentIndex);
-                        if (!alphaEndpointValid(member(segment, "startValue")) ||
-                            !alphaEndpointValid(member(segment, "endValue"))) {
-                            addRelationError(
-                                diagnostics,
-                                "render.alpha endpoints must be exact integers in [0,255]",
-                                segmentPath);
-                        }
-                    }
+    if (const auto parameters = reader.requiredField("parameters")) {
+        document.parameters = loader_internal::readParameters(*parameters, limits, diagnostics);
+    }
+    bool withinClipBudget = true;
+    detail::AnimationSourceBudget budget;
+    if (const auto clips = reader.requiredField("animationClips")) {
+        const auto* items = clips->readArray();
+        if (items != nullptr && !budget.consumeClips(items->size(), limits)) {
+            withinClipBudget = false;
+            addError(diagnostics, "chart.animation.generated_limit",
+                     "Animation clip count exceeds the configured limit",
+                     std::string{clips->fieldPath()});
+        } else if (items != nullptr) {
+            std::set<std::string, std::less<>> clipIds;
+            for (std::size_t index = 0; index < items->size(); ++index) {
+                const auto item = clips->element(index);
+                if (!item) {
+                    continue;
                 }
+                if (!budget.preflightClip(*item, limits)) {
+                    addError(diagnostics, "chart.animation.generated_limit",
+                             "Animation track or segment count exceeds the configured limit",
+                             std::string{item->fieldPath()});
+                    withinClipBudget = false;
+                    break;
+                }
+                auto clip = detail::readAnimationClip(*item, limits, diagnostics, true, {},
+                                                      detail::AnimationAuthorSyntax::v5);
+                if (!clip) {
+                    continue;
+                }
+                if (!clipIds.emplace(clip->id).second) {
+                    addError(diagnostics, "chart.animation.clip_invalid",
+                             "Animation clip ID is duplicated", clip->fieldPath + "/id");
+                }
+                document.animationClips.push_back(std::move(*clip));
             }
         }
     }
-
-    if (const auto* behaviors = asArray(member(root, "behaviors")); behaviors != nullptr) {
-        std::set<std::string, std::less<>> behaviorIds;
-        for (std::size_t index = 0; index < behaviors->size(); ++index) {
-            const auto& behavior = (*behaviors)[index];
-            const auto behaviorPath = json::appendIndexPath("$/behaviors", index);
-            std::string id, type;
-            std::int64_t version{};
-            if (!asString(member(behavior, "id"), id) ||
-                !asString(member(behavior, "type"), type) ||
-                !exactI64(member(behavior, "version"), version)) {
-                addShapeError(diagnostics, "Behavior source shape is invalid", behaviorPath);
-                continue;
-            }
-            if (type != "behavior.event" || version != 2) {
-                addRelationError(diagnostics, "Chart v5 requires behavior.event version 2",
-                                 behaviorPath);
-                continue;
-            }
-            if (!behaviorIds.emplace(id).second) {
-                addRelationError(diagnostics, "Behavior id is duplicated", behaviorPath + "/id");
-            }
-            auto& summary = document.behaviors.emplace_back(BehaviorSummary{id, 2});
-            if (const auto* steps = asArray(member(behavior, "stepEvents"))) {
-                for (std::size_t i = 0; i < steps->size(); ++i) {
-                    json::Reader reader{(*steps)[i], diagnostics,
-                                        json::appendIndexPath(behaviorPath + "/stepEvents", i)};
-                    if (auto step = readBehaviorStep(reader, limits, diagnostics)) {
-                        summary.stepEvents.push_back(std::move(*step));
-                    }
-                }
-            }
-            if (const auto* events = asArray(member(behavior, "events")); events != nullptr) {
-                for (std::size_t eventIndex = 0; eventIndex < events->size(); ++eventIndex) {
-                    const auto& event = (*events)[eventIndex];
-                    const auto eventPath =
-                        json::appendIndexPath(behaviorPath + "/events", eventIndex);
-                    std::string property;
-                    if (!asString(member(event, "property"), property) ||
-                        property != "render.alpha") {
-                        continue;
-                    }
-                    if (!alphaEndpointValid(member(event, "startValue")) ||
-                        !alphaEndpointValid(member(event, "endValue"))) {
-                        addRelationError(diagnostics,
-                                         "render.alpha event endpoints must be exact integers in "
-                                         "[0,255]",
-                                         eventPath);
-                    }
-                }
-            }
-        }
+    if (const auto behaviors = reader.requiredField("behaviors")) {
+        document.behaviors = parseEventBehaviors(*behaviors, limits, diagnostics, true);
     }
+    std::vector<ParameterUse> parameterUses;
+    document.animators = loader_internal::readAnimators(reader, limits, diagnostics, parameterUses,
+                                                        detail::AnimationAuthorSyntax::v5);
+    loader_internal::validateParameterUses(document.parameters, parameterUses, diagnostics);
+    loader_internal::validateAnimationReferences(document.animationTemplateImports,
+                                                 document.animationClips, document.animators,
+                                                 diagnostics, withinClipBudget);
 
-    const auto readOwners = [&](std::string_view field, bool templateOwner) {
-        const auto* owners = asArray(member(root, field));
-        if (owners == nullptr) {
-            return;
-        }
-        for (std::size_t index = 0; index < owners->size(); ++index) {
-            const auto& owner = (*owners)[index];
-            const auto ownerPath = json::appendIndexPath("$/" + std::string{field}, index);
-            std::string ownerId;
-            if (!asString(member(owner, "id"), ownerId)) {
-                continue;
-            }
-            const Value* components = nullptr;
-            std::string componentsPath = ownerPath + "/components";
-            if (templateOwner) {
-                if (const auto* prototype = member(owner, "prototype"); prototype != nullptr) {
-                    components = member(*prototype, "components");
-                    componentsPath = ownerPath + "/prototype/components";
-                }
-            } else {
-                components = member(owner, "components");
-            }
-            if (asObject(components) == nullptr) {
-                continue;
-            }
-            if (const auto* animator = member(*components, "cuexis.animator");
-                animator != nullptr) {
-                std::set<std::string, std::less<>> bindingIds, layerIds;
-                readAnimator(*animator, ownerId, bindingIds, layerIds, importIds, clipIds, document,
-                             diagnostics, componentsPath + "/cuexis.animator");
-            }
-            //  The renderable alpha static field must be an exact integer token. The
-            //  schema bounds the value; the exact-token rule is a source rule.
-            if (const auto* renderable = member(*components, "cuexis.renderable");
-                renderable != nullptr) {
-                if (const auto* alpha = member(*renderable, "alpha"); alpha != nullptr) {
-                    std::int64_t value{};
-                    if (!exactI64(alpha, value) || value < 0 || value > 255) {
-                        addRelationError(
-                            diagnostics,
-                            "Static renderable alpha must be an exact integer in [0,255]",
-                            componentsPath + "/cuexis.renderable/alpha");
-                    }
-                }
-            }
-        }
-    };
-    readOwners("templates", true);
-    readOwners("objects", false);
+    detail::readV5StaticRenderables(reader, limits, diagnostics, document);
 }
 
 } // namespace
+
+auto readCoreGameplayPayload(const json::Value& value, const json::Value& module, core::Diagnostics& diagnostics)
+    -> std::optional<GameplayAuthorSource> {
+    auto schema = json::parse(detail::kChartV5Schema,
+                              {detail::kChartV5Schema.size(), 128, detail::kChartV5Schema.size()});
+    if (!schema) {
+        addParseError(diagnostics, schema.error());
+        return std::nullopt;
+    }
+    Value::Object root;
+    root.emplace("$ref", Value{"#/$defs/gameplayPayload"});
+    root.emplace("$defs", std::move(*schema->find("$defs")));
+    if (auto ok = json::validateAgainstSchema(value, Value{std::move(root)}, diagnostics); !ok) {
+        addParseError(diagnostics, ok.error());
+        return std::nullopt;
+    }
+    if (diagnostics.hasErrors()) {
+        return std::nullopt;
+    }
+    GameplayAuthorSource result;
+    readGameplay(value, result, diagnostics, &module);
+    return result;
+}
 
 auto ChartV5Loader::isV5(std::string_view jsonText, const ChartLimits& limits) -> bool {
     auto parsed =
@@ -1368,9 +1127,29 @@ auto ChartV5Loader::load(std::string_view jsonText, const ChartLimits& limits)
                  "$/chartId");
     }
     readChartTiming(*parsed, document, diagnostics);
-    readGameplay(*parsed, document, diagnostics);
+    readGameplay(*gameplay, document.gameplay, diagnostics);
+    readCoreInvocations(*parsed, document, limits, diagnostics);
     readFramings(*parsed, document, diagnostics);
-    readPresentation(*parsed, document, limits, diagnostics);
+    readPresentation(*parsed, document, diagnostics, limits);
+    validateSharedImportPaths(document, diagnostics);
+    std::set<std::string, std::less<>> capabilities{"cuexis.chart.v5"};
+    if (!document.animationTemplateImports.empty() || !document.coreImports.empty()) {
+        capabilities.emplace("cuexis.source.cxt.v2");
+    }
+    const bool hasAnimatorRecords =
+        std::ranges::any_of(document.animators, [](const auto& animator) {
+            return !animator.component.templateBindings.empty() ||
+                   !animator.component.layers.empty();
+        });
+    if (!document.animationTemplateImports.empty() || !document.animationClips.empty() ||
+        hasAnimatorRecords) {
+        capabilities.emplace("cuexis.animation.clip.v2");
+        capabilities.emplace("cuexis.animation.layers.v1");
+    }
+    if (!document.behaviors.empty()) {
+        capabilities.emplace("cuexis.behavior.event.v2");
+    }
+    document.capabilityRequirements.assign(capabilities.begin(), capabilities.end());
     if (auto serialized = json::serialize(*parsed)) {
         document.canonicalSource.canonicalText = std::move(*serialized);
     } else {

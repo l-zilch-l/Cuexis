@@ -194,6 +194,40 @@ TEST_CASE("Aggregate and generated animation budgets honor exact boundaries",
     }
 }
 
+TEST_CASE("Chart v4 loader stops animation clip parsing at budget",
+          "[chart][v4][loader][budget][rr-f431]") {
+    const auto first = continuousClip("clip.first", "transform.position.x", "0", "1");
+    const auto second = continuousClip("clip.second", "transform.position.y", "0", "1");
+    const auto third = continuousClip("clip.third", "transform.position.z", "0", "1");
+    const auto badThird = R"({"id":"clip.bad","version":1,
+      "durationBeats":{"numerator":1,"denominator":1},"tracks":[],"stepTracks":[]})";
+    cuexis::chart::ChartLimits limits;
+    limits.maxAnimationClips = 2;
+    const auto load = [&](const std::string& clips) {
+        return cuexis::chart::ChartV4Loader::load(makeChart(ChartParts{.clips = "[" + clips + "]"}),
+                                                  limits);
+    };
+    const auto one = load(first);
+    REQUIRE(one.hasValue());
+    CHECK(one.document->animationClips.size() == 1);
+    const auto pair = first + "," + second;
+    const auto two = load(pair);
+    REQUIRE(two.hasValue());
+    CHECK(two.document->animationClips.size() == 2);
+    const auto badTail = pair + "," + badThird;
+    for (const auto& clips : {pair + "," + third, badTail}) {
+        const auto over = load(clips);
+        CHECK_FALSE(over.hasValue());
+        CHECK(hasDiagnostic(over, "chart.animation.generated_limit"));
+        CHECK_FALSE(hasDiagnostic(over, "chart.animation.clip_invalid"));
+    }
+    limits.maxAnimationClips = 3;
+    const auto admitted = load(badTail);
+    CHECK_FALSE(admitted.hasValue());
+    CHECK(hasDiagnostic(admitted, "chart.animation.clip_invalid"));
+    CHECK_FALSE(hasDiagnostic(admitted, "chart.animation.generated_limit"));
+}
+
 TEST_CASE("Resolver revalidates the concrete v3 projection after parameter freezing",
           "[chart][v4][resolver][compiler][cfu-c2]") {
     ChartParts parts;

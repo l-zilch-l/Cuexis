@@ -1,6 +1,7 @@
 add_library(cuexis_gameplay_author STATIC src/gameplay_author.cpp)
 add_library(cuexis::gameplay_author ALIAS cuexis_gameplay_author)
 target_include_directories(cuexis_gameplay_author PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(cuexis_gameplay_author PRIVATE "${PROJECT_SOURCE_DIR}/engine/gameplay_packed/src")
 target_compile_features(cuexis_gameplay_author PUBLIC cxx_std_20)
 # The author library is pure authoring: source parsing, compilation and encoding. It never links
 # Playback, CXC or asset publication; the CLI wiring that needs those lives in the separate

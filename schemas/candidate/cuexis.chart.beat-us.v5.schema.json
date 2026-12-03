@@ -377,6 +377,8 @@
             "position"
           ],
           "properties": {
+            "rotation": {"$ref":"#/$defs/quat"},
+            "scale": {"$ref":"#/$defs/vec3"},
             "position": {
               "$ref": "#/$defs/vec3"
             }
@@ -668,7 +670,7 @@
         },
         "path": {
           "type": "string",
-          "pattern": "^/components/(cuexis\\.(transform|renderable|behavior|note|element|camera))(/(position|rotation|scale|mesh|material|behavior|beat|fovY|near|far|type))?$|^/components/cuexis\\.animator$"
+          "pattern": "^/components/(cuexis\\.(transform|renderable|behavior|note|element|camera))(/(position|rotation|scale|mesh|material|alpha|behavior|beat|fovY|near|far|type))?$|^/components/cuexis\\.animator$"
         },
         "value": {}
       },

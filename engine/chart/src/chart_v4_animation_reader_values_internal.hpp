@@ -1,9 +1,10 @@
 #pragma once
 
-#include <cuexis/chart/chart_v4_document.hpp>
+#include "chart_v4_animation_reader_internal.hpp"
 #include <cuexis/chart/limits.hpp>
 #include <cuexis/json/reader.hpp>
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <set>
@@ -42,6 +43,14 @@ namespace cuexis::chart::detail {
 [[nodiscard]] auto readAnimationProperty(std::string_view property)
     -> std::optional<AnimationProperty>;
 
+[[nodiscard]] auto readAuthorAlphaByte(const json::Reader& reader, core::Diagnostics& diagnostics,
+                                       std::string_view diagnosticCode)
+    -> std::optional<std::uint8_t>;
+
+// Exact integer token from the v5 author grammar, mapped to the internal opacity domain.
+[[nodiscard]] auto readAuthorAlpha(const json::Reader& reader, core::Diagnostics& diagnostics,
+                                   std::string_view diagnosticCode) -> std::optional<double>;
+
 [[nodiscard]] auto readAnimationValue(const json::Reader& reader, AnimationProperty property,
                                       core::Diagnostics& diagnostics)
     -> std::optional<AnimationValue>;
@@ -50,7 +59,8 @@ namespace cuexis::chart::detail {
                                       core::Diagnostics& diagnostics) -> std::optional<AssetId>;
 
 [[nodiscard]] auto readPropertyMask(const json::Reader& reader, const ChartLimits& limits,
-                                    core::Diagnostics& diagnostics) -> std::optional<PropertyMask>;
+                                    core::Diagnostics& diagnostics, AnimationAuthorSyntax syntax)
+    -> std::optional<PropertyMask>;
 
 [[nodiscard]] auto maskProperties(const PropertyMask& mask) -> std::set<std::string, std::less<>>;
 

@@ -1,4 +1,6 @@
+#include <cuexis/chart/chart_v4_resolver.hpp>
 #include <cuexis/chart/chart_v5_document.hpp>
+#include <cuexis/chart/cxt_v2_loader.hpp>
 #include <cuexis/chart/limits.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis/json/schema.hpp>
@@ -6,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 
 #include <filesystem>
@@ -14,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -82,8 +86,9 @@ void expectSchemaInvalid(const cuexis::json::Value& schema, std::string_view ins
     CHECK(diagnostics.hasErrors());
 }
 
-[[nodiscard]] auto replaceOnce(std::string text, std::string_view from, std::string_view to)
+[[nodiscard]] auto replaceOnce(std::string_view input, std::string_view from, std::string_view to)
     -> std::string {
+    std::string text{input};
     const auto position = text.find(from);
     REQUIRE(position != std::string::npos);
     text.replace(position, from.size(), to);
@@ -322,6 +327,26 @@ constexpr auto kObjects = R"([
        "alpha": 128}
    }}
 ])";
+
+constexpr auto kCxtAnimation = R"({
+  "format": "cuexis.animation-template", "version": 2,
+  "moduleId": "import.one", "moduleKind": "animation", "metadata": {},
+  "parameters": [], "prototypes": [], "patterns": [],
+  "animations": [
+    {"id":"unused", "application":{"coordinateSpace":"local","blendMode":"override",
+      "iterations":1,"fillMode":"none"},
+      "clip":{"version":2,"durationBeats":{"numerator":1,"denominator":1},"tracks":[],
+      "stepTracks":[{"property":"render.material","steps":[
+        {"beat":{"numerator":0,"denominator":1},"value":{"domain":"asset","id":"material.unused"}}]}]}},
+    {"id":"alpha.export", "application":{"coordinateSpace":"local","blendMode":"override",
+      "iterations":2,"fillMode":"hold"},
+      "clip":{"version":2,"durationBeats":{"numerator":1,"denominator":1},
+      "tracks":[{"property":"render.alpha","segments":[
+        {"startBeat":{"numerator":0,"denominator":1},"durationBeats":{"numerator":1,"denominator":1},
+         "startValue":128,"endValue":255,"startSlope":1,"endSlope":0.5}]}],"stepTracks":[]}}
+  ], "exports":[{"kind":"animation","id":"alpha.export"}],
+  "requiredExtensions":[],"extensions":{}
+})";
 
 constexpr auto kTemplatesAnimator = R"([
   {"id": "019c0000-0000-5abc-8def-000000000002", "extends": null, "extensions": {},
@@ -569,14 +594,106 @@ TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
         const auto document = accepted(chartText(gameplayPayload(), kObjects, kTemplatesAnimator,
                                                  kBehaviorEvent2, kImports, kClipTransformOnly));
         REQUIRE(document.animationClips.size() == 1);
-        CHECK(document.animationClips.front().version == 2);
+        CHECK(document.animationClips[0].id == "clip.move");
         REQUIRE(document.behaviors.size() == 1);
-        CHECK(document.behaviors.front().version == 2);
-        REQUIRE(document.animatorBindings.size() == 1);
-        CHECK(document.animatorBindings.front().templateId == "import.one");
-        REQUIRE(document.animatorMasks.size() == 2);
-        CHECK(document.animatorMasks.front().properties ==
-              std::vector<std::string>{"render.alpha"});
+        CHECK(document.behaviors[0].version == 2);
+        REQUIRE(document.behaviors[0].events.size() == 1);
+        CHECK(std::get<double>(document.behaviors[0].events[0].startValue) == 128.0 / 255.0);
+        REQUIRE(document.animators.size() == 1);
+        const auto& animator = document.animators[0].component;
+        REQUIRE(animator.templateBindings.size() == 1);
+        CHECK(animator.templateBindings[0].templateId == "import.one");
+        REQUIRE(animator.layers.size() == 1);
+        CHECK(std::ranges::find(animator.layers[0].propertyMask.properties, "material.opacity") !=
+              animator.layers[0].propertyMask.properties.end());
+        CHECK(animator.layers[0].propertyMask.prefixes.empty());
+        const auto alpha =
+            accepted(chartText(gameplayPayload(), "[]", "[]", "[]", "[]", kClipAlpha));
+        const auto& track = alpha.animationClips.at(0).tracks.at(0);
+        CHECK(track.property == cuexis::chart::AnimationProperty::MaterialOpacity);
+        CHECK(std::get<double>(track.segments.at(0).startValue) == 0.0);
+        CHECK(std::get<double>(track.segments.at(0).endValue) == 1.0);
+    }
+
+    SECTION("static alpha is an exact byte and is independent of animation endpoints") {
+        const auto load = [](std::string_view objects) {
+            return ChartV5Loader::load(chartText(gameplayPayload(), objects), ChartLimits{});
+        };
+        const auto loaded = load(kObjects);
+        REQUIRE(loaded.hasValue());
+        const auto& statics = loaded.document->staticRenderables;
+        REQUIRE(statics.size() == 1);
+        CHECK(statics.front().alpha == 128);
+        CHECK(statics.front().ownerId == "019c0000-0000-5abc-8def-000000000001");
+        const auto defaults = load(replaceOnce(kObjects, ",\n       \"alpha\": 128", ""));
+        REQUIRE(defaults.hasValue());
+        CHECK(defaults.document->staticRenderables.at(0).alpha == 255);
+        const auto bad = load(replaceOnce(kObjects, R"("alpha": 128)", R"("alpha": 128.0)"));
+        CHECK_FALSE(bad.hasValue());
+        CHECK(hasCode(bad.diagnostics, "json.schema.validation_failed"));
+    }
+
+    SECTION("v5 static alpha uses inherited and overridden component values") {
+        constexpr auto templates = R"([
+          {"id":"019c0000-0000-5abc-8def-000000000002","extends":null,"extensions":{},
+           "prototype":{"components":{"cuexis.renderable":{"version":1,
+            "mesh":{"domain":"asset","id":"mesh.note"},
+            "material":{"domain":"asset","id":"material.note"},"alpha":128}}}},
+          {"id":"019c0000-0000-5abc-8def-000000000003","extensions":{},
+           "extends":{"domain":"template","id":"019c0000-0000-5abc-8def-000000000002"},
+           "patch":[{"op":"replace","path":"/components/cuexis.renderable/alpha","value":64}]}
+        ])";
+        constexpr auto object = R"([{
+          "id":"019c0000-0000-5abc-8def-000000000001","parent":null,"extensions":{},
+          "template":{"domain":"template","id":"019c0000-0000-5abc-8def-000000000003"},
+          "overrides": @PATCH@
+        }])";
+        const auto load = [&](std::string_view patch) {
+            return ChartV5Loader::load(
+                chartText(gameplayPayload(), replaceOnce(object, "@PATCH@", patch), templates), {});
+        };
+        const auto inherited = load("[]");
+        REQUIRE(inherited.hasValue());
+        CHECK(inherited.document->staticRenderables.at(0).alpha == 64);
+        const auto removed =
+            load(R"([{"op":"remove","path":"/components/cuexis.renderable/alpha"}])");
+        REQUIRE(removed.hasValue());
+        CHECK(removed.document->staticRenderables.at(0).alpha == 255);
+        const auto overridden = load(R"([
+          {"op":"remove","path":"/components/cuexis.renderable/alpha"},
+          {"op":"add","path":"/components/cuexis.renderable/alpha","value":0}
+        ])");
+        REQUIRE(overridden.hasValue());
+        CHECK(overridden.document->staticRenderables.at(0).alpha == 0);
+        const auto invalid = load(R"([
+          {"op":"replace","path":"/components/cuexis.renderable/alpha","value":64.0},
+          {"op":"replace","path":"/components/cuexis.renderable/alpha","value":63}
+        ])");
+        CHECK_FALSE(invalid.hasValue());
+        CHECK(std::ranges::any_of(invalid.diagnostics.items(), [](const auto& item) {
+            return item.code() == "chart.renderable.alpha_invalid" &&
+                   item.fieldPath() == "$/objects/0/overrides/0/value";
+        }));
+    }
+
+    SECTION("v5 animator expands author prefixes before mapping opacity") {
+        for (const auto* prefix : {"render.", "material."}) {
+            const auto mask = replaceOnce(
+                kTemplatesAnimator, R"("properties": ["render.alpha"], "prefixes": ["transform."])",
+                R"("properties": [], "prefixes": [")" + std::string{prefix} + "\"]");
+            const auto document = accepted(
+                chartText(gameplayPayload(), "[]", mask, "[]", kImports, kClipTransformOnly));
+            const auto& properties =
+                document.animators.at(0).component.layers.at(0).propertyMask.properties;
+            CHECK((std::ranges::find(properties, "material.opacity") != properties.end()) ==
+                  (std::string_view{prefix} == "render."));
+            if (std::string_view{prefix} == "material.") {
+                CHECK(properties == std::vector<std::string>{"material.tint"});
+            } else {
+                CHECK(properties == std::vector<std::string>{"material.opacity", "render.material",
+                                                             "render.visible"});
+            }
+        }
     }
 
     SECTION("alpha tokens and the v5 mask whitelist reject old syntax") {
@@ -589,30 +706,70 @@ TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
             const auto diagnostics =
                 rejected(chartText(gameplayPayload(), "[]", "[]", "[]", "[]", mutated));
             CHECK((hasCode(diagnostics, "json.schema.validation_failed") ||
-                   hasCode(diagnostics, "judgement.execution.relation_invalid")));
+                   hasCode(diagnostics, "chart.animation.clip_invalid")));
         }
         const auto mask =
             replaceOnce(std::string{kTemplatesAnimator}, R"("properties": ["render.alpha"])",
                         R"("properties": ["material.opacity"])");
         CHECK(
             hasCode(rejected(chartText(gameplayPayload(), "[]", mask, "[]", kImports, kClipAlpha)),
-                    "judgement.execution.relation_invalid"));
+                    "chart.animation.mask_conflict"));
         //  A binding whose template import does not exist is a local-shape rejection.
         const auto missingBinding = replaceOnce(std::string{kTemplatesAnimator},
                                                 R"("id": "import.one")", R"("id": "missing.one")");
-        CHECK(isRejected(rejected(
-            chartText(gameplayPayload(), "[]", missingBinding, "[]", kImports, kClipAlpha))));
+        CHECK(hasCode(rejected(chartText(gameplayPayload(), "[]", missingBinding, "[]", kImports,
+                                         kClipTransformOnly)),
+                      "chart.animation.template_reference_missing"));
         //  A clip instance must refer to a local AnimationClip.
         const auto missingClip = replaceOnce(std::string{kTemplatesAnimator},
                                              R"("id": "clip.move")", R"("id": "clip.missing")");
-        CHECK(isRejected(
-            rejected(chartText(gameplayPayload(), "[]", missingClip, "[]", kImports, kClipAlpha))));
+        CHECK(hasCode(rejected(chartText(gameplayPayload(), "[]", missingClip, "[]", kImports,
+                                         kClipTransformOnly)),
+                      "chart.animation.reference_missing"));
         //  The Animator component itself keeps component version 1.
         CHECK(hasCode(rejected(chartText(gameplayPayload(), "[]",
                                          replaceOnce(std::string{kTemplatesAnimator},
                                                      R"("version": 1,)", R"("version": 2,)"),
                                          "[]", kImports, kClipAlpha)),
                       "json.schema.validation_failed"));
+    }
+
+    SECTION("v5 source stops local clip parsing at the configured budget") {
+        const auto clipBody = [](std::string_view id) {
+            std::string text = replaceOnce(std::string{kClipAlpha}, R"("id": "clip.alpha")",
+                                           "\"id\": \"" + std::string{id} + "\"");
+            return text.substr(1, text.size() - 2);
+        };
+        const auto first = clipBody("clip.one");
+        const auto second = clipBody("clip.two");
+        const auto third = clipBody("clip.three");
+        ChartLimits limits;
+        limits.maxAnimationClips = 2;
+        const auto load = [&](const std::string& clips) {
+            return cuexis::chart::compileChartV5Source(
+                chartText(gameplayPayload(), "[]", "[]", "[]", "[]", "[" + clips + "]"), {},
+                limits);
+        };
+        const auto one = load(first);
+        REQUIRE(one.value.has_value());
+        CHECK(one.value->animation.clips.size() == 1);
+        const auto pair = first + "," + second;
+        const auto two = load(pair);
+        REQUIRE(two.value.has_value());
+        CHECK(two.value->animation.clips.size() == 2);
+        // A duplicate in the tail passes schema and fails the typed ID relation.
+        const auto badTail = pair + "," + first;
+        for (const auto& clips : {pair + "," + third, badTail}) {
+            const auto over = load(clips);
+            CHECK_FALSE(over.value.has_value());
+            CHECK(hasCode(over.diagnostics, "chart.animation.generated_limit"));
+            CHECK_FALSE(hasCode(over.diagnostics, "chart.animation.clip_invalid"));
+        }
+        limits.maxAnimationClips = 3;
+        const auto admitted = load(badTail);
+        CHECK_FALSE(admitted.value.has_value());
+        CHECK(hasCode(admitted.diagnostics, "chart.animation.clip_invalid"));
+        CHECK_FALSE(hasCode(admitted.diagnostics, "chart.animation.generated_limit"));
     }
 
     SECTION("Stop shape and the old v5/v2 path") {
@@ -632,5 +789,233 @@ TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
         CHECK(ChartV5Loader::isV5(chartText(gameplayPayload()), ChartLimits{}));
         CHECK_FALSE(ChartV5Loader::isV5(std::string{"{\"format\":\"cuexis.chart\",\"version\":4}"},
                                         ChartLimits{}));
+    }
+}
+
+TEST_CASE("Chart v5 rejects a project path shared by Core and Animation imports",
+          "[chart][candidate][cxt2]") {
+    const auto text = readFile(std::filesystem::path{CUEXIS_SOURCE_DIR} / "tests/fixtures" /
+                               "chart_format_update/presentation_source.chart.json");
+    REQUIRE(ChartV5Loader::load(text, {}).hasValue());
+    const auto collision = replaceOnce(text, "templates/core.cxt", "templates/move-y.cxt");
+    const auto result = ChartV5Loader::load(collision, {});
+    REQUIRE_FALSE(result.document.has_value());
+    const auto diagnostics = result.diagnostics.items();
+    REQUIRE(diagnostics.size() == 1);
+    CHECK(diagnostics.front().code() == "cxt.import.duplicate");
+    CHECK(diagnostics.front().fieldPath() == "$/cxtImports/0/source");
+}
+
+TEST_CASE("rr_cxt_v2_animation_source", "[chart][candidate][cxt2][rr-f547]") {
+    using cuexis::chart::ProjectDocument;
+    using cuexis::chart::resolveChartV5AnimationImports;
+    constexpr auto documentPath = "templates/move-y.cxt";
+    const auto source =
+        accepted(chartText(gameplayPayload(), kObjects, "[]", "[]", kImports, kClipAlpha));
+    const auto resolve = [&](std::string text, const ChartLimits& limits = {}) {
+        return resolveChartV5AnimationImports(
+            source, std::array{ProjectDocument{documentPath, std::move(text)}}, limits);
+    };
+    const auto expectError = [&](std::string text, std::string_view code, std::string_view path) {
+        const auto result = resolve(std::move(text));
+        CHECK_FALSE(result.hasValue());
+        CHECK_FALSE(result.imports.has_value());
+        const auto found = std::ranges::find_if(result.diagnostics.items(), [&](const auto& item) {
+            return item.code() == code && item.fieldPath() == path;
+        });
+        REQUIRE(found != result.diagnostics.items().end());
+        CHECK(std::ranges::any_of(found->context(), [&](const auto& item) {
+            return item.key == "source" && item.value == documentPath;
+        }));
+        CHECK(std::ranges::any_of(found->context(), [](const auto& item) {
+            return item.key == "import_id" && item.value == "import.one";
+        }));
+    };
+
+    SECTION("project compile keeps static and generated values on the effective object") {
+        const std::array documents{ProjectDocument{documentPath, kCxtAnimation}};
+        const auto objects = replaceOnce(
+            kObjects, R"("cuexis.renderable":)",
+            R"("cuexis.animator":{"version":1,"layers":[],"templateBindings":[{"bindingId":"test.bind","template":{"domain":"animation-template","id":"import.one"},"startBeat":{"numerator":3,"denominator":1},"durationScale":{"numerator":2,"denominator":1},"weight":0.75,"priority":4}]},"cuexis.renderable":)");
+        const auto compile = [&](const std::string& obj, const ChartLimits& limits = {}) {
+            return cuexis::chart::compileChartV5Source(
+                chartText(gameplayPayload(), obj, "[]", "[]", kImports, kClipAlpha), documents,
+                limits);
+        };
+        const auto result = compile(objects);
+        for (const auto& d : result.diagnostics.items()) {
+            UNSCOPED_INFO(d.code() << " " << d.fieldPath());
+        }
+        REQUIRE(result.value);
+        const auto& output = *result.value;
+        const auto& object = output.source.objects.at(0);
+        REQUIRE(object.components.renderable);
+        CHECK(object.components.renderable->material.value == "material.note");
+        CHECK(output.source.staticRenderables.at(0).ownerId == object.id.value);
+        CHECK(output.source.staticRenderables.at(0).alpha == 128);
+        CHECK(output.importedMaterials.at(0).id.value == "material.unused");
+        REQUIRE(output.animation.clips.size() == 2);
+        const auto& program = output.animation.objects.at(0);
+        CHECK(program.objectId == object.id);
+        const auto& layer = program.layers.at(0);
+        const auto& group = layer.blendGroups.at(0);
+        const auto& instance = group.instances.at(0);
+        using namespace cuexis::chart;
+        for (const auto& [identity, kind] :
+             std::array{std::pair{layer.identity, GeneratedRecordKind::Layer},
+                        std::pair{group.identity, GeneratedRecordKind::BlendGroup},
+                        std::pair{instance.identity, GeneratedRecordKind::ClipInstance},
+                        std::pair{instance.clipIdentity, GeneratedRecordKind::Clip}}) {
+            const auto& generated = std::get<GeneratedAnimationIdentity>(identity);
+            CHECK(generated.objectId == object.id.value);
+            CHECK(generated.bindingId == "test.bind");
+            CHECK(generated.templateId == "import.one");
+            CHECK(generated.recordKind == kind);
+        }
+        CHECK(output.animation.clips.at(1).identity == instance.clipIdentity);
+        CHECK(std::get<double>(
+                  output.animation.clips.at(1).clip.tracks.at(0).segments.at(0).startValue) ==
+              128.0 / 255.0);
+        CHECK(layer.priority == 4);
+        CHECK(group.weight == 0.75);
+        CHECK(instance.iterations.count == 2);
+        ChartLimits limits;
+        limits.maxGeneratedAnimationRecords = 3;
+        const auto rejected = compile(objects, limits);
+        CHECK_FALSE(rejected.value);
+        CHECK(hasCode(rejected.diagnostics, "chart.animation.generated_limit"));
+    }
+
+    SECTION("unique export selects typed Clip2 and original identity, even without a binding") {
+        CHECK(source.animators.empty());
+        CHECK(source.capabilityRequirements ==
+              std::vector<std::string>{"cuexis.animation.clip.v2", "cuexis.animation.layers.v1",
+                                       "cuexis.chart.v5", "cuexis.source.cxt.v2"});
+        const auto loaded = resolve(kCxtAnimation);
+        for (const auto& item : loaded.diagnostics.items()) {
+            UNSCOPED_INFO(item.code() << " " << item.fieldPath());
+        }
+        REQUIRE(loaded.hasValue());
+        const auto& imports = *loaded.imports;
+        REQUIRE(imports.templates.size() == 1);
+        const auto& entry = imports.templates.front();
+        CHECK(entry.source == documentPath);
+        CHECK(entry.importId == "import.one");
+        CHECK(entry.animation.templateId == "import.one");
+        CHECK(entry.animation.clip.id == "import.one");
+        CHECK(entry.animation.application.iterations.count == 2);
+        CHECK(entry.animation.application.fillMode == cuexis::chart::AnimationFillMode::Hold);
+        const auto& track = entry.animation.clip.tracks.at(0);
+        CHECK(track.property == cuexis::chart::AnimationProperty::MaterialOpacity);
+        const auto& segment = track.segments.at(0);
+        CHECK(std::get<double>(segment.startValue) == 128.0 / 255.0);
+        CHECK(std::get<double>(segment.endValue) == 1.0);
+        CHECK(segment.startSlope == 1.0);
+        CHECK(segment.endSlope == 0.5);
+        REQUIRE(imports.materials.size() == 1);
+        CHECK(imports.materials.front().id.value == "material.unused");
+        CHECK(imports.materials.front().fieldPath ==
+              "$/animations/0/clip/stepTracks/0/steps/0/value");
+        CHECK(source.staticRenderables.at(0).alpha == 128);
+        const auto core = cuexis::chart::CxtV2Loader::expand(kCxtAnimation, {});
+        CHECK_FALSE(core.chart.has_value());
+        CHECK(hasCode(core.diagnostics, "cxt.v2.module_kind_unsupported"));
+    }
+
+    SECTION("the same module can export its discrete material clip") {
+        const auto loaded =
+            resolve(replaceOnce(kCxtAnimation, R"("kind":"animation","id":"alpha.export")",
+                                R"("kind":"animation","id":"unused")"));
+        REQUIRE(loaded.hasValue());
+        const auto& imports = *loaded.imports;
+        REQUIRE(imports.templates.size() == 1);
+        const auto& animation = imports.templates.front().animation;
+        CHECK(animation.clip.id == "import.one");
+        CHECK(animation.application.iterations.count == 1);
+        CHECK(animation.application.fillMode == cuexis::chart::AnimationFillMode::None);
+        CHECK(animation.clip.tracks.empty());
+        REQUIRE(animation.clip.stepTracks.size() == 1);
+        const auto& track = animation.clip.stepTracks.front();
+        CHECK(track.property == cuexis::chart::AnimationStepProperty::RenderMaterial);
+        REQUIRE(track.steps.size() == 1);
+        CHECK(track.steps.front().beat == cuexis::chart::RationalBeat::zero());
+        REQUIRE(std::holds_alternative<cuexis::chart::AssetId>(track.steps.front().value));
+        CHECK(std::get<cuexis::chart::AssetId>(track.steps.front().value).value ==
+              "material.unused");
+    }
+
+    SECTION("native syntax rejects incompatible modules, definitions and export relations") {
+        expectError(replaceOnce(kCxtAnimation, R"("version": 2)", R"("version": 1)"),
+                    "cxt.version.unsupported", "$/version");
+        expectError(replaceOnce(kCxtAnimation, R"("moduleKind": "animation")",
+                                R"("moduleKind": "pattern")"),
+                    "cxt.v2.module_kind_unsupported", "$/moduleKind");
+        expectError(replaceOnce(kCxtAnimation, R"("moduleId": "import.one")",
+                                R"("moduleId": "import.other")"),
+                    "cxt.template.id_mismatch", "$/moduleId");
+        expectError(
+            replaceOnce(kCxtAnimation, R"([{"kind":"animation","id":"alpha.export"}])", "[]"),
+            "cxt.v2.exports_invalid", "$/exports");
+        expectError(replaceOnce(kCxtAnimation, R"("kind":"animation")", R"("kind":"pattern")"),
+                    "cxt.v2.exports_invalid", "$/exports");
+        expectError(replaceOnce(kCxtAnimation, R"("kind":"animation","id":"alpha.export")",
+                                R"("kind":"animation","id":"gone")"),
+                    "cxt.v2.exports_invalid", "$/exports/0/id");
+        expectError(replaceOnce(kCxtAnimation, R"("id":"unused")", R"("id":"alpha.export")"),
+                    "cxt.v2.id_duplicate", "$/animations/1/id");
+        expectError(replaceOnce(kCxtAnimation, R"("parameters": [])", R"("parameters": [{}])"),
+                    "cxt.v2.module_shape_invalid", "$/parameters");
+        expectError(replaceOnce(kCxtAnimation, R"("requiredExtensions":[])",
+                                R"("requiredExtensions":[{}])"),
+                    "cxt.v2.extension_unsupported", "$/requiredExtensions");
+        expectError(replaceOnce(kCxtAnimation, R"("clip":{"version":2)", R"("clip":{"version":1)"),
+                    "chart.version.unsupported", "$/animations/0/clip/version");
+        expectError(replaceOnce(kCxtAnimation, R"("property":"render.alpha")",
+                                R"("property":"material.opacity")"),
+                    "chart.animation.clip_invalid", "$/animations/1/clip/tracks/0/property");
+        expectError(replaceOnce(kCxtAnimation, R"("coordinateSpace":"local")",
+                                R"("coordinateSpace":"world")"),
+                    "cxt.template.invalid", "$/animations/0/application/coordinateSpace");
+        expectError(
+            replaceOnce(kCxtAnimation, R"("blendMode":"override")", R"("blendMode":"additive")"),
+            "chart.animation.additive_unsupported", "$/animations/0/clip/stepTracks");
+        expectError(replaceOnce(kCxtAnimation, R"("endSlope":0.5)", R"("endSlope":-0.5)"),
+                    "chart.animation.clip_invalid", "$/animations/1/clip/tracks/0/segments/0");
+        for (const auto* token : {"255.0", "-1", "256"}) {
+            expectError(replaceOnce(kCxtAnimation, R"("endValue":255)",
+                                    R"("endValue":)" + std::string{token}),
+                        "chart.animation.clip_invalid",
+                        "$/animations/1/clip/tracks/0/segments/0/endValue");
+        }
+    }
+
+    SECTION("snapshot lookup and cumulative budgets reject without a partial import") {
+        const auto missing = resolveChartV5AnimationImports(source, {}, {});
+        CHECK_FALSE(missing.hasValue());
+        CHECK(hasCode(missing.diagnostics, "cxt.import.missing"));
+        const auto duplicate = resolveChartV5AnimationImports(
+            source,
+            std::array{ProjectDocument{documentPath, kCxtAnimation},
+                       ProjectDocument{"templates/MOVE-Y.cxt", kCxtAnimation}},
+            {});
+        CHECK_FALSE(duplicate.hasValue());
+        CHECK(hasCode(duplicate.diagnostics, "cxt.import.duplicate"));
+        ChartLimits limits;
+        limits.maxAnimationClips = 3;
+        limits.maxAnimationTracks = 3;
+        limits.maxAnimationSegmentsAndSteps = 3;
+        CHECK(resolve(kCxtAnimation, limits).hasValue());
+        for (auto member : {&ChartLimits::maxAnimationClips, &ChartLimits::maxAnimationTracks,
+                            &ChartLimits::maxAnimationSegmentsAndSteps}) {
+            auto low = limits;
+            low.*member = 2;
+            const auto result = resolve(kCxtAnimation, low);
+            CHECK_FALSE(result.imports.has_value());
+            CHECK(hasCode(result.diagnostics, "chart.animation.generated_limit"));
+        }
+        limits.maxAnimationTemplateBytes = std::string_view{kCxtAnimation}.size() - 1;
+        const auto tooLarge = resolve(kCxtAnimation, limits);
+        CHECK_FALSE(tooLarge.imports.has_value());
+        CHECK(hasCode(tooLarge.diagnostics, "cxt.budget.exceeded"));
     }
 }

@@ -31,11 +31,12 @@ struct TemplateParserCallbacks final {
     ReadNullableNameFn readNullableName;
     OpaqueJsonFn opaqueJson;
     ParseComponentsFn parseComponents;
+    bool useV5Patches{};
 };
 
 void applyPatches(json::Value& components, const json::Value::Array& patches,
                   std::string_view patchesPath, const ChartLimits& limits,
-                  core::Diagnostics& diagnostics);
+                  core::Diagnostics& diagnostics, bool useV5Syntax = false);
 
 [[nodiscard]] auto parseTemplates(const json::Reader& reader, const ChartLimits& limits,
                                   core::Diagnostics& diagnostics,
