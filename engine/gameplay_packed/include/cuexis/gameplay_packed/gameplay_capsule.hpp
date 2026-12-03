@@ -5,6 +5,7 @@
 #include <cuexis/judgement/gameplay_prepare.hpp>
 
 #include <array>
+#include <cuexis/gameplay_packed/compiled_graph_limits.hpp>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -21,11 +22,6 @@ struct DecodeContext final {
     std::uint32_t candidateRevision{2};
     // R4 entry-only expectation, borrowed for the synchronous decode. Legacy paths ignore it.
     std::optional<std::string_view> expectedCompiledSemanticIdentity{};
-};
-
-struct RequirementOwner final {
-    judgement::RequirementIdentity requirement;
-    chart::CanonicalEntityIdentity entity;
 };
 
 struct MeasureDefinition final {
@@ -64,19 +60,6 @@ struct PreparedCapsule final {
 };
 
 // Explicit candidate-only bounds. No Graph production defaults are selected.
-struct GraphWriterLimits final {
-    std::size_t maxBytes;
-    std::size_t maxStringBytes;
-    std::size_t maxRowAtoms;
-    bool testOnly;
-};
-
-struct GraphReaderLimits final {
-    std::size_t maxBytes, maxDepth, maxStringBytes, maxValues, maxContainerElements;
-    std::size_t maxRowAtoms, maxRowDecodedStringBytes;
-    bool testOnly;
-};
-
 [[nodiscard]] auto decodeGraph(std::string_view text, const DecodeContext& context,
                                GraphReaderLimits graphLimits, chart::PackedChartLimits limits = {})
     -> core::Result<PreparedCapsule>;

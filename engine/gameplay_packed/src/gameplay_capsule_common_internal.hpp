@@ -14,7 +14,6 @@
 
 #include <cuexis/chart/packed_chart_primitives.hpp>
 #include <cuexis/core/error.hpp>
-#include <cuexis/filesystem/secure_file.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis_internal/pmr_buffer.hpp>
 #include <cuexis_internal/presentation_metrics.hpp>

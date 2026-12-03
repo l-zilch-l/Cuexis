@@ -1,4 +1,5 @@
 #include "gameplay_capsule_operations_internal.hpp"
+#include <cuexis/filesystem/secure_file.hpp>
 
 #include <cmath>
 

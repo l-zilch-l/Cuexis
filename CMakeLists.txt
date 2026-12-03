@@ -268,6 +268,12 @@ endif()
 if(TARGET cuexis_chart_tools)
     list(APPEND CUEXIS_ACTIVE_TARGETS cuexis_chart_tools)
 endif()
+if(TARGET cuexis_gameplay_packed_source_tests)
+    list(APPEND CUEXIS_ACTIVE_TARGETS cuexis_gameplay_packed_source_tests)
+endif()
+if(TARGET cuexis_gameplay_packed_read)
+    list(APPEND CUEXIS_ACTIVE_TARGETS cuexis_gameplay_packed_read cuexis_gameplay_packed_source)
+endif()
 if(TARGET cuexis_gameplay_packed)
     list(APPEND CUEXIS_ACTIVE_TARGETS cuexis_gameplay_packed)
 endif()
@@ -1261,6 +1267,13 @@ if(TARGET cuexis_judgement_compile)
             cuexis::core
     )
 endif()
+if(TARGET cuexis_gameplay_packed_read)
+    cuexis_verify_target_dependencies(cuexis_gameplay_packed_read ALLOWED
+        cuexis::core cuexis::judgement cuexis::timing cuexis::chart cuexis::chart_codec cuexis::json_support)
+    cuexis_verify_target_dependencies(cuexis_gameplay_packed_source ALLOWED
+        cuexis::gameplay_packed_read cuexis::judgement_compile cuexis::chart cuexis::chart_codec
+        cuexis::chart_tools cuexis::timing cuexis::core cuexis::json_support)
+endif()
 if(TARGET cuexis_gameplay_packed)
     cuexis_verify_target_dependencies(cuexis_gameplay_packed
         ALLOWED
@@ -1620,7 +1633,7 @@ if(CUEXIS_BUILD_TESTS)
         ALLOWED
             cuexis::judgement
             cuexis::judgement_compile
-            cuexis::gameplay_packed
+            cuexis::gameplay_packed_source
             cuexis::chart_tools
             cuexis::json_support
             cuexis::timing
@@ -1667,6 +1680,10 @@ if(CUEXIS_BUILD_TESTS)
                     cuexis::judgement cuexis::gameplay_packed Catch2::Catch2WithMain glad::glad
                     psapi
         )
+    endif()
+    if(TARGET cuexis_gameplay_packed_source_tests)
+        cuexis_verify_target_dependencies(cuexis_gameplay_packed_source_tests ALLOWED
+            cuexis::gameplay_packed_source cuexis::project cuexis::json_support Catch2::Catch2WithMain)
     endif()
     cuexis_verify_target_dependencies(cuexis_gameplay_packed_tests
         ALLOWED

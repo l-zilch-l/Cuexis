@@ -23,3 +23,16 @@ target_link_libraries(cuexis_gameplay_packed_tests PRIVATE
 )
 include(Catch)
 catch_discover_tests(cuexis_gameplay_packed_tests PROPERTIES LABELS "gameplay_packed")
+
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    # The legacy hash tests replace global new/delete. The schema validator DLL
+    # frees source-compiler allocations and requires an ordinary executable heap.
+    add_executable(cuexis_gameplay_packed_source_tests
+        compiled_chart_scene_tests.cpp
+        compiled_chart_graph_tests.cpp
+        compiled_source_roundtrip_tests.cpp)
+    target_link_libraries(cuexis_gameplay_packed_source_tests PRIVATE
+        cuexis::gameplay_packed_source cuexis::project cuexis::json_support Catch2::Catch2WithMain)
+    catch_discover_tests(cuexis_gameplay_packed_source_tests PROPERTIES LABELS "gameplay_packed;compiled_source")
+    add_dependencies(cuexis_gameplay_packed_tests cuexis_gameplay_packed_source_tests)
+endif()
