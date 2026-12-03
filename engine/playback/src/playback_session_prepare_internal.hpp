@@ -75,6 +75,9 @@ struct PrepareArtifact final {
     std::optional<detail::PreparedPresentation> presentation;
     std::optional<RuntimeFrame> committedFrame;
     std::optional<SnapshotLayout> snapshotLayout;
+    // Source-owned normalized framing values. This is populated only from the compact author
+    // attachment on PlaybackSource and is moved into PreparedPlayback on success.
+    std::vector<experimental::FrameFraming> framings;
 };
 
 using detail::presentationResourceTypeName;

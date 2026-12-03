@@ -43,44 +43,8 @@ auto FrameLayoutAccess::attachFramings(PreparedPlayback& prepared,
         return core::unexpected(core::Error{
             "playback.prepared.invalid", "PreparedPlayback is empty or belongs to another thread"});
     }
-    if (table.size() > maxFramingCount) {
-        return core::unexpected(core::Error{"playback.presentation.layout.invalid_framing",
-                                            "Prepared framing table exceeds its capacity"}
-                                    .withContext("count", std::to_string(table.size())));
-    }
-    std::vector<AspectRatio> seen;
-    seen.reserve(table.size());
-    for (std::size_t index = 0; index < table.size(); ++index) {
-        const auto& framing = table[index];
-        if (framing.aspect.width == 0 || framing.aspect.height == 0 ||
-            framing.aspect.width > maxAspectComponent ||
-            framing.aspect.height > maxAspectComponent) {
-            return core::unexpected(
-                core::Error{"playback.presentation.layout.invalid_aspect",
-                            "Frame aspect must use finite positive components within the accepted "
-                            "range"}
-                    .withContext("width", std::to_string(framing.aspect.width))
-                    .withContext("height", std::to_string(framing.aspect.height))
-                    .withContext("index", std::to_string(index)));
-        }
-        if (!std::isfinite(framing.verticalScale) || framing.verticalScale < 0.125 ||
-            framing.verticalScale > 8.0) {
-            return core::unexpected(invalidFraming(index, "vertical_scale"));
-        }
-        const auto reduced = reducedAspect(framing.aspect);
-        if (reduced.width != framing.aspect.width || reduced.height != framing.aspect.height) {
-            return core::unexpected(invalidFraming(index, "unreduced_aspect"));
-        }
-        const auto duplicate = std::find_if(seen.begin(), seen.end(), [&](AspectRatio candidate) {
-            return candidate.width == reduced.width && candidate.height == reduced.height;
-        });
-        if (duplicate != seen.end()) {
-            auto error = invalidFraming(index, "duplicate_aspect");
-            error.withContext("duplicate_index",
-                              std::to_string(static_cast<std::size_t>(duplicate - seen.begin())));
-            return core::unexpected(std::move(error));
-        }
-        seen.push_back(reduced);
+    if (auto valid = validatePreparedFramings(table); !valid) {
+        return valid;
     }
     std::vector<FrameFraming> copy;
     copy.assign(table.begin(), table.end());

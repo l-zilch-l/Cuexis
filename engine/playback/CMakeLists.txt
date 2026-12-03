@@ -126,6 +126,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         src/playback_session_gameplay_hooks.cpp
         src/playback_session_gameplay_seek.cpp
         src/playback_session_prepare_gameplay.cpp
+        src/playback_source_author.cpp
         src/playback_session_realtime.cpp
         src/playback_session_settlement.cpp
         src/playback_settlement_internal.hpp

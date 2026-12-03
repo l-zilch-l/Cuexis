@@ -4,6 +4,7 @@
 #include "playback_session_prepare_internal.hpp"
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
 #include "playback_session_prepare_hooks.hpp"
+#include <cuexis/playback/author_source_access.hpp>
 #endif
 #if defined(CUEXIS_EXECUTION_ALLOCATION_OBSERVER)
 #include <cuexis/runtime/transaction_access.hpp>
@@ -215,6 +216,14 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
                                policy, replacement, options,  limits, state_->capabilities};
         PrepareArtifact artifact;
         auto& document = artifact.document;
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+        if (auto transferred =
+                detail::AuthorSourceAccess::transferFramings(artifact.framings, source);
+            !transferred) {
+            return core::unexpected(std::move(transferred.error()));
+        }
+#endif
+
         auto& animationProgram = artifact.animationProgram;
         auto& additionalCapabilities = artifact.additionalCapabilities;
         auto& resourceManager = artifact.resourceManager;
@@ -434,6 +443,7 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
 #endif
         prepared->audioSourceLease = std::move(audioSourceLease);
         prepared->targetFrame = committedFrame;
+        prepared->framings = std::move(artifact.framings);
         prepared->committedState = replacement ? state_->sessionState : SessionState::Ready;
         prepared->presentation = std::move(artifact.presentation);
         prepared->candidateGeneration = state_->nextCandidateGeneration++;

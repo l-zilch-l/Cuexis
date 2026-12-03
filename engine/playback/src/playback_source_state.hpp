@@ -5,8 +5,10 @@
 #include <cuexis/playback/playback_source.hpp>
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
 #include <cuexis/cxc/cxc_candidate.hpp>
+#include <cuexis/playback/experimental/frame_layout.hpp>
 #endif
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -17,8 +19,24 @@
 
 namespace cuexis::playback {
 
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+// Compact author-source attachment. The source adapter validates the source entry once and stores
+// only the normalized framing values; no author document or second source is retained in runtime
+// state.
+struct AuthorFramingAttachment final {
+    std::vector<experimental::FrameFraming> framings;
+};
+#endif
+
 struct PlaybackSource::State final {
-    [[nodiscard]] auto entryChart() const noexcept -> const PlaybackProjectDocument*;
+    [[nodiscard]] auto entryChart() const noexcept -> const PlaybackProjectDocument* {
+        const auto found =
+            std::lower_bound(projectDocuments.begin(), projectDocuments.end(), entryChartPath,
+                             [](const PlaybackProjectDocument& document, std::string_view path) {
+                                 return document.path < path;
+                             });
+        return found != projectDocuments.end() && found->path == entryChartPath ? &*found : nullptr;
+    }
 
     std::string sourceId;
     std::string entryChartPath;
@@ -28,6 +46,9 @@ struct PlaybackSource::State final {
     std::optional<std::array<std::uint8_t, 32>> cxcPackageIdentity;
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     std::optional<cxc::CandidateChart> candidate;
+#endif
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    std::optional<AuthorFramingAttachment> authorFramingAttachment;
 #endif
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     GameplayContent gameplayContent;

@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <limits>
 #include <numeric>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -22,6 +23,67 @@ namespace cuexis::playback::detail {
     -> experimental::AspectRatio {
     const auto divisor = std::gcd(aspect.width, aspect.height);
     return experimental::AspectRatio{aspect.width / divisor, aspect.height / divisor};
+}
+
+// Validates the prepared/final framing domain, including the requirement that every pair is already
+// reduced. The source adapter and the test-only attach seam share this definition.
+[[nodiscard]] inline auto
+validatePreparedFramings(std::span<const experimental::FrameFraming> framings)
+    -> core::Result<void> {
+    constexpr std::uint32_t maxAspectComponent = 2147483647U;
+    constexpr std::size_t maxFramingCount = 16;
+    if (framings.size() > maxFramingCount) {
+        return core::unexpected(core::Error{"playback.presentation.layout.invalid_framing",
+                                            "Prepared framing table exceeds its capacity"}
+                                    .withContext("count", std::to_string(framings.size())));
+    }
+    std::vector<experimental::AspectRatio> seen;
+    seen.reserve(framings.size());
+    for (std::size_t index = 0; index < framings.size(); ++index) {
+        const auto& framing = framings[index];
+        if (framing.aspect.width == 0 || framing.aspect.height == 0 ||
+            framing.aspect.width > maxAspectComponent ||
+            framing.aspect.height > maxAspectComponent) {
+            return core::unexpected(
+                core::Error{"playback.presentation.layout.invalid_aspect",
+                            "Frame aspect must use finite positive components within the accepted "
+                            "range"}
+                    .withContext("width", std::to_string(framing.aspect.width))
+                    .withContext("height", std::to_string(framing.aspect.height))
+                    .withContext("index", std::to_string(index)));
+        }
+        if (!std::isfinite(framing.verticalScale) || framing.verticalScale < 0.125 ||
+            framing.verticalScale > 8.0) {
+            return core::unexpected(core::Error{"playback.presentation.layout.invalid_framing",
+                                                "A prepared framing entry is outside its accepted "
+                                                "domain"}
+                                        .withContext("index", std::to_string(index))
+                                        .withContext("reason", "vertical_scale"));
+        }
+        const auto reduced = reducedAspect(framing.aspect);
+        if (reduced.width != framing.aspect.width || reduced.height != framing.aspect.height) {
+            return core::unexpected(core::Error{"playback.presentation.layout.invalid_framing",
+                                                "A prepared framing entry is outside its accepted "
+                                                "domain"}
+                                        .withContext("index", std::to_string(index))
+                                        .withContext("reason", "unreduced_aspect"));
+        }
+        const auto duplicate =
+            std::find_if(seen.begin(), seen.end(), [&](experimental::AspectRatio candidate) {
+                return candidate.width == reduced.width && candidate.height == reduced.height;
+            });
+        if (duplicate != seen.end()) {
+            auto error = core::Error{"playback.presentation.layout.invalid_framing",
+                                     "A prepared framing entry is outside its accepted domain"};
+            error.withContext("index", std::to_string(index))
+                .withContext("reason", "duplicate_aspect")
+                .withContext("duplicate_index",
+                             std::to_string(static_cast<std::size_t>(duplicate - seen.begin())));
+            return core::unexpected(std::move(error));
+        }
+        seen.push_back(reduced);
+    }
+    return {};
 }
 
 [[nodiscard]] inline auto frameProjectionError(std::string_view field) -> core::Error {

@@ -29,15 +29,6 @@
 
 namespace cuexis::playback {
 
-auto PlaybackSource::State::entryChart() const noexcept -> const PlaybackProjectDocument* {
-    const auto found =
-        std::lower_bound(projectDocuments.begin(), projectDocuments.end(), entryChartPath,
-                         [](const PlaybackProjectDocument& document, std::string_view path) {
-                             return document.path < path;
-                         });
-    return found != projectDocuments.end() && found->path == entryChartPath ? &*found : nullptr;
-}
-
 PlaybackSource::PlaybackSource() noexcept = default;
 PlaybackSource::PlaybackSource(std::unique_ptr<State> state) noexcept : state_(std::move(state)) {}
 PlaybackSource::~PlaybackSource() = default;

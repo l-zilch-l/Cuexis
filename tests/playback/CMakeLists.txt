@@ -38,7 +38,8 @@ endif()
 # The Prepared-owner introspection seams are deliberately unexported. A candidate shared test
 # executable compiles the identical private-access definitions locally instead of importing them.
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE AND CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
-    target_sources(cuexis_playback_tests PRIVATE playback_candidate_metadata_access.cpp)
+    target_sources(cuexis_playback_tests PRIVATE playback_candidate_metadata_access.cpp
+        "${PROJECT_SOURCE_DIR}/engine/playback/src/playback_source_author.cpp")
 endif()
 
 target_compile_definitions(cuexis_playback_tests
@@ -106,6 +107,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         playback_gameplay_execution_tests.cpp
         playback_gameplay_fixture.hpp
         rr_advance_contract_tests.cpp
+        rr_author_prepared_framing_tests.cpp
         rr_settlement_buffer_tests.cpp
         rr_t17_session_tests.cpp
         rr_session_unload_lifecycle_tests.cpp
