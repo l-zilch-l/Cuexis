@@ -24,9 +24,6 @@ namespace {
 using experimental::AspectRatio;
 using experimental::FrameFraming;
 
-constexpr std::uint32_t maxAspectComponent = 2147483647U;
-constexpr std::size_t maxFramingCount = 16;
-
 [[nodiscard]] auto invalidFraming(std::size_t index, std::string_view reason) -> core::Error {
     return core::Error{"playback.presentation.layout.invalid_framing",
                        "A prepared framing entry is outside its accepted domain"}
