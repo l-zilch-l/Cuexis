@@ -26,7 +26,7 @@ namespace cuexis::playback {
 
 CUEXIS_ABI_WARNING_PUSH
 
-#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 namespace detail {
 struct AuthorSourceAccess;
 }
@@ -141,7 +141,7 @@ class CUEXIS_PLAYBACK_API PlaybackSource final {
 
   private:
     friend class PlaybackSession;
-#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     friend struct detail::AuthorSourceAccess;
 #endif
     struct State;
