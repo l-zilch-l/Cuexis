@@ -29,7 +29,8 @@ CUEXIS_ABI_WARNING_PUSH
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 namespace detail {
 struct AuthorSourceAccess;
-}
+struct CompiledSourceAccess;
+} // namespace detail
 #endif
 
 enum class PlaybackAssetType {
@@ -143,6 +144,7 @@ class CUEXIS_PLAYBACK_API PlaybackSource final {
     friend class PlaybackSession;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     friend struct detail::AuthorSourceAccess;
+    friend struct detail::CompiledSourceAccess;
 #endif
     struct State;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)

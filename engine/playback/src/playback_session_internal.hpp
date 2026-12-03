@@ -118,7 +118,7 @@ inline auto gameplayError(std::string_view detail) -> core::Error {
         .withContext("faulted", "false");
 }
 
-inline auto prepareProjection(const detail::GameplayContentStorage& content,
+inline auto prepareProjection(const detail::LegacyGameplayContent& content,
                               const SnapshotLayout& layout)
     -> core::Result<detail::PreparedProjection> {
 #if defined(CUEXIS_ALLOCATION_LIFETIME_OBSERVER)

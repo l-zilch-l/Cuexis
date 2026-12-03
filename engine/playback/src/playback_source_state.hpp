@@ -8,6 +8,10 @@
 #include <cuexis/playback/experimental/frame_layout.hpp>
 #endif
 
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/gameplay_packed/compiled_capsule.hpp>
+#endif
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -52,6 +56,9 @@ struct PlaybackSource::State final {
 #endif
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     GameplayContent gameplayContent;
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    std::optional<gameplay_packed::CompiledCapsule> compiledArtifact;
+#endif
     GameplayPrepareIntent gameplayIntent{GameplayPrepareIntent::Presentation};
 #endif
 };

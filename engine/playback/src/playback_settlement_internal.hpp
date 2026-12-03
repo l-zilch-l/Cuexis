@@ -208,26 +208,11 @@ struct GameplaySettlementBinding final {
 };
 
 struct GameplaySettlementAccess final {
-    // Binds one owning v3 prepared run to the session. This is the slice's test seam and the
-    // integration point of the v3 prepare path; it does not publish any public entry of its own.
-    // It is inline only so the build-only seam links in a shared test executable; the library
-    // will own the only production caller.
-    [[nodiscard]] static auto attach(PlaybackSession& session,
-                                     judgement::runtime::PreparedGameplay prepared,
-                                     judgement::RunKey run) -> core::Result<void> try {
-        auto& state = *session.state_;
-        if (!state.ownerThread.isCurrent()) {
-            return core::unexpected(ownerError("gameplay_settlement_attach"));
-        }
-        if (state.operationActive) {
-            return core::unexpected(reentryError("gameplay_settlement_attach"));
-        }
-        // One mode per run: the same JudgementSession owns either the legacy Fold run or the v3
-        // advance kernel. Never replace a live owner; unloadContent clears the content-scoped v3
-        // owner before a later attach.
-        if (state.gameplayContent.valid() || state.gameplay) {
-            return core::unexpected(gameplayError("a Gameplay session already owns this run"));
-        }
+    // Build the sole v3 owner before publishing it. The compiled-content prepare branch can
+    // store this owner in the candidate and let commit move it into the active session.
+    [[nodiscard]] static auto
+    makePreparedOwner(const judgement::runtime::PreparedGameplay& prepared, judgement::RunKey run)
+        -> core::Result<std::unique_ptr<judgement::JudgementSession>> try {
         const auto records = prepared.records();
         // A legacy content cannot feed the v3 kernel: it has no normalized score and it carries a
         // ruleset the v3 session refuses.
@@ -261,7 +246,36 @@ struct GameplaySettlementAccess final {
         if (auto bound = owner->prepare(prepared, run); !bound) {
             return core::unexpected(std::move(bound.error()));
         }
-        state.gameplay = std::make_unique<judgement::JudgementSession>(std::move(*owner));
+        return std::make_unique<judgement::JudgementSession>(std::move(*owner));
+    } catch (...) {
+        return core::unexpected(gameplayError("Gameplay session binding allocation failed"));
+    }
+
+    // Binds one owning v3 prepared run to the session. This is the slice's test seam and the
+    // integration point of the v3 prepare path; it does not publish any public entry of its own.
+    // It is inline only so the build-only seam links in a shared test executable; the library
+    // will own the only production caller.
+    [[nodiscard]] static auto attach(PlaybackSession& session,
+                                     judgement::runtime::PreparedGameplay prepared,
+                                     judgement::RunKey run) -> core::Result<void> try {
+        auto& state = *session.state_;
+        if (!state.ownerThread.isCurrent()) {
+            return core::unexpected(ownerError("gameplay_settlement_attach"));
+        }
+        if (state.operationActive) {
+            return core::unexpected(reentryError("gameplay_settlement_attach"));
+        }
+        // One mode per run: the same JudgementSession owns either the legacy Fold run or the v3
+        // advance kernel. Never replace a live owner; unloadContent clears the content-scoped v3
+        // owner before a later attach.
+        if (state.gameplayContent.valid() || state.gameplay) {
+            return core::unexpected(gameplayError("a Gameplay session already owns this run"));
+        }
+        auto owner = makePreparedOwner(prepared, run);
+        if (!owner) {
+            return core::unexpected(std::move(owner.error()));
+        }
+        state.gameplay = std::move(*owner);
         // The bound JudgementSession is the sole owner of the prepared run and kernel. There is no
         // second prepared/kernel copy in PlaybackSession::State.
         // A successful content/run bind changes only the settlement binding identity; ordinary

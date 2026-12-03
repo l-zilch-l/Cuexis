@@ -134,7 +134,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         src/presentation_projection.cpp
         src/presentation_projection.hpp)
     target_link_libraries(cuexis_playback PRIVATE cuexis::judgement cuexis::judgement_compile
-        cuexis::gameplay_packed cuexis::cxc_candidate cuexis::chart_codec cuexis::chart_tools
+        cuexis::gameplay_packed cuexis::gameplay_packed_read cuexis::cxc_candidate cuexis::chart_codec cuexis::chart_tools
         cuexis::json_support)
 endif()
 

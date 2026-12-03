@@ -135,7 +135,7 @@ bool PreparedPlayback::valid() const noexcept {
         return false;
     }
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    return state_->runtimeSession != nullptr || state_->gameplayContent.valid();
+    return state_->runtimeSession != nullptr || state_->gameplay != nullptr;
 #else
     return state_->runtimeSession != nullptr;
 #endif

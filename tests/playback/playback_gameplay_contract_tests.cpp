@@ -1,4 +1,5 @@
 #include "playback_gameplay_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay.hpp>
 
 using namespace playback_gameplay_fixture;
 
@@ -396,4 +397,79 @@ TEST_CASE("Candidate reconstruction preserves Host frame lifetime and failed Run
     CHECK_FALSE(receipt->faultStage);
     CHECK(receipt->publicationFailureStage == playback::GameplayPublicationFailureStage::Runtime);
     CHECK(*s.queryGameplay()->state() == playback::GameplayState::Running);
+}
+
+TEST_CASE("Compiled GameplayOnly binds the verified RES1 identity without a presentation manifest",
+          "[candidate][gameplay][compiled-resource-identity]") {
+    using namespace playback;
+    const auto fixture =
+        std::filesystem::path{CUEXIS_SOURCE_DIR} / "tests/playback/fixtures/settlement_buffer";
+    const auto read = [&](const std::string& name) {
+        std::ifstream file{fixture / name, std::ios::binary};
+        REQUIRE(file);
+        const std::string bytes{std::istreambuf_iterator<char>{file}, {}};
+        const auto view = std::as_bytes(std::span{bytes});
+        return std::vector<std::byte>{view.begin(), view.end()};
+    };
+    const auto bytes = read("source.capsule");
+    GameplayConfiguration configuration{};
+    configuration.testOnly = true;
+    configuration.session[2] = "gameplay.normalization.beat-us.v1";
+    std::vector<PlaybackAssetDescriptor> descriptors;
+    std::vector<content::MemoryContentEntry> entries;
+    for (const std::string id :
+         {"material.note", "material.step", "material.unused", "mesh.note"}) {
+        const auto type = id == "mesh.note" ? PlaybackAssetType::Mesh : PlaybackAssetType::Material;
+        descriptors.push_back({id, type, "test.root", id, {}});
+        entries.push_back({"test.root", id, read(id)});
+    }
+    const auto source = [&] {
+        auto provider = content::MemoryContentProvider::create(std::move(entries));
+        REQUIRE(provider);
+        return playback::experimental::fromGameplayPacked(
+            "identity-test", "compiled/main.packed", bytes, configuration, std::move(descriptors),
+            *provider, GameplayPrepareIntent::GameplayOnly);
+    };
+    SECTION("same-size substitution of a non-rendered material is rejected") {
+        entries[2].bytes.front() ^= std::byte{1};
+        auto result = source();
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code() == "playback.source.compiled_asset_bytes_mismatch");
+    }
+    SECTION("wrong descriptor type is rejected even for a non-rendered material") {
+        descriptors[2].type = PlaybackAssetType::Mesh;
+        auto result = source();
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code() == "playback.source.compiled_asset_descriptor_mismatch");
+    }
+    SECTION("public prepare and commit publish the verified capsule digest") {
+        auto input = source();
+        REQUIRE(input);
+        auto contentValue = GameplayContent::fromPacked(bytes, configuration);
+        REQUIRE(contentValue);
+        PlaybackSession session{
+            PlaybackCapabilitySet{1,
+                                  {"cuexis.chart.v5", "cuexis.behavior.event.v2",
+                                   "cuexis.animation.clip.v2", "cuexis.animation.layers.v1"}}};
+        auto prepared = playback::experimental::prepareGameplayLoad(
+            session, std::move(*input), PlaybackMode::ChartClock, *contentValue);
+        REQUIRE(prepared);
+        const auto identity = prepared->semanticIdentity();
+        REQUIRE(identity);
+        // The rev5 header stores the verified compiled digest at bytes [32, 64).
+        REQUIRE(bytes.size() >= 64);
+        CHECK(std::ranges::equal(std::as_bytes(std::span{identity->sha256}),
+                                 std::span{bytes}.subspan(32, 32)));
+        REQUIRE(session.commit(std::move(*prepared)));
+        auto active = session.semanticIdentity();
+        REQUIRE(active);
+        CHECK(*active == *identity);
+        const std::array legacyInput{playback_gameplay_fixture::input()};
+        auto legacySubmit = playback::experimental::submitGameplay(session, legacyInput);
+        REQUIRE_FALSE(legacySubmit);
+        CHECK(legacySubmit.error().code() == "playback.gameplay.invalid");
+        auto buffer = playback::experimental::prepareGameplaySettlementBuffer(session);
+        REQUIRE(buffer);
+        CHECK_FALSE(buffer->dictionary().phases.empty());
+    }
 }

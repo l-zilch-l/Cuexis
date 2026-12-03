@@ -1007,8 +1007,10 @@ set(CUEXIS_STATIC_IMPLEMENTATION_TARGETS
     cuexis_runtime
 )
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    set_target_properties(cuexis_gameplay_packed_read PROPERTIES EXPORT_NAME InternalGameplayPackedRead)
     list(APPEND CUEXIS_STATIC_IMPLEMENTATION_TARGETS
         cuexis_gameplay_packed
+        cuexis_gameplay_packed_read
         cuexis_cxc_candidate
         cuexis_chart_codec
         cuexis_chart_tools
@@ -1368,6 +1370,7 @@ cuexis_verify_target_dependencies(cuexis_playback
         cuexis::judgement
         cuexis::judgement_compile
         cuexis::gameplay_packed
+        cuexis::gameplay_packed_read
         cuexis::cxc_candidate
         cuexis::chart_codec
         cuexis::chart_tools

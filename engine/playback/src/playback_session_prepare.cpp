@@ -6,6 +6,9 @@
 #include "playback_session_prepare_hooks.hpp"
 #include <cuexis/playback/author_source_access.hpp>
 #endif
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include "playback_settlement_internal.hpp"
+#endif
 #if defined(CUEXIS_EXECUTION_ALLOCATION_OBSERVER)
 #include <cuexis/runtime/transaction_access.hpp>
 #endif
@@ -191,13 +194,31 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
         }
         auto& sourceState = *source.state_;
         const auto* entryChart = sourceState.entryChart();
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        auto* compiledArtifact =
+            sourceState.compiledArtifact ? &*sourceState.compiledArtifact : nullptr;
+        if (compiledArtifact != nullptr &&
+            sourceState.gameplayIntent != GameplayPrepareIntent::GameplayOnly) {
+            return core::unexpected(
+                core::Error{"playback.source.compiled_presentation_unavailable",
+                            "Compiled presentation is unavailable for this prepare intent"});
+        }
+#endif
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-        const bool candidateSource = sourceState.candidate.has_value();
+        const bool candidateSource = sourceState.candidate.has_value()
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                                     || compiledArtifact != nullptr
+#endif
+            ;
 #else
         const bool candidateSource = false;
 #endif
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-        const bool gameplayOnly = sourceState.gameplayContent.valid() &&
+        const bool gameplayOnly = (sourceState.gameplayContent.valid()
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+                                   || compiledArtifact != nullptr
+#endif
+                                   ) &&
                                   sourceState.gameplayIntent == GameplayPrepareIntent::GameplayOnly;
 #else
         const bool gameplayOnly = false;
@@ -236,7 +257,52 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
         std::optional<chart::ChartRuntime> chartRuntimeStorage;
         std::optional<animation::AnimationProgram> compiledAnimation;
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-        if (candidateSource) {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        if (compiledArtifact != nullptr) {
+            if (!options.parameters.values.empty()) {
+                return core::unexpected(
+                    core::Error{"playback.source.invalid",
+                                "Compiled entries do not accept Chart parameter input"});
+            }
+            additionalCapabilities.emplace_back("cuexis.chart.v5");
+            const auto& compiled = *compiledArtifact;
+            additionalCapabilities.insert(additionalCapabilities.end(),
+                                          compiled.sourceCapabilityRequirements.begin(),
+                                          compiled.sourceCapabilityRequirements.end());
+            if (!compiled.presentation.behavior.definitions.empty() ||
+                !compiled.presentation.behavior.bindings.empty())
+                additionalCapabilities.emplace_back("cuexis.behavior.event.v2");
+            if (!compiled.presentation.animation.clips.empty() ||
+                !compiled.presentation.animation.objects.empty()) {
+                additionalCapabilities.emplace_back("cuexis.animation.clip.v2");
+                additionalCapabilities.emplace_back("cuexis.animation.layers.v1");
+            }
+            if (!preflightCapabilities(chart::ChartDocument{}, additionalCapabilities,
+                                       context.capabilities, diagnostics))
+                return core::unexpected(operationError("playback.capability.preflight_failed",
+                                                       "Compiled capability preflight failed",
+                                                       diagnostics));
+            auto lowered = chart::lowerGameplayPresentationRuntime(compiledArtifact->chart, limits);
+            diagnostics.append(std::move(lowered.diagnostics));
+            if (!lowered.hasValue()) {
+                diagnostics.sortDeterministically();
+                return core::unexpected(operationError("playback.chart.compile_failed",
+                                                       "Compiled metadata could not be lowered",
+                                                       diagnostics));
+            }
+            auto requirements = candidateResourceRequirements(
+                lowered.artifact->metadata.resourceClosure, diagnostics);
+            if (!requirements) {
+                return core::unexpected(
+                    operationError("playback.candidate.resource_closure_invalid",
+                                   "Compiled resource closure could not be prepared", diagnostics));
+            }
+            artifact.resourceRequirements = std::move(*requirements);
+            artifact.candidateMetadata = std::move(lowered.artifact->metadata);
+            chartRuntimeStorage = std::move(lowered.artifact->runtime);
+        } else
+#endif
+            if (candidateSource) {
             auto candidateRuntime =
                 prepareCandidateStage(*sourceState.candidate,
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -404,8 +470,16 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
             }
             artifact.snapshotLayout = std::move(*layout);
         }
-        auto assembledIdentity = [&] {
+        auto assembledIdentity = [&]() -> core::Result<chart::CanonicalContentIdentity> {
             const internal::PrepareTraceScope trace{"identity"};
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            // The compiled digest includes the complete RES1 closure. The source factory
+            // verified its bytes, including assets with no presentation manifest entry.
+            if (compiledArtifact != nullptr) {
+                return chart::CanonicalContentIdentity{compiledArtifact->compiledDigest};
+            }
+#endif
+
             return assembleIdentityStage(artifact, diagnostics);
         }();
         if (!assembledIdentity) {
@@ -431,9 +505,14 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
         prepared->snapshotLayout = std::move(*artifact.snapshotLayout);
         prepared->chartInfo = chartInfoFor(
             chartRuntime, prepared->runtimeSession ? prepared->runtimeSession->resourceCount() : 0);
+        auto offsetMs = chartRuntime.timingMap.offsetMs();
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        if (compiledArtifact != nullptr) {
+            offsetMs = static_cast<double>(compiledArtifact->timing.chartOffsetUs) / 1000.0;
+        }
+#endif
         prepared->contentInfo = PlaybackContentInfo{
-            chartRuntime.chartId.value, chartRuntime.version, chartRuntime.timingMap.offsetMs(),
-            context.mode,
+            chartRuntime.chartId.value, chartRuntime.version, offsetMs, context.mode,
             chartRuntime.mainMusic ? std::optional<std::string>{chartRuntime.mainMusic->value}
                                    : std::nullopt};
         prepared->parameters = context.options.parameters;
@@ -455,7 +534,20 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
         prepared->diagnostics = diagnostics;
         prepared->lastOperationDiagnostics = prepared->diagnostics;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-        if (sourceState.gameplayContent.valid()) {
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+        if (compiledArtifact != nullptr) {
+            // A candidate has its own nonzero generation, even when prepared alongside another
+            // replacement. The active binding changes only in the common commit path.
+            const judgement::RunKey run{prepared->ownerToken, prepared->candidateGeneration};
+            auto owner = detail::GameplaySettlementAccess::makePreparedOwner(
+                compiledArtifact->gameplay, run);
+            if (!owner) {
+                return core::unexpected(std::move(owner.error()));
+            }
+            prepared->gameplay = std::move(*owner);
+        } else
+#endif
+            if (sourceState.gameplayContent.valid()) {
             const auto* content = detail::GameplayAccess::content(sourceState.gameplayContent);
             auto index = prepareProjection(*content, prepared->snapshotLayout);
             if (!index)
@@ -582,6 +674,9 @@ auto PlaybackSession::commit(PreparedPlayback&& prepared) -> core::Result<void> 
     state_->executionContext.reset();
     state_->realtimeWasStarted = false;
     state_->gameplay = std::move(candidate.gameplay);
+    if (state_->gameplay && !state_->gameplayContent.valid()) {
+        state_->bumpGameplayBindingGeneration();
+    }
     state_->gameplayState = state_->gameplay ? GameplayState::Prepared : GameplayState::Inactive;
     state_->gameplayReceipt.reset();
     state_->gameplayProjection = {};

@@ -291,16 +291,13 @@ auto PlaybackSession::reload(PlaybackSource&& replacement, const RuntimeFrame& t
 }
 
 auto PlaybackSession::State::unloadContent() -> core::Result<void> {
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    // A v3 run binding is content-scoped. The same JudgementSession owner is dropped before the
-    // empty-state early return, so a retained buffer cannot address a run whose content is gone
-    // even when no presentation content was ever committed; the caller's own dictionary and event
-    // copies stay valid. A legacy Fold owner still has valid gameplayContent and is cleared below.
-    if (gameplay && !gameplayContent.valid()) {
-        gameplay.reset();
-    }
-#endif
     if (sessionState == SessionState::Empty) {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        // The build-only settlement seam can bind Gameplay without committing content.
+        if (gameplay && !gameplayContent.valid()) {
+            gameplay.reset();
+        }
+#endif
         return {};
     }
     auto mutation = internal::presentation::Mutation::reserve(presentationClock);

@@ -8,6 +8,9 @@
 #include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 #include <cmath>
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/judgement/judgement_session_runtime.hpp>
+#endif
 
 namespace cuexis::playback {
 
@@ -30,6 +33,17 @@ auto PlaybackSession::gameplayWriteGuard() const -> core::Result<void> {
 auto PlaybackSession::attachGameplay(PreparedPlayback& p, const GameplayContent& c)
     -> core::Result<void> try {
     SessionOperation operation{state_->operationActive};
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    if (p.valid() && p.state_->gameplay && !p.state_->gameplayContent.valid()) {
+        const auto* expected = detail::GameplayAccess::compiledIdentity(c);
+        auto actual = judgement::detail::SessionAccess::preparedIdentity(*p.state_->gameplay);
+        if (!actual)
+            return core::unexpected(std::move(actual.error()));
+        if (!expected || *expected != *actual)
+            return core::unexpected(gameplayError("Compiled Gameplay identities differ"));
+        return {};
+    }
+#endif
     const auto* content = detail::GameplayAccess::content(c);
     if (!content || !p.valid())
         return core::unexpected(gameplayError("Empty Gameplay content or PreparedPlayback"));
@@ -77,6 +91,9 @@ auto PlaybackSession::submitGameplay(std::span<const GameplayInput> inputs)
     SessionOperation operation{state_->operationActive};
     if (!state_->gameplay || state_->gameplayState == GameplayState::Paused)
         return core::unexpected(gameplayError("Gameplay must be active and unpaused"));
+    const auto* current = detail::GameplayAccess::content(state_->gameplayContent);
+    if (!current)
+        return core::unexpected(gameplayError("Legacy input requires a legacy Gameplay run"));
     std::vector<judgement::ClockedIngress> batch;
     batch.reserve(inputs.size());
     for (const auto& input : inputs) {
@@ -86,7 +103,6 @@ auto PlaybackSession::submitGameplay(std::span<const GameplayInput> inputs)
             return core::unexpected(detail::projectGameplayError(std::move(channel.error())));
         if (!source)
             return core::unexpected(detail::projectGameplayError(std::move(source.error())));
-        const auto* current = detail::GameplayAccess::content(state_->gameplayContent);
         if (source->token() != current->configuration.inputMapping.view().sourceClass.token())
             return core::unexpected(
                 gameplayError("Input source class does not match frozen mapping"));

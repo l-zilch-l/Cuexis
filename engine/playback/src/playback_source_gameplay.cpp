@@ -5,6 +5,12 @@
 
 #include "playback_source_state.hpp"
 
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/compiled_source_access.hpp>
+
+#include <limits>
+#endif
+
 #include <cuexis/assets/asset_database.hpp>
 #include <cuexis/chart/chart_v4_loader.hpp>
 #include <cuexis/chart/detail/chart_dispatch_internal.hpp>
@@ -36,6 +42,95 @@
 #endif
 
 namespace cuexis::playback {
+
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto detail::CompiledSourceAccess::fromArtifact(std::string sourceId, std::string entryPath,
+                                                gameplay_packed::CompiledCapsule artifact,
+                                                std::vector<PlaybackAssetDescriptor> assets,
+                                                std::shared_ptr<content::IContentProvider> provider,
+                                                GameplayPrepareIntent intent)
+    -> core::Result<PlaybackSource> try {
+    if (intent != GameplayPrepareIntent::Presentation &&
+        intent != GameplayPrepareIntent::GameplayOnly)
+        return core::unexpected(core::Error{"playback.gameplay.invalid", "Unknown prepare intent"});
+    if (!isPortableSourceId(sourceId) || !isPortableProjectPath(entryPath)) {
+        return core::unexpected(
+            core::Error{"playback.source.invalid", "Compiled entry locator invalid"});
+    }
+    std::optional<assets::AssetDatabase> database;
+    if (!assets.empty()) {
+        auto converted = convertTypedAssets(assets);
+        if (!converted) {
+            return core::unexpected(std::move(converted.error()));
+        }
+        database.emplace(std::move(*converted));
+    }
+    std::map<std::string_view, const PlaybackAssetDescriptor*> descriptorsById;
+    for (const auto& descriptor : assets) {
+        descriptorsById.emplace(descriptor.id, &descriptor);
+    }
+    // Keep the exact bytes that were checked. A mutable provider must not be read again
+    // during candidate prepare.
+    std::vector<content::MemoryContentEntry> verified;
+    verified.reserve(artifact.resources.assets.size());
+    for (const auto& asset : artifact.resources.assets) {
+        const auto found = descriptorsById.find(asset.id);
+        const auto bytesMismatch = [&] {
+            return core::Error{"playback.source.compiled_asset_bytes_mismatch",
+                               "Provider bytes differ from the compiled entry"}
+                .withContext("assetId", asset.id);
+        };
+        const auto descriptorMismatch = [&] {
+            return core::Error{"playback.source.compiled_asset_descriptor_mismatch",
+                               "Asset descriptor differs from the compiled entry"}
+                .withContext("assetId", asset.id);
+        };
+        if (found == descriptorsById.end() || !provider) {
+            return core::unexpected(descriptorMismatch());
+        }
+        constexpr std::array types{PlaybackAssetType::Mesh, PlaybackAssetType::Material,
+                                   PlaybackAssetType::Texture, PlaybackAssetType::Audio,
+                                   PlaybackAssetType::Shader};
+        const auto type = static_cast<std::size_t>(asset.type);
+        const auto& descriptor = *found->second;
+        auto dependencies = descriptor.dependencies;
+        std::sort(dependencies.begin(), dependencies.end());
+        if (type >= types.size() || descriptor.type != types[type] ||
+            descriptor.rootId != asset.rootId || descriptor.logicalSource != asset.logicalSource ||
+            dependencies != asset.dependencies) {
+            return core::unexpected(descriptorMismatch());
+        }
+        if (asset.byteCount > (std::numeric_limits<std::size_t>::max)()) {
+            return core::unexpected(bytesMismatch());
+        }
+        auto blob = provider->readBlob(
+            {asset.rootId, asset.logicalSource, static_cast<std::size_t>(asset.byteCount)});
+        if (!blob) {
+            return core::unexpected(std::move(blob.error()));
+        }
+        if (blob->bytes.size() != asset.byteCount ||
+            core::detail::sha256(blob->span()) != asset.sha256) {
+            return core::unexpected(bytesMismatch());
+        }
+        verified.push_back(
+            {asset.rootId, asset.logicalSource, std::move(blob->bytes), blob->revision});
+    }
+    auto snapshot = content::MemoryContentProvider::create(std::move(verified));
+    if (!snapshot) {
+        return core::unexpected(std::move(snapshot.error()));
+    }
+    auto state = std::make_unique<PlaybackSource::State>();
+    state->sourceId = std::move(sourceId);
+    state->entryChartPath = std::move(entryPath);
+    state->database = std::move(database);
+    state->provider = std::move(*snapshot);
+    state->compiledArtifact.emplace(std::move(artifact));
+    state->gameplayIntent = intent;
+    return PlaybackSource{std::move(state)};
+} catch (...) {
+    return core::unexpected(sourceAllocationFailure("compiled_artifact"));
+}
+#endif
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 namespace {
@@ -311,6 +406,17 @@ auto PlaybackSource::fromGameplayEncoded(
     if (!isPortableProjectPath(entryPath))
         return core::unexpected(
             core::Error{"playback.source.entry_path_invalid", "Invalid Gameplay entry path"});
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    if (!graphBudget && detail::packedGameplayRevision(bytes) == 5) {
+        auto capsule =
+            detail::readPlaybackCapsule(bytes, configuration, expectedCompiledSemanticIdentity);
+        if (!capsule)
+            return core::unexpected(std::move(capsule.error()));
+        return detail::CompiledSourceAccess::fromArtifact(std::move(sourceId), std::move(entryPath),
+                                                          std::move(*capsule), std::move(assets),
+                                                          std::move(provider), intent);
+    }
+#endif
     if (!provider)
         return core::unexpected(
             core::Error{"playback.source.provider_missing", "Gameplay provider missing"});
