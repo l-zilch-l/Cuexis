@@ -1020,6 +1020,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     list(APPEND CUEXIS_STATIC_IMPLEMENTATION_TARGETS
         cuexis_gameplay_packed
         cuexis_gameplay_packed_read
+        cuexis_gameplay_packed_source
         cuexis_cxc_candidate
         cuexis_chart_codec
         cuexis_chart_tools
@@ -1380,6 +1381,7 @@ cuexis_verify_target_dependencies(cuexis_playback
         cuexis::judgement_compile
         cuexis::gameplay_packed
         cuexis::gameplay_packed_read
+        cuexis::gameplay_packed_source
         cuexis::cxc_candidate
         cuexis::chart_codec
         cuexis::chart_tools
@@ -1624,6 +1626,9 @@ if(CUEXIS_BUILD_TESTS)
     cuexis_verify_target_dependencies(cuexis_cxc_tests
         ALLOWED
             cuexis::json_support
+            cuexis::playback
+            cuexis::gameplay_packed_source
+            cuexis::gameplay_author_cli
             cuexis_cxc
             cuexis::cxc_candidate
             cuexis::cxc_tool_common

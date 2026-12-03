@@ -8,6 +8,8 @@
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include <cuexis/playback/compiled_source_access.hpp>
 
+#include "gameplay_selected_entry_internal.hpp"
+
 #include <limits>
 #endif
 
@@ -246,6 +248,31 @@ auto cxcGameplaySource(const cxc::CxcPackage& package, std::string_view entryPat
                                              metadataBudget, graphBudget, descriptors(&*database),
                                              package.contentProvider(), intent);
 }
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+auto cxcGameplaySource(const cxc::GameplayPackage& selectedPackage, std::string_view entryPath,
+                       const GameplayConfiguration& configuration,
+                       GameplayConfigurationDecodeBudget metadataBudget,
+                       GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
+    -> core::Result<PlaybackSource> {
+    const auto& package = selectedPackage.package;
+    if (selectedPackage.entries.empty())
+        return cxcGameplaySource(package, entryPath, configuration, metadataBudget, graphBudget,
+                                 intent);
+    auto entry = selectedPackage.select(entryPath);
+    if (!entry)
+        return core::unexpected(std::move(entry.error()));
+    const auto bytes = package.entryBytes(entry->path);
+    if (!bytes)
+        return core::unexpected(selected_entry_internal::invalid("/entry/path", "missing_entry"));
+    auto database = convertCxcAssets(package);
+    if (!database)
+        return core::unexpected(std::move(database.error()));
+    return selected_entry_internal::fromSelected(
+        package.project().projectId, *entry, *bytes, package.projectDocuments(), configuration,
+        metadataBudget, graphBudget, descriptors(&*database), package.contentProvider(), intent);
+}
+#endif
+
 } // namespace
 
 auto PlaybackSource::fromCxcFileGameplayEntry(const std::filesystem::path& locator,
@@ -255,15 +282,15 @@ auto PlaybackSource::fromCxcFileGameplayEntry(const std::filesystem::path& locat
                                               GameplayGraphDecodeBudget graphBudget,
                                               GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> try {
-    auto loaded = cxc::CxcPackageLoader::loadFile(locator);
-    if (!loaded.hasValue())
+    auto loaded = cxc::loadGameplayPackageFile(locator);
+    if (!loaded.package || loaded.diagnostics.hasErrors())
         return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
                                                      "CXC package loading produced errors",
                                                      loaded.diagnostics));
     auto source = cxcGameplaySource(*loaded.package, entryPath, configuration, metadataBudget,
                                     graphBudget, intent);
     if (source)
-        source->state_->cxcPackageIdentity = loaded.package->identity().sha256;
+        source->state_->cxcPackageIdentity = loaded.package->package.identity().sha256;
     return source;
 } catch (...) {
     return core::unexpected(sourceAllocationFailure("cxc_gameplay_file"));
@@ -275,15 +302,15 @@ auto PlaybackSource::fromCxcMemoryGameplayEntry(std::vector<std::byte> bytes, st
                                                 GameplayGraphDecodeBudget graphBudget,
                                                 GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> try {
-    auto loaded = cxc::CxcPackageLoader::loadMemory(std::move(bytes));
-    if (!loaded.hasValue())
+    auto loaded = cxc::loadGameplayPackage(std::move(bytes));
+    if (!loaded.package || loaded.diagnostics.hasErrors())
         return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
                                                      "CXC package loading produced errors",
                                                      loaded.diagnostics));
     auto source = cxcGameplaySource(*loaded.package, entryPath, configuration, metadataBudget,
                                     graphBudget, intent);
     if (source)
-        source->state_->cxcPackageIdentity = loaded.package->identity().sha256;
+        source->state_->cxcPackageIdentity = loaded.package->package.identity().sha256;
     return source;
 } catch (...) {
     return core::unexpected(sourceAllocationFailure("cxc_gameplay_memory"));
@@ -301,6 +328,26 @@ auto PlaybackSource::fromFilesystemGameplayEntry(const std::filesystem::path& lo
         return core::unexpected(firstDiagnosticError("playback.source.project_invalid",
                                                      "Project loading produced errors",
                                                      project.diagnostics));
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    using namespace selected_entry_internal;
+    try {
+        auto selected = projectSelection(project.project->config.extensions.canonicalText,
+                                         entryPath, metadataBudget);
+        if (selected) {
+            auto text = checked(readTextFile(project.project->projectRoot / selected->path,
+                                             project.project->projectRoot,
+                                             cxc::CxcPackageLimits{}.maxEntryBytes,
+                                             "playback.candidate", "selected gameplay entry"));
+            auto context = projectContext(*project.project, text, selected->encoding);
+            return fromSelected(project.project->config.projectId, *selected,
+                                std::as_bytes(std::span{text}), context.documents, configuration,
+                                metadataBudget, graphBudget, std::move(context.assets),
+                                std::move(context.provider), intent);
+        }
+    } catch (Rejection& rejected) {
+        return core::unexpected(std::move(rejected.error));
+    }
+#endif
     auto metadata = selectGameplayMetadata(project.project->config.extensions.canonicalText,
                                            entryPath, metadataBudget);
     if (!metadata)

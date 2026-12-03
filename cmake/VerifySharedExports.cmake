@@ -323,6 +323,16 @@ function(cuexis_verify_candidate_symbol_pattern observed_symbols pattern expecte
             "Additional same-name overloads or members are not allowed.")
     endif()
 endfunction()
+# The owning-artifact factory is a build-only member of the candidate DLL.
+# The caller derives CUEXIS_GAMEPLAY_CANDIDATE from CUEXIS_ENABLE_CHART_V5_CANDIDATE;
+# that same option defines both candidate macros on Playback. Default builds keep it closed.
+# Match the declaring class at the start of the symbol, never a parameter type.
+if(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "dumpbin")
+    set(compiled_factory_pattern "^\\?fromArtifact@CompiledSourceAccess@detail@playback@cuexis@@SA")
+else()
+    set(compiled_factory_pattern "^_ZN6cuexis8playback6detail20CompiledSourceAccess12fromArtifact(B5cxx11)?E")
+endif()
+set(compiled_factory_count 0)
 set(export_count 0)
 string(REPLACE "\r\n" "\n" normalized_symbol_output "${symbol_output}")
 string(REPLACE "\n" ";" symbol_lines "${normalized_symbol_output}")
@@ -423,6 +433,10 @@ foreach(symbol_line IN LISTS symbol_lines)
             continue()
         endif()
     endif()
+    if(CUEXIS_GAMEPLAY_CANDIDATE AND exported_symbol MATCHES "${compiled_factory_pattern}")
+        math(EXPR compiled_factory_count "${compiled_factory_count} + 1")
+        continue()
+    endif()
     message(FATAL_ERROR "Playback shared library exported symbol outside the public allowlist: ${exported_symbol}")
 endforeach()
 if(export_count EQUAL 0)
@@ -430,6 +444,11 @@ if(export_count EQUAL 0)
 endif()
 
 if(CUEXIS_GAMEPLAY_CANDIDATE)
+    if(NOT compiled_factory_count EQUAL 1)
+        message(FATAL_ERROR
+            "Playback shared library exported ${compiled_factory_count} symbols for "
+            "CompiledSourceAccess::fromArtifact; expected 1.")
+    endif()
     # T-08 names remain strict. The two second overloads and settlement entry below are later
     # accepted ABI additions from T-10, not part of the T-08 pre-change delta.
     string(REPLACE "|" ";" candidate_experimental_names "${candidate_experimental_functions}")

@@ -147,6 +147,32 @@ inline auto prepareProjection(const detail::LegacyGameplayContent& content,
             targets.emplace(layout.entities[i].id.value, i);
     return detail::PresentationProjectionAdapter::prepare(content.bindings, std::move(targets));
 }
+
+inline auto projectionTargetExists(const SnapshotLayout& layout,
+                                   const runtime::RuntimeSession& runtimeSession, std::size_t index,
+                                   std::string_view id) -> core::Result<bool> {
+    if (index >= layout.entities.size())
+        return false;
+    const auto& target = layout.entities[index];
+    if (target.id.value != id || !target.mesh)
+        return false;
+    auto current = runtime::detail::PresentationAccess::state(runtimeSession);
+    if (!current)
+        return core::unexpected(std::move(current.error()));
+    bool present{};
+    auto checked = runtime::detail::PresentationAccess::read(
+        runtimeSession, {layout.runtimeOwner, layout.runtimeLayout, current->stamp.version},
+        [&](const runtime::detail::PresentationRead& view) -> core::Result<void> {
+            auto value = view.readObject(target.runtimeIndex);
+            if (!value)
+                return core::unexpected(std::move(value.error()));
+            present = value->id == id && value->hasRenderable;
+            return {};
+        });
+    if (!checked)
+        return core::unexpected(std::move(checked.error()));
+    return present;
+}
 #endif
 
 class SessionOperation final {
@@ -286,6 +312,7 @@ struct PlaybackSession::State final {
     std::optional<GameplayAdvanceReceipt> gameplayReceipt;
     detail::PreparedProjection gameplayProjectionIndex;
     detail::ProjectionState gameplayProjection;
+    std::optional<detail::SettlementProjectionHistory> compiledProjectionHistory;
 #endif
 };
 
@@ -321,6 +348,7 @@ struct PreparedPlayback::State final {
     GameplayContent gameplayContent;
     std::unique_ptr<judgement::JudgementSession> gameplay;
     detail::PreparedProjection gameplayProjectionIndex;
+    std::optional<detail::SettlementProjectionHistory> compiledProjectionHistory;
     // F509 lifetime guard and the candidate-path owner dereference counter it controls.
     std::weak_ptr<PreparedOwnerLease> ownerLease;
     std::uint64_t ownerDereferences{};

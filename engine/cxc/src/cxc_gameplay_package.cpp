@@ -3,6 +3,8 @@
 #include <cuexis/chart/chart_v5_document.hpp>
 #include <cuexis/cxc/cxc_gameplay_package.hpp>
 
+#include "cxc_gameplay_metadata_internal.hpp"
+
 #include <cstring>
 
 namespace cuexis::cxc {
@@ -11,119 +13,10 @@ using namespace package_internal;
 using Paths = std::set<std::string, std::less<>>;
 using Data = detail::CxcPackageData;
 using json::Value;
+using namespace gameplay_directory_internal;
 constexpr std::string_view extension = "cuexis.gameplay-entry.v2";
 constexpr std::string_view directoryPath = "$/project/extensions/cuexis.gameplay-entry.v2";
 
-auto stringField(const Value& row, std::string_view key) -> std::string_view {
-    const auto* field = row.find(key);
-    return field && field->string() ? std::string_view{*field->string()} : std::string_view{};
-}
-auto integer(const Value& row, std::string_view key) -> std::optional<std::uint64_t> {
-    const auto* field = row.find(key);
-    if (field && field->unsignedInteger())
-        return *field->unsignedInteger();
-    return {};
-}
-auto fields(const Value& value, std::initializer_list<std::string_view> names) -> bool {
-    return value.object() && value.object()->size() == names.size() &&
-           std::ranges::all_of(names, [&](auto key) { return value.find(key); });
-}
-auto digest(std::string_view s) -> bool {
-    return s.size() == 64 && std::ranges::all_of(s, [](char c) {
-               return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
-           });
-}
-auto encoding(const Value& row) -> std::optional<GameplayEncoding> {
-    const auto kind = stringField(row, "entryKind");
-    const auto token = stringField(row, "encoding");
-    if (kind == "chart" && token == "source-json")
-        return GameplayEncoding::sourceJson;
-    if (kind == "packed-chart" && token == "capsule.5")
-        return GameplayEncoding::capsule5;
-    if (kind == "gameplay-graph" && token == "graph.2")
-        return GameplayEncoding::graph2;
-    return {};
-}
-auto array(const Value& row, std::string_view key) -> const Value::Array* {
-    const auto* field = row.find(key);
-    return field ? field->array() : nullptr;
-}
-auto strings(const Value& row, std::string_view key) -> bool {
-    const auto* seq = array(row, key);
-    return seq && std::ranges::all_of(*seq, [](const Value& value) {
-               return value.string() && !value.string()->empty();
-           });
-}
-auto validCapList(const Value& row, std::string_view key) -> bool {
-    const auto* seq = array(row, key);
-    return seq && std::ranges::all_of(*seq, [](const Value& v) {
-               const auto* pair = v.array();
-               return pair && pair->size() == 2 && (*pair)[0].string() && (*pair)[1].string() &&
-                      !(*pair)[1].string()->empty();
-           });
-}
-auto validAsset(const Data& data, const Value& value) -> bool {
-    if (!fields(value,
-                {"id", "type", "rootId", "logicalSource", "dependencies", "byteCount", "sha256"}))
-        return false;
-    const auto id = stringField(value, "id");
-    const auto root = stringField(value, "rootId");
-    const auto logical = stringField(value, "logicalSource");
-    const auto lookup = data.contentPaths.find(contentKey(root, logical));
-    if (lookup == data.contentPaths.end())
-        return false;
-    const auto* entry = findZipEntry(data, lookup->second);
-    if (!entry || integer(value, "byteCount") != entry->metadata.byteCount ||
-        stringField(value, "sha256") != entry->metadata.sha256)
-        return false;
-    const auto* deps = array(value, "dependencies");
-    for (const auto& index : data.assetIndexes) {
-        if (index.rootId != root)
-            continue;
-        for (const auto& asset : index.document.assets) {
-            if (asset.id != id)
-                continue;
-            return asset.source == logical &&
-                   integer(value, "type") == static_cast<std::uint64_t>(asset.type) && deps &&
-                   std::ranges::equal(*deps, asset.dependencies,
-                                      [](const Value& a, const std::string& b) {
-                                          return a.string() && *a.string() == b;
-                                      });
-        }
-    }
-    return false;
-}
-auto validMetadata(const Data& data, const Value& row, GameplayEncoding kind) -> bool {
-    const auto* playback = row.find("playback");
-    if (!row.object() || stringField(row, "format") != "cuexis.gameplay-entry" ||
-        integer(row, "version") != 2 || !playback || !playback->boolean() ||
-        !*playback->boolean() ||
-        stringField(row, "compilerProfile") != "gameplay.author.beat-us.v1")
-        return false;
-    if (kind == GameplayEncoding::sourceJson)
-        return row.object()->size() == 8;
-    if (row.object()->size() != 15 || !integer(row, "expandedEntityCount") ||
-        !integer(row, "expandedRequirementCount") ||
-        !digest(stringField(row, "compiledSemanticIdentity")))
-        return false;
-    const auto* rule = row.find("rulesetBinding");
-    const auto* cap = row.find("capabilityClosure");
-    const auto* res = row.find("resourcePresentationClosure");
-    const auto* src = row.find("sourceOf");
-    if (!rule || !fields(*rule, {"modeId", "scoreDigest"}) ||
-        stringField(*rule, "modeId").empty() || !digest(stringField(*rule, "scoreDigest")) ||
-        !cap || !fields(*cap, {"declared", "derived", "requiredFeatures"}) ||
-        !validCapList(*cap, "declared") || !validCapList(*cap, "derived") ||
-        !strings(*cap, "requiredFeatures") || !res ||
-        !fields(*res, {"gameplayResources", "chartResources", "assets", "bindings"}) ||
-        !strings(*res, "gameplayResources") || !array(*res, "chartResources") ||
-        !array(*res, "assets") || !array(*res, "bindings") || !src ||
-        !fields(*src, {"kind", "documentIds"}) || stringField(*src, "kind") != "not-packaged" ||
-        !strings(*src, "documentIds"))
-        return false;
-    return std::ranges::all_of(*array(*res, "assets"),
-                               [&](const auto& a) { return validAsset(data, a); });
-}
 auto capsuleHeader(std::span<const std::byte> bytes) -> bool {
     if (bytes.size() < 96 || std::memcmp(bytes.data(), "CXPK5\0\0\0", 8) != 0)
         return false;
@@ -141,6 +34,8 @@ auto validateSource(Data& data, std::string_view path, Paths& reachable,
                     core::Diagnostics& diagnostics, const CxcPackageLimits& limits) -> bool {
     auto chartLimits = limits.chart;
     chartLimits.maxInputBytes = std::min(chartLimits.maxInputBytes, limits.maxEntryBytes);
+    chartLimits.maxAnimationTemplateBytes =
+        std::min(chartLimits.maxAnimationTemplateBytes, limits.maxEntryBytes);
     chartLimits.maxDiagnostics = std::min(chartLimits.maxDiagnostics, limits.maxDiagnostics);
     const auto* sourceEntry = findZipEntry(data, path);
     if (sourceEntry->metadata.byteCount > chartLimits.maxInputBytes) {
@@ -159,11 +54,28 @@ auto validateSource(Data& data, std::string_view path, Paths& reachable,
     for (const auto* refs : {&chart.coreImports, &chart.animationTemplateImports}) {
         for (const auto& ref : *refs) {
             const auto* entry = findZipEntry(data, ref.source);
-            if (!entry ||
-                !detail::isPortablePath(ref.source, limits.maxPathBytes, limits.maxPathDepth) ||
-                entry->metadata.byteCount > chartLimits.maxAnimationTemplateBytes) {
-                addError(diagnostics, "cxc.entry.missing", "CXT import unavailable", ref.fieldPath,
-                         ref.source);
+            if (!detail::isPortablePath(ref.source, limits.maxPathBytes, limits.maxPathDepth)) {
+                addError(diagnostics,
+                         core::Error{"cxc.project.invalid", "CXT import path is not portable"}
+                             .withContext("path", ref.source)
+                             .withContext("reason", "entry_shape"),
+                         ref.fieldPath);
+                return false;
+            }
+            if (!entry) {
+                addError(diagnostics,
+                         core::Error{"cxc.entry.missing", "CXT import unavailable"}
+                             .withContext("path", ref.source)
+                             .withContext("reason", "missing_entry"),
+                         ref.fieldPath);
+                return false;
+            }
+            if (entry->metadata.byteCount > chartLimits.maxAnimationTemplateBytes) {
+                addError(diagnostics,
+                         core::Error{"cxc.budget.exceeded", "CXT import exceeds its input limit"}
+                             .withContext("path", ref.source)
+                             .withContext("reason", "limit_exceeded"),
+                         ref.fieldPath);
                 return false;
             }
             imports.push_back({ref.source, textFromBytes(archiveEntryBytes(data, *entry))});
@@ -242,9 +154,13 @@ bool inspect(Data& data, std::string_view bootstrap, Paths& reachable,
     const auto required =
         std::ranges::find(data.manifest.requiredExtensions, extension, &CxcRequiredExtension::id);
     const auto* dir = ext ? ext->find(extension) : nullptr;
-    const auto error = [&](std::string code, std::string_view path) {
-        addError(diagnostics, std::move(code), "Invalid gameplay entry directory",
-                 std::string{directoryPath}, path);
+    const auto error = [&](std::string code, std::string_view path,
+                           std::string field = std::string{directoryPath},
+                           std::string reason = "entry_shape") {
+        auto diagnostic = core::Diagnostic{core::DiagnosticSeverity::Error, std::move(code),
+                                           "Invalid gameplay entry directory", std::move(field)};
+        diagnostic.withContext("path", std::string{path}).withContext("reason", std::move(reason));
+        static_cast<void>(diagnostics.add(std::move(diagnostic)));
         return false;
     };
     if (!dir && required == data.manifest.requiredExtensions.end())
@@ -263,34 +179,62 @@ bool inspect(Data& data, std::string_view bootstrap, Paths& reachable,
         {limits.maxManifestBytes, limits.manifest.maxNestingDepth, limits.manifest.maxStringBytes});
     if (manifestExt)
         collectPaths(*manifestExt, "cuexis.chart-entry.v1", occupied);
-    bool handled = false;
-    for (const auto& row : *rows) {
+    // Validate every directory row before inspecting any referenced file.
+    for (std::size_t i = 0; i < rows->size(); ++i) {
+        const auto& row = (*rows)[i];
         const auto path = stringField(row, "path");
+        const auto field = std::string{directoryPath} + "/entries/" + std::to_string(i);
         const auto kind = encoding(row);
         if (!detail::isPortablePath(path, limits.maxPathBytes, limits.maxPathDepth) ||
-            occupied.contains(path) || (!entries.empty() && entries.back().path >= path) ||
+            occupied.contains(path) || (i && stringField((*rows)[i - 1], "path") >= path) ||
             path == data.manifest.projectPath || path == "cuexis.cxc.json")
-            return error("cxc.project.invalid", path);
+            return error("cxc.project.invalid", path, field + "/path");
+        if (!kind)
+            return error("cxc.project.invalid", path, field + "/encoding");
+        if (auto invalid = metadataFieldError(row, *kind))
+            return error("cxc.project.invalid", path, field + *invalid);
+        if (*kind != GameplayEncoding::sourceJson) {
+            const auto& assets = *array(*row.find("resourcePresentationClosure"), "assets");
+            for (std::size_t j = 0; j < assets.size(); ++j)
+                if (!detail::isPortablePath(stringField(assets[j], "logicalSource"),
+                                            limits.maxPathBytes, limits.maxPathDepth))
+                    return error("cxc.project.invalid", path,
+                                 field + "/resourcePresentationClosure/assets/" +
+                                     std::to_string(j) + "/logicalSource");
+        }
+    }
+    bool handled = false;
+    for (std::size_t i = 0; i < rows->size(); ++i) {
+        const auto& row = (*rows)[i];
+        const auto path = stringField(row, "path");
+        const auto kind = *encoding(row);
+        const auto field = std::string{directoryPath} + "/entries/" + std::to_string(i);
         const auto* entry = findZipEntry(data, path);
         if (!entry)
-            return error("cxc.entry.missing", path);
+            return error("cxc.entry.missing", path, field + "/path", "missing_entry");
         if (stringField(row, "artifactIdentity") != entry->metadata.sha256)
-            return error("cxc.entry.hash_mismatch", path);
-        if (!kind || !validMetadata(data, row, *kind))
-            return error("cxc.project.invalid", path);
-        if (*kind == GameplayEncoding::sourceJson) {
+            return error("cxc.entry.hash_mismatch", path, field + "/artifactIdentity",
+                         "artifact_digest_mismatch");
+        if (kind == GameplayEncoding::sourceJson) {
             if (!validateSource(data, path, reachable, diagnostics, limits))
-                return error("cxc.project.invalid", path);
+                return false;
         } else {
-            if (*integer(row, "expandedEntityCount") >
-                    chart::PackedChartLimits{}.maxPackedEntities ||
-                *integer(row, "expandedRequirementCount") >
-                    chart::PackedChartLimits{}.maxPackedRequirements)
-                return error("cxc.budget.exceeded", path);
+            for (const auto& [key, limit] :
+                 {std::pair{"expandedEntityCount", chart::PackedChartLimits{}.maxPackedEntities},
+                  std::pair{"expandedRequirementCount",
+                            chart::PackedChartLimits{}.maxPackedRequirements}})
+                if (*integer(row, key) > limit)
+                    return error("cxc.budget.exceeded", path, field + "/" + key, "limit_exceeded");
+            const auto& assets = *array(*row.find("resourcePresentationClosure"), "assets");
+            for (std::size_t j = 0; j < assets.size(); ++j)
+                if (auto invalid = assetClosureError(data, assets[j]))
+                    return error("cxc.project.invalid", path,
+                                 field + "/resourcePresentationClosure/assets/" +
+                                     std::to_string(j) + *invalid);
             const auto bytes = archiveEntryBytes(data, *entry);
-            if (*kind == GameplayEncoding::capsule5) {
+            if (kind == GameplayEncoding::capsule5) {
                 if (!capsuleHeader(bytes))
-                    return error("cxc.project.invalid", path);
+                    return error("cxc.project.invalid", path, field + "/encoding");
             } else {
                 const auto graph = json::parse(
                     std::string_view{reinterpret_cast<const char*>(bytes.data()), bytes.size()},
@@ -298,13 +242,13 @@ bool inspect(Data& data, std::string_view bootstrap, Paths& reachable,
                 if (!graph || stringField(*graph, "format") != "cuexis.gameplay-graph" ||
                     integer(*graph, "graphFormatRevision") != 2 ||
                     integer(*graph, "capsuleRevision") != 5)
-                    return error("cxc.project.invalid", path);
+                    return error("cxc.project.invalid", path, field + "/encoding");
             }
         }
         auto metadata = json::serialize(row);
         if (!metadata)
-            return error("cxc.project.invalid", path);
-        entries.push_back({std::string{path}, *kind, entry->metadata.sha256, std::move(*metadata)});
+            return error("cxc.project.invalid", path, field);
+        entries.push_back({std::string{path}, kind, entry->metadata.sha256, std::move(*metadata)});
         reachable.emplace(path);
         handled |= path == bootstrap;
     }

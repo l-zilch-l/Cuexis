@@ -47,8 +47,46 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
             for (const auto& step : track.steps)
                 anchors.push_back(step.beat);
     auto source = checked(chart::makeTimingSource(wire.chart.timing));
-    auto map = checked(timing::TimingMap::fromCompiled(
-        source.view(), {timingData.tempos, timingData.stops, timingData.anchors}, anchors));
+    auto restored = timing::TimingMap::fromCompiled(
+        source.view(), {timingData.tempos, timingData.stops, timingData.anchors}, anchors);
+    if (!restored && std::ranges::any_of(restored.error().context(), [](const auto& item) {
+            return item.key == "reason" && item.value == "anchor_key_mismatch";
+        })) {
+        // Timing already checked the saved tempo/Stop keys against the static source. Add
+        // those keys and zero to the independently declared presentation/gameplay anchors.
+        anchors.push_back(timing::RationalBeat::zero());
+        for (const auto& row : timingData.tempos)
+            anchors.push_back(row.beat);
+        for (const auto& row : timingData.stops)
+            anchors.push_back(row.beat);
+        std::ranges::sort(anchors);
+        anchors.erase(std::unique(anchors.begin(), anchors.end()), anchors.end());
+        const auto reject = [&](const auto& beat, std::string_view reason) {
+            auto error = relationError(std::string{reason}, "/TIM1/anchors",
+                                       "saved anchor key union differs");
+            error.withContext("beat", std::to_string(beat.numerator()) + "/" +
+                                          std::to_string(beat.denominator()));
+            for (size_t i = 0; i < presentation.behavior.definitions.size(); ++i) {
+                const auto& definition = presentation.behavior.definitions[i];
+                for (size_t j = 0; j < definition.stepTracks.size(); ++j)
+                    for (size_t k = 0; k < definition.stepTracks[j].steps.size(); ++k)
+                        if (definition.stepTracks[j].steps[k].beat == beat)
+                            error.withContext("relatedFieldPath",
+                                              "/BHV1/definitions/" + std::to_string(i) +
+                                                  "/stepTracks/" + std::to_string(j) + "/steps/" +
+                                                  std::to_string(k) + "/beat");
+            }
+            throw Failure{std::move(error)};
+        };
+        for (const auto& key : anchors)
+            if (std::ranges::find(timingData.anchors, key, &timing::AnchoredBeat::beat) ==
+                timingData.anchors.end())
+                reject(key, "anchor_missing");
+        for (const auto& row : timingData.anchors)
+            if (!std::ranges::binary_search(anchors, row.beat))
+                reject(row.beat, "anchor_unexpected");
+    }
+    auto map = checked(std::move(restored));
     judgement::BeatGameplayProduct product{};
     product.latePolicy = convertLatePolicy(m.latePolicy);
     product.normalizedScore = std::move(prepared.score);
@@ -136,12 +174,26 @@ auto readGraph(std::string_view text, const CompiledDecodeContext& ctx, GraphRea
     });
     if (!result && result.error().code() == "packed.identity.mismatch") {
         auto error = core::Error{"graph.identity.mismatch", std::string(result.error().message())};
-        error
-            .withContext("fieldPath",
-                         ctx.expectedCompiledDigest && *ctx.expectedCompiledDigest != wire->carrier
-                             ? "/entry/compiledSemanticIdentity"
-                             : "/semanticIdentity")
-            .withContext("reason", "compiled_digest_mismatch");
+        for (const auto& item : result.error().context()) {
+            if (item.key == "fieldPath")
+                error.withContext(item.key, item.value == "/header/semanticIdentity"
+                                                ? "/semanticIdentity"
+                                                : "/entry/compiledSemanticIdentity");
+            else
+                error.withContext(item.key, item.value);
+        }
+        return core::unexpected(std::move(error));
+    }
+    if (!result && result.error().code() == "packed.requirements.invalid" &&
+        std::ranges::any_of(result.error().context(), [](const auto& item) {
+            return item.key == "reason" &&
+                   (item.value == "row_order" || item.value == "invalid_enum" ||
+                    item.value == "scalar_invalid" || item.value == "length_invalid" ||
+                    item.value == "framing_invalid");
+        })) {
+        auto error = core::Error{"graph.structure.invalid", std::string{result.error().message()}};
+        for (const auto& item : result.error().context())
+            error.withContext(item.key, item.value);
         return core::unexpected(std::move(error));
     }
     return result;

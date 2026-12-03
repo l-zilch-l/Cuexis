@@ -1,4 +1,5 @@
 #include "compiled_sections.hpp"
+#include "compiled_static_identity.hpp"
 #include "gameplay_capsule_operations_internal.hpp"
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
 namespace cuexis::gameplay_packed::compiled_detail {
@@ -162,6 +163,20 @@ auto payloadsFor(const CompiledCapsule& c, const CompiledArtifactLimits& limits)
                                                   c.gameplay.requirements(), c.beatKeys,
                                                   *view.normalizedScore, limits, {}));
 }
+void verifyDigest(const CompiledCapsule& c, std::span<const detail::EncodedSection> sections,
+                  const CompiledArtifactLimits& limits, bool graph) {
+    std::vector<chart::CanonicalEntityIdentity> owners;
+    for (const auto& owner : c.owners)
+        owners.push_back(owner.entity);
+    const auto computed =
+        checked(compiledArtifactDigest(c.chart, c.rows, owners, sections, limits.packed));
+    if (computed != c.compiledDigest)
+        throw Failure{core::Error{graph ? "graph.identity.mismatch" : "packed.identity.mismatch",
+                                  "compiled digest differs from held content"}
+                          .withContext("reason", "compiled_digest_mismatch")
+                          .withContext("fieldPath",
+                                       graph ? "/semanticIdentity" : "/header/semanticIdentity")};
+}
 void writeRow(GraphText& out, const judgement::GraphRow& row) {
     bound(row.size(), out.limits().maxRowAtoms, "graph.budget.exceeded");
     out.array([&] {
@@ -196,7 +211,9 @@ auto binary(const CompiledCapsule& c, CompiledArtifactLimits limits) -> core::Re
         m.candidateRevision = 4;
         m.chart = c.chart;
         auto tables = compiledStaticTables(m, limits.packed);
-        for (auto&& s : payloadsFor(c, limits)) {
+        auto sections = payloadsFor(c, limits);
+        verifyDigest(c, sections, limits, false);
+        for (auto&& s : sections) {
             gp::Section section{};
             std::copy(s.tag.begin(), s.tag.end(), section.code.begin());
             section.records = s.records;
@@ -213,8 +230,9 @@ auto graph(const CompiledCapsule& c, GraphWriterLimits gl, CompiledArtifactLimit
         if (!gl.testOnly || !gl.maxBytes || !gl.maxStringBytes || !gl.maxRowAtoms)
             fail("capability.budget_insufficient",
                  "Explicit test-only Graph Writer bounds required");
-        GraphText out{gl};
         auto sections = payloadsFor(c, limits);
+        verifyDigest(c, sections, limits, true);
+        GraphText out{gl};
         out.object([&] {
             out.key("format");
             out.string("cuexis.gameplay-graph");

@@ -20,6 +20,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_BUILD_DEVELOPER_TOOLS OR
     set_target_properties(cuexis_gameplay_packed PROPERTIES EXPORT_NAME InternalGameplayPacked)
     target_compile_features(cuexis_gameplay_packed PUBLIC cxx_std_20)
     target_include_directories(cuexis_gameplay_packed PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/legacy_include>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     )
     target_include_directories(cuexis_gameplay_packed PRIVATE
@@ -60,8 +61,8 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../chart/internal>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../judgement/internal>
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../judgement/include>
-        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../chart/src ${CMAKE_CURRENT_SOURCE_DIR}/../judgement/src)
+        PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../judgement/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/../chart/src ${CMAKE_CURRENT_SOURCE_DIR}/../judgement/src)
     target_link_libraries(cuexis_gameplay_packed_read PUBLIC cuexis::core cuexis::judgement
         cuexis::timing cuexis::chart cuexis::chart_codec PRIVATE cuexis::json_support)
 

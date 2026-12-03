@@ -21,7 +21,6 @@ target_sources(cuexis_judgement
         src/execution_kernel_query.cpp
         src/execution_kernel_restore.cpp
         src/execution_kernel_submit.cpp
-        src/gameplay_assembler_assemble.cpp
         src/gameplay_assembler_compile.cpp
         src/gameplay_assembler_compile_internal.hpp
         src/gameplay_assembler_compile_measure.cpp
@@ -36,11 +35,12 @@ target_sources(cuexis_judgement
         src/gameplay_graph_diff.cpp
         src/gameplay_graph_render.cpp
         src/gameplay_graph_render_internal.hpp
-        src/gameplay_prepare.cpp
         src/input.cpp
         src/input_helpers.hpp
         src/input_mapping.cpp
         src/kernel_types.cpp
+        src/legacy_prepared_gameplay.cpp
+        src/legacy_prepared_gameplay_internal.hpp
         src/normalized_score.cpp
         src/phase_types.cpp
         src/prepared_gameplay.cpp

@@ -12,8 +12,8 @@
 //  compile-side type identity so an author `ContentProfileLimits` does not silently change type
 //  when the context is extracted. The running value header remains the authority for the mirror.
 
+#include <cuexis/judgement/measured_parameter.hpp>
 #include <cuexis/judgement/prepared_identity.hpp>
-#include <cuexis/judgement/timebase_profile.hpp>
 
 #include <cstdint>
 #include <string>

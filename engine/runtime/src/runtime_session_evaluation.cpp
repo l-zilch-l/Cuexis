@@ -38,6 +38,105 @@
 
 namespace cuexis::runtime {
 
+auto detail::CompiledSamplingAccess::bind(PreparedRuntimeSession& prepared,
+                                          std::span<const CompiledBehaviorTiming> timings)
+    -> core::Result<void> {
+    auto* state = prepared.evaluation_.get();
+    const auto invalid = [] {
+        return core::Error{"runtime.behavior.compiled_timing_invalid",
+                           "Compiled event timing does not match its owning program"};
+    };
+    if (state == nullptr || !state->compiledMap ||
+        timings.size() != state->program.definitions.size())
+        return core::unexpected(invalid());
+    for (std::size_t d = 0; d < timings.size(); ++d) {
+        const auto& tracks = state->program.definitions[d].eventTracks;
+        if (timings[d].eventTracks.size() != tracks.size())
+            return core::unexpected(invalid());
+        for (std::size_t t = 0; t < tracks.size(); ++t) {
+            const auto& boundaries = timings[d].eventTracks[t];
+            if (boundaries.size() != tracks[t].events.size())
+                return core::unexpected(invalid());
+            for (std::size_t i = 0; i < boundaries.size(); ++i)
+                if (boundaries[i].second < boundaries[i].first ||
+                    (i && boundaries[i].first < boundaries[i - 1].second))
+                    return core::unexpected(invalid());
+        }
+    }
+    state->compiledBehaviorTimings.assign(timings.begin(), timings.end());
+    state->compiledEvents.resize(timings.size());
+    for (std::size_t d = 0; d < timings.size(); ++d)
+        state->compiledEvents[d] = std::move(state->program.definitions[d].eventTracks);
+    return {};
+}
+
+namespace {
+auto interpolateCompiledEvent(const behavior::BehaviorEvent& event, double beat)
+    -> core::Result<world::PropertyValue> {
+    const auto duration = event.endBeat - event.startBeat;
+    if (!std::isfinite(duration) || duration <= 0.0)
+        return core::unexpected(core::Error{"behavior.sample.event_duration_invalid",
+                                            "Compiled event interpolation duration is invalid"}
+                                    .withContext("reason", "time_range"));
+    const auto progress = std::clamp((beat - event.startBeat) / duration, 0.0, 1.0);
+    const auto t = core::hermiteProgress(progress, event.startSlope, event.endSlope);
+    if (const auto* scalar = std::get_if<double>(&event.startValue)) {
+        const auto value = *scalar + (std::get<double>(event.endValue) - *scalar) * t;
+        if (std::isfinite(value))
+            return world::PropertyValue{value};
+    } else if (const auto* vector = std::get_if<core::Vec3>(&event.startValue)) {
+        const auto value = core::lerp(*vector, std::get<core::Vec3>(event.endValue), t);
+        if (core::isFinite(value))
+            return world::PropertyValue{value};
+    } else if (const auto* rotation = std::get_if<core::Quat>(&event.startValue)) {
+        auto value = core::slerp(*rotation, std::get<core::Quat>(event.endValue), t);
+        if (value)
+            return world::PropertyValue{*value};
+        return core::unexpected(std::move(value.error()));
+    }
+    return core::unexpected(
+        core::Error{"behavior.sample.non_finite", "Compiled event interpolation is not finite"});
+}
+} // namespace
+
+auto sampleCompiledBehavior(RuntimeEvaluationState& state, double beat, std::int64_t tick)
+    -> core::Result<void> {
+    for (const auto& binding : state.program.bindings) {
+        const auto d = binding.behavior.value;
+        const auto& tracks = state.compiledEvents.at(d);
+        for (std::size_t t = 0; t < tracks.size(); ++t) {
+            const auto& track = tracks[t];
+            const auto& boundaries = state.compiledBehaviorTimings[d].eventTracks[t];
+            const auto next = std::upper_bound(
+                boundaries.begin(), boundaries.end(), tick,
+                [](std::int64_t sample, const auto& boundary) { return sample < boundary.first; });
+            auto value = [&]() -> core::Result<world::PropertyValue> {
+                if (next == boundaries.begin())
+                    return baselineFor(binding, track.property);
+                const auto index = static_cast<std::size_t>(next - boundaries.begin() - 1);
+                const auto& event = track.events[index];
+                if (event.instantaneous || tick >= boundaries[index].second)
+                    return event.endValue;
+                return interpolateCompiledEvent(event, beat);
+            }();
+            if (!value)
+                return core::unexpected(std::move(value.error()));
+            const auto write = std::visit(
+                [](const auto& item) -> world::PropertyWriteValue {
+                    if constexpr (std::is_same_v<std::decay_t<decltype(item)>, std::string>)
+                        return std::string_view{item};
+                    else
+                        return item;
+                },
+                *value);
+            auto pushed = state.writes.push({binding.entity, track.property, write});
+            if (!pushed)
+                return core::unexpected(std::move(pushed.error()));
+        }
+    }
+    return {};
+}
+
 auto detail::RuntimeTestAccess::state(const RuntimeSession& session) -> RuntimeTransactionState {
     RuntimeTransactionState result{session.lastFrame_, session.baseRevision(), {}};
     if (session.evaluation_) {
@@ -342,6 +441,12 @@ void tickOverrideLifetimes(std::vector<world::OverrideToken>& tokens) noexcept {
             animation::AnimationObjectBinding{.objectId = object.objectId, .entity = *entity});
     }
     state.animation = std::move(animation);
+    for (const auto& clip : state.animation->clips()) {
+        if (state.compiledAnimationTracks.size() < clip.clip.tracks.size())
+            state.compiledAnimationTracks.resize(clip.clip.tracks.size());
+        if (state.compiledAnimationSteps.size() < clip.clip.stepTracks.size())
+            state.compiledAnimationSteps.resize(clip.clip.stepTracks.size());
+    }
     return {};
 }
 

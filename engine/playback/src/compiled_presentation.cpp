@@ -1,4 +1,5 @@
 #include "playback_session_prepare_internal.hpp"
+#include "playback_settlement_internal.hpp"
 #include <algorithm>
 #include <cuexis/animation/animation_compiler.hpp>
 #include <cuexis/gameplay_packed/compiled_capsule.hpp>
@@ -150,6 +151,96 @@ auto animationInput(const gp::AnimationRows& rows, const std::vector<chart::Char
     return result;
 }
 } // namespace
+void appendCompiledCapabilities(const gp::CompiledCapsule& compiled,
+                                std::vector<std::string>& requirements) {
+    requirements.emplace_back("cuexis.chart.v5");
+    requirements.insert(requirements.end(), compiled.sourceCapabilityRequirements.begin(),
+                        compiled.sourceCapabilityRequirements.end());
+    const auto& behavior = compiled.presentation.behavior;
+    const auto& animation = compiled.presentation.animation;
+    if (!behavior.definitions.empty() || !behavior.bindings.empty())
+        requirements.emplace_back("cuexis.behavior.event.v2");
+    if (!animation.clips.empty() || !animation.objects.empty()) {
+        requirements.emplace_back("cuexis.animation.clip.v2");
+        requirements.emplace_back("cuexis.animation.layers.v1");
+    }
+    bool material = std::ranges::any_of(compiled.chart.entities, [](const auto& entity) {
+        return std::ranges::any_of(entity.components, [](const auto& component) {
+            return std::holds_alternative<chart::CanonicalRenderable>(component);
+        });
+    });
+    bool visibility = false;
+    const auto inspect = [&](Property property) {
+        material = material || property == Property::materialOpacity ||
+                   property == Property::materialTint || property == Property::renderMaterial;
+        visibility = visibility || property == Property::renderVisible;
+    };
+    for (const auto& definition : behavior.definitions) {
+        for (const auto& track : definition.eventTracks)
+            inspect(track.property);
+        for (const auto& track : definition.stepTracks)
+            inspect(track.property);
+    }
+    for (const auto& clip : animation.clips) {
+        for (const auto& track : clip.tracks)
+            inspect(track.property);
+        for (const auto& track : clip.stepTracks)
+            inspect(track.property);
+    }
+    if (material)
+        requirements.emplace_back(capabilityMaterialSnapshotV1);
+    if (visibility)
+        requirements.emplace_back(capabilityRenderVisibilityV1);
+}
+
+auto prepareCompiledProjection(const gp::CompiledCapsule& compiled,
+                               const chart::CandidateRuntimeMetadata& metadata,
+                               const SnapshotLayout& layout)
+    -> core::Result<detail::PreparedProjection> {
+    std::map<chart::CanonicalEntityIdentity, std::string, IdentityLess> executionIds;
+    for (const auto& object : metadata.objects)
+        executionIds.emplace(object.identity, object.executionId);
+    std::map<std::string, std::size_t, std::less<>> targets;
+    for (std::size_t i = 0; i < layout.entities.size(); ++i)
+        if (layout.entities[i].mesh)
+            targets.emplace(layout.entities[i].id.value, i);
+    constexpr std::array phases{GameplayPhase::Tap, GameplayPhase::Head, GameplayPhase::Body,
+                                GameplayPhase::Tail};
+    constexpr std::array outcomes{GameplayOutcome::Hit, GameplayOutcome::Miss};
+    constexpr std::array timingClasses{GameplayTimingClass::Any, GameplayTimingClass::Early,
+                                       GameplayTimingClass::Exact, GameplayTimingClass::Late};
+    constexpr std::array aggregations{GameplayAggregation::Any, GameplayAggregation::All,
+                                      GameplayAggregation::GroupCommit};
+    std::vector<GameplayFactBinding> bindings;
+    bindings.reserve(compiled.resources.bindings.size());
+    const auto requirements = compiled.gameplay.requirements();
+    for (const auto& row : compiled.resources.bindings) {
+        if (row.requirement >= requirements.size() ||
+            row.target >= compiled.chart.entities.size() || row.phase >= phases.size() ||
+            row.outcome >= outcomes.size() || row.timing >= timingClasses.size() ||
+            row.aggregation >= aggregations.size())
+            return core::unexpected(gameplayError("Invalid compiled FactBinding ordinal"));
+        const auto owner = executionIds.find(compiled.chart.entities[row.target].identity);
+        if (owner == executionIds.end() || !targets.contains(owner->second))
+            return core::unexpected(gameplayError("Compiled FactBinding target is not renderable"));
+        GameplayFactBinding binding;
+        binding.bindingId = row.id;
+        binding.source = detail::toPlaybackRequirement(requirements[row.requirement].identity);
+        binding.phase = phases[row.phase];
+        binding.outcome = outcomes[row.outcome];
+        binding.timing = timingClasses[row.timing];
+        binding.target = owner->second;
+        binding.visible = row.visible;
+        binding.start = GameplayPresentationTick{row.start};
+        if (row.end)
+            binding.end = GameplayPresentationTick{*row.end};
+        binding.aggregation = aggregations[row.aggregation];
+        binding.groupMembers = row.groupMembers;
+        bindings.push_back(std::move(binding));
+    }
+    return detail::PresentationProjectionAdapter::prepare(bindings, std::move(targets));
+}
+
 auto bindCompiledPresentation(const gp::CompiledCapsule& compiled,
                               chart::CandidateRuntimeArtifact& lowered, PrepareArtifact& artifact,
                               core::Diagnostics& diagnostics)
@@ -172,6 +263,20 @@ auto bindCompiledPresentation(const gp::CompiledCapsule& compiled,
             object.components.note = chart::NoteData{beat(*flags.noteBeat)};
     }
     for (auto& def : rows.behavior.definitions) {
+        runtime::detail::CompiledBehaviorTiming timing;
+        for (const auto& track : def.eventTracks) {
+            auto& boundaries = timing.eventTracks.emplace_back();
+            for (const auto& event : track.events) {
+                auto start = compiled.timing.map.beatToTime(event.start);
+                auto end = compiled.timing.map.beatToTime(event.end);
+                if (!start)
+                    return core::unexpected(std::move(start.error()));
+                if (!end)
+                    return core::unexpected(std::move(end.error()));
+                boundaries.emplace_back(start->value, end->value);
+            }
+        }
+        artifact.compiledBehaviorTimings.push_back(std::move(timing));
         auto item = behavior(def, compiled.timing.map);
         if (!item)
             return core::unexpected(std::move(item.error()));
@@ -200,6 +305,24 @@ auto bindCompiledPresentation(const gp::CompiledCapsule& compiled,
     if (!indexed.program)
         return core::unexpected(
             core::Error{"playback.animation.invalid", "Compiled animation indexing failed"});
+    // Snapshot extraction resolves a dynamic material against this object's prepared closure.
+    // Keep the owning program's candidates, including future iterations and finite Hold fill.
+    for (const auto& object : indexed.program->objects()) {
+        auto& materials = artifact.compiledObjectMaterials[object.objectId.value];
+        for (const auto& layer : object.layers)
+            for (const auto& group : layer.blendGroups)
+                for (const auto& instance : group.instances) {
+                    const auto* clip = indexed.program->findClip(instance.clipIdentity);
+                    if (clip == nullptr)
+                        continue; // AnimationCompiler has already validated every reference.
+                    for (const auto& track : clip->clip.stepTracks)
+                        for (const auto& step : track.steps)
+                            if (const auto* asset = std::get_if<chart::AssetId>(&step.value))
+                                materials.push_back(asset->value);
+                }
+        std::sort(materials.begin(), materials.end());
+        materials.erase(std::unique(materials.begin(), materials.end()), materials.end());
+    }
     return std::move(*indexed.program);
 }
 } // namespace cuexis::playback::prepare_detail

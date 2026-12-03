@@ -301,30 +301,8 @@ auto detail::GameplayPublicationAccess::publish(
         state_->gameplayProjectionIndex, projection, publication, t,
         [&](std::uint64_t ordinal) { return read->fact(ordinal); },
         [&](std::size_t index, std::string_view id) -> core::Result<bool> {
-            if (index >= state_->snapshotLayout.entities.size())
-                return false;
-            const auto& target = state_->snapshotLayout.entities[index];
-            if (target.id.value != id || !target.mesh)
-                return false;
-            auto current =
-                runtime::detail::PresentationAccess::state(std::as_const(*state_->runtimeSession));
-            if (!current)
-                return core::unexpected(std::move(current.error()));
-            bool present{};
-            auto checked = runtime::detail::PresentationAccess::read(
-                std::as_const(*state_->runtimeSession),
-                {state_->snapshotLayout.runtimeOwner, state_->snapshotLayout.runtimeLayout,
-                 current->stamp.version},
-                [&](const runtime::detail::PresentationRead& view) -> core::Result<void> {
-                    auto value = view.readObject(target.runtimeIndex);
-                    if (!value)
-                        return core::unexpected(std::move(value.error()));
-                    present = value->id == id && value->hasRenderable;
-                    return {};
-                });
-            if (!checked)
-                return core::unexpected(std::move(checked.error()));
-            return present;
+            return projectionTargetExists(state_->snapshotLayout, *state_->runtimeSession, index,
+                                          id);
         });
     if (!candidate)
         return core::unexpected(std::move(candidate.error()));

@@ -16,6 +16,8 @@ authority: owns
 
 ## 当前任务
 
+2026-12-03本批文档收尾已定稿并暂停。三个已派worker的本批交付已收齐、独立读核并写入正式本地报告 `out/review/stage-07-rr/T-13/20261203-continued/poincare-batch-pause-report.md`；原子登记见同目录 `poincare-status-draft.md` S5。T-13保持active/部分成立，T-14保持queued；Cicero与Darwin双审签核均已收，两位未发现本批交付阻断，见[签核记录](E:/Cuexis-worktree/out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md)。目标恢复后按既定T-13调度接续剩余实现和完整矩阵。
+
 2026-12-03 PR 47 交接转为仅本地。撤销后续推送、批准评论及远端重跑。撤销前的推送回执记录 `stage-7-rr` 从 `5ec77124` 快进到 `d12e5d55cb6405971aaffe0da43690af183bc5ad`，推后读回 base `43eb0c94a015230afd336543058fda0f74c1d21b`、tree `36cdf0e4c04aa382bb6808ec7c0e8ec8a8fb0064`。本次推送只交付日期提交。Curie 和 Gibbs 分别签核了日期提交 `d12e5d55`。版本工具生成了绑定该 head 的 SDK 批准评论草稿。现有回执仅覆盖草稿生成，Stage 7-RR 正式接受仍开放。
 
 2026-11-29 owner 选择[只维护当前 Chart 与 Gameplay 目标](adr/0048-latest-chart-gameplay-only.md)。本轮同步决策与执行文档，停止为持续旧谱兼容、旧规则等价与通用跨代迁移新增维护义务；现有构建与测试约束保持，旧路径实际退役后才可移除专属验收；当前目标仍为 Chart v5＋Gameplay v3。下列旧任务日志描述原交付状态，后续实施按修订任务卡验收，撤项不计为修复或通过。
@@ -42,13 +44,15 @@ owner 进一步确认：后续只维护当前一份 Chart 与一份 Gameplay，�
 
 2026-12-03 T-10 卡级结案（历史时点）：两名审阅者的 W1–W4、StopCut 终态与 unload/rebind 动态验证通过，Franklin 的真实安装消费者以 1/1、相关四项 4/4 补入；T-10 卡结论为**成立**，报告见[T-10 卡级结案](stage_reports/stages/stage-07-rr/implementation/2026-12-03-t-10-card-closeout.md)。T-08 最终矩阵展示与报告已归档，T-09 跨卡矩阵仍只在同一冻结源复验，不再修改 T-08 产品。T-09 full/跨波矩阵是阶段退出证据，不作为 T-10 开工前置；只有 T-08 卡内消费者、导出、host、F310 等直接红项会影响冻结结论。
 
-2026-12-03 T-10 安装 facade 续记（当前状态）：旧卡级结案、W1–W4、StopCut、内部 settlement buffer、Hilbert consumer 与 Franklin 真实安装 4/4 均保留原历史结果，不重写。T-10 当前重开为**部分成立**：新安装 probe 在 `candidate-shared-debug` 的公共路径上 `prepareGameplayLoad+commit` 成功后，`prepareGameplaySettlementBuffer` 以退出 2 返回 `session.mutation_rejected: the session has no bound v3 advance run`；真实代码显示公共 attach/commit 保留 `gameplayContent`，而 settlement prepare 在该值有效时拒绝，内部 `GameplaySettlementAccess::attach` 没有公共生产调用者。第 61 行的 buffer 构造、move、`at/dictionary` 与析构仍未闭合；私有 detail 链接阴性已由 LNK2019 + LNK1120 证实，公共成员去掉 API 注解的变异待证。真实新 v3 内容经源、Capsule5、Graph2 三路进入同一拥有型 Prepared 的职责归 T-13；T-10/T-13 共同关闭点、红据哈希与 4/4 历史边界见[安装 facade 续记](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md)。Curie 交换单已落盘在 `out/review/stage-07-rr/T-10/20261203-build-verifier/handoff-curie-installed-facade.md`，待独立回执。
+2026-12-03 T-10 安装 facade 续记（原红据时点）：旧卡级结案、W1–W4、StopCut、内部 settlement buffer、Hilbert consumer 与 Franklin 真实安装 4/4 均保留原历史结果，不重写。该轮 T-10 重开为**部分成立**：新安装 probe 在 `candidate-shared-debug` 的公共路径上 `prepareGameplayLoad+commit` 成功后，`prepareGameplaySettlementBuffer` 以退出 2 返回 `session.mutation_rejected: the session has no bound v3 advance run`；当时源码显示公共 attach/commit 保留 `gameplayContent`，而 settlement prepare 在该值有效时拒绝，内部 `GameplaySettlementAccess::attach` 没有公共生产调用者。该轮第 61 行的 buffer 构造、move、`at/dictionary` 与析构未闭合；私有 detail 链接阴性已由 LNK2019 + LNK1120 证实，公共成员去掉 API 注解的变异待证。真实新 v3 内容经源、Capsule5、Graph2 三路进入同一拥有型 Prepared 的职责归 T-13；T-10/T-13 共同关闭点、红据哈希与 4/4 历史边界见[安装 facade 续记](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md)。Curie 交换单已落盘在 `out/review/stage-07-rr/T-10/20261203-build-verifier/handoff-curie-installed-facade.md`，原轮待独立回执；后续两个具名 prefix 的窄正例与余项见下述 T-13 续记及任务卡证据。
 
 2026-12-03 T-11 单输入作者画幅切片成立。`5ec77124` 的 12 项源哈希一致，候选 static/shared 定向各 1 case/60 assertions，相关 CTest 3/3、1/1；另有独立只读复核确认 single-source entry/loader、生产 `PrepareArtifact` 接线（动态用例写入同型 vector）、v5 拒绝与失败重载保留 A，未重跑构建。此 scoped 结论不等于 T-11 全卡或 T-13 真实 Reader/prepare/非空帧验收。见[可移植回执](stage_reports/stages/stage-07-rr/evidence/t-11/2026-12-03/single-input-scope.txt)及本地独立复核 `out/review/stage-07-rr/T-11/20261203-author-framing/t11-scope-independent-check.md`。
 
 T-12 卡级 Gate 0 于 2026-12-03 以 `ce9435148cb61e103d2fce6ab111684023fed5c4` 完成。Curie 签核 `a02a8bf0` 的 F302 静态安装和 `F69F272B…` 源文件的 TT-05。Kuhn 签核 `ce943514` 的 Gate 0 总绑定。终点、94ca6d4d dirty-tree 与最终提交差异、F302 边界和断言依据见 [T-12 卡级证据](stage_plans/active/stage-07-rr/tasks/T-12.md#证据)。F302 不扩展为 T-13 Reader/Prepared、shared/Release 安装矩阵或阶段接受。
 
-T-13 的 Chart/CXT 试作在 D 盘，以 `5ec77124` 为基底。F431 修正后隔离 CTest 2/2，仍待集成。安装 probe 使用 `0063dfb9` 基底的冻结产品和后续探针输入；公开 `prepareGameplayLoad+commit` 后 buffer 正例因未绑定 v3 advance run 退出 2，缺导出负例以精确 `prepareBuffer` 的 LNK2019/LNK1120 成立。T-10/T-13 共同关闭点、历史与新红边界见[安装 facade 续记](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md)。三路真实内容、CXT2、纯 Reader 隔离与公共正例仍待验。见[T-13 证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)。
+T-13当前为**部分成立**。本批最近具名结果为PA-01/04+Reader33/33（新增合同2691 assertions、真实发布190 assertions），Playback工厂直达路径1/1、2219 assertions及既有投影回归18/18、1943 assertions；PA-05最终15/17、exit8。正常nonfirst的GameplayOnly九组合112 assertions通过；两个normal-entry Presentation各九次prepare失败，均为`world.transform.hierarchy_without_transform`，未到update/非空帧，不能由2219直接工厂绿据覆盖。报告/manifest/实测EXE分轮绑定，详见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)和本地暂停报告。
+
+当前工厂直达切片的材质寿命、整数sampler和权威RES1消费已有新绿据；普通Source JSON的RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键继续开放。PA-03 fixture写入权威binding行后重新终结/digest，保存beat3变异另声明未绑定BHV Step，不能外推普通源lowering或完整锚全集。frame04/BPM137、124999材质红据、PA-04 reason及其后生产反例、旧public-bind和安装4/4全部保留时点。Darwin具名shared4/4、四参数Miss@1024390、真实at API变异及旧headless对照仍仅各自局部窗口；完整PA/TT/GP/R5/P5和T-10/T-11共同关闭点不缩减。
 
 以下实施进度与远端 CI 为此前记录的快照，接手时按实际提交和新增证据刷新，不代表本轮复验：
 
@@ -58,22 +62,26 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
-下一次对话直接接续 Stage 7-RR，按 ADR 0048、修订任务卡和[唯一调度](stage_plans/active/stage-07-rr/schedule.md)完成剩余实现与验收；旧代码删除不作为开工前置条件。
+本批暂停在下列交付边界；目标恢复后按既定T-13调度、ADR 0048、修订任务卡和[唯一调度](stage_plans/active/stage-07-rr/schedule.md)接续剩余实现与验收。以下余项是暂停交接，本轮不启动新实施。
 
-1. 核对 HEAD、各写域与现存回执，保留并行改动。T-12 卡级验收已完成；按 schedule 推进 T-13 隔离试作集成与真实 Reader/Prepared 验收。
-2. 保持 T-06 已核实的 F207 处置、F427 局部验收、六帧 smoke 与格式门禁；非空作者画幅端到端仍待 T-13。T-08 产品冻结及 T-09 冻结源矩阵边界不变。T-10 仍部分成立，公共 facade v3 绑定及第 61 行正例待验。T-11 仅单输入画幅切片成立；T-12 卡级验收已完成；T-13 继续按调度推进隔离试作和集成复验，并复用现存 D 盘构建与依赖缓存。
-3. 按 owner 已采纳的 T-14 Playback 重开凭据方案推进（Kuhn 已实查现行合同/代码，不再等待 owner 决定）：Playback 在首次实际解析时记录实际 carrier、原始载体路径和首次实际 entry，当前播放会话持有内部凭据；来源、首次 entry、用途和启动偏好按合同锁定到进程结束。Retry 复用 A；Reload 使用同一 carrier、同一 entry path 读取新字节。显式 path 解析后绑定，自动选择在首次成功解析 entry 时绑定，包括随后 prepare/device 失败；覆盖 epoch 切换及 prepare/device 失败，旧回执不得改变新局。最小双载体真实验收使用旧 ProjectConfig v1 与旧普通 CXC，复用现有真实目录/Reader，T-15 的 P4-06 再验外壳端到端；ProjectConfig v1 bootstrap 改变时，若当前格式没有其它成员声明义务，继续锁原有效路径并重跑载体验证，格式明确要求成员声明则按格式执行并报告移除。生产 buffer validator 归 T-10，T-14 只接其 facade/P 槽生命周期；仍须验证 gameplay 暂停与恢复、设备/窗口/音频 smoke 及 renderer 活动资源恢复，T-14 保持部分成立。设备与实体听音项由 owner 配合取得证据，未验证项继续保留。
+1. Cicero与Darwin已核准本批暂停交付，双审已收，见[签核记录](E:/Cuexis-worktree/out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md)；两份结果均针对报告SHA `acc44098bc716967c0acae3827dfa281c7336f4e2e01e47061dd5b667ee84421`。三个当前批次已收齐，目标继续暂停。签核前报告、原始门禁与六项清单原样冻结；本次仅更新HANDOFF签核状态，后续更正具名另列。默认Transform seam、源lowering/锚键和完整矩阵列为目标恢复后的既定T-13调度事项。
+2. 保持T-06已核实的F207处置、F427局部验收、六帧smoke与格式门禁；非空作者画幅端到端仍待T-13。T-08产品冻结及T-09冻结源矩阵边界不变。T-10仍部分成立；旧buffer窄轮与新增四参数Miss/真实API变异分列，真实输入、deadline两侧及最终矩阵继续验。实际v3输入为source.capsule，main.packed仅旧lifecycle，任务级fixture口径留最终卡裁定。T-11仅单输入画幅切片成立；T-12卡级验收已完成；T-13按owner当前批次边界接收Reader/Prepared回执，后续复验需重新绑定源、产物与配置。
+3. T-14保持queued，本轮暂停不启动。后续方案已由owner采纳（Kuhn已实查现行合同/代码，方案无需重裁）：Playback 在首次实际解析时记录实际 carrier、原始载体路径和首次实际 entry，当前播放会话持有内部凭据；来源、首次 entry、用途和启动偏好按合同锁定到进程结束。Retry 复用 A；Reload 使用同一 carrier、同一 entry path 读取新字节。显式 path 解析后绑定，自动选择在首次成功解析 entry 时绑定，包括随后 prepare/device 失败；覆盖 epoch 切换及 prepare/device 失败，旧回执不得改变新局。最小双载体真实验收使用旧 ProjectConfig v1 与旧普通 CXC，复用现有真实目录/Reader，T-15 的 P4-06 再验外壳端到端；ProjectConfig v1 bootstrap 改变时，若当前格式没有其它成员声明义务，继续锁原有效路径并重跑载体验证，格式明确要求成员声明则按格式执行并报告移除。生产 buffer validator 归 T-10，T-14 只接其 facade/P 槽生命周期；仍须验证 gameplay 暂停与恢复、设备/窗口/音频 smoke 及 renderer 活动资源恢复，T-14 保持部分成立。设备与实体听音项由 owner 配合取得证据，未验证项继续保留。
 4. 每卡执行原有构建与测试矩阵及任务级验收，回写发现处置和交接；在役旧路径保留检查和未通过项。当前任务遇到共享代码故障时正常修复，暂不开展独立旧代码删除或额外兼容建设。文档收尾运行文档总入口、事实与对应生成物检查；产品构建、测试和阶段退场不得以本轮文档检查替代。
 
-5. T-08 冻结与 T-10 卡级收尾：T-08 产品写域保持冻结，最终四配置 full 矩阵、四安装表面/直接消费者、默认/候选导出 gate 与 F310 full AST 已在冻结源留证；报告见[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)。四配置合计 5,106 项，5,092 通过、14 跳过、0 失败；两个 default full 的 manifest 为测试后回绑，执行日志只自证冻结 source/head，最终同源判断依赖 state/audit。F310 分类与兼容保留成立，F306/F405/F510 的公共退出/发布证据仍按原合同开放，不因 CTest 绿或 F310 分类关闭。T-09 跨波 full 是阶段退出长矩阵，按冻结源另行复验，不是 T-08 卡级内容验收或 T-10 前置。T-10 的旧双审、StopCut 和 Franklin 4/4 历史结果保留，但新安装 public facade 红据要求重开为部分成立；第 61 行公共 v3 绑定未闭合，T-13 的三路真实内容与 T-10/T-13 共同关闭点仍待完成。阶段仍未通过；T-11 切片成立不等于整卡完成，T-12/T-13 的当前边界见本交接与任务卡。
+5. T-08 冻结与 T-10 卡级收尾：T-08 产品写域保持冻结，最终四配置 full 矩阵、四安装表面/直接消费者、默认/候选导出 gate 与 F310 full AST 已在冻结源留证；报告见[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)。四配置合计 5,106 项，5,092 通过、14 跳过、0 失败；两个 default full 的 manifest 为测试后回绑，执行日志只自证冻结 source/head，最终同源判断依赖 state/audit。F310 分类与兼容保留成立，F306/F405/F510 的公共退出/发布证据仍按原合同开放，不因 CTest 绿或 F310 分类关闭。T-09 跨波 full 是阶段退出长矩阵，按冻结源另行复验，不是 T-08 卡级内容验收或 T-10 前置。T-10 的旧双审、StopCut 和 Franklin 4/4 历史结果保留，随后 public facade 红据及后续两个 prefix 窄正例均保留各自身份，T-10 继续部分成立；第 61 行任务级 fixture 差异、公共运行和 T-10/T-13 共同关闭点仍待最终验收。阶段仍未通过；T-11 切片成立不等于整卡完成，T-12/T-13 的当前边界见本交接与任务卡。
 
 ## 阻塞与待决
 
-T-12 卡级 Gate 0 已完成，见任务卡证据段；T-13 待完成集成和真实三路 Prepared，T-10 同步收口公共 v3 绑定与第 61 行正例。T-14 重开凭据已由 owner 裁定，待实现并验双载体、epoch 和失败边界。T-15、T-16、T-07 按唯一调度执行。T-09 的 2026-11-25 草稿判退场不成立，保留 18 项缺口；正式接受与具名例外由 owner 按[阶段验收](stage_plans/active/stage-07-rr/acceptance.md)复核。
+T-12 卡级 Gate 0 已完成，见任务卡证据段；T-13仍缺普通源RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键、正常CXC/Project Presentation入口及全量接受集；本批整数采样与权威RES1消费当前向量已通过；T-10 继续收口公共运行与任务级 fixture 的最终裁定。本次只采用已绑定的 scoped 事实，后续产品结果另验。T-14 重开凭据已由 owner 裁定，待实现并验双载体、epoch 和失败边界。T-15、T-16、T-07 按唯一调度执行。T-09 的 2026-11-25 草稿判退场不成立，保留 18 项缺口；正式接受与具名例外由 owner 按[阶段验收](stage_plans/active/stage-07-rr/acceptance.md)复核。
 
 F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。
 
 ## 验证状态
+
+2026-12-03本批暂停接收独立复算：Reader封存1670/1670、留存源452/452与产物216/216；Playback23/23源副本、14/14证据和保存EXE；PA-05 12/12源及副本、8/8二进制、9/9fixture和4/4日志及副本均吻合。受验目录、配置、命令/退出码和SHA-256见T-13证据及本地S5，不能合并为同源全矩阵。原文档门禁`pause-doc-gates.json`、原始两门日志及六项清单`pause-final-doc-identities.json`均保留签核前冻结内容与哈希；Cicero和Darwin双审已收，见[签核记录](E:/Cuexis-worktree/out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md)。本次HANDOFF形成签核后的文档版本，两门重跑回执另存同目录`signoff-doc-gates.json`。
+
+2026-12-03 Darwin局部增补只读复核：新增报告、日志和清单161/161，二进制身份19/19，新shared产品87/87、复用static93/93，32份result及原日志哈希吻合；shared局部1599输入四清单相同。旧headless96/96和旧shared91/91产品仍吻合。Reader EXE/map/Judgement三份旧hash副本3/3吻合，Reader read归档已被后续工人刷新且无旧hash副本；13:00的103/103只表示历史瞬时实算。S4时局部清单已有30份源变化，该轮绿据只认证原局部窗口。独立审计与分轮身份见本地草稿S4和T-13证据。 S5另从PA-01/04的`frozen-pa06`独立核得349/349留存文件，包含旧read archive精确SHA `34ef3d834b961b3f69e9c8bfc1b361b4533b75d21696b7a06069383fbb0ee315`副本；此前S4“无旧副本”为当时观察，留存缺项现有新证据补齐。
 
 PR 47 批准助手的本地记录止于为 `d12e5d55` 生成 UTC 2026-12-03 的 SDK `0.9.1` → `0.10.0` 草稿。现有回执缺评论 ID、发布读回和新 head 的 Version Gate 结果，批准发布与门禁结果均无法核实。
 
@@ -81,7 +89,9 @@ PR 47 批准助手的本地记录止于为 `d12e5d55` 生成 UTC 2026-12-03 的 
 
 2026-12-03 T-10 历史结案验证（保留）：R2 冻结 69 项，6 项窄清单在冻结与收尾复核均为 0 mismatch；static/shared Judgement 各 259/259，`cuexis_rr_advance_contract` 713 assertions，`rr_settlement_buffer` 734 assertions。稳定快照定向 Judgement 13/13（340 assertions），early StopCut 34 assertions，完整 Judgement 260/260，Hilbert consumer 2/2；post-fix Stop 复现 `status=1`、score 存在、`post_stop_advance=0`、frontier 1000。W4 static/shared 的普通更新复用为各 10 assertions，相同身份重绑拒绝为各 53 assertions。Franklin 在 Windows MSVC `candidate-shared-debug` 得到真实安装 consumer 1/1（15.63 s）、相关四项 4/4（17.45 s）。R2 全量当前树收尾时因 T-11 修改 `engine/playback/CMakeLists.txt` 出现 1 个冻结外漂移；T-10 检查点只收冻结内容，导出提交另按 69 项复验。
 
-2026-12-03 T-10 安装 facade 续记（当前）：Franklin 新安装 probe 的 `prepareGameplayLoad=ok commit=ok` 后，`prepareGameplaySettlementBuffer` 返回 `session.mutation_rejected: the session has no bound v3 advance run`，run exit=2；红日志 SHA-256 `B1559A677C72ECA8188ADDC3E31D5CDB8ECE44A37A2C673007BE2B1EC4E134B4`，prefix manifest 65 项 0 mismatch；T-13 staged negative-export log SHA-256 `E8E6407FF2CDA787B1808332514F2C8A9E7176F11097784B5D827A0DA1487D16`，精确 `prepareBuffer` 的 `LNK2019 + LNK1120` 成立。旧 4/4（17.60 s，exit 0）保留为历史时点，不能覆盖该公共路径红据。
+2026-12-03 T-10 安装 facade 续记（原红据时点）：Franklin 新安装 probe 的 `prepareGameplayLoad=ok commit=ok` 后，`prepareGameplaySettlementBuffer` 返回 `session.mutation_rejected: the session has no bound v3 advance run`，run exit=2；红日志 SHA-256 `B1559A677C72ECA8188ADDC3E31D5CDB8ECE44A37A2C673007BE2B1EC4E134B4`，prefix manifest 65 项 0 mismatch；T-13 staged negative-export log SHA-256 `E8E6407FF2CDA787B1808332514F2C8A9E7176F11097784B5D827A0DA1487D16`，精确 `prepareBuffer` 的 `LNK2019 + LNK1120` 成立。旧 4/4（17.60 s，exit 0）保留为历史时点，不能覆盖该公共路径红据。
+
+2026-12-03 T-13 scoped 续记：Reader 最终回执记录 31 registered、31/31、exit 0；13:00 UTC 文档编辑前独立复算源246/246、二进制103/103、封存文件297/297吻合。headless/shared 的具名 prefix 各1/1，实际 v3 fixture 为 source.capsule；仅覆盖 buffer 拥有值窄路径。frame-contract-04 为1217 assertions/7 failed、CTest exit8；BPM137边界为96 assertions/6 failed，原回执记进程exit42；后续loops-owning-05为219 assertions通过，未绑定完整selector/新冻结。PA-04 Capsule reason红据run1独立保留。回执身份、材质寿命与FactBinding分列、源漂移及未验项详见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)。这些是他人原始运行的独立读核/复算；本轮不运行产品构建或测试。
 
 2026-12-03 状态同步文档门禁全部 exit 0。`check_docs.py` strict 校验 813 篇 Markdown、20 份 candidate JSON/CXT，并复用 fresh `debug` 的 83 项 target 清单（SHA-256 `94A756F90B002CE60DDF31BAD7208EFFE217EA148430D529AA563650EAFAF8AA`）。`check_docs_facts.py` 版本漂移 0，`gen_docs_map.py --check` 794 项，RR 调度 17 active / 0 candidate / 1 completed，`git diff --check` exit 0。
 
@@ -131,6 +141,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-03：按 Cicero 三条具体修正更新本地 T-13 中间草稿，将 E05 六表级对照订正为五阴一阳，分开材质寿命与 FactBinding 证据，补具名帧/BPM137红据及 Reader 更新身份；仅将冻结 scoped 事实同步到 HANDOFF、CURRENT_STATUS 和 T-13 证据段。状态仍部分成立，历史红据、全量目标和 T-14 用户差异保留；双重二次验收由另一代理负责。
 
 2026-12-03：完成 T-10 卡级结案，归档 repo 内报告和证据摘要，记录双审动态结果、StopCut 修复、W4 unload/rebind 与 Franklin 真实安装消费者；同步 T-10 卡、CURRENT_STATUS、阶段计划和报告索引。T-10 完成不等于阶段通过，T-11 在途文件与 T-14 决策文档不进入本卡检查点。
 2026-12-03：新增 T-10 安装 facade 续记，纠正当前卡级状态为部分成立/active；保留旧结案、旧 4/4 与原始红据，登记公共 v3 绑定未闭合、T-13 共同关闭点和 Curie 待回执。同步报告索引、CURRENT_STATUS 与计划状态。

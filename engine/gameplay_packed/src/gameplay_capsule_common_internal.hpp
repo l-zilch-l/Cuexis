@@ -2,7 +2,7 @@
 
 // Aliases, budget helpers, UTF-8 checks and the shared emission mode.
 
-#include <cuexis/gameplay_packed/gameplay_capsule.hpp>
+#include <cuexis/judgement/execution_profile.hpp>
 
 #include "claim_key_internal.hpp"
 #include "hash_frames_internal.hpp"

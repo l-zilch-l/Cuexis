@@ -34,6 +34,14 @@ endif()
 add_executable(cuexis_cxc_tests ${cuexis_cxc_test_sources})
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     target_link_libraries(cuexis_cxc_tests PRIVATE cuexis::json_support)
+    if(TARGET cuexis::gameplay_author_cli)
+        # Exercise the normal Playback factories with the exact metadata emitted by the CLI.
+        target_sources(cuexis_cxc_tests PRIVATE gameplay_package_playback_tests.cpp)
+        target_include_directories(cuexis_cxc_tests PRIVATE
+            "${PROJECT_SOURCE_DIR}/tools/gameplay/gameplay_assembler/src")
+        target_link_libraries(cuexis_cxc_tests PRIVATE
+            cuexis::playback cuexis::gameplay_packed_source cuexis::gameplay_author_cli)
+    endif()
 endif()
 
 target_compile_definitions(cuexis_cxc_tests

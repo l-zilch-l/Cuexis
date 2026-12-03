@@ -74,7 +74,12 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_BUILD_DEVELOPER_TOOLS OR
     )
 
     if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-        target_sources(cuexis_cxc_candidate PRIVATE src/cxc_gameplay_package.cpp)
+        target_sources(cuexis_cxc_candidate PRIVATE
+            src/cxc_gameplay_package.cpp
+            src/cxc_gameplay_metadata_internal.hpp
+            internal/cuexis/cxc/gameplay_metadata.hpp)
+        target_include_directories(cuexis_cxc_candidate PUBLIC
+            $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/internal>)
     endif()
     target_compile_features(cuexis_cxc_candidate PUBLIC cxx_std_20)
 

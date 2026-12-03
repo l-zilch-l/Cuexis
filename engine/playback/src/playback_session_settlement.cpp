@@ -187,6 +187,12 @@ auto GameplaySettlementAccess::advance(PlaybackSession& session, GameplayTick ho
     // A successful run changes the kernel frontier, not the bind incarnation. Keeping this token
     // stable lets every buffer minted from the same bind continue to address the same owner while
     // an unload plus a later attach mints a new bind generation.
+    if (state.compiledProjectionHistory) {
+        const auto count = std::min(outcome->written, binding->buffer->slots.size());
+        state.compiledProjectionHistory->append(std::span{binding->buffer->slots}.first(count),
+                                                outcome->status);
+    }
+    state.bumpGeneration();
     return project(buffer, *outcome);
 }
 

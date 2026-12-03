@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <concepts>
 #include <exception>
 #include <limits>
 #include <numeric>
 #include <set>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 
@@ -16,12 +18,24 @@ namespace {
 struct Rejection final {
     std::string_view reason;
     std::string_view message;
+    std::string_view budgetId{};
+    std::optional<std::uint64_t> limit{};
+    std::optional<std::uint64_t> required{};
+    std::string_view path{};
 };
 
 void require(bool condition, std::string_view reason, std::string_view message) {
     if (!condition) {
         throw Rejection{reason, message};
     }
+}
+
+void bounded(std::uint64_t required, std::uint64_t limit, std::string_view budgetId,
+             std::string_view path = {}) {
+    if (required > limit)
+        throw Rejection{"limit_exceeded", "payload exceeds its effective limit",
+                        budgetId,         limit,
+                        required,         path};
 }
 
 // Both carriers use the same payload bytes. The input side checks lengths before growing an
@@ -50,16 +64,17 @@ class Input final {
     void string(std::string& value, std::size_t limit) {
         std::uint32_t count{};
         integer(count);
-        require(count <= limit, "limit_exceeded", "string exceeds its byte limit");
+        bounded(count, limit, "payload.stringBytes");
         const auto bytes = take(count);
         value.assign(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     }
 
     template <class T, class Visitor>
-    void sequence(std::vector<T>& values, std::size_t limit, std::size_t minBytes, Visitor visit) {
+    void sequence(std::vector<T>& values, std::size_t limit, std::size_t minBytes, Visitor visit,
+                  std::string_view budgetId, std::string_view path) {
         std::uint32_t count{};
         integer(count);
-        require(count <= limit, "limit_exceeded", "vector exceeds its row limit");
+        bounded(count, limit, budgetId, path);
         require(count <= remaining_.size() / minBytes, "length_invalid", "vector exceeds payload");
         // Reserve only space warranted by the serialized bytes and the field limit above.
         values.reserve(count);
@@ -82,7 +97,7 @@ class Output final {
     explicit Output(std::size_t limit) : limit_(limit) {}
 
     void room(std::size_t size) const {
-        require(size <= limit_ - bytes.size(), "limit_exceeded", "payload exceeds byte limit");
+        bounded(size, limit_ - bytes.size(), "payload.remainingSectionBytes");
     }
 
     template <class T> void integer(T value) {
@@ -101,8 +116,10 @@ class Output final {
     }
 
     template <class T, class Visitor>
-    void sequence(const std::vector<T>& values, std::size_t limit, std::size_t, Visitor visit) {
-        count(values.size(), limit);
+    void sequence(const std::vector<T>& values, std::size_t limit, std::size_t, Visitor visit,
+                  std::string_view budgetId, std::string_view path) {
+        bounded(values.size(), std::min<std::uint64_t>(limit, UINT32_MAX), budgetId, path);
+        integer(static_cast<std::uint32_t>(values.size()));
         for (const auto& value : values) {
             visit(value);
         }
@@ -112,7 +129,7 @@ class Output final {
 
   private:
     void count(std::size_t size, std::size_t limit) {
-        require(size <= limit && size <= UINT32_MAX, "limit_exceeded", "vector exceeds its limit");
+        bounded(size, std::min<std::uint64_t>(limit, UINT32_MAX), "payload.stringBytes");
         integer(static_cast<std::uint32_t>(size));
     }
 
@@ -182,23 +199,29 @@ template <class A, class T, class Visitor> void optional(A& archive, T& value, V
 
 // Most rows can be zero-initialized. The factory is used by rows with RationalBeat members.
 template <class A, class T, class Visitor, class Factory>
+    requires std::invocable<Factory>
 void rows(A& archive, T& values, std::size_t limit, std::size_t minBytes, Visitor visit,
-          Factory make) {
+          Factory make, std::string_view budgetId = "payload.rows", std::string_view path = {}) {
     if constexpr (A::reading) {
-        archive.sequence(values, limit, minBytes, [&] {
-            auto row = make();
-            visit(row);
-            return row;
-        });
+        archive.sequence(
+            values, limit, minBytes,
+            [&] {
+                auto row = make();
+                visit(row);
+                return row;
+            },
+            budgetId, path);
     } else {
-        archive.sequence(values, limit, minBytes, visit);
+        archive.sequence(values, limit, minBytes, visit, budgetId, path);
     }
 }
 
 template <class A, class T, class Visitor>
-void rows(A& archive, T& values, std::size_t limit, std::size_t minBytes, Visitor visit) {
-    rows(archive, values, limit, minBytes, visit,
-         [] { return typename std::remove_cv_t<T>::value_type{}; });
+void rows(A& archive, T& values, std::size_t limit, std::size_t minBytes, Visitor visit,
+          std::string_view budgetId = "payload.rows", std::string_view path = {}) {
+    rows(
+        archive, values, limit, minBytes, visit,
+        [] { return typename std::remove_cv_t<T>::value_type{}; }, budgetId, path);
 }
 
 template <class A, class T, class Visitor, class Factory>
@@ -372,62 +395,67 @@ void behavior(A& archive, T& value, const CompiledArtifactLimits& limit) {
     const auto& chart = limit.chart;
     std::size_t remaining = chart.maxTotalBehaviorEvents;
     std::string previousId;
-    rows(archive, value.definitions, chart.maxBehaviors, 17, [&](auto& row) {
-        str(archive, row.id, chart.maxIdentifierBytes);
-        require(!row.id.empty() && previousId < row.id, "row_order", "Behavior ID order");
-        previousId = row.id;
-        archive.integer(row.kind);
-        require(row.kind == 2, "invalid_enum", "only event v2 is supported");
-        rows(archive, row.keyTracks, 0, 5, [](auto&) {});
-        std::size_t remainingForDefinition = chart.maxEventsPerBehavior;
-        std::optional<PresentationProperty> previous;
-        rows(archive, row.eventTracks, chart.maxTracksPerBehavior, 5, [&](auto& track) {
-            u8enum(archive, track.property, 7);
-            require(!previous || *previous < track.property, "row_order", "curve property order");
-            previous = track.property;
-            std::optional<timing::RationalBeat> start, end;
-            rows(
-                archive, track.events, std::min(remaining, remainingForDefinition), 56,
-                [&](auto& event) {
-                    segment(archive, event, track.property);
-                    require(!start || (*start < event.start && *end <= event.start), "row_order",
-                            "overlapping or unsorted Behavior events");
-                    start = event.start;
-                    end = event.end;
-                },
-                [] {
-                    return BehaviorEventRow{timing::RationalBeat::zero(),
-                                            timing::RationalBeat::zero()};
-                });
-            require(!track.events.empty(), "length_invalid", "empty Behavior event track");
-            remaining -= track.events.size();
-            remainingForDefinition -= track.events.size();
-        });
-        previous.reset();
-        rows(archive, row.stepTracks, chart.maxTracksPerBehavior - row.eventTracks.size(), 5,
-             [&](auto& track) {
-                 u8enum(archive, track.property, 9);
-                 require(!previous || *previous < track.property, "row_order",
-                         "step property order");
-                 previous = track.property;
-                 std::optional<timing::RationalBeat> previousBeat;
-                 rows(
-                     archive, track.steps, std::min(remaining, remainingForDefinition), 17,
-                     [&](auto& step) {
-                         beat(archive, step.beat);
-                         stepValue(archive, step.value, track.property, chart.maxIdentifierBytes);
-                         require(!previousBeat || *previousBeat < step.beat, "row_order",
-                                 "Behavior step beat order");
-                         previousBeat = step.beat;
-                     },
-                     [] { return BehaviorStepRow{timing::RationalBeat::zero(), {}}; });
-                 require(!track.steps.empty(), "length_invalid", "empty Behavior step track");
-                 remaining -= track.steps.size();
-                 remainingForDefinition -= track.steps.size();
-             });
-        require(!row.eventTracks.empty() || !row.stepTracks.empty(), "length_invalid",
-                "empty Behavior definition");
-    });
+    rows(
+        archive, value.definitions, chart.maxBehaviors, 17,
+        [&](auto& row) {
+            str(archive, row.id, chart.maxIdentifierBytes);
+            require(!row.id.empty() && previousId < row.id, "row_order", "Behavior ID order");
+            previousId = row.id;
+            archive.integer(row.kind);
+            require(row.kind == 2, "invalid_enum", "only event v2 is supported");
+            rows(archive, row.keyTracks, 0, 5, [](auto&) {});
+            std::size_t remainingForDefinition = chart.maxEventsPerBehavior;
+            std::optional<PresentationProperty> previous;
+            rows(archive, row.eventTracks, chart.maxTracksPerBehavior, 5, [&](auto& track) {
+                u8enum(archive, track.property, 7);
+                require(!previous || *previous < track.property, "row_order",
+                        "curve property order");
+                previous = track.property;
+                std::optional<timing::RationalBeat> start, end;
+                rows(
+                    archive, track.events, std::min(remaining, remainingForDefinition), 56,
+                    [&](auto& event) {
+                        segment(archive, event, track.property);
+                        require(!start || (*start < event.start && *end <= event.start),
+                                "row_order", "overlapping or unsorted Behavior events");
+                        start = event.start;
+                        end = event.end;
+                    },
+                    [] {
+                        return BehaviorEventRow{timing::RationalBeat::zero(),
+                                                timing::RationalBeat::zero()};
+                    });
+                require(!track.events.empty(), "length_invalid", "empty Behavior event track");
+                remaining -= track.events.size();
+                remainingForDefinition -= track.events.size();
+            });
+            previous.reset();
+            rows(archive, row.stepTracks, chart.maxTracksPerBehavior - row.eventTracks.size(), 5,
+                 [&](auto& track) {
+                     u8enum(archive, track.property, 9);
+                     require(!previous || *previous < track.property, "row_order",
+                             "step property order");
+                     previous = track.property;
+                     std::optional<timing::RationalBeat> previousBeat;
+                     rows(
+                         archive, track.steps, std::min(remaining, remainingForDefinition), 17,
+                         [&](auto& step) {
+                             beat(archive, step.beat);
+                             stepValue(archive, step.value, track.property,
+                                       chart.maxIdentifierBytes);
+                             require(!previousBeat || *previousBeat < step.beat, "row_order",
+                                     "Behavior step beat order");
+                             previousBeat = step.beat;
+                         },
+                         [] { return BehaviorStepRow{timing::RationalBeat::zero(), {}}; });
+                     require(!track.steps.empty(), "length_invalid", "empty Behavior step track");
+                     remaining -= track.steps.size();
+                     remainingForDefinition -= track.steps.size();
+                 });
+            require(!row.eventTracks.empty() || !row.stepTracks.empty(), "length_invalid",
+                    "empty Behavior definition");
+        },
+        "chart.maxBehaviors", "/definitions");
     std::optional<std::uint32_t> previousOwner;
     rows(archive, value.bindings, chart.maxObjects, 8, [&](auto& row) {
         archive.integer(row.owner);
@@ -612,8 +640,8 @@ void resource(A& archive, T& value, const CompiledArtifactLimits& limit) {
         str(archive, row.logicalSource, caps.maxPortablePathBytes);
         rows(archive, row.dependencies, caps.maxDependenciesPerAsset, 4, assetId);
         archive.integer(row.byteCount);
-        require(row.byteCount <= caps.maxEntryBytes && row.byteCount <= remaining, "limit_exceeded",
-                "asset exceeds per-entry or listed bytes limit");
+        bounded(row.byteCount, caps.maxEntryBytes, "resources.maxEntryBytes", "/assets/byteCount");
+        bounded(row.byteCount, remaining, "resources.remainingListedBytes", "/assets/byteCount");
         remaining -= row.byteCount;
         for (auto& byte : row.sha256) {
             archive.integer(byte);
@@ -689,6 +717,24 @@ void scoreData(A& archive, T& score, const CompiledArtifactLimits& limit, std::s
     });
     archive.integer(score.basis.jMax);
     archive.integer(score.basis.cMax);
+    const auto ordered = [](const auto& values, auto key, std::string_view path) {
+        for (std::size_t i = 1; i < values.size(); ++i)
+            if (!(key(values[i - 1]) < key(values[i])))
+                throw Rejection{
+                    "row_order", "score rows are not in strict canonical order", {}, {}, {}, path};
+    };
+    ordered(mode.comboRewards, [](const auto& r) { return r.from; }, "/score/comboRewards");
+    ordered(
+        mode.rules, [](const auto& r) { return std::tie(r.phase, r.outcome, r.grade); },
+        "/score/rules");
+    ordered(
+        score.gradeTables, [](const auto& t) -> const auto& { return t.id; }, "/score/gradeTables");
+    for (const auto& table : score.gradeTables)
+        ordered(
+            table.intervals, [](const auto& i) { return i.start; }, "/score/gradeTables/intervals");
+    for (const auto& unit : score.units)
+        ordered(unit.phaseIndices, [](auto i) { return i; }, "/score/units/phaseIndices");
+    ordered(score.units, [](const auto& u) { return u.phaseIndices; }, "/score/units");
     auto valid = judgement::validatePreparedNormalizedScore(score);
     if (!valid) {
         throw valid.error();
@@ -825,8 +871,8 @@ void prepared(A& archive, T& value, const CompiledArtifactLimits& limit,
                     [] { return std::uint32_t{}; });
             });
             archive.integer(row.expandedPatternNodes);
-            require(row.expandedPatternNodes <= bounds.expandedNodes, "limit_exceeded",
-                    "expanded pattern node budget exceeded");
+            bounded(row.expandedPatternNodes, bounds.expandedNodes,
+                    "prepare.remainingExpandedPatternNodes", "/rows/expandedPatternNodes");
             bounds.expandedNodes -= row.expandedPatternNodes;
             programData(archive, row.program, limit, bounds.states);
         },
@@ -839,9 +885,21 @@ void prepared(A& archive, T& value, const CompiledArtifactLimits& limit,
 }
 
 auto wireError(Rejection error, std::string_view tag) -> core::Error {
-    return core::Error{"packed.requirements.invalid", std::string{error.message}}
-        .withContext("reason", std::string{error.reason})
-        .withContext("fieldPath", "/" + std::string{tag});
+    const auto budget = error.reason == "limit_exceeded" || error.reason == "allocation_failed";
+    auto result =
+        core::Error{budget ? "capability.budget_insufficient" : "packed.requirements.invalid",
+                    std::string{error.message}}
+            .withContext("reason", std::string{error.reason})
+            .withContext("fieldPath", "/" + std::string{tag} + std::string{error.path});
+    if (budget) {
+        result.withContext("category", "budget_exceeded");
+        result.withContext("budgetId", std::string{error.budgetId.empty() ? tag : error.budgetId});
+        if (error.limit)
+            result.withContext("limit", std::to_string(*error.limit));
+        if (error.required)
+            result.withContext("requiredAtLeast", std::to_string(*error.required));
+    }
+    return result;
 }
 
 auto sectionCap(const CompiledArtifactLimits& limits) -> std::size_t {
@@ -863,7 +921,7 @@ auto sectionCap(const CompiledArtifactLimits& limits) -> std::size_t {
     auto decode##Name(std::span<const std::byte> bytes, const CompiledArtifactLimits& limits)      \
         -> core::Result<Type> {                                                                    \
         try {                                                                                      \
-            require(bytes.size() <= sectionCap(limits), "limit_exceeded", "payload exceeds cap");  \
+            bounded(bytes.size(), sectionCap(limits), "payload.sectionBytes");                     \
             Input input{bytes};                                                                    \
             Type value{};                                                                          \
             Visitor(input, value, limits);                                                         \
@@ -920,7 +978,7 @@ auto encodePreparedPayload(const PreparedPayloadRows& value, const CompiledArtif
 auto decodePreparedPayload(std::span<const std::byte> bytes, const CompiledArtifactLimits& limits,
                            PreparedPayloadBounds bounds) -> core::Result<PreparedPayloadRows> {
     try {
-        require(bytes.size() <= sectionCap(limits), "limit_exceeded", "payload exceeds cap");
+        bounded(bytes.size(), sectionCap(limits), "payload.sectionBytes");
         Input input{bytes};
         PreparedPayloadRows value;
         prepared(input, value, limits, bounds);

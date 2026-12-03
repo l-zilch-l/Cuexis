@@ -1,13 +1,22 @@
 #pragma once
 
 #include "hash_work_internal.hpp"
-#include <cuexis/gameplay_packed/gameplay_capsule.hpp>
+#include <cuexis/chart/limits.hpp>
+#include <cuexis/gameplay_packed/compiled_graph_limits.hpp>
+#include <cuexis/gameplay_packed/detail/capsule_model_values.hpp>
+#include <cuexis/judgement/gameplay_assembler.hpp>
 
 #include <array>
 #include <memory_resource>
 #include <optional>
 #include <span>
 #include <string_view>
+
+namespace cuexis::gameplay_packed {
+struct EncodeRequest;
+struct DecodeContext;
+struct PreparedCapsule;
+} // namespace cuexis::gameplay_packed
 
 namespace cuexis::gameplay_packed::detail {
 

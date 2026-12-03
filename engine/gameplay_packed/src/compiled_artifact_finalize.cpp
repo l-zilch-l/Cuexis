@@ -34,28 +34,13 @@ using judgement::IdentityByteWriter;
 using judgement::PreparedIdentityDeclarations;
 #include "compiled_identity_components.inc"
 
-[[nodiscard]] auto invalid(std::string_view code, std::string_view message, std::string_view path)
-    -> core::Result<CompiledCapsule> {
-    return core::unexpected(core::Error{std::string{code}, std::string{message}}.withContext(
-        "fieldPath", std::string{path}));
-}
-
-void appendU32(std::vector<std::byte>& out, std::uint32_t value) {
-    for (unsigned shift = 0; shift < 32; shift += 8) {
-        out.push_back(static_cast<std::byte>((value >> shift) & 0xFFU));
-    }
-}
-
-void appendU64(std::vector<std::byte>& out, std::uint64_t value) {
-    for (unsigned shift = 0; shift < 64; shift += 8) {
-        out.push_back(static_cast<std::byte>((value >> shift) & 0xFFU));
-    }
-}
-
-void appendText(std::vector<std::byte>& out, std::string_view value) {
-    appendU32(out, static_cast<std::uint32_t>(value.size()));
-    const auto bytes = std::as_bytes(std::span{value.data(), value.size()});
-    out.insert(out.end(), bytes.begin(), bytes.end());
+[[nodiscard]] auto invalid(std::string_view code, std::string_view message, std::string_view path,
+                           std::string_view reason = {}) -> core::Result<CompiledCapsule> {
+    auto error = core::Error{std::string{code}, std::string{message}}.withContext(
+        "fieldPath", std::string{path});
+    if (!reason.empty())
+        error.withContext("reason", std::string{reason});
+    return core::unexpected(std::move(error));
 }
 
 [[nodiscard]] auto expectedCounts(const CanonicalGameplayRows& rows)
@@ -78,52 +63,13 @@ auto compiledDigest(const CompiledArtifactRows& rows, const CompiledArtifactLimi
     std::vector<chart::CanonicalEntityIdentity> owners;
     for (const auto& row : rows.owners)
         owners.push_back(row.entity);
-    auto semantic =
-        compiled_detail::staticIdentityInput(rows.chart, rows.gameplay.rows, owners, limits.packed);
-    if (!semantic)
-        return core::unexpected(semantic.error());
-    if (!std::ranges::is_sorted(semantic->sourceDocumentIds) ||
-        std::ranges::adjacent_find(semantic->sourceDocumentIds) !=
-            semantic->sourceDocumentIds.end())
-        return core::unexpected(
-            core::Error{"packed.requirements.invalid", "unordered source documents"});
-    core::detail::Sha256 hash;
-    const auto rawText = [&](std::string_view text) {
-        hash.update(std::as_bytes(std::span{text}));
-    };
-    rawText("cuexis.compiled-gameplay.v3\n");
-    hash.update(semantic->staticGraph);
-    auto frame = [&](std::string_view tag,
-                     const core::Result<std::vector<std::byte>>& payload) -> core::Result<void> {
-        if (!payload)
-            return core::unexpected(payload.error());
-        rawText(tag);
-        std::vector<std::byte> length;
-        appendU64(length, payload->size());
-        hash.update(length);
-        hash.update(*payload);
-        return {};
-    };
     auto sections = encodeArtifactPayloads(rows.presentation, rows.resources, rows.timing,
                                            rows.gameplay.requirements, rows.gameplay.beatKeys,
                                            rows.gameplay.normalizedScore, limits, prepareLimits);
     if (!sections)
         return core::unexpected(sections.error());
-    for (const auto& section : *sections) {
-        rawText(section.tag);
-        std::vector<std::byte> length;
-        appendU64(length, section.bytes.size());
-        hash.update(length);
-        hash.update(section.bytes);
-    }
-    std::vector<std::byte> provenance;
-    appendText(provenance, semantic->compilerProfile);
-    appendU32(provenance, static_cast<uint32_t>(semantic->sourceDocumentIds.size()));
-    for (const auto& id : semantic->sourceDocumentIds)
-        appendText(provenance, id);
-    if (auto result = frame("SRC1", std::move(provenance)); !result)
-        return core::unexpected(result.error());
-    return hash.finish();
+    return compiled_detail::compiledArtifactDigest(rows.chart, rows.gameplay.rows, owners,
+                                                   *sections, limits.packed);
 }
 
 [[nodiscard]] auto validatePresentation(const CompiledArtifactRows& rows)
@@ -303,12 +249,13 @@ auto finalizeCompiledArtifact(CompiledArtifactRows&& rows, const CompiledDecodeC
         if (carrierDigest && !sameDigest(*carrierDigest, digest)) {
             return invalid("packed.identity.mismatch",
                            "compiled digest differs from carrier digest",
-                           "/header/semanticIdentity");
+                           "/header/semanticIdentity", "compiled_digest_mismatch");
         }
         if (context.expectedCompiledDigest &&
             !sameDigest(*context.expectedCompiledDigest, digest)) {
             return invalid("packed.identity.mismatch",
-                           "compiled digest differs from expected digest", "/semanticIdentity");
+                           "compiled digest differs from expected digest", "/semanticIdentity",
+                           "compiled_digest_mismatch");
         }
 
         const judgement::runtime::PreparedTimebase timebase{"engine.tick.us.v1", 1, 1,

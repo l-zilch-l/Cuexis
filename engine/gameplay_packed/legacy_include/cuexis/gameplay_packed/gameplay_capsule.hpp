@@ -2,6 +2,7 @@
 
 #include <cuexis/chart/canonical_semantic_chart.hpp>
 #include <cuexis/chart/limits.hpp>
+#include <cuexis/gameplay_packed/detail/capsule_model_values.hpp>
 #include <cuexis/judgement/gameplay_prepare.hpp>
 
 #include <array>
@@ -22,17 +23,6 @@ struct DecodeContext final {
     std::uint32_t candidateRevision{2};
     // R4 entry-only expectation, borrowed for the synchronous decode. Legacy paths ignore it.
     std::optional<std::string_view> expectedCompiledSemanticIdentity{};
-};
-
-struct MeasureDefinition final {
-    std::optional<std::string> id;
-    judgement::MeasureSpecDeclaration declaration;
-    friend auto operator==(const MeasureDefinition&, const MeasureDefinition&) -> bool = default;
-};
-
-struct CapsuleProfiles final {
-    std::string normalizationProfileToken;
-    std::string coordinatorPolicyToken;
 };
 
 // A complete chart and explicit ownership are mandatory. The adapter never invents entities.

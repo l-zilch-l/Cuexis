@@ -401,6 +401,11 @@ auto RuntimeSession::updatePrepared(world::World& targetWorld, RuntimeEvaluation
     if (!evaluated) {
         return core::unexpected(std::move(evaluated.error()));
     }
+    if (!state.compiledEvents.empty()) {
+        auto events = sampleCompiledBehavior(state, beatSample->beat, *chartTick);
+        if (!events)
+            return core::unexpected(std::move(events.error()));
+    }
 
     state.sampledChartTick = chartTick;
     state.animationLayerContributions.clear();
@@ -416,9 +421,13 @@ auto RuntimeSession::updatePrepared(world::World& targetWorld, RuntimeEvaluation
         if (!baselines) {
             return core::unexpected(std::move(baselines.error()));
         }
-        auto mixed = animation::AnimationSystem::evaluate(
-            *state.animation, beatSample->rationalBeat, state.animationBindings,
-            state.animationBaselines, state.animationWrites, debugOptions_.enabled);
+        auto mixed =
+            state.compiledMap
+                ? sampleCompiledAnimation(state, beatSample->rationalBeat, beatSample->beat,
+                                          *chartTick, debugOptions_.enabled)
+                : animation::AnimationSystem::evaluate(
+                      *state.animation, beatSample->rationalBeat, state.animationBindings,
+                      state.animationBaselines, state.animationWrites, debugOptions_.enabled);
         if (!mixed) {
             return core::unexpected(std::move(mixed.error()));
         }

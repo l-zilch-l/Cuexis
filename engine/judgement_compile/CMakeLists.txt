@@ -4,6 +4,11 @@ set_target_properties(cuexis_judgement_compile PROPERTIES EXPORT_NAME InternalJu
 
 target_sources(cuexis_judgement_compile
     PRIVATE
+        # Legacy author entry points retain their existing declarations and symbols. Only their
+        # implementations belong to this explicit compile-side archive; runtime queries stay in
+        # cuexis_judgement so its execution kernel never links back to the author target.
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_assembler_assemble.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_prepare.cpp
         src/beat_us_compile.cpp
         src/compiled_gameplay_row_writer.cpp
         src/compiled_gameplay_rows_builder.cpp

@@ -258,19 +258,8 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
                     core::Error{"playback.source.invalid",
                                 "Compiled entries do not accept Chart parameter input"});
             }
-            additionalCapabilities.emplace_back("cuexis.chart.v5");
             const auto& compiled = *compiledArtifact;
-            additionalCapabilities.insert(additionalCapabilities.end(),
-                                          compiled.sourceCapabilityRequirements.begin(),
-                                          compiled.sourceCapabilityRequirements.end());
-            if (!compiled.presentation.behavior.definitions.empty() ||
-                !compiled.presentation.behavior.bindings.empty())
-                additionalCapabilities.emplace_back("cuexis.behavior.event.v2");
-            if (!compiled.presentation.animation.clips.empty() ||
-                !compiled.presentation.animation.objects.empty()) {
-                additionalCapabilities.emplace_back("cuexis.animation.clip.v2");
-                additionalCapabilities.emplace_back("cuexis.animation.layers.v1");
-            }
+            appendCompiledCapabilities(compiled, additionalCapabilities);
             if (!preflightCapabilities(chart::ChartDocument{}, additionalCapabilities,
                                        context.capabilities, diagnostics))
                 return core::unexpected(operationError("playback.capability.preflight_failed",
@@ -463,7 +452,7 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
             auto layout = [&] {
                 const internal::PrepareTraceScope trace{"snapshot_layout"};
                 return buildSnapshotLayout(*artifact.runtimeSession, chartRuntime,
-                                           presentationCandidate);
+                                           presentationCandidate, artifact.compiledObjectMaterials);
             }();
             if (!layout) {
                 addErrorDiagnostic(diagnostics, layout.error());
@@ -546,6 +535,18 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
                 return core::unexpected(std::move(owner.error()));
             }
             prepared->gameplay = std::move(*owner);
+            if (!gameplayOnly && !compiledArtifact->resources.bindings.empty()) {
+                auto index = prepareCompiledProjection(
+                    *compiledArtifact, *prepared->candidateMetadata, prepared->snapshotLayout);
+                if (!index)
+                    return core::unexpected(std::move(index.error()));
+                prepared->gameplayProjectionIndex = std::move(*index);
+                auto& history = prepared->compiledProjectionHistory.emplace();
+                history.run = run;
+                history.scope = std::make_shared<const std::uint8_t>(0);
+                history.phases = compiledArtifact->gameplay.settlementDictionary().phases;
+                history.events.resize(compiledArtifact->gameplay.settlementCapacity());
+            }
         } else
 #endif
             if (sourceState.gameplayContent.valid()) {
@@ -669,6 +670,7 @@ auto PlaybackSession::commit(PreparedPlayback&& prepared) -> core::Result<void> 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     state_->gameplayContent = std::move(candidate.gameplayContent);
     state_->gameplayProjectionIndex = std::move(candidate.gameplayProjectionIndex);
+    state_->compiledProjectionHistory = std::move(candidate.compiledProjectionHistory);
     state_->pendingRetiredRequestFloor.reset();
     state_->executionScheduler.reset();
     state_->realtimeClock.reset();

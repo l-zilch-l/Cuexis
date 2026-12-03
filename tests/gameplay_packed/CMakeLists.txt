@@ -30,7 +30,11 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     add_executable(cuexis_gameplay_packed_source_tests
         compiled_chart_scene_tests.cpp
         compiled_chart_graph_tests.cpp
+        compiled_payload_literal_tests.cpp
+        compiled_artifact_contract_tests.cpp
         compiled_source_roundtrip_tests.cpp)
+    target_include_directories(cuexis_gameplay_packed_source_tests PRIVATE
+        "${PROJECT_SOURCE_DIR}/engine/gameplay_packed/src")
     target_link_libraries(cuexis_gameplay_packed_source_tests PRIVATE
         cuexis::gameplay_packed_source cuexis::project cuexis::json_support Catch2::Catch2WithMain)
     catch_discover_tests(cuexis_gameplay_packed_source_tests PROPERTIES LABELS "gameplay_packed;compiled_source")

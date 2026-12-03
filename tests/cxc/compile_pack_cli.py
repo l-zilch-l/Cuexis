@@ -26,7 +26,7 @@ def contents(path):
             for p in path.rglob('*')}
 
 
-def candidate_source_base(path):
+def candidate_source_base(path, second_source=False):
     root = CHART / 'cfu_f_reference_project'
     twin = FIXTURES.parent / 'gameplay_packed/fixtures'
     source_path = 'assets/charts/main.cuexis.chart.json'
@@ -39,12 +39,17 @@ def candidate_source_base(path):
     for asset in json.loads(index.read_bytes())['assets']:
         name = 'assets/' + asset['source']
         entries[name] = (root / name).read_bytes()
-    project['extensions']['cuexis.gameplay-entry.v2'] = {'entries': [{
+    rows = [{
         'format': 'cuexis.gameplay-entry', 'version': 2, 'path': source_path,
         'playback': True, 'entryKind': 'chart', 'encoding': 'source-json',
         'compilerProfile': 'gameplay.author.beat-us.v1',
-        'artifactIdentity': hashlib.sha256(source).hexdigest()}]}
+        'artifactIdentity': hashlib.sha256(source).hexdigest()}]
     entries[source_path] = source
+    if second_source:
+        source_path = 'assets/charts/zz-hard.cuexis.chart.json'
+        rows.append({**rows[0], 'path': source_path})
+        entries[source_path] = source
+    project['extensions']['cuexis.gameplay-entry.v2'] = {'entries': rows}
     entries['cuexis.project.json'] = json.dumps(
         project, sort_keys=True, separators=(',', ':')).encode()
     write_candidate(path, entries)
@@ -166,6 +171,22 @@ def main(assembler, candidate, pack):
                 assert row['expandedEntityCount'] == 4 and row['expandedRequirementCount'] == 2
                 assert row['rulesetBinding']['modeId'] == 'standard'
                 assert row['resourcePresentationClosure']['assets'][-1]['id'] == 'texture.checker'
+            # Both carriers must describe the same owning records and preserve array order.
+            carrier_fields = {'path', 'entryKind', 'encoding', 'artifactIdentity'}
+            assert {k: v for k, v in rows[0].items() if k not in carrier_fields} == {
+                k: v for k, v in rows[1].items() if k not in carrier_fields}
+            for row in rows:
+                resources = row['resourcePresentationClosure']
+                assert set(resources) == {'gameplayResources', 'chartResources', 'assets', 'bindings'}
+                assert resources['chartResources'] == sorted(resources['chartResources'])
+                assert [a['id'] for a in resources['assets']] == sorted(a['id'] for a in resources['assets'])
+                for asset in resources['assets']:
+                    name = 'assets/' + asset['logicalSource']
+                    assert len(archive.read(name)) == asset['byteCount']
+                    assert hashlib.sha256(archive.read(name)).hexdigest() == asset['sha256']
+                    assert asset['dependencies'] == sorted(set(asset['dependencies']))
+                assert row['sourceOf']['kind'] == 'not-packaged'
+                assert row['sourceOf']['documentIds'] == sorted(set(row['sourceOf']['documentIds']))
             for entry in json.loads(archive.read('cuexis.cxc.json'))['entries']:
                 assert hashlib.sha256(archive.read(entry['path'])).hexdigest() == entry['sha256']
         # Repackage the real process outputs as independent compiled-only bootstraps.
@@ -210,6 +231,42 @@ def main(assembler, candidate, pack):
         collision[1], collision[5] = selected_output, work / 'collision.cxc'
         out, err = run(assembler, ['beat-us', *collision, '--encoding', 'capsule.5'], work, 2)
         assert b'collides' in err and not collision[5].exists()
+
+        # Explicit selection of a non-first source must keep all original rows and publish
+        # only that source's suffixed carriers. No bootstrap/default selection is allowed.
+        multi_base = work / 'multi-source.cxc'
+        hard_path = candidate_source_base(multi_base, second_source=True)
+        multi_output = work / 'multi-output.cxc'
+        multi = common.copy()
+        multi[1], multi[3], multi[5] = multi_base, hard_path, multi_output
+        out, _ = run(assembler, ['beat-us', *multi, '--encoding', 'both',
+                                 '--graph-budget', budget], work, 0)
+        hard_rows = json.loads(out)['entries']
+        assert [r['path'] for r in hard_rows] == [hard_path + '.' + r['encoding'] for r in hard_rows]
+        with zipfile.ZipFile(multi_output) as archive, zipfile.ZipFile(multi_base) as base_archive:
+            project = json.loads(archive.read('cuexis.project.json'))
+            original = json.loads(base_archive.read('cuexis.project.json'))
+            original_rows = original['extensions']['cuexis.gameplay-entry.v2']['entries']
+            assert original_rows[-1]['path'] == hard_path
+            assert project['entry'] == original['entry']
+            assert project['extensions']['cuexis.gameplay-entry.v2']['entries'] == sorted(
+                original_rows + hard_rows, key=lambda row: row['path'])
+            assert all(source_path + '.' + codec not in archive.namelist() for codec in expected)
+
+        # A malformed later source rejects the package before a valid first source can run.
+        with zipfile.ZipFile(multi_base) as archive:
+            broken_entries = {name: archive.read(name) for name in archive.namelist()
+                              if name != 'cuexis.cxc.json'}
+        project = json.loads(broken_entries['cuexis.project.json'])
+        broken_entries[hard_path] = b'{}'
+        project['extensions']['cuexis.gameplay-entry.v2']['entries'][-1]['artifactIdentity'] = hashlib.sha256(b'{}').hexdigest()
+        broken_entries['cuexis.project.json'] = json.dumps(project).encode()
+        broken_base = work / 'broken-non-first.cxc'
+        write_candidate(broken_base, broken_entries)
+        multi[1], multi[3] = broken_base, source_path
+        multi_output.write_bytes(sentinel)
+        out, err = run(assembler, ['beat-us', *multi, '--encoding', 'capsule.5'], work, 2)
+        assert not out and b'chart.' in err and multi_output.read_bytes() == sentinel
 
 
 if __name__ == '__main__':

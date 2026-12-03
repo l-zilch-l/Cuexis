@@ -63,6 +63,10 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         cuexis::chart_tools cuexis::json_support cuexis::gameplay_packed_source)
     target_include_directories(cuexis_judgement_tests PRIVATE
         ${PROJECT_SOURCE_DIR}/engine/gameplay_packed/source_include ${CMAKE_CURRENT_SOURCE_DIR})
+    #  The capsule fixture names the legacy read/write adapter header, which lives outside the
+    #  installed surface and is therefore not on the test compile line through the linked targets.
+    target_include_directories(cuexis_judgement_tests PRIVATE
+        ${PROJECT_SOURCE_DIR}/engine/gameplay_packed/legacy_include)
 endif()
 
 target_compile_features(cuexis_judgement_tests PRIVATE cxx_std_20)

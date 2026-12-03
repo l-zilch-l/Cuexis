@@ -6,6 +6,7 @@
 #include "playback_session_internal.hpp"
 
 #include <cuexis/chart/chart_runtime.hpp>
+#include <cuexis/runtime/compiled_sampling.hpp>
 #include <cuexis/timing/timing_map.hpp>
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include <cuexis/chart/candidate_lowering.hpp>
@@ -78,6 +79,8 @@ struct PrepareArtifact final {
     std::optional<SnapshotLayout> snapshotLayout;
     std::optional<timing::TimingMap> compiledMap;
     std::vector<std::string> compiledMaterials;
+    std::map<std::string, std::vector<std::string>, std::less<>> compiledObjectMaterials;
+    std::vector<runtime::detail::CompiledBehaviorTiming> compiledBehaviorTimings;
     // Normalized author attachment or SCN1 values, moved into PreparedPlayback on success.
     std::vector<experimental::FrameFraming> framings;
 };
@@ -275,9 +278,10 @@ void normalizeCapabilities(PlaybackCapabilitySet& capabilities);
 [[nodiscard]] auto chartInfoFor(const chart::ChartRuntime& chartRuntime, std::size_t resourceCount)
     -> ChartInfo;
 
-[[nodiscard]] auto buildSnapshotLayout(runtime::RuntimeSession& session,
-                                       const chart::ChartRuntime& chartRuntime,
-                                       const detail::PreparedPresentation* presentation)
+[[nodiscard]] auto buildSnapshotLayout(
+    runtime::RuntimeSession& session, const chart::ChartRuntime& chartRuntime,
+    const detail::PreparedPresentation* presentation,
+    const std::map<std::string, std::vector<std::string>, std::less<>>& compiledObjectMaterials)
     -> core::Result<SnapshotLayout>;
 
 [[nodiscard]] auto acquireAudioStage(PrepareArtifact& artifact,
@@ -285,6 +289,14 @@ void normalizeCapabilities(PlaybackCapabilitySet& capabilities);
                                      core::Diagnostics& diagnostics) -> core::Result<void>;
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+void appendCompiledCapabilities(const gameplay_packed::CompiledCapsule&,
+                                std::vector<std::string>& requirements);
+
+[[nodiscard]] auto prepareCompiledProjection(const gameplay_packed::CompiledCapsule&,
+                                             const chart::CandidateRuntimeMetadata&,
+                                             const SnapshotLayout&)
+    -> core::Result<detail::PreparedProjection>;
+
 [[nodiscard]] auto bindCompiledPresentation(const gameplay_packed::CompiledCapsule&,
                                             chart::CandidateRuntimeArtifact&, PrepareArtifact&,
                                             core::Diagnostics&)

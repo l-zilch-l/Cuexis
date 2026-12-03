@@ -193,9 +193,10 @@ assembleResourceIdentities(std::span<const chart::ChartResourceRequirement> requ
     };
 }
 
-[[nodiscard]] auto buildSnapshotLayout(runtime::RuntimeSession& session,
-                                       const chart::ChartRuntime& chartRuntime,
-                                       const detail::PreparedPresentation* presentation)
+[[nodiscard]] auto buildSnapshotLayout(
+    runtime::RuntimeSession& session, const chart::ChartRuntime& chartRuntime,
+    const detail::PreparedPresentation* presentation,
+    const std::map<std::string, std::vector<std::string>, std::less<>>& compiledObjectMaterials)
     -> core::Result<SnapshotLayout> {
 #if defined(CUEXIS_ALLOCATION_LIFETIME_OBSERVER)
     // Product tag: the prepared snapshot layout is capped as state.candidate.
@@ -259,6 +260,13 @@ assembleResourceIdentities(std::span<const chart::ChartResourceRequirement> requ
                 if (auto added = addMaterial(object.components.renderable->material.value);
                     !added) {
                     return core::unexpected(std::move(added.error()));
+                }
+                if (const auto found = compiledObjectMaterials.find(object.id.value);
+                    found != compiledObjectMaterials.end()) {
+                    for (const auto& assetId : found->second) {
+                        if (auto added = addMaterial(assetId); !added)
+                            return core::unexpected(std::move(added.error()));
+                    }
                 }
             }
         }
@@ -351,6 +359,12 @@ assembleResourceIdentities(std::span<const chart::ChartResourceRequirement> requ
         return core::unexpected(operationError("playback.session.prepare_failed",
                                                "RuntimeSession preparation produced errors",
                                                diagnostics));
+    }
+    if (artifact.compiledMap) {
+        auto bound = runtime::detail::CompiledSamplingAccess::bind(
+            *runtimePrepared.prepared, artifact.compiledBehaviorTimings);
+        if (!bound)
+            return core::unexpected(std::move(bound.error()));
     }
     artifact.preparedRuntime = std::move(*runtimePrepared.prepared);
     return {};

@@ -46,6 +46,7 @@ namespace detail {
 struct RuntimeTestAccess;
 struct PresentationAccess;
 struct PresentationWindow;
+struct CompiledSamplingAccess;
 } // namespace detail
 
 enum class RuntimeSessionKind : std::uint8_t {
@@ -116,6 +117,7 @@ class PreparedRuntimeSession final {
   private:
     friend struct detail::RuntimeTestAccess;
     friend class RuntimeSession;
+    friend struct detail::CompiledSamplingAccess;
 
     PreparedRuntimeSession(const RuntimeSession& owner, std::uint64_t ownerToken,
                            std::uint64_t managerToken, chart::ChartRuntime chartRuntime,

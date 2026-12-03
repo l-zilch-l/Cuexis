@@ -1,10 +1,15 @@
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <cuexis/gameplay_packed/compiled_source.hpp>
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
+#include <cuexis/gameplay_packed/detail/compiled_artifact_rows.hpp>
+#include <cuexis/json/parse.hpp>
 #include <cuexis/playback/compiled_source_access.hpp>
 #include <cuexis/playback/experimental/frame_layout.hpp>
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/frame_digest.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/presentation_renderer/draw_command.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
@@ -14,15 +19,48 @@
 #include <iterator>
 #include <stdexcept>
 
+#include "playback_settlement_internal.hpp"
+#if defined(CUEXIS_SETTLEMENT_BUFFER_ALLOCATION_PROBE)
+#include "../support/f135_allocation_probe.hpp"
+#endif
+
 namespace {
 using namespace cuexis;
 namespace gp = gameplay_packed;
 namespace reader = gameplay_packed_read;
+namespace pb = playback;
 template <class T> T ok(core::Result<T> result) {
-    if (!result)
-        FAIL(std::string(result.error().code()) + " " + std::string(result.error().message()));
+    if (!result) {
+        std::string details;
+        for (const auto& context : result.error().context())
+            details += " " + context.key + "=" + context.value;
+        FAIL(std::string(result.error().code()) + " " + std::string(result.error().message()) +
+             details);
+    }
     return std::move(*result);
 }
+// The authoring provider goes offline once the factory has accepted its snapshot.
+class SnapshotProvider final : public content::IContentProvider {
+  public:
+    explicit SnapshotProvider(std::shared_ptr<content::IContentProvider> source)
+        : source_(std::move(source)) {}
+
+    auto readBlob(const content::ContentRequest& request)
+        -> core::Result<content::ContentBlob> override {
+        ++reads;
+        if (!source_)
+            return core::unexpected(
+                core::Error{"test.provider.offline", "Source snapshot released"});
+        return source_->readBlob(request);
+    }
+    void disconnect() {
+        source_.reset();
+    }
+    std::size_t reads{};
+
+  private:
+    std::shared_ptr<content::IContentProvider> source_;
+};
 using Path = std::filesystem::path;
 std::string readFixture(const Path& path) {
     std::ifstream in(path, std::ios::binary);
@@ -56,9 +94,102 @@ auto readAssets(const Path& root, const char* rootId) {
     }
     return assets;
 }
+constexpr std::array carriers{"Source", "Capsule5", "Graph2"};
+auto throughCarrier(gp::CompiledCapsule source, std::size_t carrier,
+                    gp::CompiledDecodeContext context, gp::CompiledArtifactLimits limits)
+    -> gp::CompiledCapsule {
+    context.expectedCompiledDigest = source.compiledDigest;
+    if (carrier == 0)
+        return source;
+    if (carrier == 1) {
+        auto bytes = ok(gp::encodeCompiledCapsule(source, limits));
+        return ok(reader::decodeCompiledCapsule(bytes, context, limits));
+    }
+    auto text = ok(gp::encodeCompiledGraph(source, {1 << 22, 1 << 20, 1 << 18, true}, limits));
+    return ok(reader::decodeCompiledGraph(
+        text, context, {1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true}, limits));
+}
+auto hasCapabilityDiagnostic(const core::Diagnostics& diagnostics, std::string_view id) -> bool {
+    return std::ranges::any_of(diagnostics.items(), [&](const auto& diagnostic) {
+        return diagnostic.code() == "playback.capability.unsupported" &&
+               std::ranges::any_of(diagnostic.context(), [&](const auto& context) {
+                   return context.key == "capability" && context.value == id;
+               });
+    });
+}
+auto baselineSource() -> pb::PlaybackSource {
+    return ok(pb::PlaybackSource::fromChartText(R"({
+        "format":"cuexis.chart","version":1,
+        "chartId":"019b0000-0000-7abc-8def-000000000001","metadata":{},
+        "timing":{"offsetMs":0,"defaultBpm":120,"bpmChanges":[],"stops":[]},
+        "camera":{"type":"perspective","fovY":60,"near":0.1,"far":1000,
+                  "pitch":0,"yaw":0,"roll":0,"defaultTransform":{"position":[0,0,-10]}},
+        "templates":[],"behaviors":[],
+        "objects":[{"id":"019b0000-0000-7abc-8def-000000000002","parent":null,
+                    "components":{"cuexis.transform":{"version":1,"position":[2,3,4],
+                                  "rotation":[0,0,0,1],"scale":[1,1,1]}},"extensions":{}}],
+        "requiredExtensions":[],"extensions":{}})"));
+}
+auto frameDigest(const pb::PlaybackSession& session) -> std::uint64_t {
+    const auto frame =
+        ok(pb::experimental::extractLaidOutFrame(session, {{800, 600}, {0, 0, 800, 600}}));
+    REQUIRE(frame);
+    REQUIRE(frame->source().frame);
+    return ok(pb::computeFrameDigest(*frame->source().frame, frame->snapshot())).value;
+}
+auto jsonValue(std::string_view text) -> json::Value {
+    return ok(json::parse(text, {1 << 22, 128, 1 << 20}));
+}
+auto dynamicSource(std::string_view source) -> json::Value {
+    auto result = jsonValue(source);
+    for (const auto* key : {"templates", "behaviors", "animationClips", "animationTemplateImports",
+                            "cxtImports", "cxtInstances"})
+        *result.find(key) = json::Value{json::Value::Array{}};
+    *result.find("objects") = jsonValue(R"([{
+        "id":"019c0000-0000-5abc-8def-000000000001","parent":null,"extensions":{},
+        "components":{
+            "cuexis.transform":{"version":1,"position":[0,0,4],"rotation":[0,0,0,1],"scale":[1,1,1]},
+            "cuexis.renderable":{"version":1,"mesh":{"domain":"asset","id":"mesh.triangle"},
+                "material":{"domain":"asset","id":"material.opaque"},"alpha":128}
+        }}])");
+    return result;
+}
+auto findObject(const pb::FrameSnapshot& snapshot, std::string_view id)
+    -> const pb::FrameSnapshot::ObjectSnapshot& {
+    const auto found =
+        std::ranges::find(snapshot.objects, id, &pb::FrameSnapshot::ObjectSnapshot::id);
+    REQUIRE(found != snapshot.objects.end());
+    return *found;
+}
+constexpr std::string_view dynamicObjectId = "019c0000-0000-5abc-8def-000000000001";
+
+// Authoritative RES1 fixture. Source JSON binding lowering is an independent adapter obligation.
+// Re-finalize every typed row and digest before exercising the factory and the two Readers.
+auto withCompiledBindings(gp::CompiledCapsule artifact,
+                          std::vector<gp::PreparedBindingRow> bindings,
+                          gp::CompiledDecodeContext context, gp::CompiledArtifactLimits limits)
+    -> gp::CompiledCapsule {
+    const auto view = artifact.gameplay.records();
+    judgement::BeatGameplayProduct product;
+    product.rows = std::move(artifact.rows);
+    product.beatKeys = std::move(artifact.beatKeys);
+    product.latePolicy = view.latePolicy;
+    product.requirements.assign(view.requirements.begin(), view.requirements.end());
+    product.resources.assign(view.resources.begin(), view.resources.end());
+    product.timers.assign(view.timers.begin(), view.timers.end());
+    product.normalizedScore = *view.normalizedScore;
+    artifact.resources.bindings = std::move(bindings);
+    auto capabilities = std::move(artifact.sourceCapabilityRequirements);
+    context.expectedCompiledDigest.reset();
+    auto finalized = ok(gp::detail::finalizeCompiledArtifact(
+        {std::move(artifact.chart), std::move(artifact.presentation), std::move(artifact.timing),
+         std::move(product), std::move(artifact.owners), std::move(artifact.resources)},
+        context, limits));
+    finalized.sourceCapabilityRequirements = std::move(capabilities);
+    return finalized;
+}
 } // namespace
 TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled-presentation]") {
-    namespace pb = cuexis::playback;
     const auto tests = Path{CUEXIS_SOURCE_DIR} / "tests";
     const auto assetsRoot = tests / "fixtures/chart_format_update/cfu_f_reference_project/assets";
     const auto twins = tests / "gameplay_packed/fixtures";
@@ -80,127 +211,784 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
     const std::vector<chart::ProjectDocument> docs{
         {"templates/core.cxt", readFixture(twins / "core_twin_module.cxt.json")},
         {"templates/move-y.cxt", readFixture(twins / "presentation_twin.cxt.json")}};
-    auto source = ok(gp::compilePreparedArtifact(
-        readFixture(tests / "playback/fixtures/compiled_presentation.chart.json"),
-        {ctx, docs, indexed, {}}, limits));
+    const auto sourceText =
+        readFixture(tests / "playback/fixtures/compiled_presentation.chart.json");
+    const auto compile = [&](std::string_view text,
+                             std::span<const chart::ProjectDocument> documents) {
+        auto admission = ctx;
+        admission.expectedCompiledDigest.reset();
+        return ok(gp::compilePreparedArtifact(text, {admission, documents, indexed, {}}, limits));
+    };
+    auto source = compile(sourceText, docs);
     ctx.expectedCompiledDigest = source.compiledDigest;
     const auto bytes = ok(gp::encodeCompiledCapsule(source, limits));
     auto binary = ok(reader::decodeCompiledCapsule(bytes, ctx, limits));
+    const auto graphText =
+        ok(gp::encodeCompiledGraph(source, {1 << 22, 1 << 20, 1 << 18, true}, limits));
     auto graph = ok(reader::decodeCompiledGraph(
-        ok(gp::encodeCompiledGraph(source, {1 << 22, 1 << 20, 1 << 18, true}, limits)), ctx,
-        {1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true}, limits));
+        graphText, ctx, {1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true}, limits));
     pb::PlaybackCapabilitySet caps{1,
                                    {"cuexis.chart.v5", "cuexis.animation.clip.v2",
                                     "cuexis.animation.layers.v1", "cuexis.behavior.event.v2",
                                     "cuexis.material.snapshot.v1", "cuexis.render.visibility.v1",
                                     "cuexis.source.cxt.v2"}};
-    for (auto* artifact : {&source, &binary, &graph}) {
-        CAPTURE(artifact == &source ? "Source" : artifact == &binary ? "Capsule5" : "Graph2");
-        auto anchors = artifact->timing.map.boundaries().anchors;
-        auto step = std::find_if(anchors.begin(), anchors.end(), [](const auto& anchor) {
-            return anchor.beat.numerator() == 1 && anchor.beat.denominator() == 8;
-        });
-        REQUIRE(step != anchors.end());
-        REQUIRE(step->at.value == 62500);
+    const auto loadArtifact = [&](pb::PlaybackSession& session, gp::CompiledCapsule artifact) {
         auto entry = ok(pb::detail::CompiledSourceAccess::fromArtifact(
-            "three-way", "compiled/main", std::move(*artifact), descriptors, provider,
+            "dynamic", "compiled/dynamic", std::move(artifact), descriptors, provider,
             pb::GameplayPrepareIntent::Presentation));
-        pb::PlaybackSession session{caps};
-        auto candidate = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
-        if (!candidate) {
+        auto pending = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
+        if (!pending) {
             const auto diagnostics = ok(session.lastOperationDiagnostics());
             std::string details;
-            for (const auto& item : diagnostics.items())
-                details += std::string{item.code()} + " " + std::string{item.message()} + " " +
-                           std::string{item.fieldPath()} + "\n";
-            FAIL(std::string{candidate.error().code()} + " " + details);
+            for (const auto& d : diagnostics.items())
+                details += std::string{d.code()} + " " + std::string{d.message()} + " ";
+            FAIL(std::string{pending.error().code()} + " " + details);
         }
-        REQUIRE(session.commit(std::move(*candidate)));
-        REQUIRE(ok(session.semanticIdentity()).sha256 == *ctx.expectedCompiledDigest);
-        auto manifest = ok(session.presentationManifest());
-        std::vector<pb::PortableResourcePtr> materialized;
-        for (const auto& resource : manifest.entries)
-            materialized.push_back(ok(session.acquirePresentationResource(resource.reference)));
-        for (auto tick : {0, 62499, 62500}) {
-            REQUIRE(session.update({tick / 1000.0, 0, 0}));
-            for (auto aspect :
-                 {pb::experimental::AspectRatio{16, 9}, pb::experimental::AspectRatio{4, 3}}) {
-                auto frame = ok(pb::experimental::extractLaidOutFrame(
-                    session, {{800, 600}, {0, 0, 800, 600}}, {},
-                    {pb::experimental::FramingSelection::Exact, aspect}));
-                REQUIRE(frame);
-                REQUIRE(frame->framing());
-                CHECK(frame->framing()->aspect.width == aspect.width);
-                auto& snap = frame->snapshot();
-                REQUIRE(snap.camera.active);
-                const auto& view = snap.camera.viewMatrix;
-                CHECK(view[0] == -0.5f);
-                CHECK(view[5] == -0.25f);
-                CHECK(view[10] == 1.f);
-                CHECK(view[12] == 1.f);
-                CHECK(view[13] == 1.f);
-                CHECK(view[14] == -8.f);
-                auto draw = ok(presentation_renderer::buildPresentationCommands(
-                    snap, materialized, false, false, nullptr));
-                CHECK(draw.opaque.size() + draw.transparent.size() == (tick < 62500 ? 2 : 0));
-                CHECK(std::abs(draw.projectionMatrix[5] / draw.projectionMatrix[0] -
-                               static_cast<double>(aspect.width) / aspect.height) < 1e-5);
-                if (tick == 0) {
-                    REQUIRE_FALSE(draw.transparent.empty());
-                    const auto& root = snap.objects.at(draw.transparent.front().objectIndex);
-                    auto depth = -(view[2] * root.worldMatrix[12] + view[6] * root.worldMatrix[13] +
-                                   view[10] * root.worldMatrix[14] + view[14]);
-                    CHECK(std::abs(draw.transparent.front().depthMeters - depth) < 1e-5);
+        REQUIRE(session.commit(std::move(*pending)));
+        std::vector<pb::PortableResourcePtr> resources;
+        for (const auto& resource : ok(session.presentationManifest()).entries)
+            resources.push_back(ok(session.acquirePresentationResource(resource.reference)));
+        return resources;
+    };
+    SECTION("Three carriers freeze resources and publish real camera and draw state") {
+        for (auto* artifact : {&source, &binary, &graph}) {
+            CAPTURE(artifact == &source ? "Source" : artifact == &binary ? "Capsule5" : "Graph2");
+            auto anchors = artifact->timing.map.boundaries().anchors;
+            auto step = std::find_if(anchors.begin(), anchors.end(), [](const auto& anchor) {
+                return anchor.beat.numerator() == 1 && anchor.beat.denominator() == 8;
+            });
+            REQUIRE(step != anchors.end());
+            REQUIRE(step->at.value == 62500);
+            auto snapshotProvider = std::make_shared<SnapshotProvider>(provider);
+            const auto assetCount = artifact->resources.assets.size();
+            REQUIRE(assetCount > 0);
+            auto entry = ok(pb::detail::CompiledSourceAccess::fromArtifact(
+                "three-way", "compiled/main", std::move(*artifact), descriptors, snapshotProvider,
+                pb::GameplayPrepareIntent::Presentation));
+            REQUIRE(snapshotProvider->reads == assetCount);
+            snapshotProvider->disconnect();
+            pb::PlaybackSession session{caps};
+            auto candidate = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
+            if (!candidate) {
+                const auto diagnostics = ok(session.lastOperationDiagnostics());
+                std::string details;
+                for (const auto& item : diagnostics.items())
+                    details += std::string{item.code()} + " " + std::string{item.message()} + " " +
+                               std::string{item.fieldPath()} + "\n";
+                FAIL(std::string{candidate.error().code()} + " " + details);
+            }
+            REQUIRE(session.commit(std::move(*candidate)));
+            REQUIRE(ok(session.semanticIdentity()).sha256 == *ctx.expectedCompiledDigest);
+            auto manifest = ok(session.presentationManifest());
+            std::vector<pb::PortableResourcePtr> materialized;
+            for (const auto& resource : manifest.entries)
+                materialized.push_back(ok(session.acquirePresentationResource(resource.reference)));
+            for (auto tick : {0, 62499, 62500}) {
+                REQUIRE(session.update({tick / 1000.0, 0, 0}));
+                for (auto aspect :
+                     {pb::experimental::AspectRatio{16, 9}, pb::experimental::AspectRatio{4, 3}}) {
+                    auto frame = ok(pb::experimental::extractLaidOutFrame(
+                        session, {{800, 600}, {0, 0, 800, 600}}, {},
+                        {pb::experimental::FramingSelection::Exact, aspect}));
+                    REQUIRE(frame);
+                    REQUIRE(frame->framing());
+                    CHECK(frame->framing()->aspect.width == aspect.width);
+                    auto& snap = frame->snapshot();
+                    REQUIRE(snap.camera.active);
+                    const auto& view = snap.camera.viewMatrix;
+                    CHECK(view[0] == -0.5f);
+                    CHECK(view[5] == -0.25f);
+                    CHECK(view[10] == 1.f);
+                    CHECK(view[12] == 1.f);
+                    CHECK(view[13] == 1.f);
+                    CHECK(view[14] == -8.f);
+                    auto draw = ok(presentation_renderer::buildPresentationCommands(
+                        snap, materialized, false, false, nullptr));
+                    CHECK(draw.opaque.size() + draw.transparent.size() == (tick < 62500 ? 2 : 0));
+                    CHECK(std::abs(draw.projectionMatrix[5] / draw.projectionMatrix[0] -
+                                   static_cast<double>(aspect.width) / aspect.height) < 1e-5);
+                    if (tick == 0) {
+                        REQUIRE_FALSE(draw.transparent.empty());
+                        const auto& root = snap.objects.at(draw.transparent.front().objectIndex);
+                        auto depth =
+                            -(view[2] * root.worldMatrix[12] + view[6] * root.worldMatrix[13] +
+                              view[10] * root.worldMatrix[14] + view[14]);
+                        CHECK(std::abs(draw.transparent.front().depthMeters - depth) < 1e-5);
+                    }
+                }
+            }
+            auto activeFrame =
+                ok(pb::experimental::extractLaidOutFrame(session, {{800, 600}, {0, 0, 800, 600}}));
+            REQUIRE(activeFrame);
+            const auto activeDigest = frameDigest(session);
+            const auto checkActive = [&] {
+                auto published = ok(
+                    pb::experimental::extractLaidOutFrame(session, {{800, 600}, {0, 0, 800, 600}}));
+                REQUIRE(published);
+                CHECK(published->source().resultVersion == activeFrame->source().resultVersion);
+                CHECK(frameDigest(session) == activeDigest);
+                CHECK(ok(session.semanticIdentity()).sha256 == *ctx.expectedCompiledDigest);
+                CHECK(snapshotProvider->reads == assetCount);
+            };
+            const auto freshArtifact = [&] {
+                return throughCarrier(compile(sourceText, docs),
+                                      artifact == &source   ? 0
+                                      : artifact == &binary ? 1
+                                                            : 2,
+                                      ctx, limits);
+            };
+            auto wrongDescriptors = descriptors;
+            const auto checkedId = freshArtifact().resources.assets.front().id;
+            auto descriptor = std::find_if(wrongDescriptors.begin(), wrongDescriptors.end(),
+                                           [&](const auto& row) { return row.id == checkedId; });
+            REQUIRE(descriptor != wrongDescriptors.end());
+            descriptor->logicalSource += ".wrong";
+            auto badDescriptor = pb::detail::CompiledSourceAccess::fromArtifact(
+                "replacement", "compiled/main", freshArtifact(), std::move(wrongDescriptors),
+                provider, pb::GameplayPrepareIntent::Presentation);
+            REQUIRE_FALSE(badDescriptor);
+            CHECK(badDescriptor.error().code() ==
+                  "playback.source.compiled_asset_descriptor_mismatch");
+            checkActive();
+            std::vector<content::MemoryContentEntry> substitutions;
+            for (const auto& row : descriptors) {
+                const auto data = readFixture(assetsRoot / row.logicalSource);
+                const auto raw = std::as_bytes(std::span{data});
+                auto& item = substitutions.emplace_back(content::MemoryContentEntry{
+                    row.rootId, row.logicalSource, {raw.begin(), raw.end()}});
+                if (row.id == checkedId) {
+                    REQUIRE_FALSE(item.bytes.empty());
+                    item.bytes.front() ^= std::byte{1};
+                }
+            }
+            auto badBytes = pb::detail::CompiledSourceAccess::fromArtifact(
+                "replacement", "compiled/main", freshArtifact(), descriptors,
+                ok(content::MemoryContentProvider::create(std::move(substitutions))),
+                pb::GameplayPrepareIntent::Presentation);
+            REQUIRE_FALSE(badBytes);
+            CHECK(badBytes.error().code() == "playback.source.compiled_asset_bytes_mismatch");
+            checkActive();
+            auto replacement = ok(pb::detail::CompiledSourceAccess::fromArtifact(
+                "replacement", "compiled/main", freshArtifact(), descriptors, provider,
+                pb::GameplayPrepareIntent::Presentation));
+            pb::PlaybackPrepareOptions wrong;
+            wrong.parameters.values.push_back({"absent", pb::ChartParameterNumber{1.0}});
+            auto refused = session.prepareReload(std::move(replacement), {0, 0, 0},
+                                                 pb::ReloadPolicy::RestartAtZero, wrong);
+            REQUIRE_FALSE(refused);
+            CHECK(refused.error().code() == "playback.source.invalid");
+            checkActive();
+        }
+    }
+    SECTION("PA-02 loops Stop and finite fill sample real frames through all carriers") {
+        auto document = dynamicSource(sourceText);
+        *document.find("timing")->find("stops") = jsonValue(R"([
+            {"beat":{"numerator":5,"denominator":4},"durationMs":100}])");
+        *document.find("animationClips") = jsonValue(R"([{
+            "id":"loop","version":2,"durationBeats":{"numerator":1,"denominator":1},
+            "tracks":[{"property":"transform.position.x","segments":[{
+                "startBeat":{"numerator":0,"denominator":1},
+                "durationBeats":{"numerator":1,"denominator":1},
+                "startValue":0,"endValue":2,"startSlope":1,"endSlope":1}]}],
+            "stepTracks":[{"property":"render.material","steps":[
+                {"beat":{"numerator":0,"denominator":1},"value":{"domain":"asset","id":"material.opaque"}},
+                {"beat":{"numerator":1,"denominator":4},"value":{"domain":"asset","id":"material.blend"}}]}]
+        }])");
+        *document.find("behaviors") = jsonValue(R"([{
+            "id":"hide","type":"behavior.event","version":2,"events":[],
+            "stepEvents":[{"property":"render.visible","beat":{"numerator":5,"denominator":4},"value":false}]
+        }])");
+        auto& objects = *document.find("objects")->array();
+        auto& components = *objects.front().find("components")->object();
+        components.emplace(
+            "cuexis.behavior",
+            jsonValue(R"({"version":1,"behavior":{"domain":"behavior","id":"hide"}})"));
+        components.emplace("cuexis.animator",
+                           jsonValue(R"({"version":1,"templateBindings":[],"layers":[{
+            "layerId":"layer","priority":0,"weight":1,
+            "propertyMask":{"properties":["transform.position.x","render.material"],"prefixes":[]},
+            "blendGroups":[{"groupId":"group","mode":"override","weight":1,"instances":[{
+                "instanceId":"instance","clip":{"domain":"animation","id":"loop"},
+                "startBeat":{"numerator":0,"denominator":1},"iterations":"infinite",
+                "fillMode":"none","weight":1,
+                "propertyMask":{"properties":["transform.position.x","render.material"],"prefixes":[]}
+            }]}]}]})"));
+        for (const auto* fill : {"hold", "none"}) {
+            auto object = objects.front();
+            *object.find("id") = json::Value{fill == std::string_view{"hold"}
+                                                 ? "019c0000-0000-5abc-8def-000000000002"
+                                                 : "019c0000-0000-5abc-8def-000000000003"};
+            object.find("components")->object()->erase("cuexis.behavior");
+            *object.find("components")
+                 ->find("cuexis.transform")
+                 ->find("position")
+                 ->array()
+                 ->data() = json::Value{3.0};
+            auto& instance = object.find("components")
+                                 ->find("cuexis.animator")
+                                 ->find("layers")
+                                 ->array()
+                                 ->front()
+                                 .find("blendGroups")
+                                 ->array()
+                                 ->front()
+                                 .find("instances")
+                                 ->array()
+                                 ->front();
+            *instance.find("instanceId") = json::Value{std::string{"instance."} + fill};
+            *instance.find("iterations") = json::Value{std::uint64_t{2}};
+            *instance.find("fillMode") = json::Value{fill};
+            objects.push_back(std::move(object));
+        }
+        const auto text = ok(json::serialize(document));
+        struct Expected {
+            std::int64_t tick;
+            const char* material;
+            double x;
+            bool visible;
+        };
+        constexpr Expected expected[]{Expected{124999, "material.opaque", 0.499996, true},
+                                      {125000, "material.blend", 0.5, true},
+                                      {499999, "material.blend", 1.999996, true},
+                                      {500000, "material.opaque", 0, true},
+                                      {624999, "material.opaque", 0.499996, true},
+                                      {625000, "material.blend", 0.5, false},
+                                      {724999, "material.blend", 0.5, false},
+                                      {725000, "material.blend", 0.5, false},
+                                      {1099999, "material.blend", 1.999996, false},
+                                      {1100000, "material.opaque", 0, false},
+                                      {1224999, "material.opaque", 0.499996, false},
+                                      {1225000, "material.blend", 0.5, false}};
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            for (bool jump : {false, true}) {
+                CAPTURE(carriers[carrier], jump);
+                pb::PlaybackSession session{caps};
+                const auto resources =
+                    loadArtifact(session, throughCarrier(compile(text, {}), carrier, ctx, limits));
+                for (const auto& row : expected) {
+                    if (jump && row.tick != expected[std::size(expected) - 1].tick)
+                        continue;
+                    CAPTURE(row.tick);
+                    REQUIRE(session.update({row.tick / 1000.0, 0, 0}));
+                    const auto frame = ok(session.extractFrame({800, 600}));
+                    const auto& object = findObject(frame, dynamicObjectId);
+                    CHECK(std::abs(object.worldMatrix[12] - row.x) < 1e-5);
+                    CHECK(object.materialAssetId == row.material);
+                    CHECK(object.visible == row.visible);
+                    if (row.tick == 1100000) {
+                        const auto& hold =
+                            findObject(frame, "019c0000-0000-5abc-8def-000000000002");
+                        const auto& none =
+                            findObject(frame, "019c0000-0000-5abc-8def-000000000003");
+                        CHECK(hold.worldMatrix[12] == 2);
+                        CHECK(hold.materialAssetId == "material.blend");
+                        CHECK(none.worldMatrix[12] == 3);
+                        CHECK(none.materialAssetId == "material.opaque");
+                    }
                 }
             }
         }
-        auto activeFrame =
-            ok(pb::experimental::extractLaidOutFrame(session, {{800, 600}, {0, 0, 800, 600}}));
-        REQUIRE(activeFrame);
-        const auto freshArtifact = [&] {
-            return ok(reader::decodeCompiledCapsule(bytes, ctx, limits));
+    }
+    SECTION("PA-02 BPM 137 uses integer event and animation boundaries") {
+        auto document = dynamicSource(sourceText);
+        *document.find("timing")->find("defaultBpm") = json::Value{137.0};
+        *document.find("behaviors") = jsonValue(R"([{
+            "id":"at.one","type":"behavior.event","version":2,"stepEvents":[],"events":[{
+                "property":"transform.position.x","startBeat":{"numerator":1,"denominator":1},
+                "durationBeats":{"numerator":0,"denominator":1},"startValue":9,"endValue":9,
+                "startSlope":0,"endSlope":0}]},
+            {"id":"saved.anchor","type":"behavior.event","version":2,"events":[],
+             "stepEvents":[{"property":"render.visible",
+                "beat":{"numerator":3,"denominator":1},"value":true}]}])");
+        *document.find("animationClips") = jsonValue(R"([{
+            "id":"quantized","version":2,"durationBeats":{"numerator":3,"denominator":1},
+            "tracks":[{"property":"transform.position.y","segments":[{
+                "startBeat":{"numerator":1,"denominator":1},
+                "durationBeats":{"numerator":1,"denominator":1},
+                "startValue":10,"endValue":20,"startSlope":1,"endSlope":1}]}],
+            "stepTracks":[{"property":"render.visible","steps":[
+                {"beat":{"numerator":0,"denominator":1},"value":true},
+                {"beat":{"numerator":1,"denominator":1},"value":false}]},
+                {"property":"render.material","steps":[
+                {"beat":{"numerator":0,"denominator":1},"value":{"domain":"asset","id":"material.opaque"}},
+                {"beat":{"numerator":1,"denominator":1},"value":{"domain":"asset","id":"material.blend"}}]}]}])");
+        auto& components = *document.find("objects")->array()->front().find("components")->object();
+        components.emplace(
+            "cuexis.behavior",
+            jsonValue(R"({"version":1,"behavior":{"domain":"behavior","id":"at.one"}})"));
+        components.emplace("cuexis.animator",
+                           jsonValue(R"({"version":1,"templateBindings":[],"layers":[{
+            "layerId":"quantized.layer","priority":0,"weight":1,
+            "propertyMask":{"properties":["transform.position.y","render.visible","render.material"],"prefixes":[]},
+            "blendGroups":[{"groupId":"quantized.group","mode":"override","weight":1,"instances":[{
+                "instanceId":"quantized.instance","clip":{"domain":"animation","id":"quantized"},
+                "startBeat":{"numerator":0,"denominator":1},"iterations":"infinite",
+                "fillMode":"none","weight":1,
+                "propertyMask":{"properties":["transform.position.y","render.visible","render.material"],"prefixes":[]}
+            }]}]}]})"));
+        const auto text = ok(json::serialize(document));
+        // Independent R(beat * 60000000 / 137), not TimingMap output. The second cycle's
+        // beats 4, 6 and 7 are deliberately absent from TIM1. Beats 1 and 7 round down.
+        struct Expected {
+            std::int64_t tick;
+            double x, y;
+            bool visible;
         };
-        auto wrongDescriptors = descriptors;
-        const auto checkedId = freshArtifact().resources.assets.front().id;
-        auto descriptor = std::find_if(wrongDescriptors.begin(), wrongDescriptors.end(),
-                                       [&](const auto& row) { return row.id == checkedId; });
-        REQUIRE(descriptor != wrongDescriptors.end());
-        descriptor->logicalSource += ".wrong";
-        auto badDescriptor = pb::detail::CompiledSourceAccess::fromArtifact(
-            "replacement", "compiled/main", freshArtifact(), std::move(wrongDescriptors), provider,
-            pb::GameplayPrepareIntent::Presentation);
-        REQUIRE_FALSE(badDescriptor);
-        CHECK(badDescriptor.error().code() == "playback.source.compiled_asset_descriptor_mismatch");
-        std::vector<content::MemoryContentEntry> substitutions;
-        for (const auto& row : descriptors) {
-            const auto data = readFixture(assetsRoot / row.logicalSource);
-            const auto raw = std::as_bytes(std::span{data});
-            auto& item = substitutions.emplace_back(content::MemoryContentEntry{
-                row.rootId, row.logicalSource, {raw.begin(), raw.end()}});
-            if (row.id == checkedId) {
-                REQUIRE_FALSE(item.bytes.empty());
-                item.bytes.front() ^= std::byte{1};
+        constexpr Expected expected[]{{437955, 0, 0, true},    {437956, 9, 10, false},
+                                      {875912, 9, 20, false},  {1313869, 9, 0, true},
+                                      {1751824, 9, 0, true},   {1751825, 9, 10, false},
+                                      {2627736, 9, 20, false}, {2627737, 9, 0, true},
+                                      {3065692, 9, 0, true},   {3065693, 9, 10, false}};
+        // The unbound BHV Step above declares beat 3 independently of ANI anchor lowering.
+        // Saved anchors are authoritative. Delay beat 3 while preserving the legal key set.
+        // Dynamic beat 4 clamps to that anchor; continuous progress still comes from 137 BPM.
+        constexpr Expected savedExpected[]{{1999999, 9, 20, false},
+                                           {2000000, 9, 15.6666666667, false},
+                                           {2627737, 9, 0, true},
+                                           {3065693, 9, 10, false}};
+        for (bool saved : {false, true}) {
+            for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+                CAPTURE(carriers[carrier], saved);
+                auto artifact = compile(text, {});
+                if (saved) {
+                    const auto tables = artifact.timing.map.boundaries();
+                    std::vector<timing::AnchoredBeat> anchors(tables.anchors.begin(),
+                                                              tables.anchors.end());
+                    std::vector<timing::RationalBeat> required;
+                    bool changed = false;
+                    for (auto& anchor : anchors) {
+                        required.push_back(anchor.beat);
+                        if (anchor.beat.numerator() == 3 && anchor.beat.denominator() == 1) {
+                            anchor.at.value = 2000000;
+                            changed = true;
+                        }
+                    }
+                    REQUIRE(changed);
+                    artifact.timing.map = ok(timing::TimingMap::fromCompiled(
+                        {137, {}, {}}, {tables.tempos, tables.stops, anchors}, required));
+                    artifact = withCompiledBindings(std::move(artifact), {}, ctx, limits);
+                }
+                artifact = throughCarrier(std::move(artifact), carrier, ctx, limits);
+                const auto anchors = artifact.timing.map.boundaries().anchors;
+                REQUIRE(std::ranges::none_of(anchors, [](const auto& anchor) {
+                    return (anchor.beat.numerator() == 4 || anchor.beat.numerator() == 6 ||
+                            anchor.beat.numerator() == 7) &&
+                           anchor.beat.denominator() == 1;
+                }));
+                pb::PlaybackSession session{caps};
+                const auto resources = loadArtifact(session, std::move(artifact));
+                for (const auto& row : saved ? std::span<const Expected>{savedExpected}
+                                             : std::span<const Expected>{expected}) {
+                    CAPTURE(row.tick);
+                    REQUIRE(session.update({row.tick / 1000.0, 0, 0}));
+                    const auto frame = ok(session.extractFrame({800, 600}));
+                    const auto& object = findObject(frame, dynamicObjectId);
+                    CHECK(std::abs(object.worldMatrix[12] - row.x) < 1e-5);
+                    CHECK(std::abs(object.worldMatrix[13] - row.y) < 1e-5);
+                    CHECK(object.visible == row.visible);
+                    CHECK(object.materialAssetId ==
+                          (row.visible ? "material.opaque" : "material.blend"));
+                }
             }
         }
-        auto badBytes = pb::detail::CompiledSourceAccess::fromArtifact(
-            "replacement", "compiled/main", freshArtifact(), descriptors,
-            ok(content::MemoryContentProvider::create(std::move(substitutions))),
-            pb::GameplayPrepareIntent::Presentation);
-        REQUIRE_FALSE(badBytes);
-        CHECK(badBytes.error().code() == "playback.source.compiled_asset_bytes_mismatch");
-        auto replacement = ok(pb::detail::CompiledSourceAccess::fromArtifact(
-            "replacement", "compiled/main", ok(reader::decodeCompiledCapsule(bytes, ctx, limits)),
-            descriptors, provider, pb::GameplayPrepareIntent::Presentation));
-        pb::PlaybackPrepareOptions wrong;
-        wrong.parameters.values.push_back({"absent", pb::ChartParameterNumber{1.0}});
-        auto refused = session.prepareReload(std::move(replacement), {0, 0, 0},
-                                             pb::ReloadPolicy::RestartAtZero, wrong);
-        REQUIRE_FALSE(refused);
-        CHECK(refused.error().code() == "playback.source.invalid");
-        auto afterFailure =
-            ok(pb::experimental::extractLaidOutFrame(session, {{800, 600}, {0, 0, 800, 600}}));
-        REQUIRE(afterFailure);
-        CHECK(afterFailure->source().resultVersion == activeFrame->source().resultVersion);
-        CHECK(ok(session.semanticIdentity()).sha256 == *ctx.expectedCompiledDigest);
+    }
+    SECTION("PA-03 authoritative RES1 uses full identity and explicit Exact direction") {
+        auto document = dynamicSource(sourceText);
+        const auto original = jsonValue(sourceText);
+        for (const auto* key : {"cxtImports", "cxtInstances"})
+            *document.find(key) = *original.find(key);
+        auto& objects = *document.find("objects")->array();
+        for (const auto* id :
+             {"019c0000-0000-5abc-8def-000000000002", "019c0000-0000-5abc-8def-000000000003"}) {
+            auto object = objects.front();
+            *object.find("id") = json::Value{std::string{id}};
+            objects.push_back(std::move(object));
+        }
+        const auto text = ok(json::serialize(document));
+        constexpr std::array<std::int64_t, 4> errors{-10001, -10000, 14999, 15000};
+        constexpr std::array directions{
+            pb::GameplayTimingDirection::Early, pb::GameplayTimingDirection::Exact,
+            pb::GameplayTimingDirection::Exact, pb::GameplayTimingDirection::Late};
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            for (std::size_t attempt = 0; attempt < errors.size() + 1; ++attempt) {
+                const bool timerMiss = attempt == errors.size();
+                CAPTURE(carriers[carrier], attempt, timerMiss);
+                auto artifact = compile(text, docs);
+                const auto requirements = artifact.gameplay.requirements();
+                const auto selected = std::ranges::find_if(requirements, [](const auto& row) {
+                    return row.identity.invocationId == "core.bind";
+                });
+                const auto other = std::ranges::find_if(requirements, [](const auto& row) {
+                    return row.identity.invocationId == "core.twin";
+                });
+                REQUIRE(selected != requirements.end());
+                REQUIRE(other != requirements.end());
+                REQUIRE(selected->identity.requirementLocalId ==
+                        other->identity.requirementLocalId);
+                // B(2 + 1/3) at 120 BPM, independently rounded, not sampled from TimingMap.
+                constexpr std::int64_t target = 1166667;
+                REQUIRE(selected->timing.phaseTargets.front().chartTick.value() == target);
+                const auto requirement =
+                    static_cast<std::uint32_t>(selected - requirements.begin());
+                const auto otherRequirement =
+                    static_cast<std::uint32_t>(other - requirements.begin());
+                const auto entity = [&](std::string_view id) {
+                    const auto found =
+                        std::ranges::find_if(artifact.chart.entities, [&](const auto& e) {
+                            const auto* explicitId =
+                                std::get_if<chart::ExplicitEntityIdentity>(&e.identity);
+                            return explicitId && explicitId->objectId.value == id;
+                        });
+                    REQUIRE(found != artifact.chart.entities.end());
+                    return static_cast<std::uint32_t>(found - artifact.chart.entities.begin());
+                };
+                const auto outcome = static_cast<std::uint8_t>(timerMiss ? 1 : 0);
+                std::vector<gp::PreparedBindingRow> bindings{
+                    {"any",
+                     requirement,
+                     0,
+                     outcome,
+                     0,
+                     entity("019c0000-0000-5abc-8def-000000000002"),
+                     false,
+                     0,
+                     2000000,
+                     0,
+                     {}},
+                    {"exact",
+                     requirement,
+                     0,
+                     outcome,
+                     2,
+                     entity(dynamicObjectId),
+                     false,
+                     0,
+                     2000000,
+                     0,
+                     {}},
+                    {"other.identity",
+                     otherRequirement,
+                     0,
+                     0,
+                     0,
+                     entity("019c0000-0000-5abc-8def-000000000003"),
+                     false,
+                     0,
+                     2000000,
+                     0,
+                     {}}};
+                artifact = throughCarrier(
+                    withCompiledBindings(std::move(artifact), std::move(bindings), ctx, limits),
+                    carrier, ctx, limits);
+                REQUIRE(artifact.resources.bindings.size() == 3);
+                pb::PlaybackSession session{caps};
+                const auto resources = loadArtifact(session, std::move(artifact));
+                REQUIRE(session.update({0, 0, 0}));
+                CHECK(findObject(ok(session.extractFrame({800, 600})), dynamicObjectId).visible);
+                auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
+                auto* owner = pb::detail::GameplaySettlementAccess::sessionForTest(session);
+                REQUIRE(owner != nullptr);
+                const auto run = ok(judgement::detail::SessionAccess::replay(*owner)).run;
+                if (!timerMiss) {
+                    judgement::CanonicalInput input{
+                        {judgement::ObservationTick{judgement::Tick{target + errors[attempt]}},
+                         "domain.binding.one", "keyboard", "lane.one",
+                         judgement::InputAction::press, std::nullopt, std::nullopt},
+                        judgement::IngressSequence{}};
+                    REQUIRE(owner->submitCanonical(std::vector{input}));
+                }
+                const auto horizon = timerMiss ? 1500000 : 1200000;
+                const auto advanced = ok(pb::experimental::advanceGameplay(
+                    session, {horizon}, {run.sessionScope, run.runEpoch}, buffer));
+                REQUIRE(advanced.written > 0);
+                const auto event = buffer.at(0);
+                REQUIRE(event);
+                CHECK(buffer.dictionary().phases[event->phaseIndex].requirement.invocationId ==
+                      "core.bind");
+                if (timerMiss) {
+                    CHECK(event->outcome == pb::GameplayOutcome::Miss);
+                    CHECK_FALSE(event->error);
+                    CHECK_FALSE(event->direction);
+                } else {
+                    CHECK(event->outcome == pb::GameplayOutcome::Hit);
+                    CHECK(event->error == errors[attempt]);
+                    CHECK(event->direction == directions[attempt]);
+                    REQUIRE(event->gradeIndex < buffer.dictionary().grades.size());
+                    CHECK(buffer.dictionary().grades[event->gradeIndex] ==
+                          (attempt == 1 ? "Great" : "Good"));
+                }
+                REQUIRE(session.update({horizon / 1000.0, 0, 0}));
+                const auto frame = ok(session.extractFrame({800, 600}));
+                CHECK(findObject(frame, dynamicObjectId).visible ==
+                      (timerMiss || attempt == 0 || attempt == 3));
+                CHECK_FALSE(findObject(frame, "019c0000-0000-5abc-8def-000000000002").visible);
+                CHECK(findObject(frame, "019c0000-0000-5abc-8def-000000000003").visible);
+                const auto digest = frameDigest(session);
+                const auto version = ok(session.presentationSource()).resultVersion;
+                CHECK_FALSE(session.update({-1, 0, 0}));
+                CHECK(frameDigest(session) == digest);
+                CHECK(ok(session.presentationSource()).resultVersion == version);
+                REQUIRE(session.update({2000, 0, 0}));
+                const auto expired = ok(session.extractFrame({800, 600}));
+                CHECK(findObject(expired, dynamicObjectId).visible);
+                CHECK(findObject(expired, "019c0000-0000-5abc-8def-000000000002").visible);
+            }
+        }
+    }
+    SECTION("PA-03 settlement history appends without post-seal allocation") {
+        auto artifact = compile(sourceText, docs);
+        auto phases = artifact.gameplay.settlementDictionary().phases;
+        pb::detail::SettlementProjectionHistory history;
+        history.phases = std::move(phases);
+        history.events.resize(artifact.gameplay.settlementCapacity());
+        REQUIRE(history.events.size() >= 2);
+        std::array<judgement::SettlementEvent, 2> events{
+            judgement::SettlementEvent{judgement::Tick{1000000}, 0, 0, judgement::Outcome::hit,
+                                       judgement::TickDelta{-10000},
+                                       judgement::TimingDirection::exact},
+            judgement::SettlementEvent{judgement::Tick{1100000}, 1, 0, judgement::Outcome::miss,
+                                       std::nullopt, std::nullopt}};
+#if defined(CUEXIS_SETTLEMENT_BUFFER_ALLOCATION_PROBE)
+        {
+            f135_probe::CountScope control;
+            const std::string allocation(64, 'x');
+            (void)allocation;
+        }
+        REQUIRE(f135_probe::attemptCount() > 0);
+        {
+            f135_probe::CountScope counting;
+            history.append(std::span{events}.first(1), judgement::AdvanceStatus::ongoing);
+        }
+        CHECK(f135_probe::attemptCount() == 0);
+        CHECK(f135_probe::successCount() == 0);
+        {
+            f135_probe::FailScope failing;
+            history.append(std::span{events}.subspan(1), judgement::AdvanceStatus::completed);
+        }
+        CHECK(f135_probe::attemptCount() == 0);
+#else
+        history.append(events, judgement::AdvanceStatus::completed);
+#endif
+        CHECK(history.written == 2);
+        CHECK(history.events[0] == events[0]);
+        CHECK(history.events[1] == events[1]);
+        CHECK(history.mayProject);
+    }
+    SECTION("PA-02 sub-microsecond loop uses rational phase after rounding") {
+        auto document = dynamicSource(sourceText);
+        *document.find("animationClips") = jsonValue(R"([{
+            "id":"short","version":2,"durationBeats":{"numerator":3,"denominator":2000000},
+            "tracks":[{"property":"transform.position.x","segments":[{
+                "startBeat":{"numerator":0,"denominator":1},
+                "durationBeats":{"numerator":3,"denominator":2000000},
+                "startValue":0,"endValue":3,"startSlope":1,"endSlope":1}]}],"stepTracks":[]
+        }])");
+        document.find("objects")
+            ->array()
+            ->front()
+            .find("components")
+            ->object()
+            ->emplace("cuexis.animator",
+                      jsonValue(R"({"version":1,"templateBindings":[],"layers":[{
+                "layerId":"short.layer","priority":0,"weight":1,
+                "propertyMask":{"properties":["transform.position.x"],"prefixes":[]},
+                "blendGroups":[{"groupId":"short.group","mode":"override","weight":1,"instances":[{
+                    "instanceId":"short.instance","clip":{"domain":"animation","id":"short"},
+                    "startBeat":{"numerator":0,"denominator":1},"iterations":"infinite",
+                    "fillMode":"none","weight":1,
+                    "propertyMask":{"properties":["transform.position.x"],"prefixes":[]}
+                }]}]}]})"));
+        const auto text = ok(json::serialize(document));
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            pb::PlaybackSession session{caps};
+            const auto resources =
+                loadArtifact(session, throughCarrier(compile(text, {}), carrier, ctx, limits));
+            REQUIRE(session.update({0.001, 0, 0}));
+            const auto frame = ok(session.extractFrame({800, 600}));
+            CHECK(std::abs(findObject(frame, dynamicObjectId).worldMatrix[12] - 1.0) < 1e-6);
+        }
+    }
+    SECTION("PA-02 CXT2 scaled additive Y samples the same imported program") {
+        auto document = dynamicSource(sourceText);
+        *document.find("timing")->find("stops") = jsonValue(R"([
+            {"beat":{"numerator":5,"denominator":4},"durationMs":100}])");
+        *document.find("animationTemplateImports") = jsonValue(R"([
+            {"id":"import.one","source":"templates/move-y.cxt"}])");
+        auto& components = *document.find("objects")->array()->front().find("components")->object();
+        components.emplace("cuexis.animator",
+                           jsonValue(R"({"version":1,"layers":[],"templateBindings":[{
+            "bindingId":"scaled.y","template":{"domain":"animation-template","id":"import.one"},
+            "startBeat":{"numerator":8,"denominator":1},"durationScale":{"numerator":2,"denominator":1},
+            "weight":1,"priority":4}]})"));
+        std::vector<chart::ProjectDocument> imported{{"templates/move-y.cxt", R"({
+            "format":"cuexis.animation-template","version":2,"moduleId":"import.one","moduleKind":"animation",
+            "metadata":{},"parameters":[],"prototypes":[],"patterns":[],
+            "animations":[{"id":"different.export","application":{"coordinateSpace":"local","blendMode":"additive",
+                "iterations":1,"fillMode":"hold"},"clip":{"version":2,
+                "durationBeats":{"numerator":1,"denominator":1},"tracks":[{
+                    "property":"transform.position.y","segments":[{
+                        "startBeat":{"numerator":0,"denominator":1},"durationBeats":{"numerator":1,"denominator":1},
+                        "startValue":0,"endValue":1,"startSlope":1,"endSlope":1}]}],"stepTracks":[]}}],
+            "exports":[{"kind":"animation","id":"different.export"}],"requiredExtensions":[],"extensions":{}})"}};
+        const auto text = ok(json::serialize(document));
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            pb::PlaybackSession session{caps};
+            const auto resources = loadArtifact(
+                session, throughCarrier(compile(text, imported), carrier, ctx, limits));
+            for (const auto tick : {4100000, 4600000, 5100000, 5600000}) {
+                REQUIRE(session.update({tick / 1000.0, 0, 0}));
+                const auto frame = ok(session.extractFrame({800, 600}));
+                const auto& object = findObject(frame, dynamicObjectId);
+                CHECK(std::abs(object.worldMatrix[13] -
+                               std::min(1.0, (tick - 4100000) / 1000000.0)) < 1e-6);
+                CHECK(std::abs(object.materialOpacity - 128.0 / 255.0) < 1e-6);
+            }
+        }
+    }
+    SECTION("PA-02 capability admission keeps the active frame for both prepare intents") {
+        constexpr std::array requirements{"cuexis.chart.v5",
+                                          "cuexis.animation.clip.v2",
+                                          "cuexis.animation.layers.v1",
+                                          "cuexis.behavior.event.v2",
+                                          "cuexis.source.cxt.v2",
+                                          "cuexis.material.snapshot.v1",
+                                          "cuexis.render.visibility.v1"};
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            for (auto intent : {pb::GameplayPrepareIntent::Presentation,
+                                pb::GameplayPrepareIntent::GameplayOnly}) {
+                // The positive row supplies only new versions. Old versions appear solely
+                // in the negative rows, where they must not substitute for a missing ID.
+                for (std::size_t row = 0; row <= requirements.size(); ++row) {
+                    const std::string_view missing = row == 0 ? "" : requirements[row - 1];
+                    if (carrier != 0 && missing == "cuexis.source.cxt.v2")
+                        continue;
+                    CAPTURE(carriers[carrier], intent, missing);
+                    auto supported = caps;
+                    if (carrier != 0)
+                        std::erase(supported.ids, "cuexis.source.cxt.v2");
+                    if (!missing.empty()) {
+                        std::erase(supported.ids, missing);
+                        for (const auto* old : {"cuexis.chart.v4", "cuexis.animation.clip.v1",
+                                                "cuexis.behavior.event.v1", "cuexis.source.cxt.v1"})
+                            supported.ids.emplace_back(old);
+                    }
+                    pb::PlaybackSession session{std::move(supported)};
+                    REQUIRE(session.load(baselineSource(), pb::PlaybackMode::ChartClock));
+                    REQUIRE(session.update({17, 0, 0}));
+                    const auto active = ok(session.presentationSource());
+                    const auto identity = ok(session.semanticIdentity()).sha256;
+                    const auto digest = frameDigest(session);
+                    auto artifact = throughCarrier(compile(sourceText, docs), carrier, ctx, limits);
+                    CHECK(artifact.sourceCapabilityRequirements.empty() == (carrier != 0));
+                    auto snapshotProvider = std::make_shared<SnapshotProvider>(provider);
+                    const auto assetCount = artifact.resources.assets.size();
+                    auto entry = ok(pb::detail::CompiledSourceAccess::fromArtifact(
+                        "capabilities", "compiled/main", std::move(artifact), descriptors,
+                        snapshotProvider, intent));
+                    snapshotProvider->disconnect();
+                    auto pending = session.prepareReload(std::move(entry), {17, 0, 0},
+                                                         pb::ReloadPolicy::RestartAtZero);
+                    if (missing.empty()) {
+                        REQUIRE(pending);
+                        REQUIRE(session.commit(std::move(*pending)));
+                        CHECK(ok(session.semanticIdentity()).sha256 == *ctx.expectedCompiledDigest);
+                        REQUIRE(pb::experimental::prepareGameplaySettlementBuffer(session));
+                    } else {
+                        REQUIRE_FALSE(pending);
+                        CHECK(pending.error().code() == "playback.capability.preflight_failed");
+                        const auto diagnostics = ok(session.lastOperationDiagnostics());
+                        REQUIRE(diagnostics.items().size() == 1);
+                        CHECK(hasCapabilityDiagnostic(diagnostics, missing));
+                        CHECK(ok(session.presentationSource()).resultVersion ==
+                              active.resultVersion);
+                        CHECK(ok(session.presentationSource()).contentRevision ==
+                              active.contentRevision);
+                        CHECK(ok(session.semanticIdentity()).sha256 == identity);
+                        CHECK(frameDigest(session) == digest);
+                    }
+                    CHECK(snapshotProvider->reads == assetCount);
+                }
+            }
+        }
+    }
+    SECTION("PA-02 minimal v5 and unbound CXT2 imports derive only applicable requirements") {
+        const auto original = ok(json::parse(sourceText, {1 << 22, 128, 1 << 20}));
+        auto document = original;
+        for (const auto* key : {"templates", "behaviors", "animationClips",
+                                "animationTemplateImports", "cxtImports", "cxtInstances"})
+            *document.find(key) = json::Value{json::Value::Array{}};
+        *document.find("objects") = ok(json::parse(R"([{
+            "id":"019c0000-0000-5abc-8def-000000000001","parent":null,
+            "components":{"cuexis.transform":{"version":1,"position":[0,0,0],
+                          "rotation":[0,0,0,1],"scale":[1,1,1]}},"extensions":{}}])",
+                                                   {1 << 20, 128, 1 << 20}));
+        const auto minimal = ok(json::serialize(document));
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            for (auto intent : {pb::GameplayPrepareIntent::Presentation,
+                                pb::GameplayPrepareIntent::GameplayOnly}) {
+                for (bool allowV5 : {false, true}) {
+                    CAPTURE(carriers[carrier], intent, allowV5);
+                    pb::PlaybackSession session{
+                        {1, allowV5 ? std::vector<std::string>{"cuexis.chart.v5"}
+                                    : std::vector<std::string>{"cuexis.chart.v4"}}};
+                    auto entry = ok(pb::detail::CompiledSourceAccess::fromArtifact(
+                        "minimal", "compiled/minimal",
+                        throughCarrier(compile(minimal, {}), carrier, ctx, limits), {}, nullptr,
+                        intent));
+                    auto pending =
+                        session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
+                    if (allowV5) {
+                        if (!pending) {
+                            const auto diagnostics = ok(session.lastOperationDiagnostics());
+                            std::string details;
+                            for (const auto& d : diagnostics.items())
+                                details +=
+                                    std::string{d.code()} + " " + std::string{d.message()} + " ";
+                            FAIL(std::string{pending.error().code()} + " " +
+                                 std::string{pending.error().message()} + " " + details);
+                        }
+                        REQUIRE(pending);
+                        REQUIRE(session.commit(std::move(*pending)));
+                    } else {
+                        REQUIRE_FALSE(pending);
+                        CHECK(hasCapabilityDiagnostic(ok(session.lastOperationDiagnostics()),
+                                                      "cuexis.chart.v5"));
+                        CHECK(ok(session.state()) == pb::SessionState::Empty);
+                    }
+                }
+            }
+        }
+        *document.find("animationTemplateImports") = *original.find("animationTemplateImports");
+        const auto unbound = ok(json::serialize(document));
+        for (bool allowCxt2 : {false, true}) {
+            CAPTURE(allowCxt2);
+            auto supported = caps;
+            if (!allowCxt2) {
+                std::erase(supported.ids, "cuexis.source.cxt.v2");
+                supported.ids.emplace_back("cuexis.source.cxt.v1");
+            }
+            pb::PlaybackSession session{supported};
+            auto entry = ok(pb::detail::CompiledSourceAccess::fromArtifact(
+                "unbound", "compiled/unbound", compile(unbound, docs), descriptors, provider,
+                pb::GameplayPrepareIntent::Presentation));
+            auto pending = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
+            if (allowCxt2) {
+                REQUIRE(pending);
+                REQUIRE(session.commit(std::move(*pending)));
+            } else {
+                REQUIRE_FALSE(pending);
+                CHECK(hasCapabilityDiagnostic(ok(session.lastOperationDiagnostics()),
+                                              "cuexis.source.cxt.v2"));
+            }
+        }
+        *document.find("requiredExtensions") = json::Value{json::Value::Array{}};
+        auto admission = ctx;
+        admission.expectedCompiledDigest.reset();
+        auto missingExtension = gp::compilePreparedArtifact(ok(json::serialize(document)),
+                                                            {admission, docs, indexed, {}}, limits);
+        REQUIRE_FALSE(missingExtension);
+        CHECK(missingExtension.error().code() == "json.schema.validation_failed");
     }
 }

@@ -119,7 +119,7 @@ auto PlaybackSession::load(PlaybackSource&& source, PlaybackMode mode,
     return commit(std::move(*prepared));
 }
 
-auto PlaybackSession::update(const RuntimeFrame& frame) -> core::Result<void> {
+auto PlaybackSession::update(const RuntimeFrame& frame) -> core::Result<void> try {
     if (!state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("update"));
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -148,11 +148,70 @@ auto PlaybackSession::update(const RuntimeFrame& frame) -> core::Result<void> {
     if (!state_->runtimeSession)
         return core::unexpected(
             core::Error{"playback.session.empty", "PlaybackSession has no committed World"});
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    std::optional<detail::ProjectionCandidate> projection;
+    std::vector<runtime::PropertyOverrideWrite> gameplayWrites;
+    std::optional<std::int64_t> projectionTick;
+    if (state_->compiledProjectionHistory) {
+        const auto& history = *state_->compiledProjectionHistory;
+        auto tick = timing::roundMicroseconds(frame.chartTimeMs * 1000.0);
+        if (!tick)
+            return core::unexpected(std::move(tick.error()));
+        projectionTick = tick->value;
+        auto candidate = detail::PresentationProjectionAdapter::projectFacts(
+            state_->gameplayProjectionIndex, state_->gameplayProjection,
+            {history.scope, state_->gameplayProjection.cursor, history.written, history.mayProject},
+            GameplayPresentationTick{*projectionTick},
+            [&](std::uint64_t ordinal) -> core::Result<judgement::detail::PublicationFact> {
+                if (ordinal >= history.written)
+                    return core::unexpected(gameplayError("Compiled Fact prefix is out of range"));
+                const auto& event = history.events[static_cast<std::size_t>(ordinal)];
+                const auto& phase = history.phases[event.phaseIndex];
+                return judgement::detail::PublicationFact{judgement::FactKind::phaseOutcome,
+                                                          {history.run.runEpoch, ordinal},
+                                                          &phase.requirement,
+                                                          phase.phase,
+                                                          event.outcome,
+                                                          event.error};
+            },
+            [&](std::size_t index, std::string_view id) {
+                return projectionTargetExists(state_->snapshotLayout, *state_->runtimeSession,
+                                              index, id);
+            },
+            [&](std::uint64_t ordinal) -> std::optional<GameplayTimingClass> {
+                const auto direction = history.events[static_cast<std::size_t>(ordinal)].direction;
+                if (!direction)
+                    return {};
+                switch (*direction) {
+                case judgement::TimingDirection::early:
+                    return GameplayTimingClass::Early;
+                case judgement::TimingDirection::exact:
+                    return GameplayTimingClass::Exact;
+                case judgement::TimingDirection::late:
+                    return GameplayTimingClass::Late;
+                }
+                return {};
+            });
+        if (!candidate)
+            return core::unexpected(std::move(candidate.error()));
+        if (!candidate->state.sourceScope)
+            candidate->state.sourceScope = allocatePlaybackSessionToken();
+        gameplayWrites.reserve(candidate->writes.size());
+        for (const auto& [id, visible] : candidate->writes)
+            gameplayWrites.push_back(
+                {chart::ChartObjectId{id}, world::PropertyId::RenderVisible, visible});
+        projection = std::move(*candidate);
+    }
+#endif
     auto mutation =
         internal::presentation::Mutation::reserve(state_->presentationClock, false, true);
     if (!mutation)
         return core::unexpected(std::move(mutation.error()));
-    auto updated = state_->runtimeSession->update(runtimeFrame(frame));
+    auto updated =
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        projection ? state_->runtimeSession->updateGameplay(runtimeFrame(frame), gameplayWrites) :
+#endif
+                   state_->runtimeSession->update(runtimeFrame(frame));
     if (!updated) {
         return core::unexpected(std::move(updated.error()));
     }
@@ -160,11 +219,25 @@ auto PlaybackSession::update(const RuntimeFrame& frame) -> core::Result<void> {
     descriptor.source = internal::presentation::Source::RuntimeUpdate;
     descriptor.frame = frame;
     descriptor.activationRevision = state_->committedPresentation->activationRevision;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    if (projection) {
+        state_->gameplayProjection = std::move(projection->state);
+        state_->lastOperationDiagnostics = std::move(projection->diagnostics);
+        descriptor.presentationTick = projectionTick;
+        descriptor.factCursor = state_->compiledProjectionHistory->written;
+    }
+#endif
     state_->publishPresentation(*mutation, descriptor);
     state_->lastFrame = frame;
     state_->sessionState = SessionState::Running;
     state_->bumpGeneration();
     return {};
+} catch (const std::bad_alloc&) {
+    return core::unexpected(prepareExceptionError("update", true));
+} catch (const std::exception& exception) {
+    return core::unexpected(prepareExceptionError("update", false, &exception));
+} catch (...) {
+    return core::unexpected(prepareExceptionError("update", false));
 }
 
 auto PlaybackSession::extractFrame(const FrameViewport& viewport) const
@@ -333,6 +406,7 @@ auto PlaybackSession::State::unloadContent() -> core::Result<void> {
     gameplayState = GameplayState::Inactive;
     gameplayReceipt.reset();
     gameplayProjection = {};
+    compiledProjectionHistory.reset();
     executionMapping.reset();
     tailTransition.reset();
 #endif
