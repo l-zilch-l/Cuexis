@@ -1673,6 +1673,147 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         checkResourceRows(skip->rows);
     }
 
+    SECTION("GP-01 complete author projection retains one unused Pattern and Measure") {
+        using namespace cuexis::judgement;
+        auto f = makeGp01Fixture(false, false, true, true, gp01Mode());
+        f.mode.id = "standard";
+        auto& doc = f.sources.front().document;
+        doc.sourceDocumentId = "doc.alpha";
+        doc.judgementDomains = {{"domain.main",
+                                 "coordinate.plane",
+                                 {{"axis.horizontal", 0, 1000}},
+                                 FrameResolution::staticDeclaration,
+                                 "",
+                                 {}}};
+        doc.solverProfiles.front().solverId = "solver.exclusive";
+        auto& r = doc.requirements.front();
+        r.identity = {"chart.entry.one",   "019a0000-0000-7000-8000-000000000002",
+                      "__chart__",         "__object__",
+                      {{"__direct__", 0}}, "requirement.one"};
+        r.stableId = {doc.sourceDocumentId, 4};
+        r.phases = {{PhaseKind::tap, 1}};
+        r.pattern.root = {PatternPrimitive::atom, {}, "atom.one"};
+        r.patternArmRefs = {"atom.one"};
+        r.maxArmElements = r.maxDeadlineElements = MeasuredParameter<std::uint64_t>::measured(1);
+        r.grace = {GraceResolutionPolicy::explicitDeclaration, "", true};
+        r.judgementDomainId = "domain.main";
+        r.solverProfileRef = "solver.exclusive";
+        r.independentCompetition = ClaimPolicyDeclaration::CompetitionKey{-1, 10};
+        const auto domain = DomainBindingRef::fromToken("domain.binding.one");
+        REQUIRE(domain);
+        r.domainBinding = *domain;
+        r.atomBindings = {{"atom.one",
+                           "domain.binding.one",
+                           "keyboard",
+                           "lane.one",
+                           cuexis::judgement::InputAction::press,
+                           {},
+                           false}};
+        r.measure.components.front().categoryToken = "tap";
+        f.rows.front().scoring = {{PhaseKind::tap, std::string{"gp01.solo"}}};
+        f.rows.front().identity = r.identity;
+        f.rows.front().successWindows.front().phase = r.phases.front();
+        doc.declarations = {
+            {{"doc.alpha", 1}, DeclarationKind::judgementDomain, "domain.main", {}, {}},
+            {{"doc.alpha", 3}, DeclarationKind::solverProfile, "solver.exclusive", {}, {}},
+            {{"doc.alpha", 4}, DeclarationKind::requirement, "requirement.0", {}, {}},
+            {{"doc.alpha", 100}, DeclarationKind::patternDefinition, "unused.pattern", {}, {}},
+            {{"doc.alpha", 101}, DeclarationKind::measureDefinition, "unused.measure", {}, {}}};
+        f.patterns = {
+            {"unused.pattern", MatchPolicy::leftmostFirst, {PatternPrimitive::instant, {}}, {}}};
+        f.measures = {{"unused.measure", r.measure}};
+        for (bool pattern : {true, false}) {
+            for (unsigned defect : {0U, 1U, 2U}) {
+                auto bad = f;
+                auto& ds = bad.sources.front().document.declarations;
+                if (defect == 1)
+                    ds.erase(ds.begin() + (pattern ? 3 : 4));
+                else if (pattern) {
+                    if (defect == 0)
+                        bad.patterns.clear();
+                    else
+                        bad.patterns.push_back(f.patterns.front());
+                } else {
+                    if (defect == 0)
+                        bad.measures.clear();
+                    else
+                        bad.measures.push_back(f.measures.front());
+                }
+                const std::array prefix{"missing_", "orphan_", "duplicate_"};
+                checkRejected(bad.compile(),
+                              std::string(prefix[defect]) +
+                                  (pattern ? "pattern_definition" : "measure_definition"),
+                              pattern ? "/gameplay/common/patternDefinitions"
+                                      : "/gameplay/common/measureDefinitions");
+            }
+        }
+        auto original = f.compile();
+        INFO(compileDiagnostic(original));
+        REQUIRE(original);
+        f.patterns.front().root.primitive = PatternPrimitive::skip;
+        auto variant = f.compile();
+        INFO(compileDiagnostic(variant));
+        REQUIRE(variant);
+        const auto& a = original->rows;
+        const auto& b = variant->rows;
+        REQUIRE(a.gpr0.size() == 1);
+        REQUIRE(a.gpd0MergedDeclarations.size() == 5);
+        REQUIRE(a.gpd0Patterns.size() == 2);
+        REQUIRE(b.gpd0Patterns.size() == 2);
+        checkRow("inline Pattern", a.gpd0Patterns[0], b.gpd0Patterns[0]);
+        for (bool skip : {false, true}) {
+            const auto& rows = skip ? b : a;
+            checkRow("named Pattern", rows.gpd0Patterns[1],
+                     {true, refAtom(8, "unused.pattern"), u32Atom(1), u32Atom(0), u32Atom(0),
+                      u32Atom(1), u32Atom(skip ? 5 : 6), u32Atom(0)});
+        }
+        checkRow("GPH0", a.gph0, b.gph0);
+        checkRows("gpr0", a.gpr0, b.gpr0);
+        checkRows("gpd0Measures", a.gpd0Measures, b.gpd0Measures);
+        checkRows(
+            "GPD0 explicitly retains the declared unused Measure", a.gpd0Measures,
+            {{false, u32Atom(1), u32Atom(1), textAtom("tap"), u32Atom(0), u32Atom(0), u32Atom(0)},
+             {true, refAtom(9, "unused.measure"), u32Atom(1), u32Atom(1), textAtom("tap"),
+              u32Atom(0), u32Atom(0), u32Atom(0)}});
+        checkRow("GPD0 names the unused Measure declaration", a.gpd0MergedDeclarations.back(),
+                 {textAtom("doc.alpha"), u32Atom(101), u32Atom(3), textAtom("unused.measure"),
+                  u32Atom(0), u32Atom(0), u32Atom(0)});
+        REQUIRE(original->normalizedScore.units.size() == 1);
+        CHECK(original->normalizedScore.units.front().phaseIndices ==
+              std::vector<std::uint32_t>{0});
+        REQUIRE(variant->normalizedScore.units.size() == 1);
+        CHECK(variant->normalizedScore.units.front().phaseIndices == std::vector<std::uint32_t>{0});
+        checkRows("gpd0JudgementDomains", a.gpd0JudgementDomains, b.gpd0JudgementDomains);
+        checkRows("gpd0MergedDeclarations", a.gpd0MergedDeclarations, b.gpd0MergedDeclarations);
+        checkRows("grc0Resources", a.grc0Resources, b.grc0Resources);
+        checkRows("grc0Relations", a.grc0Relations, b.grc0Relations);
+        checkRows("grc0SolverProfiles", a.grc0SolverProfiles, b.grc0SolverProfiles);
+        checkRows("grc0FactBindings", a.grc0FactBindings, b.grc0FactBindings);
+        checkRows("grc0Claims", a.grc0Claims, b.grc0Claims);
+        for (const auto* product : {&*original, &*variant}) {
+            const auto prepared = prepareProduct(*product);
+            REQUIRE(prepared);
+            auto kernel = rt::AdvanceKernel::prepare(*prepared, RunKey{14, 1});
+            REQUIRE(kernel);
+            auto press = tapRecord(970000, "lane.one");
+            press.domainToken = "domain.binding.one";
+            const auto receipts = kernel->receiveCanonicalBatch(std::array{press});
+            REQUIRE(receipts);
+            REQUIRE(receipts->size() == 1);
+            CHECK(receipts->front().accepted);
+            auto step = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1050003});
+            REQUIRE(step);
+            REQUIRE(step->events.size() == 1);
+            checkEvent(*kernel, step->events.front(), Tick{970000}, Outcome::hit, "Good",
+                       TimingDirection::early, -30000);
+            CHECK(step->summary.j == 1);
+            CHECK(step->summary.jMax == 2);
+            CHECK(step->summary.c == 1);
+            CHECK(step->summary.cMax == 1);
+            CHECK(step->summary.score == 55);
+        }
+    }
+
     SECTION("source relations reject one defect at a time without publishing rows") {
         RowFixture fixture;
         auto& author = fixture.author;
@@ -1730,6 +1871,340 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
             author.rows.front().successWindows.front().phase.declarationOrdinal = 2;
             checkRejected(author.compile(), "invalid_relation",
                           "/gameplay/requirements/0/timing/successWindows/0/phase");
+        }
+    }
+
+    SECTION("TT-01 negative and zero Stops return the exact two-sided boundary samples") {
+        TimingFixture timing;
+        timing.stops = {{beat(-1, 1), 10.0}, {beat(0, 1), 20.0}};
+        auto map = TimingMap::compile(timing.view(), {});
+        REQUIRE(map);
+        REQUIRE(map->boundaries().stops.size() == 2);
+        for (const auto [index, start, end, value] :
+             {std::tuple{0U, -510000, -500000, -1.0}, std::tuple{1U, 0, 20000, 0.0}}) {
+            CAPTURE(index);
+            CHECK(map->boundaries().stops[index].start.value == start);
+            CHECK(map->boundaries().stops[index].end.value == end);
+            for (const int at : {start - 1, start, start + 1, end - 1, end, end + 1}) {
+                CAPTURE(at);
+                const auto sample = map->timeToBeat(cuexis::timing::TimeUs{at});
+                REQUIRE(sample);
+                const bool inside = at >= start && at < end;
+                CHECK(sample->inStop == inside);
+                const double expectedBeat = at < start ? value - 0.000002
+                                            : at > end ? value + 0.000002
+                                                       : value;
+                CHECK(std::abs(sample->beat - expectedBeat) < 1e-12);
+                const double progress =
+                    inside ? static_cast<double>(at - start) / (end - start) : 0.0;
+                CHECK(std::abs(sample->stopProgress - progress) < 1e-12);
+            }
+        }
+        REQUIRE(map->beatToTime(beat(1, 1)));
+        CHECK(map->beatToTime(beat(1, 1))->value == 520000);
+    }
+    SECTION("TT-02 separately rounded endpoints and both Stop diagnostics") {
+        TimingFixture timing;
+        timing.stops = {{beat(1, 2000000), 0.0005}};
+        auto positive = TimingMap::compile(timing.view(), {});
+        REQUIRE(positive);
+        REQUIRE(positive->boundaries().stops.size() == 1);
+        CHECK(positive->boundaries().stops.front().start.value == 0);
+        CHECK(positive->boundaries().stops.front().end.value == 1);
+        timing.stops.front().durationMs = 0.0001;
+        auto empty = TimingMap::compile(timing.view(), {});
+        REQUIRE_FALSE(empty);
+        CHECK(empty.error().code() == "judgement.timebase.stop_quantized_interval_invalid");
+        timing.stops = {{beat(0, 1), 0.0011}, {beat(1, 2500000), 0.003}};
+        auto collision = TimingMap::compile(timing.view(), {});
+        REQUIRE_FALSE(collision);
+        CHECK(collision.error().code() == "judgement.timebase.stop_endpoint_collision");
+        CHECK(fieldPathOf(collision.error()) == "/timing/stops/1");
+        CHECK(fieldPathOf(collision.error(), "relatedFieldPath") == "/timing/stops/0");
+    }
+    SECTION("TT-03 signed limits and target-relative rounded endpoints") {
+        using cuexis::timing::roundMicroseconds;
+        for (const auto [input, expected] :
+             {std::pair{0.5, 0}, std::pair{1.5, 2}, std::pair{2.5, 2}, std::pair{-0.5, 0},
+              std::pair{-1.5, -2}, std::pair{-2.5, -2}}) {
+            const auto rounded = roundMicroseconds(input);
+            REQUIRE(rounded);
+            CHECK(rounded->value == expected);
+        }
+        REQUIRE(roundMicroseconds(-0x1p63));
+        CHECK(roundMicroseconds(-0x1p63)->value == std::numeric_limits<std::int64_t>::min());
+        CHECK_FALSE(roundMicroseconds(0x1p63));
+        CHECK_FALSE(roundMicroseconds(std::numeric_limits<double>::infinity()));
+        for (const auto [target, low, high] :
+             {std::tuple{100, 98, 102}, std::tuple{101, 99, 103}}) {
+            CAPTURE(target);
+            auto fixture = makeGp01Fixture(false, false, true, true, gp01Mode());
+            auto& row = fixture.rows.front();
+            row.beats.phaseTargets.front().second = fixture.tickBeat(target);
+            fixture.anchor(target);
+            row.successWindows.front().startMs = -0.0015;
+            row.successWindows.front().endMs = 0.0025;
+            const auto product = fixture.compile();
+            INFO(compileDiagnostic(product));
+            REQUIRE(product);
+            REQUIRE(product->requirements.size() == 1);
+            const auto& timing = product->requirements.front().timing;
+            REQUIRE(timing.phaseTargets.size() == 1);
+            CHECK(timing.phaseTargets.front().chartTick.value() == target);
+            REQUIRE(timing.successWindows.size() == 1);
+            CHECK(timing.successWindows.front().start.value() == low);
+            CHECK(timing.successWindows.front().end.value() == high);
+        }
+    }
+    SECTION("TT-03 same-tick tempo order and phase identities are preserved") {
+        TimingFixture timing;
+        const auto laterBeat = beat(1, 2000000);
+        timing.tempos = {{beat(0, 1), beat(0, 1), 120, 120, 0, 0},
+                         {laterBeat, beat(0, 1), 60, 60, 0, 0}};
+        const auto map = TimingMap::compile(timing.view(), {});
+        REQUIRE(map);
+        const auto boundaries = map->boundaries().tempos;
+        REQUIRE(boundaries.size() == 2);
+        CHECK(boundaries[0].beat == beat(0, 1));
+        CHECK(boundaries[1].beat == laterBeat);
+        CHECK(boundaries[0].at.value == 0);
+        CHECK(boundaries[1].at.value == 0);
+        const auto next = map->beatToTime(beat(1, 1));
+        REQUIRE(next);
+        CHECK(next->value == 1000000);
+        const auto product = makeGp02Fixture(false).compile();
+        REQUIRE(product);
+        const auto& phases = product->requirements.at(0).timing.phaseTargets;
+        REQUIRE(phases.size() == 3);
+        CHECK(phases[1].phase == PhaseKind::body);
+        CHECK(phases[2].phase == PhaseKind::tail);
+        CHECK(phases[1].chartTick.value() == 1000);
+        CHECK(phases[2].chartTick.value() == 1000);
+    }
+    SECTION("TT-03 absolute window end at INT64_MAX plus one rejects") {
+        // With 1024 us/beat and beat 2^53-1, the anchor is exactly 2^63-1024
+        // in binary64. This keeps timing-map validation in range and reserves only
+        // the relative +1024 us endpoint to exercise checked addition.
+        constexpr std::int64_t target = std::numeric_limits<std::int64_t>::max() - 1023;
+        constexpr std::int64_t targetBeat = (std::int64_t{1} << 53) - 1;
+        auto f = makeGp01Fixture(false, false, true, true, gp01Mode());
+        f.timing.defaultBpm = 58593.75; // 60,000,000 / BPM == exactly 1024 us/beat.
+        auto& row = f.rows.front();
+        row.beats.end = row.beats.phaseTargets.front().second = beat(targetBeat, 1);
+        f.anchors = {row.beats.end};
+        row.successWindows.front().startMs = -1.0;
+        row.successWindows.front().endMs = 1.024;
+        const auto map = f.map();
+        const auto mapDiagnostic =
+            map ? std::string{"TimingMap::compile accepted the in-range 2^63-1024 anchor"}
+                : std::string{map.error().code()} + " / " + reasonOf(map.error()) + " @ " +
+                      fieldPathOf(map.error());
+        INFO(mapDiagnostic);
+        REQUIRE(map);
+        const auto anchor = map->beatToTime(row.beats.end);
+        const auto anchorDiagnostic =
+            anchor ? std::string{"TimingMap::beatToTime returned the anchor"}
+                   : std::string{anchor.error().code()} + " / " + reasonOf(anchor.error()) + " @ " +
+                         fieldPathOf(anchor.error());
+        INFO(anchorDiagnostic);
+        REQUIRE(anchor);
+        REQUIRE(anchor->value == target);
+        const auto result = f.compile();
+        INFO(compileDiagnostic(result));
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code() == "judgement.timebase.tick_overflow");
+        CHECK(fieldPathOf(result.error(), "category") == "budget_exceeded");
+        CHECK(reasonOf(result.error()) == "tick_overflow");
+        CHECK(fieldPathOf(result.error()) ==
+              "/gameplay/requirements/0/timing/successWindows/0/endMs");
+
+        // Move the target back exactly 128 beats. Keep the same +1024 us endpoint
+        // and leave space for the GP fixture's grade bands and late-policy deadlines.
+        row.beats.end = row.beats.phaseTargets.front().second = beat(targetBeat - 128, 1);
+        f.anchors = {row.beats.end};
+        const auto within = f.compile();
+        INFO(compileDiagnostic(within));
+        REQUIRE(within);
+        REQUIRE(within->requirements.size() == 1);
+        REQUIRE(within->requirements.front().timing.successWindows.size() == 1);
+        CHECK(within->requirements.front().timing.successWindows.front().end.value() ==
+              target - 128 * 1024 + 1024);
+        ++row.successWindows.front().phase.declarationOrdinal;
+        const auto wrongPhase = f.compile();
+        checkRejected(wrongPhase, "invalid_relation",
+                      "/gameplay/requirements/0/timing/successWindows/0/phase");
+        CHECK(fieldPathOf(wrongPhase.error(), "category") == "invalid_relation");
+    }
+    SECTION("TT-04 legacy mapping preserves adjacent zero-connected Stops") {
+        auto scale = cuexis::judgement::RationalDuration::create(1, 1);
+        auto tempo = cuexis::judgement::RationalDuration::create(1, 1);
+        REQUIRE(scale);
+        REQUIRE(tempo);
+        auto profile = cuexis::judgement::makeMicrosecondTimebase();
+        profile.tickScale = *scale;
+        profile.initialTempo = *tempo;
+        profile.stopSections.push_back(cuexis::judgement::StopSection{
+            .startBeat = *cuexis::judgement::RationalBeat::create(-1, 1),
+            .endBeat = *cuexis::judgement::RationalBeat::create(0, 1),
+            .duration = *cuexis::judgement::RationalDuration::create(4, 1)});
+        profile.stopSections.push_back(cuexis::judgement::StopSection{
+            .startBeat = *cuexis::judgement::RationalBeat::create(0, 1),
+            .endBeat = *cuexis::judgement::RationalBeat::create(1, 1),
+            .duration = *cuexis::judgement::RationalDuration::create(4, 1)});
+        const std::array samples{std::tuple{-2, 1, -5}, std::tuple{-1, 1, -4},
+                                 std::tuple{-1, 2, -4}, std::tuple{0, 1, 0},
+                                 std::tuple{1, 2, 0},   std::tuple{1, 1, 4},
+                                 std::tuple{2, 1, 5}};
+        for (const auto& [n, d, expected] : samples) {
+            const auto actual = cuexis::judgement::mapBeatToTick(
+                profile, *cuexis::judgement::RationalBeat::create(n, d));
+            REQUIRE(actual);
+            CHECK(actual->tick().value() == expected);
+        }
+    }
+
+    SECTION("TT-04 one Stop crossing the origin remains a legacy-profile rejection") {
+        auto scale = cuexis::judgement::RationalDuration::create(1, 1);
+        auto tempo = cuexis::judgement::RationalDuration::create(1, 1);
+        auto stop = cuexis::judgement::RationalDuration::create(4, 1);
+        REQUIRE(scale);
+        REQUIRE(tempo);
+        REQUIRE(stop);
+        auto profile = cuexis::judgement::makeMicrosecondTimebase();
+        profile.tickScale = *scale;
+        profile.initialTempo = *tempo;
+        profile.stopSections.push_back(cuexis::judgement::StopSection{
+            .startBeat = *cuexis::judgement::RationalBeat::create(-1, 1),
+            .endBeat = *cuexis::judgement::RationalBeat::create(1, 1),
+            .duration = *stop});
+        const auto result = cuexis::judgement::mapBeatToTick(
+            profile, *cuexis::judgement::RationalBeat::create(1, 1));
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code() != "judgement.timebase.stop_quantized_interval_invalid");
+        CHECK(result.error().code() != "judgement.timebase.stop_endpoint_collision");
+    }
+
+    SECTION("TT-04 legacy Stop boundaries use the declared nonzero origin") {
+        namespace j = cuexis::judgement;
+        const auto at = [](int numerator, int denominator = 1) {
+            return j::RationalBeat::create(numerator, denominator).value();
+        };
+        auto profile = j::makeMicrosecondTimebase();
+        profile.originBeat = at(2);
+        profile.tickScale = j::RationalDuration::create(1, 1).value();
+        profile.initialTempo = profile.tickScale;
+        const auto stop = [&](int start, int end) {
+            return j::StopSection{at(start), at(end), j::RationalDuration::create(4, 1).value()};
+        };
+        const auto checkTick = [&](int n, int d, int expected) {
+            CAPTURE(n, d, expected);
+            const auto mapped = j::mapBeatToTick(profile, at(n, d));
+            REQUIRE(mapped);
+            CHECK(mapped->tick().value() == expected);
+        };
+        SECTION("strictly crossing beat two rejects even when querying the origin") {
+            profile.stopSections = {stop(1, 3)};
+            const auto mapped = j::mapBeatToTick(profile, profile.originBeat);
+            REQUIRE_FALSE(mapped);
+            CHECK(mapped.error().code() == "judgement.timebase.profile_invalid");
+            CHECK(fieldPathOf(mapped.error(), "field.path") == "stopSections");
+        }
+        SECTION("two adjacent Stops can end and start at beat two") {
+            profile.stopSections = {stop(1, 2), stop(2, 3)};
+            checkTick(0, 1, -5);
+            checkTick(1, 1, -4);
+            checkTick(3, 2, -4);
+            checkTick(2, 1, 0);
+            checkTick(5, 2, 0);
+            checkTick(3, 1, 4);
+            checkTick(4, 1, 5);
+        }
+        SECTION("a Stop crossing absolute beat zero lies entirely before beat two") {
+            profile.stopSections = {stop(-1, 1)};
+            checkTick(-2, 1, -6);
+            checkTick(-1, 1, -5);
+            checkTick(0, 1, -5);
+            checkTick(1, 1, -1);
+            checkTick(2, 1, 0);
+        }
+    }
+
+    SECTION("TT-05 a linear tempo ramp saves the same discrete anchor as the judgement target") {
+        auto f = makeGp01Fixture(false, false, true, true, gp01Mode());
+        f.timing.tempos = {{beat(0, 1), beat(4, 1), 120, 240, 1, 1}};
+        const auto map = f.map();
+        REQUIRE(map);
+        const auto product = f.compile();
+        REQUIRE(product);
+        const auto presentationAnchor = map->beatToTime(beat(2, 1));
+        REQUIRE(presentationAnchor);
+        CHECK(presentationAnchor->value == 810930);
+        REQUIRE(product->requirements.size() == 1);
+        REQUIRE(product->requirements[0].timing.phaseTargets.size() == 1);
+        CHECK(product->requirements[0].timing.phaseTargets[0].chartTick.value() == 810930);
+        const auto prepared = prepareProduct(*product);
+        REQUIRE(prepared);
+        for (const auto tick : {810929, 810930}) {
+            CAPTURE(tick);
+            const auto sample = map->timeToBeat(cuexis::timing::TimeUs{tick});
+            REQUIRE(sample);
+            CHECK(sample->beat < 2.0);
+            auto kernel = rt::AdvanceKernel::prepare(*prepared, cuexis::judgement::RunKey{15, 1});
+            REQUIRE(kernel);
+            const auto receipt = kernel->receiveCanonicalBatch(std::array{tapRecord(tick)});
+            REQUIRE(receipt);
+            REQUIRE(receipt->size() == 1);
+            REQUIRE(receipt->front().accepted);
+            const auto step = advanceStep(*kernel, prepared->settlementCapacity(), Tick{tick});
+            REQUIRE(step);
+            REQUIRE(step->events.size() == 1);
+            checkEvent(*kernel, step->events.front(), Tick{tick}, Outcome::hit, "Great",
+                       TimingDirection::exact, tick == 810929 ? -1 : 0);
+        }
+    }
+    SECTION("TT-07 same zero anchor rejects both foreign source tempos") {
+        CompileFixture f;
+        f.authored.authored.beats.end = beat(0, 1);
+        f.authored.authored.beats.phaseTargets.front().second = beat(0, 1);
+        const auto map = f.map();
+        REQUIRE(map);
+        REQUIRE(map->boundaries().anchors.size() == 1);
+        // Signed zero is legal in the tempo-curve slope fields and compares as the same
+        // source value; exercise both signs through map compilation and the source gate.
+        for (const auto slopes : {std::pair{0.0, -0.0}, std::pair{-0.0, 0.0}}) {
+            CompileFixture zeroSlope;
+            zeroSlope.timing.tempos = {
+                {beat(0, 1), beat(4, 1), 120, 240, slopes.first, slopes.second}};
+            zeroSlope.authored.authored.beats.end = beat(0, 1);
+            zeroSlope.authored.authored.beats.phaseTargets.front().second = beat(0, 1);
+            const auto zeroMap = zeroSlope.map();
+            REQUIRE(zeroMap);
+            zeroSlope.timing.tempos.front().startSlope = slopes.second;
+            zeroSlope.timing.tempos.front().endSlope = slopes.first;
+            REQUIRE(zeroMap->matchesSource(zeroSlope.timing.view()));
+            const auto accepted = cuexis::judgement::compileBeatGameplay(
+                zeroSlope.authored.view(zeroSlope.timing), *zeroMap,
+                zeroSlope.authored.context(zeroSlope.capabilities, zeroSlope.contentLimits,
+                                           zeroSlope.patternBudget, zeroSlope.prepareLimits));
+            INFO(compileDiagnostic(accepted));
+            CHECK(accepted);
+        }
+        for (double bpm : {120.0, 60.0, 121.0}) {
+            f.timing.defaultBpm = bpm;
+            auto local = f.map();
+            REQUIRE(local);
+            REQUIRE(local->boundaries().anchors.size() == 1);
+            CHECK(local->boundaries().anchors.front().at.value == 0);
+            auto result = cuexis::judgement::compileBeatGameplay(
+                f.authored.view(f.timing), *map,
+                f.authored.context(f.capabilities, f.contentLimits, f.patternBudget,
+                                   f.prepareLimits));
+            if (bpm == 120.0) {
+                INFO(compileDiagnostic(result));
+                REQUIRE(result);
+            } else {
+                checkRejected(result, "timing_source_mismatch", "/timing");
+            }
         }
     }
 
@@ -1877,7 +2352,39 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         CHECK(product->normalizedScore.gradeTables[1].intervals[0].grade == "B");
         CHECK(product->normalizedScore.gradeTables[1].intervals[1].grade == "A");
         REQUIRE(product->normalizedScore.mode.rules.size() == 4);
-        CHECK(product->normalizedScore.mode.rules.front().phase == PhaseKind::tap);
+        const auto& rules = product->normalizedScore.mode.rules;
+        const std::array grades{std::optional<std::string>{"A"}, std::optional<std::string>{"B"},
+                                std::optional<std::string>{"D"}, std::optional<std::string>{}};
+        for (std::size_t i = 0; i < rules.size(); ++i) {
+            CHECK(rules[i].phase == PhaseKind::tap);
+            CHECK(rules[i].outcome == (i == 3 ? Outcome::miss : Outcome::hit));
+            CHECK(rules[i].grade == grades[i]);
+        }
+    }
+
+    SECTION("GP-01 instance grade override requires a matching Measure component") {
+        auto f = makeGp02Fixture(false);
+        auto& selected = f.rows.front().gradeTables.front();
+        selected.phase = PhaseKind::head;
+        checkRejected(f.compile(), "invalid_grade_selection",
+                      "/gameplay/requirements/0/gradeTables");
+    }
+
+    SECTION("GP-01 scoring selections preserve canonical units after reversal") {
+        auto f = makeGp02Fixture(false);
+        auto& selections = f.rows.front().scoring;
+        selections = {
+            {PhaseKind::head, "pair"}, {PhaseKind::body, "solo"}, {PhaseKind::tail, "pair"}};
+        for (int order = 0; order < 2; ++order) {
+            const auto result = f.compile();
+            INFO(compileDiagnostic(result));
+            REQUIRE(result);
+            const auto& units = result->normalizedScore.units;
+            REQUIRE(units.size() == 2);
+            CHECK(units[0].phaseIndices == std::vector<std::uint32_t>{0, 2});
+            CHECK(units[1].phaseIndices == std::vector<std::uint32_t>{1});
+            std::reverse(selections.begin(), selections.end());
+        }
     }
 
     SECTION("window phase ordinal mismatch is rejected with the source field path") {
@@ -2858,11 +3365,19 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         REQUIRE(before->events.size() == 1);
         CHECK(gradeName(*kernel, before->events.front()) == "solo");
         REQUIRE(before->summary.combo == 1);
+        const auto beforeMiss = kernel->replay();
         auto missed = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1053});
         REQUIRE(missed);
         REQUIRE(missed->events.size() == 1);
         checkEvent(*kernel, missed->events.front(), Tick{1050}, Outcome::miss, "", std::nullopt,
                    std::nullopt);
+        const auto afterMiss = kernel->replay();
+        REQUIRE(beforeMiss.remainingPerUnit.size() == 2);
+        REQUIRE(afterMiss.remainingPerUnit.size() == 2);
+        CHECK(beforeMiss.remainingPerUnit[0] == 2);
+        CHECK(afterMiss.remainingPerUnit[0] == 1);
+        CHECK(afterMiss.remainingPerUnit[1] == beforeMiss.remainingPerUnit[1]);
+        CHECK(afterMiss.settledPerUnit == beforeMiss.settledPerUnit);
         CHECK(missed->summary.j == before->summary.j);
         CHECK(missed->summary.c == before->summary.c);
         CHECK(missed->summary.combo == before->summary.combo);

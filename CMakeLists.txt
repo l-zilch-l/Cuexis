@@ -1569,6 +1569,7 @@ if(CUEXIS_BUILD_TESTS)
             cuexis::chart_codec
             cuexis::chart_tools
             cuexis::json_support
+            cuexis::behavior
             Catch2::Catch2WithMain
     )
     cuexis_verify_target_dependencies(cuexis_animation_tests

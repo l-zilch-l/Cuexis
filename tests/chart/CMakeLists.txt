@@ -61,7 +61,9 @@ target_link_libraries(cuexis_chart_tests
 )
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-    target_sources(cuexis_chart_tests PRIVATE rr_candidate_schema_tests.cpp)
+    target_sources(cuexis_chart_tests PRIVATE rr_candidate_schema_tests.cpp rr_timing_step_tests.cpp)
+    # Sample a Step with the candidate Chart timing map through the real BehaviorSystem.
+    target_link_libraries(cuexis_chart_tests PRIVATE cuexis::behavior)
 endif()
 
 include(Catch)
