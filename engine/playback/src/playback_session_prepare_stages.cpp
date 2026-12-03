@@ -343,7 +343,8 @@ assembleResourceIdentities(std::span<const chart::ChartResourceRequirement> requ
             ? std::make_unique<runtime::RuntimeSession>(*artifact.resourceManager)
             : std::make_unique<runtime::RuntimeSession>();
     auto runtimePrepared =
-        artifact.runtimeSession->prepare(chartRuntime, std::move(animationProgram));
+        artifact.runtimeSession->prepare(chartRuntime, std::move(animationProgram),
+                                         artifact.compiledMap, artifact.compiledMaterials);
     const bool preparedValid = runtimePrepared.hasValue();
     diagnostics.append(std::move(runtimePrepared.diagnostics));
     if (!preparedValid) {
@@ -373,8 +374,9 @@ assembleResourceIdentities(std::span<const chart::ChartResourceRequirement> requ
                                             const chart::ChartRuntime& chartRuntime,
                                             core::Diagnostics& diagnostics,
                                             bool checkHostCapabilities) -> core::Result<void> {
-    auto preparedPresentation = detail::preparePresentation(
-        chartRuntime, artifact.resourceManager.get(), artifact.v4Artifact.has_value());
+    auto preparedPresentation =
+        detail::preparePresentation(chartRuntime, artifact.resourceManager.get(),
+                                    artifact.v4Artifact.has_value(), artifact.compiledMaterials);
     if (!preparedPresentation) {
         addErrorDiagnostic(diagnostics, preparedPresentation.error());
         diagnostics.sortDeterministically();

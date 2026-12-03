@@ -117,6 +117,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     # each hook therefore has exactly one definition in either closure, never both. The codec and
     # tools include roots arrive only through this candidate-only link edge.
     target_sources(cuexis_playback PRIVATE
+        src/compiled_presentation.cpp
         src/gameplay_candidate.cpp
         src/gameplay_configuration.cpp
         src/gameplay_entry.cpp

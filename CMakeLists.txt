@@ -1789,6 +1789,10 @@ if(CUEXIS_BUILD_TESTS)
             cuexis::cxc
             cuexis::cxc_candidate
             cuexis::playback
+            cuexis::presentation_renderer
+            cuexis::gameplay_packed_read
+            cuexis::gameplay_packed_source
+            cuexis::project
             cuexis::gameplay_packed
             cuexis::judgement
             cuexis::judgement_compile

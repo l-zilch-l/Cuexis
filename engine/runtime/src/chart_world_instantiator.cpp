@@ -301,6 +301,13 @@ auto ChartWorldInstantiator::instantiate(
     const chart::ChartRuntime& runtime,
     std::span<const std::optional<ResolvedRenderableResources>> renderableResources,
     std::uint64_t expectedManagerToken) -> ChartWorldInstantiationResult {
+    return instantiate(runtime, renderableResources, expectedManagerToken, false);
+}
+
+auto ChartWorldInstantiator::instantiate(
+    const chart::ChartRuntime& runtime,
+    std::span<const std::optional<ResolvedRenderableResources>> renderableResources,
+    std::uint64_t expectedManagerToken, bool compiledCamera) -> ChartWorldInstantiationResult {
     ChartWorldInstantiationResult result;
 
     result.diagnostics.append(validate(runtime));
@@ -414,29 +421,36 @@ auto ChartWorldInstantiator::instantiate(
             if (runtime.camera.defaultTransform.has_value()) {
                 cameraPosition = runtime.camera.defaultTransform->position;
             }
-            const auto pitchRad =
-                static_cast<float>(runtime.camera.pitch * 3.14159265358979323846 / 180.0);
-            const auto yawRad =
-                static_cast<float>(runtime.camera.yaw * 3.14159265358979323846 / 180.0);
-            const auto rollRad =
-                static_cast<float>(runtime.camera.roll * 3.14159265358979323846 / 180.0);
-            const auto halfPitch = pitchRad * 0.5F;
-            const auto halfYaw = yawRad * 0.5F;
-            const auto halfRoll = rollRad * 0.5F;
-            const auto cosPitch = std::cos(halfPitch);
-            const auto sinPitch = std::sin(halfPitch);
-            const auto cosYaw = std::cos(halfYaw);
-            const auto sinYaw = std::sin(halfYaw);
-            const auto cosRoll = std::cos(halfRoll);
-            const auto sinRoll = std::sin(halfRoll);
-            const core::Quat cameraRotation{
-                sinRoll * cosPitch * cosYaw - cosRoll * sinPitch * sinYaw,
-                cosRoll * sinPitch * cosYaw + sinRoll * cosPitch * sinYaw,
-                cosRoll * cosPitch * sinYaw - sinRoll * sinPitch * cosYaw,
-                cosRoll * cosPitch * cosYaw + sinRoll * sinPitch * sinYaw,
-            };
-            registry.emplace<world::TransformComponent>(
-                cameraEntity, cameraPosition, cameraRotation, core::Vec3{1.0F, 1.0F, 1.0F});
+            core::Quat cameraRotation{};
+            core::Vec3 cameraScale{1.0F, 1.0F, 1.0F};
+            if (compiledCamera && runtime.camera.defaultTransform) {
+                cameraRotation = runtime.camera.defaultTransform->rotation;
+                cameraScale = runtime.camera.defaultTransform->scale;
+            } else {
+                const auto pitchRad =
+                    static_cast<float>(runtime.camera.pitch * 3.14159265358979323846 / 180.0);
+                const auto yawRad =
+                    static_cast<float>(runtime.camera.yaw * 3.14159265358979323846 / 180.0);
+                const auto rollRad =
+                    static_cast<float>(runtime.camera.roll * 3.14159265358979323846 / 180.0);
+                const auto halfPitch = pitchRad * 0.5F;
+                const auto halfYaw = yawRad * 0.5F;
+                const auto halfRoll = rollRad * 0.5F;
+                const auto cosPitch = std::cos(halfPitch);
+                const auto sinPitch = std::sin(halfPitch);
+                const auto cosYaw = std::cos(halfYaw);
+                const auto sinYaw = std::sin(halfYaw);
+                const auto cosRoll = std::cos(halfRoll);
+                const auto sinRoll = std::sin(halfRoll);
+                cameraRotation = {
+                    sinRoll * cosPitch * cosYaw - cosRoll * sinPitch * sinYaw,
+                    cosRoll * sinPitch * cosYaw + sinRoll * cosPitch * sinYaw,
+                    cosRoll * cosPitch * sinYaw - sinRoll * sinPitch * cosYaw,
+                    cosRoll * cosPitch * cosYaw + sinRoll * sinPitch * sinYaw,
+                };
+            }
+            registry.emplace<world::TransformComponent>(cameraEntity, cameraPosition,
+                                                        cameraRotation, cameraScale);
             const internal::pd::memory::SemanticOwnerScope unclaimed{nullptr};
             registry.emplace<render::CameraComponent>(cameraEntity, runtime.camera.type,
                                                       runtime.camera.fovY, runtime.camera.nearPlane,

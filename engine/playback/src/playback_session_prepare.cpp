@@ -197,12 +197,6 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
         auto* compiledArtifact =
             sourceState.compiledArtifact ? &*sourceState.compiledArtifact : nullptr;
-        if (compiledArtifact != nullptr &&
-            sourceState.gameplayIntent != GameplayPrepareIntent::GameplayOnly) {
-            return core::unexpected(
-                core::Error{"playback.source.compiled_presentation_unavailable",
-                            "Compiled presentation is unavailable for this prepare intent"});
-        }
 #endif
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         const bool candidateSource = sourceState.candidate.has_value()
@@ -296,6 +290,13 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
                 return core::unexpected(
                     operationError("playback.candidate.resource_closure_invalid",
                                    "Compiled resource closure could not be prepared", diagnostics));
+            }
+            if (!gameplayOnly) {
+                auto animation =
+                    bindCompiledPresentation(compiled, *lowered.artifact, artifact, diagnostics);
+                if (!animation)
+                    return core::unexpected(std::move(animation.error()));
+                compiledAnimation.emplace(std::move(*animation));
             }
             artifact.resourceRequirements = std::move(*requirements);
             artifact.candidateMetadata = std::move(lowered.artifact->metadata);

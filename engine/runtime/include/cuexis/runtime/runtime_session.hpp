@@ -16,6 +16,7 @@
 #include <cuexis/core/thread_checker.hpp>
 #include <cuexis/runtime/chart_world_instantiator.hpp>
 #include <cuexis/runtime/runtime_frame.hpp>
+#include <cuexis/timing/timing_map.hpp>
 #include <cuexis/world/property.hpp>
 #include <cuexis/world/world.hpp>
 #include <cuexis_internal/presentation_revision.hpp>
@@ -199,6 +200,11 @@ class RuntimeSession final {
         -> PreparedRuntimeSessionResult;
     [[nodiscard]] auto prepare(chart::ChartRuntime chartRuntime,
                                animation::AnimationProgram&& animation) const
+        -> PreparedRuntimeSessionResult;
+    [[nodiscard]] auto prepare(chart::ChartRuntime chartRuntime,
+                               animation::AnimationProgram&& animation,
+                               const std::optional<timing::TimingMap>& compiledMap,
+                               std::span<const std::string> compiledMaterials) const
         -> PreparedRuntimeSessionResult;
     [[nodiscard]] auto commit(PreparedRuntimeSession&& prepared) -> core::Result<void>;
     [[nodiscard]] auto reload(chart::ChartRuntime replacement) -> RuntimeSessionReloadResult;

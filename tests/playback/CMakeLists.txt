@@ -108,12 +108,15 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         playback_gameplay_fixture.hpp
         rr_advance_contract_tests.cpp
         rr_author_prepared_framing_tests.cpp
+        rr_compiled_capsule_contract_tests.cpp
         rr_settlement_buffer_tests.cpp
         rr_t17_session_tests.cpp
         rr_session_unload_lifecycle_tests.cpp
         ../judgement/execution_reference.cpp
         "${PROJECT_SOURCE_DIR}/engine/playback/src/gameplay_entry.cpp")
-    target_link_libraries(cuexis_playback_tests PRIVATE cuexis::gameplay_packed cuexis::judgement
+    target_link_libraries(cuexis_playback_tests PRIVATE
+        cuexis::presentation_renderer cuexis::gameplay_packed cuexis::gameplay_packed_read
+        cuexis::gameplay_packed_source cuexis::project cuexis::judgement
         cuexis::judgement_compile cuexis::json_support)
     target_compile_definitions(cuexis_playback_tests
         PRIVATE

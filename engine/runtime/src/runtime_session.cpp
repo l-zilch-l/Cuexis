@@ -174,6 +174,13 @@ auto RuntimeSession::prepare(chart::ChartRuntime chartRuntime) const
 auto RuntimeSession::prepare(chart::ChartRuntime chartRuntime,
                              animation::AnimationProgram&& animation) const
     -> PreparedRuntimeSessionResult {
+    return prepare(std::move(chartRuntime), std::move(animation), {}, {});
+}
+auto RuntimeSession::prepare(chart::ChartRuntime chartRuntime,
+                             animation::AnimationProgram&& animation,
+                             const std::optional<timing::TimingMap>& compiledMap,
+                             std::span<const std::string> compiledMaterials) const
+    -> PreparedRuntimeSessionResult {
     const internal::pd::memory::ExecutionDomainScope memoryScope{internal::pd::memory::domainWorld};
     PreparedRuntimeSessionResult result;
     if (!threadChecker_.isCurrent()) {
@@ -192,6 +199,13 @@ auto RuntimeSession::prepare(chart::ChartRuntime chartRuntime,
     std::vector<std::optional<ResolvedRenderableResources>> renderableResources;
     if (resourceManager_ != nullptr) {
         resourceScope.emplace(*resourceManager_);
+        for (const auto& id : compiledMaterials) {
+            auto acquired = resourceScope->requestMaterial(assets::AssetId{id},
+                                                           assets::ResourcePolicy::Required);
+            result.diagnostics.append(std::move(acquired.diagnostics));
+            if (!acquired.hasValue() || result.diagnostics.hasErrors())
+                return result;
+        }
         renderableResources.resize(chartRuntime.objects.size());
         for (std::size_t index = 0; index < chartRuntime.objects.size(); ++index) {
             const auto& renderable = chartRuntime.objects[index].components.renderable;
@@ -257,10 +271,8 @@ auto RuntimeSession::prepare(chart::ChartRuntime chartRuntime,
         }
     }
 
-    auto instantiated =
-        resourceManager_ == nullptr
-            ? ChartWorldInstantiator::instantiate(chartRuntime)
-            : ChartWorldInstantiator::instantiate(chartRuntime, renderableResources, managerToken_);
+    auto instantiated = ChartWorldInstantiator::instantiate(chartRuntime, renderableResources,
+                                                            managerToken_, compiledMap.has_value());
     result.diagnostics.append(std::move(instantiated.diagnostics));
     if (!instantiated.hasValue()) {
         result.diagnostics.sortDeterministically();
@@ -275,6 +287,7 @@ auto RuntimeSession::prepare(chart::ChartRuntime chartRuntime,
         return result;
     }
 
+    (*evaluation)->compiledMap = compiledMap;
     auto camera =
         std::as_const(*instantiated.value->world)
             .withRegistry([&](const entt::registry& registry) -> std::optional<entt::entity> {
@@ -356,18 +369,30 @@ auto RuntimeSession::updatePrepared(world::World& targetWorld, RuntimeEvaluation
                                     bool tickLifetimes, std::vector<RuntimeDebugRecord>* records,
                                     bool* truncated) -> core::Result<void> {
     internal::pd::Timer preparation{internal::pd::Stage::runtimePrepare};
-    auto beatSample = timingMap.sampleChartTimeMs(frame.chartTimeMs);
-    if (!beatSample) {
-        return core::unexpected(std::move(beatSample.error()));
-    }
     auto chartTick = frame.chartTick;
-    if (state.hasCompiledSteps && !chartTick) {
+    if ((state.hasCompiledSteps || state.compiledMap) && !chartTick) {
         // Millisecond frame producers use the shared chart clock quantizer once per sample.
         auto time = timing::roundMicroseconds(frame.chartTimeMs * 1000.0);
         if (!time)
             return core::unexpected(std::move(time.error()));
         chartTick = time->value;
     }
+    auto beatSample = [&]() -> core::Result<chart::BeatSample> {
+        if (!state.compiledMap)
+            return timingMap.sampleChartTimeMs(frame.chartTimeMs);
+        auto sample = state.compiledMap->timeToBeat(timing::TimeUs{*chartTick});
+        if (!sample)
+            return core::unexpected(std::move(sample.error()));
+        auto rational = sample->stopBeat
+                            ? chart::RationalBeat::create(sample->stopBeat->numerator(),
+                                                          sample->stopBeat->denominator())
+                            : chart::approximateRationalBeat(sample->beat);
+        if (!rational)
+            return core::unexpected(std::move(rational.error()));
+        return chart::BeatSample{sample->beat, sample->inStop, sample->stopProgress, *rational};
+    }();
+    if (!beatSample)
+        return core::unexpected(std::move(beatSample.error()));
     auto evaluated = behavior::BehaviorSystem::evaluate(
         state.program,
         behavior::BehaviorSample{frame.chartTimeMs, beatSample->beat, beatSample->inStop,

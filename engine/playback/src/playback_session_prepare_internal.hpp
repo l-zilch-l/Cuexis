@@ -6,6 +6,7 @@
 #include "playback_session_internal.hpp"
 
 #include <cuexis/chart/chart_runtime.hpp>
+#include <cuexis/timing/timing_map.hpp>
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include <cuexis/chart/candidate_lowering.hpp>
 #endif
@@ -75,8 +76,9 @@ struct PrepareArtifact final {
     std::optional<detail::PreparedPresentation> presentation;
     std::optional<RuntimeFrame> committedFrame;
     std::optional<SnapshotLayout> snapshotLayout;
-    // Source-owned normalized framing values. This is populated only from the compact author
-    // attachment on PlaybackSource and is moved into PreparedPlayback on success.
+    std::optional<timing::TimingMap> compiledMap;
+    std::vector<std::string> compiledMaterials;
+    // Normalized author attachment or SCN1 values, moved into PreparedPlayback on success.
     std::vector<experimental::FrameFraming> framings;
 };
 
@@ -281,6 +283,13 @@ void normalizeCapabilities(PlaybackCapabilitySet& capabilities);
 [[nodiscard]] auto acquireAudioStage(PrepareArtifact& artifact,
                                      const chart::ChartRuntime& chartRuntime,
                                      core::Diagnostics& diagnostics) -> core::Result<void>;
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+[[nodiscard]] auto bindCompiledPresentation(const gameplay_packed::CompiledCapsule&,
+                                            chart::CandidateRuntimeArtifact&, PrepareArtifact&,
+                                            core::Diagnostics&)
+    -> core::Result<animation::AnimationProgram>;
+#endif
 
 [[nodiscard]] auto prepareRuntimeStage(PrepareArtifact& artifact,
                                        const chart::ChartRuntime& chartRuntime,
