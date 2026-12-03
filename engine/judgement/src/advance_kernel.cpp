@@ -6,6 +6,7 @@
 #include <limits>
 #include <new>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 
 namespace cuexis::judgement::runtime {
@@ -98,6 +99,11 @@ auto sameTimebase(const PreparedTimebase& left, const PreparedTimebase& right) n
            left.microsecondsNumerator == right.microsecondsNumerator &&
            left.microsecondsDenominator == right.microsecondsDenominator &&
            left.origin == right.origin;
+}
+
+auto hasPhase(const PreparedRequirement& requirement, PhaseKind kind) -> bool {
+    return std::any_of(requirement.phases.begin(), requirement.phases.end(),
+                       [kind](const auto& phase) { return phase.kind == kind; });
 }
 
 auto lastTailEndOf(const PreparedRequirement& requirement) -> Tick {
@@ -708,78 +714,81 @@ auto AdvanceKernel::runTransaction(Tick horizon, const RunKey* run,
 
     try {
         //  Candidate seals: every tick that can carry a dispatch or a due timer, plus the horizon.
-        //  A record forwarded behind the sealed frontier (the late policy may queue it to
-        //  `close+1 <= frontier`) is processed in the first seal without moving the frontier back.
+        // A dispatch or a timer that becomes sealable can be behind the horizon used for late
+        // routing. Use its real tick for ordering and keep the published frontier monotonic.
         std::vector<Tick> ticks;
-        ticks.reserve(pending_.size() + (4 * prepared_->requirements().size()) + 1);
-        std::vector<std::size_t> behind;
+        const auto requirements = prepared_->requirements();
+        ticks.reserve(pending_.size() + (3 * requirements.size()) + 1);
         std::vector<std::size_t> dispatched;
         for (const auto index : pending_) {
             const auto dispatch = archive_[index].dispatchTick;
-            if (dispatch > horizon) {
-                continue;
-            }
-            if (frontier_ && dispatch < *frontier_) {
-                behind.push_back(index);
-            } else {
+            if (dispatch <= horizon) {
                 dispatched.push_back(index);
                 ticks.push_back(dispatch);
             }
         }
-        for (const auto& requirement : prepared_->requirements()) {
-            if (requirement.deadline <= sealLimit &&
-                (!frontier_ || requirement.deadline >= *frontier_)) {
-                ticks.push_back(requirement.deadline);
+        const auto addTimerTick = [&](Tick timer) {
+            if (timer <= sealLimit) {
+                ticks.push_back(timer);
             }
-            if (requirement.timing.body && requirement.timing.body->end <= sealLimit &&
-                (!frontier_ || requirement.timing.body->end >= *frontier_)) {
-                ticks.push_back(requirement.timing.body->end);
+        };
+        for (std::size_t index = 0; index < requirements.size(); ++index) {
+            if (runs_[index].stage == RequirementRun::Stage::done) {
+                continue;
             }
-            const auto tailEnd = lastTailEnd(requirement);
-            if (tailEnd <= sealLimit && (!frontier_ || tailEnd >= *frontier_)) {
-                ticks.push_back(tailEnd);
+            const auto& requirement = requirements[index];
+            addTimerTick(requirement.deadline);
+            if (requirement.timing.body) {
+                addTimerTick(requirement.timing.body->end);
+            }
+            if (hasPhase(requirement, PhaseKind::tail)) {
+                addTimerTick(lastTailEnd(requirement));
             }
         }
         ticks.push_back(horizon);
         std::sort(ticks.begin(), ticks.end());
         ticks.erase(std::unique(ticks.begin(), ticks.end()), ticks.end());
-        if (frontier_) {
-            ticks.erase(std::remove_if(ticks.begin(), ticks.end(),
-                                       [this](Tick tick) { return tick < *frontier_; }),
-                        ticks.end());
-        }
-        std::sort(behind.begin(), behind.end(), [this](auto left, auto right) {
-            return archive_[left].sequence < archive_[right].sequence;
-        });
         std::sort(dispatched.begin(), dispatched.end(), [this](auto left, auto right) {
-            if (archive_[left].dispatchTick != archive_[right].dispatchTick) {
-                return archive_[left].dispatchTick < archive_[right].dispatchTick;
-            }
-            return archive_[left].sequence < archive_[right].sequence;
+            return std::tie(archive_[left].dispatchTick, archive_[left].sequence) <
+                   std::tie(archive_[right].dispatchTick, archive_[right].sequence);
         });
 
-        bool behindDone = false;
-        std::size_t dispatchedCursor = 0;
+        auto dispatchedCursor = dispatched.cbegin();
         for (const auto tick : ticks) {
+            const auto batchEnd =
+                std::find_if(dispatchedCursor, dispatched.cend(),
+                             [&](auto index) { return archive_[index].dispatchTick > tick; });
+            // An owner release cannot settle across an unsealed BodyEnd or Tail close. Keep
+            // that tick's input pending so the timer sees it on the next seal, even after a
+            // repeated advance or a jump past the closing window.
+            const bool waitsForTimer =
+                tick > sealLimit && std::any_of(dispatchedCursor, batchEnd, [&](auto index) {
+                    const auto& record = records_[index];
+                    if (record.action != InputAction::release) {
+                        return false;
+                    }
+                    const auto owner = releaseOwnerFor(record);
+                    if (!owner) {
+                        return false;
+                    }
+                    const auto& requirement = requirements[*owner];
+                    if (runs_[*owner].stage == RequirementRun::Stage::body &&
+                        requirement.timing.body) {
+                        const auto end = requirement.timing.body->end;
+                        return sealLimit < end && end <= tick;
+                    }
+                    const auto end = lastTailEnd(requirement);
+                    return sealLimit < end && end <= tick;
+                });
+            if (waitsForTimer) {
+                break;
+            }
             staged_.clear();
             settleTimers(tick, sealLimit);
             std::size_t processedThisTick = 0;
-            if (!behindDone) {
-                behindDone = true;
-                for (const auto index : behind) {
-                    if (const auto requirement = requirementIndexFor(records_[index])) {
-                        settleRecord(*requirement, records_[index], archive_[index].dispatchTick);
-                    }
-                    pending_.erase(std::find(pending_.begin(), pending_.end(), index));
-                    ++processedThisTick;
-                }
-            }
-            while (dispatchedCursor < dispatched.size() &&
-                   archive_[dispatched[dispatchedCursor]].dispatchTick <= tick) {
-                const auto index = dispatched[dispatchedCursor++];
-                if (const auto requirement = requirementIndexFor(records_[index])) {
-                    settleRecord(*requirement, records_[index], archive_[index].dispatchTick);
-                }
+            for (; dispatchedCursor != batchEnd; ++dispatchedCursor) {
+                const auto index = *dispatchedCursor;
+                settleRecord(index);
                 pending_.erase(std::find(pending_.begin(), pending_.end(), index));
                 ++processedThisTick;
             }
@@ -809,8 +818,8 @@ auto AdvanceKernel::runTransaction(Tick horizon, const RunKey* run,
                     slots[writtenTotal + index] = staged_[index];
                 }
             }
-            frontier_ = tick;
-            sealedFrontier = tick;
+            frontier_ = std::max(frontier_.value_or(tick), tick);
+            sealedFrontier = frontier_;
             processedSealed += processedThisTick;
             writtenTotal += count;
             committedRuns = runs_;
@@ -846,7 +855,7 @@ auto AdvanceKernel::runTransaction(Tick horizon, const RunKey* run,
     const bool finished =
         closeReceive ||
         (frontier_.has_value() && *frontier_ >= terminalHorizon_ && pending_.empty() && terminal);
-    auto summary = makeSummary(horizon, processedSealed, writtenTotal);
+    auto summary = makeSummary(sealedFrontier, processedSealed, writtenTotal);
     if (finished) {
         summary.status = AdvanceStatus::completed;
         if (!completed_) {
@@ -933,26 +942,118 @@ auto AdvanceKernel::advanceStopCut(const StopCut& cut, std::span<SettlementEvent
     return stopCutInternal(cut, slots);
 }
 
-auto AdvanceKernel::requirementIndexFor(const TickRecord& record) const
-    -> std::optional<std::size_t> {
-    const auto requirements = prepared_->requirements();
-    for (std::size_t index = 0; index < requirements.size(); ++index) {
-        for (const auto& binding : requirements[index].atomBindings) {
-            if (binding.domainToken != record.domainToken ||
-                binding.sourceClass != record.sourceClass ||
-                binding.channelToken != record.channelToken || binding.action != record.action) {
-                continue;
-            }
-            if (binding.amountRange) {
-                if (!record.amount || *record.amount < binding.amountRange->minimum ||
-                    *record.amount > binding.amountRange->maximum) {
-                    continue;
-                }
-            }
+namespace {
+
+auto sameChannel(const TickRecord& left, const TickRecord& right) -> bool {
+    return left.domainToken == right.domainToken && left.sourceClass == right.sourceClass &&
+           left.channelToken == right.channelToken;
+}
+
+auto matchesBinding(const AtomBinding& binding, const TickRecord& record) -> bool {
+    return binding.domainToken == record.domainToken && binding.sourceClass == record.sourceClass &&
+           binding.channelToken == record.channelToken && binding.action == record.action &&
+           (!binding.amountRange ||
+            (record.amount && *record.amount >= binding.amountRange->minimum &&
+             *record.amount <= binding.amountRange->maximum));
+}
+
+using Competition = std::pair<std::string_view, ClaimPolicyDeclaration::CompetitionKey>;
+
+auto competitionOf(const PreparedRequirement& requirement) -> std::optional<Competition> {
+    if (requirement.resourceClaims.empty()) {
+        if (requirement.independentCompetition) {
+            return Competition{"@independent", *requirement.independentCompetition};
+        }
+    } else {
+        const auto& claim = requirement.resourceClaims.front();
+        if (claim.claimPolicy.competition) {
+            return Competition{claim.resourceId, *claim.claimPolicy.competition};
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+auto AdvanceKernel::releaseOwnerFor(const TickRecord& record) const -> std::optional<std::size_t> {
+    for (std::size_t index = 0; index < runs_.size(); ++index) {
+        const auto& run = runs_[index];
+        if (run.stage != RequirementRun::Stage::body && run.stage != RequirementRun::Stage::tail) {
+            continue;
+        }
+        if (sameChannel(records_[*run.successfulPress], record)) {
             return index;
         }
     }
     return std::nullopt;
+}
+
+auto AdvanceKernel::resourceAvailableFor(const PreparedRequirement& requirement) const -> bool {
+    if (requirement.resourceClaims.empty()) {
+        return true;
+    }
+    const auto& claim = requirement.resourceClaims.front();
+    const auto resources = prepared_->resources();
+    const auto resource = std::find_if(resources.begin(), resources.end(), [&](const auto& value) {
+        return value.resourceId == claim.resourceId;
+    });
+    if (resource == resources.end()) {
+        return false;
+    }
+    // A successful head holds its slot until done. A successful tap or an ended hold
+    // leaves the slot terminal only when the prepared resource declares that policy.
+    return std::none_of(resource->requirementIndices.begin(), resource->requirementIndices.end(),
+                        [&](auto index) {
+                            const auto& run = runs_[index];
+                            return run.successfulPress &&
+                                   (run.stage != RequirementRun::Stage::done ||
+                                    resource->terminalAfterTermination);
+                        });
+}
+
+auto AdvanceKernel::requirementIndexFor(const TickRecord& record, Tick dispatch) const
+    -> std::optional<std::size_t> {
+    if (record.action == InputAction::release) {
+        return releaseOwnerFor(record);
+    }
+    if (record.action != InputAction::press) {
+        return std::nullopt;
+    }
+
+    const auto requirements = prepared_->requirements();
+    const bool channelOwned = releaseOwnerFor(record).has_value();
+    std::optional<std::size_t> selected;
+    std::optional<Competition> selectedKey;
+    for (std::size_t index = 0; index < requirements.size(); ++index) {
+        const auto& requirement = requirements[index];
+        if (runs_[index].stage != RequirementRun::Stage::dormant || dispatch >= requirement.deadline ||
+            (!requirement.resourceClaims.empty() &&
+             requirement.resourceClaims.front().intent == ResourceClaimIntent::observe)) {
+            continue;
+        }
+        const bool hasTap = std::any_of(requirement.phases.begin(), requirement.phases.end(),
+                                        [](const auto& phase) { return phase.kind == PhaseKind::tap; });
+        const auto root = hasTap ? PhaseKind::tap : PhaseKind::head;
+        if ((!hasTap && (channelOwned || !requirement.timing.body ||
+                         dispatch > requirement.timing.body->start)) ||
+            !inWindow(requirement, root, record.observationTick) ||
+            !inWindow(requirement, root, dispatch) ||
+            !std::any_of(requirement.atomBindings.begin(), requirement.atomBindings.end(),
+                         [&](const auto& binding) {
+                             return !binding.tailOnly && matchesBinding(binding, record);
+                         }) ||
+            !resourceAvailableFor(requirement)) {
+            continue;
+        }
+        // Keep the legacy (resource or independent group, priority, tie rank) ordering.
+        // Bare tick fixtures without a declared key retain their prepared order.
+        const auto key = competitionOf(requirement);
+        if (!selected || (key && (!selectedKey || *key < *selectedKey))) {
+            selected = index;
+            selectedKey = key;
+        }
+    }
+    return selected;
 }
 
 auto AdvanceKernel::phaseOffset(std::size_t requirement) const -> std::size_t {
@@ -1038,12 +1139,14 @@ auto AdvanceKernel::emit(std::size_t requirement, PhaseKind phase, Tick tick, Ou
     event.gradeIndex = std::numeric_limits<std::uint32_t>::max();
     event.tick = tick;
     const auto& phases = prepared_->requirements()[requirement].phases;
-    for (std::size_t index = 0; index < phases.size(); ++index) {
-        if (phases[index].kind == phase) {
-            event.phaseIndex = static_cast<std::uint32_t>(phaseOffset(requirement) + index);
-            break;
-        }
+    const auto declaration = std::find_if(phases.begin(), phases.end(), [&](const auto& value) {
+        return value.kind == phase;
+    });
+    if (declaration == phases.end()) {
+        throw std::logic_error{"settlement phase is not declared by the selected requirement"};
     }
+    const auto index = static_cast<std::size_t>(declaration - phases.begin());
+    event.phaseIndex = static_cast<std::uint32_t>(phaseOffset(requirement) + index);
     event.outcome = outcome;
     event.error = error ? std::optional<TickDelta>{TickDelta{*error}} : std::nullopt;
     if (error) {
@@ -1137,43 +1240,34 @@ void AdvanceKernel::applyFold(const SettlementEvent& event) {
     }
 }
 
-void AdvanceKernel::settleRecord(std::size_t requirement, const TickRecord& record, Tick dispatch) {
+void AdvanceKernel::settleRecord(std::size_t recordIndex) {
+    const auto& record = records_[recordIndex];
+    const auto dispatch = archive_[recordIndex].dispatchTick;
+    const auto selected = requirementIndexFor(record, dispatch);
+    if (!selected) {
+        return;
+    }
+    const auto requirement = *selected;
     auto& run = runs_[requirement];
-    auto& preparedRequirement = prepared_->requirements()[requirement];
-    const bool hasTap =
-        std::any_of(preparedRequirement.phases.begin(), preparedRequirement.phases.end(),
-                    [](const auto& phase) { return phase.kind == PhaseKind::tap; });
+    const auto& preparedRequirement = prepared_->requirements()[requirement];
     if (record.action == InputAction::press) {
-        if (run.stage != RequirementRun::Stage::dormant) {
-            return;
-        }
+        const bool hasTap =
+            std::any_of(preparedRequirement.phases.begin(), preparedRequirement.phases.end(),
+                        [](const auto& phase) { return phase.kind == PhaseKind::tap; });
         if (hasTap) {
-            if (inWindow(preparedRequirement, PhaseKind::tap, record.observationTick)) {
-                const auto target = targetOf(preparedRequirement, PhaseKind::tap);
-                const auto error = record.observationTick.value() - target.value();
-                emit(requirement, PhaseKind::tap, dispatch, Outcome::hit, error);
-                run.tapDone = true;
-                run.stage = RequirementRun::Stage::done;
-            }
-            return;
+            const auto target = targetOf(preparedRequirement, PhaseKind::tap);
+            const auto error = record.observationTick.value() - target.value();
+            emit(requirement, PhaseKind::tap, dispatch, Outcome::hit, error);
+            run.stage = RequirementRun::Stage::done;
+        } else {
+            emit(requirement, PhaseKind::head, dispatch, Outcome::hit, std::nullopt);
+            run.stage = RequirementRun::Stage::body;
         }
-        const bool headWindow =
-            inWindow(preparedRequirement, PhaseKind::head, record.observationTick);
-        if (!headWindow) {
-            return;
-        }
-        emit(requirement, PhaseKind::head, dispatch, Outcome::hit, std::nullopt);
-        run.pressObservation = record.observationTick;
-        run.stage = RequirementRun::Stage::body;
-        return;
-    }
-    if (record.action != InputAction::release) {
-        return;
-    }
-    if (run.stage != RequirementRun::Stage::body && run.stage != RequirementRun::Stage::tail) {
+        run.successfulPress = recordIndex;
         return;
     }
     const auto observation = record.observationTick;
+    const bool hasTail = hasPhase(preparedRequirement, PhaseKind::tail);
     bool bodyMissed = false;
     if (run.stage == RequirementRun::Stage::body) {
         const bool bodyHit =
@@ -1188,17 +1282,25 @@ void AdvanceKernel::settleRecord(std::size_t requirement, const TickRecord& reco
         }
         run.stage = RequirementRun::Stage::tail;
     }
-    if (bodyMissed) {
-        emit(requirement, PhaseKind::tail, dispatch, Outcome::miss, std::nullopt);
+    if (bodyMissed || !hasTail) {
+        if (bodyMissed && hasTail) {
+            emit(requirement, PhaseKind::tail, dispatch, Outcome::miss, std::nullopt);
+        }
         run.stage = RequirementRun::Stage::done;
         return;
     }
     const auto tailTarget = targetOf(preparedRequirement, PhaseKind::tail);
-    const auto tailEnd = lastTailEnd(preparedRequirement);
-    if (inWindow(preparedRequirement, PhaseKind::tail, observation)) {
+    const auto tailEnd = std::min(lastTailEnd(preparedRequirement), preparedRequirement.deadline);
+    const bool tailHit = dispatch < tailEnd &&
+                         inWindow(preparedRequirement, PhaseKind::tail, observation) &&
+                         inWindow(preparedRequirement, PhaseKind::tail, dispatch) &&
+                         std::any_of(preparedRequirement.atomBindings.begin(),
+                                     preparedRequirement.atomBindings.end(),
+                                     [&](const auto& binding) { return matchesBinding(binding, record); });
+    if (tailHit) {
         const auto error = observation.value() - tailTarget.value();
         emit(requirement, PhaseKind::tail, dispatch, Outcome::hit, error);
-    } else if (observation < tailEnd) {
+    } else if (dispatch < tailEnd && observation < tailEnd) {
         const auto error = observation.value() - tailTarget.value();
         emit(requirement, PhaseKind::tail, dispatch, Outcome::miss, error);
     } else {
@@ -1214,20 +1316,33 @@ void AdvanceKernel::settleTimers(Tick tick, Tick sealLimit) {
         const auto& requirement = requirements[index];
         if (run.stage == RequirementRun::Stage::body && requirement.timing.body &&
             tick >= requirement.timing.body->end && sealLimit >= requirement.timing.body->end) {
-            emit(index, PhaseKind::body, requirement.timing.body->end, Outcome::hit, std::nullopt);
-            run.stage = RequirementRun::Stage::tail;
+            const auto bodyEnd = requirement.timing.body->end;
+            const auto& press = records_[*run.successfulPress];
+            const bool interrupted = std::any_of(pending_.begin(), pending_.end(), [&](auto input) {
+                const auto& record = records_[input];
+                return archive_[input].dispatchTick == bodyEnd &&
+                       record.action == InputAction::release && record.observationTick < bodyEnd &&
+                       sameChannel(press, record);
+            });
+            const bool hasTail = hasPhase(requirement, PhaseKind::tail);
+            emit(index, PhaseKind::body, bodyEnd, interrupted ? Outcome::miss : Outcome::hit,
+                 std::nullopt);
+            if (interrupted && hasTail) {
+                emit(index, PhaseKind::tail, bodyEnd, Outcome::miss, std::nullopt);
+            }
+            run.stage = !interrupted && hasTail ? RequirementRun::Stage::tail
+                                                : RequirementRun::Stage::done;
         }
         const auto tailEnd = lastTailEnd(requirement);
         if (run.stage == RequirementRun::Stage::tail && tick >= tailEnd && sealLimit >= tailEnd) {
             emit(index, PhaseKind::tail, tailEnd, Outcome::miss, std::nullopt);
             run.stage = RequirementRun::Stage::done;
         }
-        const bool hasTap =
-            std::any_of(requirement.phases.begin(), requirement.phases.end(),
-                        [](const auto& phase) { return phase.kind == PhaseKind::tap; });
-        if (run.stage == RequirementRun::Stage::dormant && hasTap && tick >= requirement.deadline &&
+        if (run.stage == RequirementRun::Stage::dormant && tick >= requirement.deadline &&
             sealLimit >= requirement.deadline) {
-            emit(index, PhaseKind::tap, requirement.deadline, Outcome::miss, std::nullopt);
+            for (const auto& phase : requirement.phases) {
+                emit(index, phase.kind, requirement.deadline, Outcome::miss, std::nullopt);
+            }
             run.stage = RequirementRun::Stage::done;
         }
     }

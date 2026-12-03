@@ -5,6 +5,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "advance_testing.hpp"
+
 #include <cuexis/chart/chart_v5_document.hpp>
 #include <cuexis/chart/chart_v5_timing.hpp>
 #include <cuexis/core/result.hpp>
@@ -19,8 +21,10 @@
 #include <cuexis/timing/timing_map.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <optional>
 #include <span>
@@ -105,9 +109,10 @@ auto reasonOf(const cuexis::core::Error& error) -> std::string {
     return {};
 }
 
-auto fieldPathOf(const cuexis::core::Error& error) -> std::string {
+auto fieldPathOf(const cuexis::core::Error& error, std::string_view key = "fieldPath")
+    -> std::string {
     for (const auto& context : error.context()) {
-        if (context.key == "fieldPath") {
+        if (context.key == key) {
             return context.value;
         }
     }
@@ -123,6 +128,31 @@ struct TimingFixture final {
         return TimingSourceView{defaultBpm, tempos, stops};
     }
 };
+
+void addFixtureGraphContext(GameplaySource& source) {
+    source.document.judgementDomains.push_back(
+        {"domain.t12", "axis.xy", {{"x", -5, 5}}, FrameResolution::staticDeclaration, "", {}});
+    source.document.solverProfiles.push_back({"solver.t12",
+                                              "revision.one",
+                                              "coordinator.policy.greedy_v1",
+                                              {"first-eligible"},
+                                              {"priority.asc", "tieRank.asc"},
+                                              true,
+                                              {}});
+}
+
+void bindFixtureGraphContext(RequirementRecord& requirement) {
+    requirement.judgementDomainId = "domain.t12";
+    requirement.solverProfileRef = "solver.t12";
+    requirement.localClosePolicyToken = "local.close.t4.v1";
+    requirement.grace = {GraceResolutionPolicy::explicitDeclaration, "", false};
+    const auto action = cuexis::judgement::RequiredActionRef::fromToken("action.primary");
+    REQUIRE(action);
+    requirement.requiredActions = {*action};
+    const auto domain = cuexis::judgement::DomainBindingRef::fromToken("domain.t12");
+    REQUIRE(domain);
+    requirement.domainBinding = *domain;
+}
 
 struct AuthoredFixture final {
     GameplaySource source;
@@ -147,10 +177,11 @@ struct AuthoredFixture final {
         source.document.sourceDocumentId = "doc";
         source.document.chartVersion = 5;
         source.document.gameplayVersion = 3;
+        addFixtureGraphContext(source);
 
         phases.push_back(PhaseDeclaration{PhaseKind::tap, 0});
 
-        RequirementRecord requirement;
+        RequirementRecord requirement{};
         requirement.stableId = cuexis::judgement::StableDeclarationId{"doc", 0};
         requirement.identity = cuexis::judgement::RequirementIdentity{
             "entry", "invocation", "__chart__", "__object__", {}, "local"};
@@ -163,6 +194,7 @@ struct AuthoredFixture final {
         requirement.measure.components.push_back(
             MeasureComponentDeclaration{PhaseKind::tap, "", {}, std::nullopt});
         requirement.requiresReleaseTailSemantics = false;
+        bindFixtureGraphContext(requirement);
         source.document.requirements.push_back(std::move(requirement));
 
         authored.identity = source.document.requirements.front().identity;
@@ -439,6 +471,9 @@ struct RuntimeRequirementSpec final {
 struct RuntimeAuthorFixture final {
     std::vector<cuexis::judgement::GameplaySource> sources;
     std::vector<BeatRequirementSource> rows;
+    std::vector<PatternDeclaration> patterns;
+    std::vector<BeatMeasureDefinition> measures;
+    std::uint32_t entityCount{1};
     std::vector<BeatNoteType> noteTypes;
     std::vector<cuexis::judgement::BeatGradeTable> gradeTables;
     cuexis::judgement::ScoreMode mode;
@@ -462,6 +497,7 @@ struct RuntimeAuthorFixture final {
         source.document.sourceDocumentId = "doc.t12";
         source.document.chartVersion = 5;
         source.document.gameplayVersion = 3;
+        addFixtureGraphContext(source);
         sources.push_back(std::move(source));
         latePolicy = queueLatePolicy();
     }
@@ -478,7 +514,7 @@ struct RuntimeAuthorFixture final {
 
     void addRequirement(RuntimeRequirementSpec spec) {
         auto& document = sources.front().document;
-        RequirementRecord requirement;
+        RequirementRecord requirement{};
         requirement.stableId = cuexis::judgement::StableDeclarationId{"doc.t12", nextOrdinal++};
         requirement.identity = cuexis::judgement::RequirementIdentity{
             "chart.t12", "invocation.t12", "module.t12", "export.t12", {}, spec.name};
@@ -512,6 +548,7 @@ struct RuntimeAuthorFixture final {
         if (spec.release) {
             requirement.atomBindings.push_back(binding(cuexis::judgement::InputAction::release));
         }
+        bindFixtureGraphContext(requirement);
         document.requirements.push_back(std::move(requirement));
 
         anchor(spec.endTick);
@@ -555,10 +592,10 @@ struct RuntimeAuthorFixture final {
     [[nodiscard]] auto view() const -> cuexis::judgement::BeatGameplaySourceView {
         return cuexis::judgement::BeatGameplaySourceView{timing.view(),
                                                          sources,
-                                                         {},
-                                                         {},
+                                                         patterns,
+                                                         measures,
                                                          rows,
-                                                         1,
+                                                         entityCount,
                                                          gradeTables,
                                                          noteTypes,
                                                          mode,
@@ -677,7 +714,7 @@ auto directionName(std::optional<TimingDirection> direction) -> std::string {
 void checkEvent(const rt::AdvanceKernel& kernel, const SettlementEvent& event, Tick tick,
                 Outcome outcome, std::string_view grade, std::optional<TimingDirection> direction,
                 std::optional<std::int64_t> error) {
-    CHECK(event.tick == tick);
+    CHECK(event.tick.value() == tick.value());
     CHECK(event.outcome == outcome);
     CHECK(gradeName(kernel, event) == grade);
     CHECK(directionName(event.direction) == directionName(direction));
@@ -738,10 +775,7 @@ auto makeGp01Fixture(bool five, bool instanceSelection, bool noteType, bool decl
     return fixture;
 }
 
-auto makeGp02Fixture(bool shortHold) -> RuntimeAuthorFixture {
-    RuntimeAuthorFixture fixture;
-    fixture.mode = gp02Mode();
-    fixture.gradeTables.push_back(gp02Table());
+auto gp02Requirement(bool shortHold) -> RuntimeRequirementSpec {
     const std::int64_t bodyStart = shortHold ? 850 : 900;
     const std::int64_t bodyEnd = shortHold ? 851 : 1000;
     const std::int64_t bodyTarget = shortHold ? 851 : 1000;
@@ -764,8 +798,54 @@ auto makeGp02Fixture(bool shortHold) -> RuntimeAuthorFixture {
     spec.gradeSelections = {{PhaseKind::body, std::string{"main"}},
                             {PhaseKind::tail, std::string{"main"}}};
     spec.release = true;
-    fixture.addRequirement(std::move(spec));
+    return spec;
+}
+
+auto makeGp02Fixture(bool shortHold) -> RuntimeAuthorFixture {
+    RuntimeAuthorFixture fixture;
+    fixture.mode = gp02Mode();
+    fixture.gradeTables.push_back(gp02Table());
+    fixture.addRequirement(gp02Requirement(shortHold));
     return fixture;
+}
+
+void addSharedResource(RuntimeAuthorFixture& fixture, bool terminal,
+                       cuexis::judgement::ClaimPolicyDeclaration::CompetitionKey first,
+                       cuexis::judgement::ClaimPolicyDeclaration::CompetitionKey second) {
+    using namespace cuexis::judgement;
+    auto& doc = fixture.sources.front().document;
+    REQUIRE(doc.requirements.size() == 2);
+    const std::array keys{first, second};
+    for (std::size_t i = 0; i < keys.size(); ++i) {
+        doc.requirements[i].resourceClaims.push_back({
+            {"resource.shared"},
+            {"coordinator.policy.greedy_v1", "namespace.shared", keys[i]},
+            ResourceClaimIntent::claim,
+            {GraceOverrideMode::none, ""},
+        });
+    }
+    doc.resources.push_back({{"resource.shared"},
+                             1,
+                             "slot.shared",
+                             "coordinator.policy.greedy_v1",
+                             terminal,
+                             TickSpan{0},
+                             {},
+                             {}});
+    doc.relations.push_back({RelationKind::exclusive,
+                             {"resource.shared"},
+                             {doc.requirements[0].stableId, doc.requirements[1].stableId},
+                             {"coordinator.policy.greedy_v1", "", std::nullopt},
+                             1,
+                             {}});
+}
+
+void checkPhase(const rt::AdvanceKernel& kernel, const SettlementEvent& event, PhaseKind phase,
+                std::string_view requirement) {
+    REQUIRE(event.phaseIndex < kernel.dictionary().phases.size());
+    const auto& entry = kernel.dictionary().phases[event.phaseIndex];
+    CHECK(entry.phase == phase);
+    CHECK(entry.requirement.requirementLocalId == requirement);
 }
 
 auto makeGp04Requirement(RuntimeAuthorFixture& fixture, std::string name, std::string grade,
@@ -806,7 +886,7 @@ auto makeGp04GroupFixture(bool stagger) -> RuntimeAuthorFixture {
     makeGp04Requirement(fixture, "gp04.a", "A", "channel.0", 1000, std::string{"ab"});
     makeGp04Requirement(fixture, "gp04.b", "B", "channel.1", stagger ? 1100 : 1000,
                         std::string{"ab"});
-    makeGp04Requirement(fixture, "gp04.solo", "solo", "channel.2", stagger ? 1100 : 1000,
+    makeGp04Requirement(fixture, "gp04.solo", "solo", "channel.2", stagger ? 900 : 1000,
                         std::string{"solo"});
     return fixture;
 }
@@ -840,6 +920,12 @@ void appendU32(std::string& bytes, std::uint32_t value) {
     }
 }
 
+void appendU64(std::string& bytes, std::uint64_t value) {
+    for (unsigned shift = 0; shift < 64; shift += 8) {
+        bytes.push_back(static_cast<char>((value >> shift) & 255U));
+    }
+}
+
 void appendProjectionText(std::string& bytes, std::string_view text) {
     appendU32(bytes, static_cast<std::uint32_t>(text.size()));
     bytes.append(text.data(), text.size());
@@ -863,7 +949,7 @@ auto projectionToken(std::uint8_t subdomain, std::initializer_list<std::string_v
         appendU32(bytes, static_cast<std::uint32_t>(identity->emissionPath.size()));
         for (const auto& step : identity->emissionPath) {
             appendProjectionText(bytes, step.nodeId);
-            appendU32(bytes, step.repeatIndex);
+            appendU64(bytes, step.repeatIndex);
         }
         appendProjectionText(bytes, identity->requirementLocalId);
     }
@@ -915,187 +1001,738 @@ auto describeAtom(const GraphAtom& atom) -> std::string {
     return "ref(" + std::to_string(ref.kind) + "," + ref.token + ")";
 }
 
-auto describeRow(const GraphRow& row) -> std::string {
-    std::string text{"["};
-    for (std::size_t index = 0; index < row.size(); ++index) {
-        if (index != 0) {
-            text += ", ";
-        }
-        text += describeAtom(row[index]);
-    }
-    text += ']';
-    return text;
-}
-
 void checkRow(std::string_view label, const GraphRow& actual, const GraphRow& expected) {
     INFO(label);
-    INFO(describeRow(actual));
     REQUIRE(actual.size() == expected.size());
     for (std::size_t index = 0; index < expected.size(); ++index) {
         INFO("atom " << index);
+        INFO("expected " << describeAtom(expected[index]) << ", got "
+                         << describeAtom(actual[index]));
         CHECK(sameAtom(actual[index], expected[index]));
     }
 }
 
-//  One v3 source with every canonical declaration kind, two named Pattern bodies, two named Measure
-//  bodies, one domain and one requirement that resolves `p.used`/`m.used`.
+// Two independently playable Taps share a named Measure. Source requirement, owner and
+// resource orders intentionally disagree with one another; the golden fixes each index space.
 struct RowFixture final {
-    TimingFixture timing;
-    GameplaySource source;
-    BeatRequirementSource authored;
-    std::vector<PatternDeclaration> patternDefinitions;
-    std::vector<BeatMeasureDefinition> measureDefinitions;
-    ScoreMode mode;
-    LatePolicyParameters latePolicy;
-    std::vector<BeatGradeTable> gradeTables;
-    std::vector<BeatNoteType> noteTypes;
-    DeclaredCapabilitySet declaredCapabilities;
-    FeatureClosure declaredFeatures;
-    ClosureContributions closureContributions;
-    RequirementRecord requirement;
+    RuntimeAuthorFixture author;
 
     RowFixture() {
-        source.form = SourceForm::memory;
-        source.provenanceToken = "t-12-rows";
-        source.document.sourceDocumentId = "doc";
-        source.document.chartVersion = 5;
-        source.document.gameplayVersion = 3;
-
-        const auto declaration = [](std::uint32_t ordinal, DeclarationKind kind, std::string name,
-                                    std::vector<DeclarationRef> references, RequiredRefs required) {
-            LocalDeclaration row;
-            row.stableId = StableDeclarationId{"doc", ordinal};
-            row.kind = kind;
-            row.localName = std::move(name);
-            row.references = std::move(references);
-            row.required = std::move(required);
-            return row;
+        using namespace cuexis::judgement;
+        author.entityCount = 2;
+        author.mode = gp01FiveMode();
+        author.mode.id = "standard";
+        author.mode.rules.push_back(tapRule("Good", 1, ComboAction::increment));
+        author.mode.rules.push_back(tapRule("Great", 2, ComboAction::increment));
+        auto five = gp01FiveTable();
+        five.exactEndMs = 15.0;
+        author.gradeTables = {gp01MainTable(), std::move(five)};
+        author.noteTypes = {{"tap", {{PhaseKind::tap, "main"}}}};
+        auto& doc = author.sources.front().document;
+        doc.judgementDomains.clear();
+        doc.solverProfiles.clear();
+        doc.sourceDocumentId = "doc.alpha";
+        const auto declaration = [&doc](std::uint32_t ordinal, DeclarationKind kind,
+                                        std::string name, std::vector<DeclarationRef> refs = {}) {
+            doc.declarations.push_back(
+                {{"doc.alpha", ordinal}, kind, std::move(name), std::move(refs), {}});
         };
-        source.document.declarations.push_back(
-            declaration(1, DeclarationKind::patternDefinition, "p.unused", {}, {}));
-        source.document.declarations.push_back(
-            declaration(2, DeclarationKind::patternDefinition, "p.used", {},
-                        RequiredRefs{{FeatureRef{"feat.b"}}, {}}));
-        source.document.declarations.push_back(
-            declaration(3, DeclarationKind::measureDefinition, "m.used", {}, {}));
-        source.document.declarations.push_back(
-            declaration(4, DeclarationKind::measureDefinition, "m.unused", {}, {}));
-        source.document.declarations.push_back(
-            declaration(5, DeclarationKind::requirement, "req",
-                        {DeclarationRef{ReferenceScope::sameDocument, "", 3}}, {}));
-
-        requirement.stableId = StableDeclarationId{"doc", 5};
-        requirement.identity = RequirementIdentity{"chart.rows",  "inv.rows", "module.rows",
-                                                   "export.rows", {},         "local.rows"};
-        requirement.phases = {PhaseDeclaration{PhaseKind::tap, 0}};
-        requirement.pattern =
-            PatternDeclaration{"p.used",
-                               MatchPolicy::leftmostFirst,
-                               PatternNodeDeclaration{PatternPrimitive::instant, {}},
-                               {}};
-        requirement.measure.components.push_back(
-            MeasureComponentDeclaration{PhaseKind::tap, "", {}, std::nullopt});
-        requirement.grace = GraceDeclaration{GraceResolutionPolicy::explicitDeclaration, "", false};
-        requirement.preparedGrace = PreparedGrace{TickSpan{1000}};
-        requirement.judgementDomainId = "domain.a";
-        requirement.required = RequiredRefs{{FeatureRef{"feat.a"}}, {CapabilityRef{"cap.a", ""}}};
-        source.document.requirements.push_back(requirement);
-
-        JudgementDomainRecord domain;
-        domain.domainId = "domain.a";
-        domain.coordinateSystemToken = "axis.xy";
-        domain.axes.push_back(JudgementAxisRange{"x", -5, 5});
-        domain.frameResolution = FrameResolution::staticDeclaration;
-        source.document.judgementDomains.push_back(std::move(domain));
-
-        patternDefinitions.push_back(
-            PatternDeclaration{"p.unused",
-                               MatchPolicy::leftmostFirst,
-                               PatternNodeDeclaration{PatternPrimitive::skip, {}},
-                               {}});
-        patternDefinitions.push_back(
-            PatternDeclaration{"p.used", MatchPolicy::leftmostFirst,
-                               PatternNodeDeclaration{PatternPrimitive::instant, {}},
-                               RequiredRefs{{FeatureRef{"feat.b"}}, {}}});
-        measureDefinitions.push_back(BeatMeasureDefinition{"m.used", requirement.measure});
-        MeasureSpecDeclaration unusedMeasure;
-        unusedMeasure.components.push_back(
-            MeasureComponentDeclaration{PhaseKind::head, "", {}, std::nullopt});
-        measureDefinitions.push_back(BeatMeasureDefinition{"m.unused", std::move(unusedMeasure)});
-
-        authored.identity = requirement.identity;
-        authored.entityOrdinal = 0;
-        authored.beats.end = beat(2, 1);
-        authored.beats.phaseTargets.push_back({PhaseKind::tap, beat(1, 1)});
-        authored.successWindows.push_back(
-            BeatWindow{PhaseDeclaration{PhaseKind::tap, 0}, -50.0, 50.0});
-
-        mode = gp01Mode();
-        mode.id = "mode.rows";
-        latePolicy = queueLatePolicy();
-        declaredFeatures.features = {FeatureRef{"feat.d"}};
-        declaredCapabilities.capabilities = {CapabilityRef{"cap.d", ""}};
-        closureContributions.features = {FeatureRef{"feat.c"}};
-        closureContributions.capabilities = {CapabilityRef{"cap.c", ""}};
-    }
-
-    [[nodiscard]] auto view() const -> BeatGameplaySourceView {
-        return BeatGameplaySourceView{timing.view(),
-                                      {&source, 1},
-                                      patternDefinitions,
-                                      measureDefinitions,
-                                      {&authored, 1},
-                                      1,
-                                      gradeTables,
-                                      noteTypes,
-                                      mode,
-                                      latePolicy,
-                                      declaredCapabilities,
-                                      declaredFeatures,
-                                      closureContributions,
-                                      "gameplay.execution.beat-us.v1",
-                                      "gameplay.normalization.beat-us.v1",
-                                      "coordinator.policy.greedy_v1"};
-    }
-
-    [[nodiscard]] auto map() const -> cuexis::core::Result<TimingMap> {
-        const std::vector<RationalBeat> anchors{beat(2, 1), beat(1, 1)};
-        return TimingMap::compile(timing.view(), anchors);
-    }
-
-    [[nodiscard]] auto compile() const -> cuexis::core::Result<BeatGameplayProduct> {
-        auto compiled = map();
-        if (!compiled) {
-            return cuexis::core::unexpected(compiled.error());
+        const auto addTap = [&](bool first) {
+            const std::int64_t target = first ? 1000000 : 1500000;
+            const auto stable = first ? 4U : 5U;
+            RuntimeRequirementSpec tap;
+            tap.name = first ? "requirement.one" : "requirement.two";
+            tap.phases = {{PhaseKind::tap, 1}};
+            tap.targets = {{PhaseKind::tap, target}};
+            tap.endTick = target + 50000;
+            tap.windows = {{{PhaseKind::tap, 1}, target - 50000, target + 50000}};
+            tap.measuredPhases = {PhaseKind::tap};
+            tap.noteType = "tap";
+            if (!first) {
+                tap.gradeSelections = {{PhaseKind::tap, "five"}};
+            }
+            author.addRequirement(std::move(tap));
+            auto& requirement = doc.requirements.back();
+            requirement.identity.invocationId = first ? "object.0002" : "object.0003";
+            requirement.identity.emissionPath = {{"__direct__", 0}};
+            requirement.stableId = {"doc.alpha", stable};
+            requirement.judgementDomainId = first ? "domain.z" : "domain.a";
+            requirement.solverProfileRef = first ? "solver.z" : "solver.a";
+            requirement.factBindingRefs = {first ? "binding.z" : "binding.a"};
+            requirement.localClosePolicyToken = "local.close.t4.v1";
+            requirement.grace = {GraceResolutionPolicy::explicitDeclaration, "", false};
+            requirement.maxArmElements = MeasuredParameter<std::uint64_t>::measured(2);
+            requirement.maxDeadlineElements =
+                MeasuredParameter<std::uint64_t>::pendingMeasurement();
+            auto domainBinding = DomainBindingRef::fromToken("domain.t12");
+            REQUIRE(domainBinding);
+            requirement.domainBinding = *domainBinding;
+            auto action = RequiredActionRef::fromToken("action.primary");
+            REQUIRE(action);
+            requirement.requiredActions = {*action};
+            requirement.resourceClaims.push_back(
+                {{first ? "resource.z" : "resource.a"},
+                 {"coordinator.policy.greedy_v1", "namespace.rows",
+                  ClaimPolicyDeclaration::CompetitionKey{first ? -3 : 7, first ? 10U : 11U}},
+                 ResourceClaimIntent::claim,
+                 {GraceOverrideMode::none, ""}});
+            author.rows.back().identity = requirement.identity;
+            author.rows.back().entityOrdinal = first ? 0U : 1U;
+            declaration(stable, DeclarationKind::requirement,
+                        requirement.identity.requirementLocalId,
+                        {{ReferenceScope::sameDocument, "", 101}});
+        };
+        addTap(false);
+        addTap(true);
+        declaration(100, DeclarationKind::patternDefinition, "unused.pattern");
+        declaration(101, DeclarationKind::measureDefinition, "unused.measure");
+        // Equal bodies with distinct names cannot be deduplicated as one definition.
+        declaration(102, DeclarationKind::patternDefinition, "alias.pattern");
+        declaration(103, DeclarationKind::measureDefinition, "alias.measure");
+        author.patterns = {{"unused.pattern",
+                            MatchPolicy::leftmostFirst,
+                            PatternNodeDeclaration{PatternPrimitive::instant, {}},
+                            {}},
+                           {"alias.pattern",
+                            MatchPolicy::leftmostFirst,
+                            PatternNodeDeclaration{PatternPrimitive::instant, {}},
+                            {}}};
+        const auto& measure = doc.requirements.front().measure;
+        author.measures = {{"unused.measure", measure}, {"alias.measure", measure}};
+        for (const bool first : {true, false}) {
+            const std::string suffix = first ? ".z" : ".a";
+            const auto stable = first ? 4U : 5U;
+            const auto declarationBase = first ? 10U : 20U;
+            declaration(declarationBase, DeclarationKind::judgementDomain, "domain" + suffix);
+            declaration(declarationBase + 1, DeclarationKind::solverProfile, "solver" + suffix);
+            declaration(declarationBase + 2, DeclarationKind::resourceRecord, "resource" + suffix);
+            doc.judgementDomains.push_back({"domain" + suffix,
+                                            "axis.xy",
+                                            {{"x", -5, 5}},
+                                            FrameResolution::staticDeclaration,
+                                            "",
+                                            {}});
+            doc.solverProfiles.push_back({"solver" + suffix,
+                                          "revision.one",
+                                          "coordinator.policy.greedy_v1",
+                                          {"first-eligible"},
+                                          {"priority.asc", "tieRank.asc"},
+                                          true,
+                                          {}});
+            doc.factBindings.push_back({"binding" + suffix});
+            doc.resources.push_back({{"resource" + suffix},
+                                     1,
+                                     "slot" + suffix,
+                                     "coordinator.policy.greedy_v1",
+                                     false,
+                                     TickSpan{0},
+                                     {},
+                                     {}});
+            doc.relations.push_back({RelationKind::exclusive,
+                                     {"resource" + suffix},
+                                     {{"doc.alpha", stable}},
+                                     {"coordinator.policy.greedy_v1", "", std::nullopt},
+                                     1,
+                                     {}});
         }
-        const CompileCapabilityContext capabilities;
-        const ContentProfileLimits contentLimits;
-        const cuexis::judgement::PatternCompileBudget patternBudget;
-        const cuexis::judgement::runtime::PrepareGameplayLimits prepareLimits;
-        return cuexis::judgement::compileBeatGameplay(
-            view(), *compiled,
-            GameplayCompileContext{capabilities, contentLimits, patternBudget, prepareLimits});
+    }
+
+    void reverseSourceOrder() {
+        auto& doc = author.sources.front().document;
+        const auto reverse = [](auto& rows) { std::reverse(rows.begin(), rows.end()); };
+        reverse(doc.requirements);
+        reverse(doc.declarations);
+        reverse(doc.resources);
+        reverse(doc.relations);
+        reverse(doc.solverProfiles);
+        reverse(doc.factBindings);
+        reverse(doc.judgementDomains);
+        reverse(author.patterns);
+        reverse(author.measures);
+        reverse(author.gradeTables);
+        reverse(author.mode.rules);
+        for (auto& table : author.gradeTables) {
+            reverse(table.intervals);
+        }
+        // Requirement records and authored timing rows are joined by E, not by input position.
     }
 };
 
-auto compileRowView(const RowFixture& fixture, const BeatGameplaySourceView& view)
-    -> cuexis::core::Result<BeatGameplayProduct> {
-    auto map = fixture.map();
-    if (!map) {
-        return cuexis::core::unexpected(map.error());
+// Expected values are project contract literals, not read from the production writer, sorted
+// tables, or compiled runtime arrays. Only the repeated atom framing lives in these helpers.
+auto expectedTapRow(bool first, const RequirementIdentity& identity) -> GraphRow {
+    const auto ix = u32Atom(first ? 1 : 0);
+    const auto target = first ? 1000000 : 1500000;
+    return {u32Atom(first ? 0 : 1),
+            textAtom("doc.alpha"),
+            u32Atom(first ? 4 : 5),
+            textAtom("chart.t12"),
+            textAtom(first ? "object.0002" : "object.0003"),
+            textAtom("module.t12"),
+            textAtom("export.t12"),
+            u32Atom(1),
+            textAtom("__direct__"),
+            u32Atom(0),
+            textAtom(first ? "requirement.one" : "requirement.two"),
+            refAtom(12, projectionToken(0, {}, &identity)),
+            refAtom(13, projectionToken(1, {}, &identity)),
+            u32Atom(1),
+            refAtom(5, "action.primary"),
+            textAtom("domain.t12"),
+            ix,
+            u32Atom(1),
+            u32Atom(1),
+            u32Atom(1),
+            false,
+            u32Atom(0),
+            u32Atom(2),
+            u32Atom(2),
+            u32Atom(1),
+            u32Atom(0),
+            u32Atom(1),
+            u32Atom(1),
+            ix, // one shared named Measure; one claim per requirement
+            u32Atom(0),
+            textAtom("local.close.t4.v1"),
+            ix,
+            u32Atom(1),
+            ix,
+            u32Atom(0),
+            u32Atom(0), // required refs
+            true,
+            intAtom(target + 50000),
+            u32Atom(1),
+            u32Atom(1),
+            u32Atom(1),
+            intAtom(target - 50000),
+            intAtom(target + 50000),
+            false,
+            u32Atom(1),
+            false,
+            false, // explicit grace, no inherited ID, no chart grace
+            u32Atom(1),
+            u32Atom(1),
+            intAtom(target),
+            u32Atom(1),
+            textAtom("atom.input"),
+            textAtom("domain.t12"),
+            textAtom("keyboard"),
+            textAtom("channel.zero"),
+            u32Atom(1),
+            false,
+            false,
+            false};
+}
+
+auto expectedIdentity(bool first) -> RequirementIdentity {
+    return {"chart.t12",         first ? "object.0002" : "object.0003",
+            "module.t12",        "export.t12",
+            {{"__direct__", 0}}, first ? "requirement.one" : "requirement.two"};
+}
+
+auto expectedGlobalRow() -> GraphRow {
+    constexpr std::string_view normalized = "gameplay.normalization.beat-us.v1";
+    constexpr std::string_view coordinator = "coordinator.policy.greedy_v1";
+    constexpr std::string_view timebase = "engine.tick.us.v1";
+    return {u32Atom(3),
+            u32Atom(3),
+            textAtom("standard"),
+            refAtom(13, projectionToken(8, {"standard"})),
+            textAtom(std::string{normalized}),
+            refAtom(13, projectionToken(4, {normalized})),
+            textAtom(std::string{coordinator}),
+            refAtom(13, projectionToken(6, {coordinator})),
+            textAtom("grace.resolver.s2.v1"),
+            textAtom("local.close.t4.v1"),
+            refAtom(13, projectionToken(2, {timebase})),
+            textAtom(std::string{timebase}),
+            textAtom("us"),
+            u32Atom(1),
+            u32Atom(1),
+            u32Atom(0),
+            u32Atom(1),
+            false,
+            u32Atom(0),
+            u32Atom(0),
+            refAtom(13, projectionToken(3, {timebase})),
+            true,
+            u32Atom(2),
+            u32Atom(2),
+            u32Atom(8),
+            u32Atom(2),
+            u32Atom(4),
+            u32Atom(2),
+            u32Atom(3),
+            u32Atom(2),
+            u32Atom(2),
+            u32Atom(0),
+            u32Atom(0),
+            u32Atom(0),
+            u32Atom(0),
+            u32Atom(0),
+            u32Atom(0),
+            u32Atom(2),
+            refAtom(10, "resource.a"),
+            refAtom(10, "resource.z"),
+            u32Atom(1),
+            textAtom("doc.alpha"),
+            textAtom("gameplay.author.beat-us.v1"),
+            u32Atom(2),
+            u32Atom(3),
+            u32Atom(2),
+            u32Atom(2),
+            u32Atom(12),
+            u32Atom(2),
+            u32Atom(2),
+            u32Atom(2),
+            u32Atom(2),
+            u32Atom(2),
+            textAtom("gameplay.execution.beat-us.v1")};
+}
+
+void checkRows(std::string_view label, const std::vector<GraphRow>& actual,
+               const std::vector<GraphRow>& expected) {
+    INFO(label);
+    REQUIRE(actual.size() == expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i) {
+        CAPTURE(i);
+        checkRow(label, actual[i], expected[i]);
     }
-    const CompileCapabilityContext capabilities;
-    const ContentProfileLimits contentLimits;
-    const cuexis::judgement::PatternCompileBudget patternBudget;
-    const cuexis::judgement::runtime::PrepareGameplayLimits prepareLimits;
-    return cuexis::judgement::compileBeatGameplay(
-        view, *map,
-        GameplayCompileContext{capabilities, contentLimits, patternBudget, prepareLimits});
+}
+
+void checkDefinitionRows(const cuexis::judgement::CanonicalGameplayRows& rows, bool skip) {
+    checkRows("GPD0 patterns", rows.gpd0Patterns,
+              {{false, u32Atom(1), u32Atom(0), u32Atom(0), u32Atom(1), u32Atom(6), u32Atom(0)},
+               {true, refAtom(8, "alias.pattern"), u32Atom(1), u32Atom(0), u32Atom(0), u32Atom(1),
+                u32Atom(6), u32Atom(0)},
+               {true, refAtom(8, "unused.pattern"), u32Atom(1), u32Atom(0), u32Atom(0), u32Atom(1),
+                u32Atom(skip ? 5 : 6), u32Atom(0)}});
+    checkRows("GPD0 measures", rows.gpd0Measures,
+              {{true, refAtom(9, "alias.measure"), u32Atom(1), u32Atom(1), textAtom(""), u32Atom(0),
+                u32Atom(0), u32Atom(0)},
+               {true, refAtom(9, "unused.measure"), u32Atom(1), u32Atom(1), textAtom(""),
+                u32Atom(0), u32Atom(0), u32Atom(0)}});
+    checkRows("GPD0 domains", rows.gpd0JudgementDomains,
+              {{refAtom(4, "domain.a"), textAtom("axis.xy"), u32Atom(1), textAtom("x"), intAtom(-5),
+                u32Atom(5), u32Atom(1), textAtom(""), u32Atom(0), u32Atom(0)},
+               {refAtom(4, "domain.z"), textAtom("axis.xy"), u32Atom(1), textAtom("x"), intAtom(-5),
+                u32Atom(5), u32Atom(1), textAtom(""), u32Atom(0), u32Atom(0)}});
+    const auto merged = [](std::uint32_t ordinal, std::uint32_t tag, std::string name) -> GraphRow {
+        GraphRow row{textAtom("doc.alpha"), u32Atom(ordinal), u32Atom(tag),
+                     textAtom(std::move(name))};
+        if (tag == 1) {
+            row.insert(row.end(), {u32Atom(1), textAtom("doc.alpha"), u32Atom(101)});
+        } else {
+            row.push_back(u32Atom(0));
+        }
+        row.insert(row.end(), {u32Atom(0), u32Atom(0)});
+        return row;
+    };
+    checkRows("GPD0 stable declarations", rows.gpd0MergedDeclarations,
+              {merged(4, 1, "requirement.one"), merged(5, 1, "requirement.two"),
+               merged(10, 5, "domain.z"), merged(11, 6, "solver.z"), merged(12, 4, "resource.z"),
+               merged(20, 5, "domain.a"), merged(21, 6, "solver.a"), merged(22, 4, "resource.a"),
+               merged(100, 2, "unused.pattern"), merged(101, 3, "unused.measure"),
+               merged(102, 2, "alias.pattern"), merged(103, 3, "alias.measure")});
+}
+
+void checkResourceRows(const cuexis::judgement::CanonicalGameplayRows& rows) {
+    constexpr std::string_view policy = "coordinator.policy.greedy_v1";
+    std::vector<GraphRow> resources, relations, solvers, bindings, claims;
+    for (const bool first : {false, true}) { // resource.a precedes resource.z (opposite E order)
+        const std::string suffix = first ? ".z" : ".a";
+        const auto resource = u32Atom(first ? 1 : 0);
+        const auto identity = expectedIdentity(first);
+        const auto solver = "solver" + suffix;
+        const auto binding = "binding" + suffix;
+        resources.push_back({refAtom(10, "resource" + suffix), u32Atom(1),
+                             textAtom("slot" + suffix), textAtom(std::string{policy}), false,
+                             u32Atom(0), u32Atom(0), u32Atom(0)});
+        relations.push_back({u32Atom(1), resource, u32Atom(1), textAtom("doc.alpha"),
+                             u32Atom(first ? 4 : 5), textAtom(std::string{policy}), u32Atom(1),
+                             u32Atom(0), u32Atom(0)});
+        solvers.push_back({textAtom(solver), textAtom("revision.one"),
+                           textAtom(std::string{policy}), u32Atom(1), textAtom("first-eligible"),
+                           u32Atom(2), textAtom("priority.asc"), textAtom("tieRank.asc"), true,
+                           u32Atom(0), u32Atom(0),
+                           refAtom(13, projectionToken(5, {solver, "revision.one"}))});
+        bindings.push_back({textAtom(binding), refAtom(13, projectionToken(7, {binding}))});
+        claims.push_back({u32Atom(first ? 0 : 1), resource, u32Atom(3),
+                          textAtom(std::string{policy}), true, textAtom("namespace.rows"), true,
+                          refAtom(11, projectionToken(0, {"namespace.rows"}, &identity)), true,
+                          intAtom(first ? -3 : 7), u32Atom(first ? 10 : 11), true, u32Atom(0),
+                          u32Atom(0)});
+    }
+    checkRows("GRC0 resources", rows.grc0Resources, resources);
+    checkRows("GRC0 relations", rows.grc0Relations, relations);
+    checkRows("GRC0 solvers", rows.grc0SolverProfiles, solvers);
+    checkRows("GRC0 bindings", rows.grc0FactBindings, bindings);
+    checkRows("GRC0 claim back-links", rows.grc0Claims, claims);
+}
+
+auto receiveDoubleTap(rt::AdvanceKernel& kernel, std::string_view secondChannel)
+    -> std::array<rt::TickRecord, 3> {
+    const std::array input{tapRecord(970000),
+                           tapRecord(1100000, "channel.zero", rt::InputAction::release),
+                           tapRecord(1470000, std::string{secondChannel})};
+    const auto receipt = kernel.receiveCanonicalBatch(input);
+    REQUIRE(receipt);
+    REQUIRE(receipt->size() == input.size());
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        CAPTURE(i);
+        CHECK((*receipt)[i].accepted);
+        CHECK_FALSE((*receipt)[i].forwarded);
+        CHECK((*receipt)[i].rejectionCode.empty());
+        CHECK((*receipt)[i].dispatchTick.value() == input[i].observationTick.value());
+        if (i > 0) {
+            CHECK((*receipt)[i].sequence.value() == (*receipt)[i - 1].sequence.value() + 1);
+        }
+    }
+    return input;
+}
+
+void checkDoubleTapScore(const rt::AdvanceSummary& summary, bool bothHit) {
+    // Unit maxima are 2 and 5; full combo rewards are 1 and 2. Round once at the end.
+    // First Hit: 90/7 + 10/3 = 340/21 -> 16. Both Hits: 90*3/7 + 10 = 340/7 -> 49.
+    CHECK(summary.jMax == 7);
+    CHECK(summary.cMax == 3);
+    CHECK(summary.j == (bothHit ? 3 : 1));
+    CHECK(summary.c == (bothHit ? 3 : 1));
+    CHECK(summary.score == (bothHit ? 49U : 16U));
+    CHECK(summary.combo == (bothHit ? 2U : 1U));
+    CHECK(summary.maxCombo == (bothHit ? 2U : 1U));
+}
+
+auto compileDiagnostic(const cuexis::core::Result<BeatGameplayProduct>& result) -> std::string {
+    if (result) {
+        return {};
+    }
+    const auto& error = result.error();
+    return std::string{error.code()} + " / " + reasonOf(error) + " @ " + fieldPathOf(error);
+}
+
+void checkRejected(const cuexis::core::Result<BeatGameplayProduct>& result, std::string_view reason,
+                   std::string_view path) {
+    REQUIRE_FALSE(result);
+    CHECK(result.error().code() == "judgement.execution.relation_invalid");
+    CHECK(reasonOf(result.error()) == reason);
+    CHECK(fieldPathOf(result.error()) == path);
 }
 
 } // namespace
 
 TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
+    SECTION("owning graph golden checks all ten counts and both directions of every row index") {
+        RowFixture fixture;
+        auto product = fixture.author.compile();
+        INFO(compileDiagnostic(product));
+        REQUIRE(product);
+        checkRow("GPH0", product->rows.gph0, expectedGlobalRow());
+        checkDefinitionRows(product->rows, false);
+        checkRows("GPR0", product->rows.gpr0,
+                  {expectedTapRow(true, expectedIdentity(true)),
+                   expectedTapRow(false, expectedIdentity(false))});
+        checkResourceRows(product->rows);
+    }
+
+    SECTION("owning graph projections preserve all eight bytes of a typed repeat index") {
+        RowFixture fixture;
+        auto& identity = fixture.author.sources.front().document.requirements.front().identity;
+        REQUIRE(identity == expectedIdentity(false));
+        identity.emissionPath = {{"repeat.tap", 0x0102030405060708ULL}};
+        fixture.author.rows.front().identity = identity;
+        // These literal bytes independently pin the string/array lengths and the u64 repeat.
+        constexpr std::string_view emission =
+            "0900000063686172742e743132"           // chart.t12
+            "0b0000006f626a6563742e30303033"       // object.0003
+            "0a0000006d6f64756c652e743132"         // module.t12
+            "0a0000006578706f72742e743132"         // export.t12
+            "010000000a0000007265706561742e746170" // one step, repeat.tap
+            "0807060504030201"
+            "0f000000726571756972656d656e742e74776f"; // requirement.two
+        const auto key = [emission](std::string_view prefix) {
+            return std::string{"cxgp2:"} + std::string{prefix} + std::string{emission};
+        };
+        CHECK(projectionToken(0, {}, &identity) == key("00"));
+        auto product = fixture.author.compile();
+        INFO(compileDiagnostic(product));
+        REQUIRE(product);
+        REQUIRE(product->requirements.size() == 2);
+        CHECK(product->requirements[1].identity == identity);
+        REQUIRE(product->rows.gpr0.size() == 2);
+        const auto& requirement = product->rows.gpr0[1];
+        REQUIRE(requirement.size() > 12);
+        CHECK(sameAtom(requirement[9], GraphAtom{std::uint64_t{0x0102030405060708ULL}}));
+        CHECK(sameAtom(requirement[11], refAtom(12, key("00"))));
+        CHECK(sameAtom(requirement[12], refAtom(13, key("01"))));
+        REQUIRE(product->rows.grc0Claims.size() == 2);
+        const auto& claim = product->rows.grc0Claims[0];
+        REQUIRE(claim.size() > 7);
+        CHECK(sameAtom(claim[7], refAtom(11, key("000e0000006e616d6573706163652e726f7773"))));
+    }
+
+    SECTION("reversed source orders preserve rows, runtime indices and the same-run double Tap") {
+        RowFixture fixture;
+        auto baseline = fixture.author.compile();
+        INFO(compileDiagnostic(baseline));
+        REQUIRE(baseline);
+        fixture.reverseSourceOrder();
+        auto reversed = fixture.author.compile();
+        INFO(compileDiagnostic(reversed));
+        REQUIRE(reversed);
+        checkRow("GPH0", reversed->rows.gph0, baseline->rows.gph0);
+        checkDefinitionRows(reversed->rows, false);
+        // Compare runtime first so an absent row group cannot mask a bad runtime permutation.
+        for (const auto* product : {&*baseline, &*reversed}) {
+            const bool reversedInput = product == &*reversed;
+            CAPTURE(reversedInput);
+            REQUIRE(product->requirements.size() == 2);
+            REQUIRE(product->beatKeys.size() == 2);
+            REQUIRE(product->resources.size() == 2);
+            REQUIRE(product->normalizedScore.units.size() == 2);
+            REQUIRE(product->normalizedScore.gradeTables.size() == 2);
+            for (std::size_t i = 0; i < 2; ++i) {
+                CAPTURE(i);
+                const bool first = i == 0;
+                const auto& requirement = product->requirements[i];
+                CHECK(requirement.identity == expectedIdentity(first));
+                CHECK(requirement.stableId.declarationOrdinal == (first ? 4U : 5U));
+                CHECK(requirement.timing.end == Tick{first ? 1050000 : 1550000});
+                REQUIRE(requirement.timing.successWindows.size() == 1);
+                const auto& window = requirement.timing.successWindows.front();
+                CHECK(window.start.value() == (first ? 950000 : 1450000));
+                CHECK(window.end.value() == (first ? 1050000 : 1550000));
+                CHECK(window.phase == PhaseDeclaration{PhaseKind::tap, 1});
+                CHECK(requirement.phases == std::vector<PhaseDeclaration>{{PhaseKind::tap, 1}});
+                REQUIRE(requirement.atomBindings.size() == 1);
+                CHECK(requirement.atomBindings.front() ==
+                      rt::AtomBinding{"atom.input", "domain.t12", "keyboard", "channel.zero",
+                                      rt::InputAction::press, std::nullopt, false});
+                CHECK(product->beatKeys[i].end == beat(first ? 21 : 31, 10));
+                CHECK(product->beatKeys[i].phaseTargets ==
+                      std::vector<std::pair<PhaseKind, RationalBeat>>{
+                          {PhaseKind::tap, beat(first ? 2 : 3, 1)}});
+                REQUIRE(requirement.measure.size() == 1);
+                REQUIRE(requirement.measure.front().gradeTableIndex == (first ? 1U : 0U));
+                CHECK(product->normalizedScore
+                          .gradeTables[*requirement.measure.front().gradeTableIndex]
+                          .id == (first ? "main" : "five"));
+                CHECK(product->normalizedScore.units[i].phaseIndices ==
+                      std::vector<std::uint32_t>{static_cast<std::uint32_t>(i)});
+                CHECK(product->resources[i].resourceId == (first ? "resource.a" : "resource.z"));
+                CHECK(product->resources[i].requirementIndices ==
+                      std::vector<std::uint32_t>{first ? 1U : 0U});
+                REQUIRE(requirement.resourceClaims.size() == 1);
+                CHECK(requirement.resourceClaims.front().resourceId ==
+                      (first ? "resource.z" : "resource.a"));
+                CHECK(std::count_if(product->timers.begin(), product->timers.end(),
+                                    [&](const auto& timer) {
+                                        return timer.kind == rt::PreparedTimerKind::hardDeadline &&
+                                               timer.requirement == expectedIdentity(first) &&
+                                               timer.phase == PhaseKind::tap &&
+                                               timer.tick == Tick{first ? 1050000 : 1550000};
+                                    }) == 1);
+            }
+            auto prepared = prepareProduct(*product);
+            REQUIRE(prepared);
+            auto kernel = rt::AdvanceKernel::prepare(*prepared, cuexis::judgement::RunKey{13, 1});
+            REQUIRE(kernel);
+            const auto input = receiveDoubleTap(*kernel, "channel.zero");
+            auto step = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1550003});
+            REQUIRE(step);
+            CHECK(step->summary.processedRecords == input.size());
+            CHECK(step->summary.status == cuexis::judgement::AdvanceStatus::completed);
+            REQUIRE(step->events.size() == 2);
+            REQUIRE(kernel->dictionary().phases.size() == 2);
+            for (std::size_t i = 0; i < 2; ++i) {
+                const bool first = i == 0;
+                const auto& event = step->events[i];
+                REQUIRE(event.phaseIndex == i);
+                CHECK(kernel->dictionary().phases[event.phaseIndex].requirement ==
+                      expectedIdentity(first));
+                checkEvent(*kernel, event, Tick{first ? 970000 : 1470000}, Outcome::hit,
+                           first ? "Good" : "G2", TimingDirection::early, -30000);
+            }
+            checkDoubleTapScore(step->summary, true);
+        }
+        CHECK(reversed->timers == baseline->timers);
+        REQUIRE(baseline->rows.gpr0.size() == 2);
+        checkRows("GPR0 permutation", reversed->rows.gpr0, baseline->rows.gpr0);
+        checkResourceRows(reversed->rows);
+    }
+
+    SECTION("staged double Tap separates ingress, release and per-unit settlement") {
+        const auto verifyChannel = [&](std::string_view secondChannel) {
+            CAPTURE(secondChannel);
+            RowFixture fixture;
+            auto& second = fixture.author.sources.front().document.requirements.front();
+            REQUIRE(second.identity == expectedIdentity(false));
+            REQUIRE(second.atomBindings.size() == 1);
+            second.atomBindings.front().channelToken = secondChannel;
+            auto product = fixture.author.compile();
+            INFO(compileDiagnostic(product));
+            REQUIRE(product);
+            auto prepared = prepareProduct(*product);
+            REQUIRE(prepared);
+            auto kernel = rt::AdvanceKernel::prepare(*prepared, cuexis::judgement::RunKey{15, 1});
+            REQUIRE(kernel);
+            const auto input = receiveDoubleTap(*kernel, secondChannel);
+
+            auto first = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1050003});
+            REQUIRE(first);
+            CHECK(first->summary.processedRecords == 1);
+            REQUIRE(first->events.size() == 1);
+            CHECK(first->events.front().phaseIndex == 0);
+            checkEvent(*kernel, first->events.front(), Tick{970000}, Outcome::hit, "Good",
+                       TimingDirection::early, -30000);
+            checkDoubleTapScore(first->summary, false);
+
+            auto release = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1100003});
+            REQUIRE(release);
+            CHECK(release->summary.processedRecords == 1);
+            CHECK(release->summary.status == cuexis::judgement::AdvanceStatus::ongoing);
+            CHECK(release->events.empty());
+            checkDoubleTapScore(release->summary, false);
+            {
+                const auto replay = kernel->replay();
+                CHECK_FALSE(replay.receiveClosed);
+                CHECK_FALSE(replay.completed);
+                CHECK(replay.settledPerUnit == std::vector<bool>{true, false});
+                CHECK(replay.remainingPerUnit == std::vector<std::uint32_t>{0, 1});
+                REQUIRE(replay.pending.size() == 1);
+                CHECK(replay.pending.front().record == input.back());
+            }
+
+            auto press = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1470003});
+            REQUIRE(press);
+            CHECK(press->summary.processedRecords == 1);
+            CHECK(press->summary.status == cuexis::judgement::AdvanceStatus::ongoing);
+            CHECK(kernel->replay().pending.empty());
+            CHECK(press->events.size() == 1);
+            if (press->events.size() == 1) {
+                CHECK(press->events.front().phaseIndex == 1);
+                checkEvent(*kernel, press->events.front(), Tick{1470000}, Outcome::hit, "G2",
+                           TimingDirection::early, -30000);
+            }
+            checkDoubleTapScore(press->summary, true);
+
+            auto deadline = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1550003});
+            REQUIRE(deadline);
+            CHECK(deadline->summary.processedRecords == 0);
+            CHECK(deadline->summary.status == cuexis::judgement::AdvanceStatus::completed);
+            if (!deadline->events.empty()) {
+                const auto& unexpected = deadline->events.front();
+                INFO("unexpected settlement at " << unexpected.tick.value() << " on phase "
+                                                 << unexpected.phaseIndex);
+                FAIL_CHECK("deadline must not emit after two Hits");
+            }
+            checkDoubleTapScore(deadline->summary, true);
+        };
+        SECTION("shared channel and atom") {
+            verifyChannel("channel.zero");
+        }
+        SECTION("distinct channel with the same atom") {
+            verifyChannel("channel.one");
+        }
+    }
+
+    SECTION("unused instant and skip retain identities without changing a real GP-01 trace") {
+        RowFixture fixture;
+        auto instant = fixture.author.compile();
+        INFO(compileDiagnostic(instant));
+        REQUIRE(instant);
+        fixture.author.patterns.front().root.primitive = PatternPrimitive::skip;
+        auto skip = fixture.author.compile();
+        INFO(compileDiagnostic(skip));
+        REQUIRE(skip);
+        checkDefinitionRows(instant->rows, false);
+        checkDefinitionRows(skip->rows, true);
+        checkRow("GPH0 unaffected", skip->rows.gph0, instant->rows.gph0);
+        const auto trace = [](const BeatGameplayProduct& product) {
+            auto prepared = prepareProduct(product);
+            REQUIRE(prepared);
+            auto kernel = rt::AdvanceKernel::prepare(*prepared, cuexis::judgement::RunKey{14, 1});
+            REQUIRE(kernel);
+            REQUIRE(kernel->receiveCanonicalBatch(std::array{tapRecord(970000)}));
+            auto result = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1050003});
+            REQUIRE(result);
+            REQUIRE(result->events.size() == 1);
+            checkEvent(*kernel, result->events.front(), Tick{970000}, Outcome::hit, "Good",
+                       TimingDirection::early, -30000);
+            return *result;
+        };
+        const auto a = trace(*instant);
+        const auto b = trace(*skip);
+        CHECK(a.events == b.events);
+        CHECK(std::tie(a.summary.j, a.summary.c, a.summary.jMax, a.summary.cMax, a.summary.combo,
+                       a.summary.maxCombo, a.summary.score, a.summary.status) ==
+              std::tie(b.summary.j, b.summary.c, b.summary.jMax, b.summary.cMax, b.summary.combo,
+                       b.summary.maxCombo, b.summary.score, b.summary.status));
+        REQUIRE(instant->rows.gpr0.size() == 2);
+        checkRows("GPR0 unaffected", skip->rows.gpr0, instant->rows.gpr0);
+        checkResourceRows(skip->rows);
+    }
+
+    SECTION("source relations reject one defect at a time without publishing rows") {
+        RowFixture fixture;
+        auto& author = fixture.author;
+        auto& doc = author.sources.front().document;
+        SECTION("missing unused Pattern definition") {
+            author.patterns.pop_back();
+            checkRejected(author.compile(), "missing_pattern_definition",
+                          "/gameplay/common/patternDefinitions");
+        }
+        SECTION("orphan Pattern definition") {
+            doc.declarations.erase(doc.declarations.begin() + 4);
+            checkRejected(author.compile(), "orphan_pattern_definition",
+                          "/gameplay/common/patternDefinitions");
+        }
+        SECTION("duplicate Pattern definition") {
+            author.patterns.push_back(author.patterns.front());
+            checkRejected(author.compile(), "duplicate_pattern_definition",
+                          "/gameplay/common/patternDefinitions");
+        }
+        SECTION("missing unused Measure definition") {
+            author.measures.pop_back();
+            checkRejected(author.compile(), "missing_measure_definition",
+                          "/gameplay/common/measureDefinitions");
+        }
+        SECTION("orphan Measure definition") {
+            doc.declarations.erase(doc.declarations.begin() + 5);
+            checkRejected(author.compile(), "orphan_measure_definition",
+                          "/gameplay/common/measureDefinitions");
+        }
+        SECTION("duplicate Measure definition") {
+            author.measures.push_back(author.measures.front());
+            checkRejected(author.compile(), "duplicate_measure_definition",
+                          "/gameplay/common/measureDefinitions");
+        }
+        SECTION("retained Measure must have empty grade tokens") {
+            author.measures.back().declaration.components.front().declaredGradeTokens.push_back(
+                "G2");
+            checkRejected(author.compile(), "invalid_relation", "/GPD0/measures");
+        }
+        SECTION("duplicate merged stable identity") {
+            doc.declarations.push_back(doc.declarations.front());
+            checkRejected(author.compile(), "duplicate_declaration", "/gameplay/declarations");
+        }
+        SECTION("requirement-to-Measure reference dangles") {
+            doc.declarations.front().references.front().declarationOrdinal = 999;
+            checkRejected(author.compile(), "dangling_declaration_reference",
+                          "/gameplay/declarations");
+        }
+        SECTION("owner equal to entity count is outside the canonical entities") {
+            author.rows.front().entityOrdinal = author.entityCount;
+            checkRejected(author.compile(), "invalid_relation",
+                          "/gameplay/requirements/0/entityOrdinal");
+        }
+        SECTION("tap/2 does not match the declared tap/1 even when another tap/1 succeeds") {
+            author.rows.front().successWindows.front().phase.declarationOrdinal = 2;
+            checkRejected(author.compile(), "invalid_relation",
+                          "/gameplay/requirements/0/timing/successWindows/0/phase");
+        }
+    }
+
     SECTION("zero-beat Stop keeps [S, E) and the E sample outside") {
         TimingFixture fixture;
         fixture.stops.push_back(cuexis::timing::Stop{RationalBeat::zero(), 20.0});
@@ -1158,6 +1795,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         auto product = cuexis::judgement::compileBeatGameplay(
             fixture.authored.view(fixture.timing), *map,
             fixture.authored.context(capabilities, contentLimits, patternBudget, prepareLimits));
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         REQUIRE(product->requirements.size() == 1);
         const auto& requirement = product->requirements.front();
@@ -1176,7 +1814,6 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         CHECK(product->normalizedScore.gradeTables.front().id == "main");
         CHECK(product->normalizedScore.basis.jMax == 10);
         CHECK(product->normalizedScore.basis.cMax == 0);
-        CHECK(product->rows.gpr0.empty());
         CHECK(product->beatKeys.size() == 1);
     }
 
@@ -1231,6 +1868,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         auto product = cuexis::judgement::compileBeatGameplay(
             fixture.authored.view(fixture.timing), *map,
             fixture.authored.context(capabilities, contentLimits, patternBudget, prepareLimits));
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         REQUIRE(product->normalizedScore.gradeTables.size() == 2);
         CHECK(product->normalizedScore.gradeTables[0].id == "alpha");
@@ -1244,8 +1882,9 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
 
     SECTION("window phase ordinal mismatch is rejected with the source field path") {
         CompileFixture fixture;
-        auto mistyped = fixture.authored.authored;
-        mistyped.successWindows.front().phase = PhaseDeclaration{PhaseKind::tap, 2};
+        auto authored = fixture.authored.authored;
+        REQUIRE(authored.successWindows.size() == 1);
+        authored.successWindows.front().phase.declarationOrdinal = 1;
         auto map = fixture.map();
         REQUIRE(map);
         const auto capabilities = fixture.capabilities;
@@ -1253,7 +1892,10 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         const auto patternBudget = fixture.patternBudget;
         const auto prepareLimits = fixture.prepareLimits;
         std::vector<GameplaySource> sources{fixture.authored.source};
-        std::vector<BeatRequirementSource> authoredRows{mistyped};
+        auto& phases = sources.front().document.requirements.front().phases;
+        REQUIRE(phases.size() == 1);
+        phases.front().declarationOrdinal = 1;
+        std::vector<BeatRequirementSource> authoredRows{std::move(authored)};
         cuexis::judgement::DeclaredCapabilitySet declaredCapabilities;
         cuexis::judgement::FeatureClosure declaredFeatures;
         cuexis::judgement::ClosureContributions closureContributions;
@@ -1273,14 +1915,19 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
                                                  "gameplay.execution.beat-us.v1",
                                                  "gameplay.normalization.beat-us.v1",
                                                  "coordinator.policy.greedy_v1"};
-        auto rejected = cuexis::judgement::compileBeatGameplay(
-            view, *map,
-            fixture.authored.context(capabilities, contentLimits, patternBudget, prepareLimits));
-        REQUIRE_FALSE(rejected);
-        CHECK(rejected.error().code() == "judgement.execution.relation_invalid");
-        CHECK(reasonOf(rejected.error()) == "invalid_relation");
-        CHECK(fieldPathOf(rejected.error()) ==
-              "/gameplay/requirements/0/timing/successWindows/0/phase");
+        const auto context =
+            fixture.authored.context(capabilities, contentLimits, patternBudget, prepareLimits);
+        const auto baseline = cuexis::judgement::compileBeatGameplay(view, *map, context);
+        INFO(compileDiagnostic(baseline));
+        REQUIRE(baseline);
+        REQUIRE(baseline->rows.gpr0.size() == 1);
+        REQUIRE(baseline->requirements.size() == 1);
+        REQUIRE(baseline->requirements.front().timing.successWindows.size() == 1);
+        CHECK(baseline->requirements.front().timing.successWindows.front().phase ==
+              PhaseDeclaration{PhaseKind::tap, 1});
+        authoredRows.front().successWindows.front().phase.declarationOrdinal = 2;
+        checkRejected(cuexis::judgement::compileBeatGameplay(view, *map, context),
+                      "invalid_relation", "/gameplay/requirements/0/timing/successWindows/0/phase");
     }
 
     SECTION("a mismatched timing source is rejected before any row is produced") {
@@ -1333,11 +1980,9 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     SECTION("the product to Prepared bridge keeps the compiled records and the score basis") {
         auto fixture = makeGp01Fixture(false, false, true, true, gp01Mode());
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         CHECK_FALSE(product->rows.gph0.empty());
-        //  The GPR0/GRC0 groups are the follow-up slice; the product stays a valid unterminated
-        //  result with the GPD0/GPH0 groups present.
-        CHECK(product->rows.gpr0.empty());
         CHECK_FALSE(product->rows.gpd0Patterns.empty());
         CHECK_FALSE(product->rows.gpd0Measures.empty());
         REQUIRE(product->normalizedScore.units.size() == 1);
@@ -1357,6 +2002,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     SECTION("GP-01 two grades settle Error/Exact/Late with real errors and 55/100") {
         auto fixture = makeGp01Fixture(false, false, true, true, gp01Mode());
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         auto prepared = prepareProduct(*product);
         REQUIRE(prepared);
@@ -1395,6 +2041,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     SECTION("GP-01 five tables score 28/46/64/82/100 and keep the previous grade at left-1") {
         auto fixture = makeGp01Fixture(true, true, false, true, gp01FiveMode());
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         REQUIRE(product->normalizedScore.basis.jMax == 5);
         REQUIRE(product->normalizedScore.basis.cMax == 1);
@@ -1435,6 +2082,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     SECTION("GP-01 the note type defaults to main and an instance selection overrides five") {
         auto defaultFixture = makeGp01Fixture(false, false, true, true, gp01Mode());
         auto defaultProduct = defaultFixture.compile();
+        INFO(compileDiagnostic(defaultProduct));
         REQUIRE(defaultProduct);
         auto defaultPrepared = prepareProduct(*defaultProduct);
         REQUIRE(defaultPrepared);
@@ -1454,6 +2102,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         auto overrideFixture = makeGp01Fixture(true, true, true, true, gp01FiveMode());
         overrideFixture.gradeTables.push_back(gp01MainTable());
         auto overrideProduct = overrideFixture.compile();
+        INFO(compileDiagnostic(overrideProduct));
         REQUIRE(overrideProduct);
         auto overridePrepared = prepareProduct(*overrideProduct);
         REQUIRE(overridePrepared);
@@ -1472,8 +2121,9 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     }
 
     SECTION("GP-01 an unselected table keeps the real error but no grade or direction") {
-        auto fixture = makeGp01Fixture(false, false, false, false, gp01UnselectedMode());
+        auto fixture = makeGp01Fixture(false, false, false, true, gp01UnselectedMode());
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         REQUIRE(product->normalizedScore.units.empty());
         auto prepared = prepareProduct(*product);
@@ -1500,6 +2150,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         auto run = [](bool withPress) {
             auto fixture = makeGp01Fixture(false, false, true, true, gp01Mode());
             auto product = fixture.compile();
+            INFO(compileDiagnostic(product));
             REQUIRE(product);
             auto prepared = prepareProduct(*product);
             REQUIRE(prepared);
@@ -1533,9 +2184,55 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
         run(true);
     }
 
+    SECTION("phase target source order is canonical and the declared set is closed") {
+        auto fixture = makeGp02Fixture(false);
+        auto& targets = fixture.rows.front().beats.phaseTargets;
+        SECTION("reversed targets preserve canonical beat keys and runtime targets") {
+            const auto baseline = fixture.compile();
+            INFO(compileDiagnostic(baseline));
+            REQUIRE(baseline);
+            std::ranges::reverse(targets);
+            const auto reversed = fixture.compile();
+            INFO(compileDiagnostic(reversed));
+            REQUIRE(reversed);
+            const std::vector expectedBeats{
+                std::pair{PhaseKind::head, fixture.tickBeat(900)},
+                std::pair{PhaseKind::body, fixture.tickBeat(1000)},
+                std::pair{PhaseKind::tail, fixture.tickBeat(1000)},
+            };
+            const std::vector expectedTicks{
+                rt::PhaseTarget{PhaseKind::head, Tick{900}},
+                rt::PhaseTarget{PhaseKind::body, Tick{1000}},
+                rt::PhaseTarget{PhaseKind::tail, Tick{1000}},
+            };
+            for (const auto* product : {&*baseline, &*reversed}) {
+                REQUIRE(product->beatKeys.size() == 1);
+                REQUIRE(product->requirements.size() == 1);
+                CHECK(product->beatKeys.front().phaseTargets == expectedBeats);
+                CHECK(product->requirements.front().timing.phaseTargets == expectedTicks);
+            }
+        }
+        SECTION("an extra target for an undeclared phase is rejected") {
+            targets.emplace_back(PhaseKind::tap, fixture.rows.front().beats.end);
+            checkRejected(fixture.compile(), "phase_target",
+                          "/gameplay/requirements/0/timing/phaseTargets");
+        }
+        SECTION("a missing target is rejected") {
+            targets.pop_back();
+            checkRejected(fixture.compile(), "phase_target",
+                          "/gameplay/requirements/0/timing/phaseTargets");
+        }
+        SECTION("a duplicate target cannot substitute for another phase") {
+            targets.back() = targets.front();
+            checkRejected(fixture.compile(), "phase_target",
+                          "/gameplay/requirements/0/timing/phaseTargets");
+        }
+    }
+
     SECTION("GP-02 the compiled Hold settles the four release branches") {
         auto fixture = makeGp02Fixture(false);
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         REQUIRE(product->requirements.size() == 1);
         REQUIRE(product->normalizedScore.basis.jMax == 10);
@@ -1620,6 +2317,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     SECTION("GP-02 a release observed one tick before the frontier forwards to dispatch 851") {
         auto fixture = makeGp02Fixture(false);
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         auto prepared = prepareProduct(*product);
         REQUIRE(prepared);
@@ -1653,6 +2351,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     SECTION("GP-02 the short Hold settles Tail Miss with the observation error") {
         auto fixture = makeGp02Fixture(true);
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         auto prepared = prepareProduct(*product);
         REQUIRE(prepared);
@@ -1683,10 +2382,342 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
                    TimingDirection::early, -151);
     }
 
+    SECTION("GP-02 BodyEnd timer distinguishes earlier observation from exact release") {
+        const auto product = makeGp02Fixture(false).compile();
+        INFO(compileDiagnostic(product));
+        REQUIRE(product);
+        const auto prepared = prepareProduct(*product);
+        REQUIRE(prepared);
+        auto kernel = rt::AdvanceKernel::prepare(*prepared, cuexis::judgement::RunKey{8, 3});
+        REQUIRE(kernel);
+        const auto capacity = prepared->settlementCapacity();
+        REQUIRE(kernel->receiveCanonicalBatch(std::array{tapRecord(900)}));
+        // At horizon 1002 timers have sealed through 999, but late routing uses 1002.
+        const auto head = advanceStep(*kernel, capacity, Tick{1002});
+        REQUIRE(head);
+        REQUIRE(head->events.size() == 1);
+        checkPhase(*kernel, head->events.front(), PhaseKind::head, "gp02.hold");
+        CHECK(kernel->frontier() == Tick{1002});
+        const auto checkRelease = [&](std::int64_t observation, bool interrupted,
+                                      bool repeatHorizon) {
+            const auto receipt = kernel->receiveCanonicalBatch(
+                std::array{tapRecord(observation, "channel.zero", rt::InputAction::release)});
+            REQUIRE(receipt);
+            REQUIRE(receipt->size() == 1);
+            CHECK(receipt->front().accepted);
+            CHECK(receipt->front().forwarded == interrupted);
+            CHECK(receipt->front().dispatchTick == Tick{1000});
+            std::size_t processed = 0;
+            if (repeatHorizon) {
+                const auto repeated = advanceStep(*kernel, capacity, Tick{1002});
+                REQUIRE(repeated);
+                CHECK(repeated->events.empty());
+                processed = repeated->summary.processedRecords;
+            }
+            const auto result = advanceStep(*kernel, capacity, Tick{1003});
+            REQUIRE(result);
+            REQUIRE(result->events.size() == 2);
+            CHECK(result->summary.processedRecords + processed == 1);
+            checkPhase(*kernel, result->events[0], PhaseKind::body, "gp02.hold");
+            checkEvent(*kernel, result->events[0], Tick{1000},
+                       interrupted ? Outcome::miss : Outcome::hit, "", std::nullopt, std::nullopt);
+            checkPhase(*kernel, result->events[1], PhaseKind::tail, "gp02.hold");
+            if (interrupted) {
+                checkEvent(*kernel, result->events[1], Tick{1000}, Outcome::miss, "", std::nullopt,
+                           std::nullopt);
+            } else {
+                checkEvent(*kernel, result->events[1], Tick{1000}, Outcome::hit, "release",
+                           TimingDirection::exact, 0);
+            }
+            REQUIRE(kernel->receiveCanonicalBatch(
+                std::array{tapRecord(1019, "channel.zero", rt::InputAction::release)}));
+            const auto rest = advanceStep(*kernel, capacity, Tick{1043});
+            REQUIRE(rest);
+            CHECK(rest->events.empty());
+            CHECK(kernel->replay().events.size() == 3);
+            const auto repeat = advanceStep(*kernel, capacity, Tick{1043});
+            REQUIRE(repeat);
+            CHECK(repeat->events.empty());
+            CHECK_FALSE(repeat->summary.normalized);
+        };
+        SECTION("earlier observation interrupts Body without a grade and closes Tail") {
+            checkRelease(998, true, false);
+        }
+        SECTION("repeated horizon cannot change the forwarded BodyEnd settlement") {
+            checkRelease(998, true, true);
+        }
+        SECTION("observation at BodyEnd completes Body and can hit Tail") {
+            checkRelease(1000, false, false);
+        }
+    }
+
+    SECTION(
+        "GP-02 an active Hold keeps the acquiring channel across foreign release and recovery") {
+        auto fixture = makeGp02Fixture(false);
+        auto& bindings = fixture.sources.front().document.requirements.front().atomBindings;
+        REQUIRE(bindings.size() == 2);
+        REQUIRE(bindings.back().action == cuexis::judgement::InputAction::release);
+        auto foreign = bindings.back();
+        foreign.channelToken = "channel.one";
+        bindings.push_back(std::move(foreign));
+        const auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
+        REQUIRE(product);
+        const auto prepared = prepareProduct(*product);
+        REQUIRE(prepared);
+        const auto capacity = prepared->settlementCapacity();
+        auto kernel = rt::AdvanceKernel::prepare(*prepared, cuexis::judgement::RunKey{8, 4});
+        REQUIRE(kernel);
+        const auto foreignRelease = tapRecord(950, "channel.one", rt::InputAction::release);
+        REQUIRE(kernel->receiveCanonicalBatch(std::array{tapRecord(900), foreignRelease}));
+        const auto head = advanceStep(*kernel, capacity, Tick{953});
+        REQUIRE(head);
+        REQUIRE(head->events.size() == 1);
+        CHECK(head->summary.processedRecords == 2);
+        checkPhase(*kernel, head->events.front(), PhaseKind::head, "gp02.hold");
+        CHECK(kernel->replay().pending.empty());
+
+        SECTION("only the owner release settles Body and Tail") {
+            REQUIRE(kernel->receiveCanonicalBatch(
+                std::array{tapRecord(953, "channel.zero", rt::InputAction::release)}));
+            const auto released = advanceStep(*kernel, capacity, Tick{956});
+            REQUIRE(released);
+            REQUIRE(released->events.size() == 2);
+            checkPhase(*kernel, released->events[0], PhaseKind::body, "gp02.hold");
+            checkEvent(*kernel, released->events[0], Tick{953}, Outcome::miss, "break",
+                       TimingDirection::early, -47);
+            checkPhase(*kernel, released->events[1], PhaseKind::tail, "gp02.hold");
+            checkEvent(*kernel, released->events[1], Tick{953}, Outcome::miss, "", std::nullopt,
+                       std::nullopt);
+        }
+        SECTION("a pre-seal fault retains the archived owner release and last sealed prefix") {
+            const auto ownerRelease = tapRecord(953, "channel.zero", rt::InputAction::release);
+            REQUIRE(kernel->receiveCanonicalBatch(std::array{ownerRelease}));
+            const auto before = kernel->replay();
+            REQUIRE(before.frontier == Tick{953});
+            REQUIRE(before.pending.size() == 1);
+            CHECK(before.pending.front().record == ownerRelease);
+            const auto saved = kernel->captureSnapshot();
+            REQUIRE(saved);
+            rt::detail::AdvanceTestAccess::inject(*kernel,
+                                                  {rt::detail::AdvanceFaultPoint::beforeSeal});
+            const auto failure = advanceStep(*kernel, capacity, Tick{956});
+            REQUIRE(failure);
+            CHECK(failure->summary.status == cuexis::judgement::AdvanceStatus::faulted);
+            CHECK(failure->summary.fault.stage == cuexis::judgement::AdvanceFaultStage::kernel);
+            CHECK(failure->summary.processedRecords == 0);
+            CHECK(failure->events.empty());
+            const auto after = kernel->replay();
+            CHECK(after.frontier == before.frontier);
+            CHECK(after.pending == before.pending);
+            CHECK(after.records == before.records);
+            CHECK(after.events == before.events);
+            CHECK(after.acceptedThrough == before.acceptedThrough);
+            CHECK(after.nextSequence == before.nextSequence);
+            CHECK(after.factCursor == before.factCursor);
+            CHECK(after.remainingPerUnit == before.remainingPerUnit);
+            CHECK(after.settledPerUnit == before.settledPerUnit);
+            REQUIRE_FALSE(kernel->captureSnapshot());
+
+            auto recovered = (*saved)->cloneForRecovery();
+            REQUIRE(recovered);
+            const auto released = advanceStep(*recovered, capacity, Tick{956});
+            REQUIRE(released);
+            CHECK(released->summary.processedRecords == 1);
+            REQUIRE(released->events.size() == 2);
+            checkPhase(*recovered, released->events[0], PhaseKind::body, "gp02.hold");
+            checkEvent(*recovered, released->events[0], Tick{953}, Outcome::miss, "break",
+                       TimingDirection::early, -47);
+            checkPhase(*recovered, released->events[1], PhaseKind::tail, "gp02.hold");
+            CHECK(released->events[1].outcome == Outcome::miss);
+            CHECK(recovered->replay().pending.empty());
+        }
+    }
+
+    SECTION("GP-02 a Hold without Tail only settles its declared Head and Body") {
+        auto spec = gp02Requirement(false);
+        spec.phases.pop_back();
+        spec.targets.pop_back();
+        spec.windows.resize(2);
+        spec.measuredPhases.pop_back();
+        spec.gradeSelections.pop_back();
+        RuntimeAuthorFixture fixture;
+        fixture.mode = gp02Mode();
+        fixture.gradeTables.push_back(gp02Table());
+        fixture.addRequirement(std::move(spec));
+        const auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
+        REQUIRE(product);
+        const auto prepared = prepareProduct(*product);
+        REQUIRE(prepared);
+        REQUIRE(prepared->settlementCapacity() == 2);
+        auto kernel = rt::AdvanceKernel::prepare(*prepared, cuexis::judgement::RunKey{8, 5});
+        REQUIRE(kernel);
+        REQUIRE(kernel->receiveCanonicalBatch(std::array{tapRecord(900)}));
+        bool early = false;
+        SECTION("natural completion") {}
+        SECTION("early release") {
+            early = true;
+            REQUIRE(kernel->receiveCanonicalBatch(
+                std::array{tapRecord(950, "channel.zero", rt::InputAction::release)}));
+        }
+        const auto result = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1043});
+        REQUIRE(result);
+        CHECK(result->summary.status == cuexis::judgement::AdvanceStatus::completed);
+        REQUIRE(result->events.size() == 2);
+        checkPhase(*kernel, result->events[0], PhaseKind::head, "gp02.hold");
+        checkEvent(*kernel, result->events[0], Tick{900}, Outcome::hit, "", std::nullopt,
+                   std::nullopt);
+        checkPhase(*kernel, result->events[1], PhaseKind::body, "gp02.hold");
+        if (early) {
+            checkEvent(*kernel, result->events[1], Tick{950}, Outcome::miss, "break",
+                       TimingDirection::early, -50);
+        } else {
+            checkEvent(*kernel, result->events[1], Tick{1000}, Outcome::hit, "", std::nullopt,
+                       std::nullopt);
+        }
+        const auto again = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1044});
+        REQUIRE(again);
+        CHECK(again->events.empty());
+        CHECK(kernel->replay().events.size() == 2);
+    }
+
+    SECTION("explicit contention rejects a Held or Terminal slot and admits a Free slot") {
+        using namespace cuexis::judgement;
+        auto fixture = makeGp02Fixture(false);
+        auto contender = gp02Requirement(false);
+        contender.name = "gp02.contender";
+        contender.channel = "channel.one";
+        contender.targets.front().second = 980;
+        contender.bodyTicks->first = 980;
+        contender.windows[0] = {PhaseDeclaration{PhaseKind::head, 0}, 920, 981};
+        contender.windows[1].startTick = 980;
+        fixture.addRequirement(std::move(contender));
+        const auto exercise = [&](bool terminal) {
+            addSharedResource(fixture, terminal, {-3, 0}, {-3, 1});
+            const auto product = fixture.compile();
+            INFO(compileDiagnostic(product));
+            REQUIRE(product);
+            REQUIRE(product->resources.size() == 1);
+            CHECK(product->resources.front().requirementIndices.size() == 2);
+            CHECK(product->resources.front().terminalAfterTermination == terminal);
+            CHECK(product->normalizedScore.basis.jMax == 20);
+            CHECK(product->normalizedScore.basis.cMax == 21);
+            const auto prepared = prepareProduct(*product);
+            REQUIRE(prepared);
+            const auto capacity = prepared->settlementCapacity();
+            auto kernel = rt::AdvanceKernel::prepare(*prepared, RunKey{8, 6});
+            REQUIRE(kernel);
+            REQUIRE(kernel->receiveCanonicalBatch(
+                std::array{tapRecord(900), tapRecord(940, "channel.one")}));
+            const auto held = advanceStep(*kernel, capacity, Tick{943});
+            REQUIRE(held);
+            CHECK(held->summary.processedRecords == 2);
+            REQUIRE(held->events.size() == 1);
+            checkPhase(*kernel, held->events.front(), PhaseKind::head, "gp02.hold");
+            CHECK(held->events.front().outcome == Outcome::hit);
+
+            REQUIRE(kernel->receiveCanonicalBatch(
+                std::array{tapRecord(950, "channel.zero", rt::InputAction::release),
+                           tapRecord(970, "channel.one")}));
+            const auto ended = advanceStep(*kernel, capacity, Tick{973});
+            REQUIRE(ended);
+            CHECK(ended->summary.processedRecords == 2);
+            REQUIRE(ended->events.size() == (terminal ? 2 : 3));
+            checkPhase(*kernel, ended->events[0], PhaseKind::body, "gp02.hold");
+            CHECK(ended->events[0].outcome == Outcome::miss);
+            checkPhase(*kernel, ended->events[1], PhaseKind::tail, "gp02.hold");
+            CHECK(ended->events[1].outcome == Outcome::miss);
+            if (!terminal) {
+                checkPhase(*kernel, ended->events[2], PhaseKind::head, "gp02.contender");
+                CHECK(ended->events[2].outcome == Outcome::hit);
+                CHECK(ended->events[2].tick == Tick{970});
+                return;
+            }
+
+            const auto waiting = advanceStep(*kernel, capacity, Tick{1042});
+            REQUIRE(waiting);
+            CHECK(waiting->events.empty());
+            CHECK(waiting->summary.status == AdvanceStatus::ongoing);
+            CHECK_FALSE(waiting->summary.normalized);
+            const auto deadline = advanceStep(*kernel, capacity, Tick{1043});
+            REQUIRE(deadline);
+            CHECK(deadline->summary.status == AdvanceStatus::completed);
+            REQUIRE(deadline->events.size() == 3);
+            const std::array phases{PhaseKind::head, PhaseKind::body, PhaseKind::tail};
+            for (std::size_t i = 0; i < phases.size(); ++i) {
+                checkPhase(*kernel, deadline->events[i], phases[i], "gp02.contender");
+                checkEvent(*kernel, deadline->events[i], Tick{1040}, Outcome::miss, "",
+                           std::nullopt, std::nullopt);
+            }
+            REQUIRE(deadline->summary.normalized);
+            const auto& total = *deadline->summary.normalized;
+            CHECK(total.j == 3);
+            CHECK(total.jMax == 20);
+            CHECK(total.c == 1);
+            CHECK(total.cMax == 21);
+            CHECK(total.score == 14);
+            const auto repeat = advanceStep(*kernel, capacity, Tick{1043});
+            REQUIRE(repeat);
+            CHECK(repeat->summary.status == AdvanceStatus::completed);
+            CHECK(repeat->events.empty());
+            CHECK_FALSE(repeat->summary.normalized);
+            CHECK(kernel->replay().events.size() == 6);
+        };
+        SECTION("reusable resource") {
+            exercise(false);
+        }
+        SECTION("terminal-after-termination resource") {
+            exercise(true);
+        }
+    }
+
+    SECTION("same-input explicit contention orders eligible Holds by priority then tieRank") {
+        using Key = cuexis::judgement::ClaimPolicyDeclaration::CompetitionKey;
+        auto fixture = makeGp02Fixture(false);
+        auto contender = gp02Requirement(false);
+        contender.name = "gp02.contender";
+        fixture.addRequirement(std::move(contender));
+        const auto exercise = [&](Key second, std::string_view winner) {
+            addSharedResource(fixture, false, Key{-3, 10}, second);
+            const auto product = fixture.compile();
+            INFO(compileDiagnostic(product));
+            REQUIRE(product);
+            REQUIRE(product->requirements.size() == 2);
+            CHECK(product->requirements[0].identity.requirementLocalId == "gp02.contender");
+            CHECK(product->requirements[1].identity.requirementLocalId == "gp02.hold");
+            const auto prepared = prepareProduct(*product);
+            REQUIRE(prepared);
+            auto kernel = rt::AdvanceKernel::prepare(*prepared, cuexis::judgement::RunKey{8, 7});
+            REQUIRE(kernel);
+            REQUIRE(kernel->receiveCanonicalBatch(std::array{tapRecord(900)}));
+            const auto result = advanceStep(*kernel, prepared->settlementCapacity(), Tick{903});
+            REQUIRE(result);
+            CHECK(result->summary.processedRecords == 1);
+            REQUIRE(result->events.size() == 1);
+            checkPhase(*kernel, result->events.front(), PhaseKind::head, winner);
+            checkEvent(*kernel, result->events.front(), Tick{900}, Outcome::hit, "", std::nullopt,
+                       std::nullopt);
+        };
+        SECTION("smaller priority wins despite larger tieRank") {
+            exercise(Key{-4, 11}, "gp02.contender");
+        }
+        SECTION("equal priority selects the smaller tieRank") {
+            exercise(Key{-3, 9}, "gp02.contender");
+        }
+        SECTION("larger priority loses despite smaller tieRank") {
+            exercise(Key{-2, 9}, "gp02.hold");
+        }
+        SECTION("equal priority allows the later canonical row with smaller tieRank to win") {
+            exercise(Key{-3, 11}, "gp02.hold");
+        }
+    }
+
     SECTION("GP-04 200 and 1000 single-A units keep (400,20100) and (2000,500500)") {
         for (const std::size_t count : {std::size_t{200}, std::size_t{1000}}) {
             auto fixture = makeGp04SingletonFixture(count);
             auto product = fixture.compile();
+            INFO(compileDiagnostic(product));
             REQUIRE(product);
             REQUIRE(product->normalizedScore.units.size() == count);
             REQUIRE(product->normalizedScore.basis.jMax == 2 * count);
@@ -1747,6 +2778,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     SECTION("GP-04 the explicit A/B unit and solo settle 662500 and B first settles 1000000") {
         auto fixture = makeGp04GroupFixture(false);
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         REQUIRE(product->normalizedScore.units.size() == 2);
         REQUIRE(product->normalizedScore.units[0].phaseIndices == std::vector<std::uint32_t>{0, 1});
@@ -1810,6 +2842,7 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
     SECTION("GP-04 an A Miss does not reset early and B still scores the unit") {
         auto fixture = makeGp04GroupFixture(true);
         auto product = fixture.compile();
+        INFO(compileDiagnostic(product));
         REQUIRE(product);
         REQUIRE(product->normalizedScore.basis.jMax == 8);
         auto prepared = prepareProduct(*product);
@@ -1819,23 +2852,28 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
 
         //  W=3: the ordinary advance seals through horizon-3, so the 1050 Miss first becomes
         //  final at 1053 while its event tick stays the 1050 deadline.
+        REQUIRE(kernel->receiveCanonicalBatch(std::array{tapRecord(900, "channel.2")}));
+        auto before = advanceStep(*kernel, prepared->settlementCapacity(), Tick{903});
+        REQUIRE(before);
+        REQUIRE(before->events.size() == 1);
+        CHECK(gradeName(*kernel, before->events.front()) == "solo");
+        REQUIRE(before->summary.combo == 1);
         auto missed = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1053});
         REQUIRE(missed);
         REQUIRE(missed->events.size() == 1);
         checkEvent(*kernel, missed->events.front(), Tick{1050}, Outcome::miss, "", std::nullopt,
                    std::nullopt);
-        CHECK(missed->summary.j == 0);
-        CHECK(missed->summary.c == 0);
-        CHECK(missed->summary.combo == 0);
+        CHECK(missed->summary.j == before->summary.j);
+        CHECK(missed->summary.c == before->summary.c);
+        CHECK(missed->summary.combo == before->summary.combo);
 
-        std::vector<rt::TickRecord> batch{tapRecord(1100, "channel.1"),
-                                          tapRecord(1100, "channel.2")};
+        const std::array batch{tapRecord(1100, "channel.1")};
         REQUIRE(kernel->receiveCanonicalBatch(batch));
         auto later = advanceStep(*kernel, prepared->settlementCapacity(), Tick{1100});
         REQUIRE(later);
-        REQUIRE(later->events.size() == 2);
+        REQUIRE(later->events.size() == 1);
         CHECK(gradeName(*kernel, later->events[0]) == "B");
-        CHECK(gradeName(*kernel, later->events[1]) == "solo");
+        CHECK(later->summary.combo == 2);
         CHECK(later->summary.j == 8);
         CHECK(later->summary.c == 3);
         CHECK(later->summary.score == 1000000U);

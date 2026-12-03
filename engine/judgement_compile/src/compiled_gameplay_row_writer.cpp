@@ -367,7 +367,7 @@ auto writeGlobalRow(const GlobalRowValues& values) -> core::Result<GraphRow> {
     writer.write(values.sourceDocumentIds);
     writer.text(values.compilerProfileToken);
     for (const auto count : values.counts) {
-        writer.unsignedValue(count);
+        writer.count(count);
     }
     writer.text(values.executionProfile);
     return rowResult(std::move(writer), "/GPH0");
@@ -508,6 +508,109 @@ auto writeMergedRow(const MergedDeclaration& declaration) -> core::Result<GraphR
         writer.boolean(false); // the merged namespace carries ids, not revisions
     }
     return rowResult(std::move(writer), "/GPD0/mergedDeclarations");
+}
+
+namespace {
+
+void writeCompetition(RowWriter& writer,
+                      const std::optional<ClaimPolicyDeclaration::CompetitionKey>& competition) {
+    writer.boolean(competition.has_value());
+    if (competition) {
+        writer.fields(competition->priority, competition->tieRank);
+    }
+}
+
+} // namespace
+
+auto writeRequirementRow(const RequirementRecord& source,
+                         const runtime::PreparedRequirement& prepared, std::uint32_t entity,
+                         const RequirementRowIndices& indices) -> core::Result<GraphRow> {
+    const bool inherited = !source.grace.inheritedFromDeclarationId.empty();
+    if (!source.unsupportedForms.empty() || source.localClosePolicyToken != "local.close.t4.v1" ||
+        inherited != (source.grace.policy == GraceResolutionPolicy::inheritedDeclaration)) {
+        return core::unexpected(
+            rowError("invalid_relation", "/GPR0",
+                     "unsupported requirement form, close policy or grace provenance"));
+    }
+    RowWriter writer;
+    // GraphOutput is wire mode: table links are ordinals. Hash traversal expands targets instead.
+    writer.fields(entity, source.stableId, source.identity);
+    writer.projected(12, 0, {}, &source.identity);
+    writer.projected(13, 1, {}, &source.identity);
+    writer.count(source.requiredActions.size());
+    for (const auto& action : source.requiredActions) {
+        writer.reference(5, action.token());
+    }
+    writer.fields(source.domainBinding.token(), indices.domain, prepared.phases,
+                  source.requiresReleaseTailSemantics, indices.pattern);
+    for (const auto* limit : {&source.maxArmElements, &source.maxDeadlineElements}) {
+        if (*limit) {
+            writer.measured(**limit);
+        } else {
+            writer.unsignedValue(0);
+        }
+    }
+    writer.fields(source.patternArmRefs, indices.measure);
+    writer.count(indices.claim.has_value() ? 1 : 0);
+    if (indices.claim) {
+        writer.write(*indices.claim);
+    }
+    writer.fields(source.preparedGrace.span(), source.localClosePolicyToken, indices.solver,
+                  indices.bindings, source.required);
+    const auto& timing = prepared.timing;
+    writer.boolean(true); // v3 always carries quantized timing
+    writer.write(timing.end);
+    writer.count(timing.successWindows.size());
+    for (const auto& window : timing.successWindows) {
+        writer.fields(window.phase, window.start, window.end);
+    }
+    writer.write(timing.body);
+    writer.enumeration(source.grace.policy);
+    writer.boolean(inherited);
+    if (inherited) {
+        writer.text(source.grace.inheritedFromDeclarationId);
+    }
+    writer.boolean(source.grace.allowChartGrace);
+    writer.count(timing.phaseTargets.size());
+    for (const auto& target : timing.phaseTargets) {
+        writer.enumeration(target.phase);
+        writer.write(target.chartTick);
+    }
+    writer.write(source.atomBindings);
+    writeCompetition(writer, source.independentCompetition);
+    return rowResult(std::move(writer), "/GPR0");
+}
+
+auto writeClaimRow(const ResourceClaimDeclaration& claim, const RequirementIdentity& identity,
+                   std::uint32_t requirementIndex, std::uint32_t resourceIndex)
+    -> core::Result<GraphRow> {
+    const auto& policy = claim.claimPolicy;
+    const bool occupying = claim.intent != ResourceClaimIntent::observe;
+    if (occupying != !policy.claimKeyToken.empty() || occupying != policy.competition.has_value() ||
+        claim.graceOverride.mode != GraceOverrideMode::none ||
+        !claim.graceOverride.overrideToken.empty()) {
+        return core::unexpected(rowError("invalid_relation", "/GRC0/claims",
+                                         "invalid claim namespace, competition or grace override"));
+    }
+    RowWriter writer;
+    writer.fields(requirementIndex, resourceIndex);
+    writer.enumeration(claim.intent);
+    writer.text(policy.policyToken);
+    writer.boolean(occupying); // explicit namespace
+    if (occupying) {
+        writer.text(policy.claimKeyToken);
+    }
+    writer.boolean(occupying); // claim-key projection
+    if (occupying) {
+        writer.claimProjection(policy.claimKeyToken, identity);
+    }
+    writeCompetition(writer, policy.competition);
+    writer.boolean(occupying); // capacity-one slot
+    if (occupying) {
+        writer.unsignedValue(0);
+    }
+    writer.unsignedValue(0); // graceOverride none
+    return rowResult(std::move(writer), "/GRC0/claims");
 }
 
 auto writeResourceRow(const ResourceRecord& resource) -> core::Result<GraphRow> {

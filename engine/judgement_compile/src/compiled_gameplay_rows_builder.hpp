@@ -16,10 +16,13 @@
 //  The tables are values, not a second graph model: the row writer consumes them, and the runtime
 //  arrays stay the only execution input.
 
+#include "compiled_gameplay_row_writer.hpp"
+
 #include <cuexis/core/result.hpp>
 #include <cuexis/judgement/beat_us_compile.hpp>
 #include <cuexis/judgement/compiled_gameplay_rows.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -27,8 +30,13 @@
 
 namespace cuexis::judgement::compile_detail {
 
-//  The canonical tables of one compile, in the order the row groups report them. `namedMeasureIds`
-//  and `entityOrdinals` are parallel to `requirements`.
+struct CanonicalClaimLink final {
+    std::uint32_t requirement;
+    std::uint32_t resource;
+};
+
+//  Author indices retain original diagnostic positions. The requirement and relation links are
+//  parallel to their canonical tables; claim links are independently sorted by resource and E.
 struct CanonicalGraphTables final {
     std::vector<RequirementRecord> requirements;
     std::vector<PatternDeclaration> patterns;
@@ -40,7 +48,10 @@ struct CanonicalGraphTables final {
     std::vector<SolverProfileDeclaration> solverProfiles;
     std::vector<FactBindingRef> factBindings;
     std::vector<std::string> namedMeasureIds;
-    std::vector<std::uint32_t> entityOrdinals;
+    std::vector<std::size_t> authoredIndices;
+    std::vector<RequirementRowIndices> requirementLinks;
+    std::vector<std::uint32_t> relationResources;
+    std::vector<CanonicalClaimLink> claims;
     std::vector<std::string> sourceDocumentIds;
 };
 
@@ -49,10 +60,10 @@ struct CanonicalGraphTables final {
 [[nodiscard]] auto buildCanonicalGraphTables(const BeatGameplaySourceView& view)
     -> core::Result<CanonicalGraphTables>;
 
-//  Emits the canonical row groups that this delivery covers. The GPR0/GRC0 groups are emitted by
-//  the follow-up slice and stay empty until then; their counts therefore stay zero too.
+//  Emits all row groups. The runtime requirements were built in the same canonical order.
 [[nodiscard]] auto buildCanonicalRows(const BeatGameplaySourceView& view,
-                                      const CanonicalGraphTables& tables)
+                                      const CanonicalGraphTables& tables,
+                                      std::span<const runtime::PreparedRequirement> prepared)
     -> core::Result<CanonicalGameplayRows>;
 
 } // namespace cuexis::judgement::compile_detail

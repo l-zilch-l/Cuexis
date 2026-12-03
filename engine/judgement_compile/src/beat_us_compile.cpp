@@ -388,14 +388,8 @@ namespace {
     return nullptr;
 }
 
-struct BoundRequirement final {
-    const RequirementRecord* source{};
-    const BeatRequirementSource* authored{};
-    const PatternDeclaration* pattern{};
-    std::size_t requirementIndex{};
-};
-
-[[nodiscard]] auto buildTimers(const std::vector<runtime::PreparedRequirement>& requirements)
+[[nodiscard]] auto buildTimers(const std::vector<runtime::PreparedRequirement>& requirements,
+                               std::span<const std::size_t> authoredIndices)
     -> core::Result<std::vector<runtime::PreparedTimerKey>> {
     std::vector<runtime::PreparedTimerKey> timers;
     for (std::size_t index = 0; index < requirements.size(); ++index) {
@@ -404,7 +398,7 @@ struct BoundRequirement final {
         const bool hasHead = declaredPhase(requirement.phases, PhaseKind::head);
         if (!hasTap && !hasHead) {
             return core::unexpected(relationError(
-                "phase_target", requirementPath(index),
+                "phase_target", requirementPath(authoredIndices[index]),
                 "a requirement must declare a tap or head phase for timer preparation"));
         }
         const PhaseKind root = hasTap ? PhaseKind::tap : PhaseKind::head;
@@ -438,9 +432,9 @@ struct BoundRequirement final {
             }
         }
         if (!activation) {
-            return core::unexpected(
-                relationError("activation", requirementPath(index) + "/timing/successWindows",
-                              "a requirement has no window that opens the root phase"));
+            return core::unexpected(relationError(
+                "activation", requirementPath(authoredIndices[index]) + "/timing/successWindows",
+                "a requirement has no window that opens the root phase"));
         }
         add(root, runtime::PreparedTimerKind::activation, *activation);
         if (timing.body) {
@@ -487,72 +481,6 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
     BeatGameplayProduct product;
     product.latePolicy = convertLatePolicy(view.latePolicy);
 
-    //  Match every merged source requirement to exactly one authored requirement and reject both a
-    //  missing and an unmatched authored row.
-    std::vector<bool> matched(view.requirements.size(), false);
-    std::vector<BoundRequirement> bound;
-    bound.reserve(view.requirements.size());
-    for (const auto& source : view.sources) {
-        for (const auto& requirement : source.document.requirements) {
-            std::optional<std::size_t> found;
-            for (std::size_t index = 0; index < view.requirements.size(); ++index) {
-                if (matched[index]) {
-                    continue;
-                }
-                if (view.requirements[index].identity == requirement.identity) {
-                    found = index;
-                    break;
-                }
-            }
-            if (!found) {
-                return core::unexpected(
-                    relationError("dangling_requirement", "/gameplay/requirements",
-                                  "a merged requirement has no authored timing row"));
-            }
-            matched[*found] = true;
-            bound.push_back(
-                BoundRequirement{&requirement, &view.requirements[*found], nullptr, *found});
-        }
-    }
-    for (std::size_t index = 0; index < matched.size(); ++index) {
-        if (!matched[index]) {
-            return core::unexpected(
-                relationError("unmatched_requirement", requirementPath(index),
-                              "an authored timing row has no merged requirement"));
-        }
-    }
-
-    //  Named Pattern definitions match exactly one merged pattern declaration each; an unused or
-    //  duplicated named definition is a definition-relation failure.
-    std::map<std::string, std::vector<std::size_t>> namedPatterns;
-    for (std::size_t index = 0; index < view.patternDefinitions.size(); ++index) {
-        const auto& definition = view.patternDefinitions[index];
-        if (!definition.patternId.empty()) {
-            namedPatterns[definition.patternId].push_back(index);
-        }
-    }
-    for (auto& requirement : bound) {
-        if (requirement.source->pattern.patternId.empty()) {
-            requirement.pattern = &requirement.source->pattern;
-            continue;
-        }
-        const auto it = namedPatterns.find(requirement.source->pattern.patternId);
-        if (it == namedPatterns.end()) {
-            return core::unexpected(relationError(
-                "missing_pattern_definition", requirementPath(requirement.requirementIndex),
-                "a named pattern declaration has no definition body"));
-        }
-        if (it->second.size() != 1) {
-            return core::unexpected(relationError(
-                "duplicate_pattern_definition", requirementPath(requirement.requirementIndex),
-                "a named pattern declaration matches more than one definition body"));
-        }
-        requirement.pattern = &view.patternDefinitions[it->second.front()];
-    }
-    //  Declared-but-unused definitions are legal and stay in GPD0. The declaration-to-definition
-    //  one-to-one check (missing, orphan, duplicate) belongs to the canonical table builder, which
-    //  sees the merged namespace; only the requirement-to-body resolution above is runtime input.
-
     auto scoreMode = buildScoreMode(view.scoreMode);
     if (!scoreMode) {
         return core::unexpected(std::move(scoreMode.error()));
@@ -578,13 +506,13 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
         }
     }
 
-    product.requirements.reserve(bound.size());
-    product.beatKeys.reserve(bound.size());
-    for (std::size_t index = 0; index < bound.size(); ++index) {
-        const auto& entry = bound[index];
-        const auto& source = *entry.source;
-        const auto& authored = *entry.authored;
-        const std::string path = requirementPath(index);
+    product.requirements.reserve(tables->requirements.size());
+    product.beatKeys.reserve(tables->requirements.size());
+    for (std::size_t index = 0; index < tables->requirements.size(); ++index) {
+        const auto& source = tables->requirements[index];
+        const auto authoredIndex = tables->authoredIndices[index];
+        const auto& authored = view.requirements[authoredIndex];
+        const std::string path = requirementPath(authoredIndex);
         if (source.timing) {
             return core::unexpected(
                 relationError("duplicate_timing", path + "/timing",
@@ -615,22 +543,26 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
             }
             timing.body = TimeInterval{*bodyStart, *bodyEnd};
         }
-        for (const auto& target : authored.beats.phaseTargets) {
+        auto beats = authored.beats;
+        std::sort(beats.phaseTargets.begin(), beats.phaseTargets.end(),
+                  [](const auto& left, const auto& right) { return left.first < right.first; });
+        const auto duplicateTarget = std::adjacent_find(
+            beats.phaseTargets.begin(), beats.phaseTargets.end(),
+            [](const auto& left, const auto& right) { return left.first == right.first; });
+        if (beats.phaseTargets.size() != source.phases.size() ||
+            duplicateTarget != beats.phaseTargets.end() ||
+            std::any_of(beats.phaseTargets.begin(), beats.phaseTargets.end(), [&](const auto& target) {
+                return !declaredPhase(source.phases, target.first);
+            })) {
+            return core::unexpected(relationError("phase_target", path + "/timing/phaseTargets",
+                                                  "beat targets must match declared phases"));
+        }
+        for (const auto& target : beats.phaseTargets) {
             auto tick = anchorTick(map, target.second, path + "/timing/phaseTargets");
             if (!tick) {
                 return core::unexpected(std::move(tick.error()));
             }
             timing.phaseTargets.push_back(runtime::PhaseTarget{target.first, *tick});
-        }
-        for (const auto& phase : source.phases) {
-            const auto count = static_cast<std::size_t>(std::count_if(
-                authored.beats.phaseTargets.begin(), authored.beats.phaseTargets.end(),
-                [&phase](const auto& target) { return target.first == phase.kind; }));
-            if (count != 1) {
-                return core::unexpected(
-                    relationError("phase_target", path + "/timing/phaseTargets",
-                                  "every declared phase needs exactly one beat target"));
-            }
         }
 
         for (std::size_t windowIndex = 0; windowIndex < authored.successWindows.size();
@@ -673,6 +605,12 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
             timing.successWindows.push_back(
                 runtime::SuccessWindow{*startTick, *windowEndTick, window.phase});
         }
+
+        std::sort(timing.successWindows.begin(), timing.successWindows.end(),
+                  [](const auto& left, const auto& right) {
+                      return std::tie(left.phase, left.start, left.end) <
+                             std::tie(right.phase, right.start, right.end);
+                  });
         requirement.timing = std::move(timing);
 
         const bool hasTail = declaredPhase(source.phases, PhaseKind::tail);
@@ -737,7 +675,8 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
             }
         }
         std::set<PhaseKind> measurePhases;
-        for (const auto& component : source.measure.components) {
+        const auto& links = tables->requirementLinks[index];
+        for (const auto& component : tables->measures[links.measure].declaration.components) {
             if (!declaredPhase(source.phases, component.phase)) {
                 return core::unexpected(relationError(
                     "invalid_measure", path + "/measure",
@@ -794,7 +733,8 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
             requirement.independentCompetition = runtime::ClaimPolicyDeclaration::CompetitionKey{
                 source.independentCompetition->priority, source.independentCompetition->tieRank};
         }
-        auto compiledPattern = compilePattern(*entry.pattern, context.patternBudget);
+        auto compiledPattern =
+            compilePattern(tables->patterns[links.pattern], context.patternBudget);
         if (!compiledPattern) {
             return core::unexpected(std::move(compiledPattern.error()));
         }
@@ -805,37 +745,17 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
         requirement.executionProgram = convertProgram(*program);
         requirement.expandedPatternNodes = compiledPattern->fullyExpandedCount();
         product.requirements.push_back(std::move(requirement));
-        product.beatKeys.push_back(authored.beats);
+        product.beatKeys.push_back(std::move(beats));
     }
 
-    //  Resource rows: declaration order, with requirement indices in canonical requirement order.
-    std::map<std::string, std::size_t> resourceIndex;
-    for (const auto& source : view.sources) {
-        for (const auto& resource : source.document.resources) {
-            if (resourceIndex.find(resource.ref.resourceId) != resourceIndex.end()) {
-                return core::unexpected(
-                    relationError("duplicate_resource", "/gameplay/resources",
-                                  "resource ids must be unique across the merged sources"));
-            }
-            resourceIndex[resource.ref.resourceId] = product.resources.size();
-            product.resources.push_back(
-                runtime::PreparedResource{resource.ref.resourceId,
-                                          resource.slotToken,
-                                          {},
-                                          resource.terminalAfterTermination});
-        }
+    //  Runtime resources and their back-links use the same ordinals as GRC0.
+    product.resources.reserve(tables->resources.size());
+    for (const auto& resource : tables->resources) {
+        product.resources.push_back(runtime::PreparedResource{
+            resource.ref.resourceId, resource.slotToken, {}, resource.terminalAfterTermination});
     }
-    for (std::size_t index = 0; index < product.requirements.size(); ++index) {
-        for (const auto& claim : product.requirements[index].resourceClaims) {
-            const auto it = resourceIndex.find(claim.resourceId);
-            if (it == resourceIndex.end()) {
-                return core::unexpected(
-                    relationError("dangling_resource", requirementPath(index) + "/resourceClaims",
-                                  "a resource claim names a resource the source does not declare"));
-            }
-            product.resources[it->second].requirementIndices.push_back(
-                static_cast<std::uint32_t>(index));
-        }
+    for (const auto& claim : tables->claims) {
+        product.resources[claim.resource].requirementIndices.push_back(claim.requirement);
     }
 
     //  Scoring units. A declared phase with an explicit `unit` joins that named unit; an explicit
@@ -847,10 +767,11 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
     for (std::size_t requirementIndex = 0; requirementIndex < product.requirements.size();
          ++requirementIndex) {
         const auto& requirement = product.requirements[requirementIndex];
-        const auto& authored = *bound[requirementIndex].authored;
+        const auto authoredIndex = tables->authoredIndices[requirementIndex];
+        const auto& authored = view.requirements[authoredIndex];
         std::set<PhaseKind> declaredSelections;
         for (const auto& selection : authored.scoring) {
-            const std::string selectionPath = requirementPath(requirementIndex) + "/scoring";
+            const std::string selectionPath = requirementPath(authoredIndex) + "/scoring";
             if (!declaredSelections.insert(selection.phase).second) {
                 return core::unexpected(
                     relationError("duplicate_score_selection", selectionPath,
@@ -893,13 +814,13 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
     }
     product.normalizedScore.basis = *basis;
 
-    auto timers = buildTimers(product.requirements);
+    auto timers = buildTimers(product.requirements, tables->authoredIndices);
     if (!timers) {
         return core::unexpected(std::move(timers.error()));
     }
     product.timers = std::move(*timers);
 
-    auto rows = compile_detail::buildCanonicalRows(view, *tables);
+    auto rows = compile_detail::buildCanonicalRows(view, *tables, product.requirements);
     if (!rows) {
         return core::unexpected(std::move(rows.error()));
     }

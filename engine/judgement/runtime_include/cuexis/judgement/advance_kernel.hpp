@@ -273,8 +273,8 @@ class AdvanceKernel final {
     struct RequirementRun final {
         enum class Stage : std::uint8_t { dormant, body, tail, done };
         Stage stage{Stage::dormant};
-        Tick pressObservation{};
-        bool tapDone{false};
+        // Index into the append-only ingress archive. Copied with the run at each seal.
+        std::optional<std::size_t> successfulPress;
     };
 
     struct UnitRun final {
@@ -296,7 +296,10 @@ class AdvanceKernel final {
     auto rejectRun(std::string_view reason, std::string_view message) const -> core::Error;
     void markFaulted(AdvanceFaultStage stage, AdvanceFaultReason reason);
     auto route(Tick observation, bool& forwarded) const -> std::optional<Tick>;
-    auto requirementIndexFor(const TickRecord& record) const -> std::optional<std::size_t>;
+    auto releaseOwnerFor(const TickRecord& record) const -> std::optional<std::size_t>;
+    auto resourceAvailableFor(const PreparedRequirement& requirement) const -> bool;
+    auto requirementIndexFor(const TickRecord& record, Tick dispatch) const
+        -> std::optional<std::size_t>;
     auto phaseOffset(std::size_t requirement) const -> std::size_t;
     auto inWindow(const PreparedRequirement& requirement, PhaseKind kind, Tick tick) const -> bool;
     auto targetOf(const PreparedRequirement& requirement, PhaseKind kind) const -> Tick;
@@ -307,7 +310,7 @@ class AdvanceKernel final {
         -> std::optional<TimingDirection>;
     auto emit(std::size_t requirement, PhaseKind phase, Tick tick, Outcome outcome,
               std::optional<std::int64_t> error) -> SettlementEvent;
-    void settleRecord(std::size_t requirement, const TickRecord& record, Tick dispatch);
+    void settleRecord(std::size_t recordIndex);
     void settleTimers(Tick tick, Tick sealLimit);
     void applyFold(const SettlementEvent& event);
     auto computeScore() const -> std::uint32_t;

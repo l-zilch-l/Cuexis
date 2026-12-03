@@ -23,26 +23,28 @@ add_executable(rr_beat_us_compile_consumer main.cpp)
 target_compile_features(rr_beat_us_compile_consumer PRIVATE cxx_std_20)
 #  The source compile consumer names only the compile side and the shared timing map. Chart,
 #  Chart tools, the Packed Reader, Playback and the author tools are not linked here.
-target_link_libraries(rr_beat_us_compile_consumer PRIVATE Cuexis::Core cuexis::timing
-                                                     cuexis::judgement_compile)
+target_link_libraries(rr_beat_us_compile_consumer PRIVATE cuexis::judgement_compile cuexis::timing)
+
+enable_testing()
+add_test(NAME rr_beat_us_compile_consumer COMMAND rr_beat_us_compile_consumer)
 
 #  Negative translation units, each built in its own configure run. They must fail because the
 #  header is not visible from this consumer's include roots:
 #
 #    - `chart`:  the base Chart header is not a compile-side include root
-#    - `reader`: the compiled-artifact Reader header belongs to the future Reader target
+#    - `reader`: the existing Capsule Reader header belongs to gameplay_packed
 set(CUEXIS_BEAT_US_CONSUMER_NEGATIVE "" CACHE STRING
     "Negative translation unit to build: chart or reader")
 if(CUEXIS_BEAT_US_CONSUMER_NEGATIVE STREQUAL "chart")
     add_executable(rr_beat_us_compile_negative_chart negative_chart.cpp)
     target_compile_features(rr_beat_us_compile_negative_chart PRIVATE cxx_std_20)
-    target_link_libraries(rr_beat_us_compile_negative_chart PRIVATE Cuexis::Core cuexis::timing
-                                                                  cuexis::judgement_compile)
+    target_link_libraries(rr_beat_us_compile_negative_chart PRIVATE
+        cuexis::judgement_compile cuexis::timing)
 elseif(CUEXIS_BEAT_US_CONSUMER_NEGATIVE STREQUAL "reader")
     add_executable(rr_beat_us_compile_negative_reader negative_reader.cpp)
     target_compile_features(rr_beat_us_compile_negative_reader PRIVATE cxx_std_20)
-    target_link_libraries(rr_beat_us_compile_negative_reader PRIVATE Cuexis::Core cuexis::timing
-                                                                   cuexis::judgement_compile)
+    target_link_libraries(rr_beat_us_compile_negative_reader PRIVATE
+        cuexis::judgement_compile cuexis::timing)
 elseif(NOT CUEXIS_BEAT_US_CONSUMER_NEGATIVE STREQUAL "")
     message(FATAL_ERROR "Unknown CUEXIS_BEAT_US_CONSUMER_NEGATIVE value: "
                         "${CUEXIS_BEAT_US_CONSUMER_NEGATIVE}")

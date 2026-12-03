@@ -1,9 +1,8 @@
 #include "compiled_gameplay_rows_builder.hpp"
 
-#include "compiled_gameplay_row_writer.hpp"
-
 #include <algorithm>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -62,24 +61,15 @@ auto measureLess(const BeatMeasureDefinition& left, const BeatMeasureDefinition&
 }
 
 auto requirementLess(const RequirementRecord& left, const RequirementRecord& right) -> bool {
-    if (left.identity != right.identity) {
-        return left.identity < right.identity;
-    }
-    return left.stableId < right.stableId;
+    return left.identity < right.identity;
 }
 
 auto domainLess(const JudgementDomainRecord& left, const JudgementDomainRecord& right) -> bool {
-    if (left.domainId != right.domainId) {
-        return left.domainId < right.domainId;
-    }
-    return left.coordinateSystemToken < right.coordinateSystemToken;
+    return left.domainId < right.domainId;
 }
 
 auto resourceLess(const ResourceRecord& left, const ResourceRecord& right) -> bool {
-    if (left.ref != right.ref) {
-        return left.ref < right.ref;
-    }
-    return left.slotToken < right.slotToken;
+    return left.ref < right.ref;
 }
 
 auto relationLess(const RelationDeclaration& left, const RelationDeclaration& right) -> bool {
@@ -434,6 +424,153 @@ validateDefinitionDeclarations(const BeatGameplaySourceView& view,
     return measures;
 }
 
+[[nodiscard]] auto bindAuthoredRequirements(const BeatGameplaySourceView& view,
+                                            CanonicalGraphTables& tables) -> core::Result<void> {
+    std::map<RequirementIdentity, std::size_t> authored;
+    for (std::size_t i = 0; i < view.requirements.size(); ++i) {
+        if (!authored.emplace(view.requirements[i].identity, i).second) {
+            return core::unexpected(
+                rowError("duplicate_requirement", "/gameplay/requirements/" + std::to_string(i),
+                         "a requirement has more than one authored timing row"));
+        }
+    }
+    tables.authoredIndices.reserve(tables.requirements.size());
+    for (const auto& requirement : tables.requirements) {
+        const auto found = authored.find(requirement.identity);
+        if (found == authored.end()) {
+            return core::unexpected(rowError("dangling_requirement", "/gameplay/requirements",
+                                             "a merged requirement has no authored timing row"));
+        }
+        tables.authoredIndices.push_back(found->second);
+        authored.erase(found);
+    }
+    if (!authored.empty()) {
+        const auto unmatched = std::min_element(
+            authored.begin(), authored.end(),
+            [](const auto& left, const auto& right) { return left.second < right.second; });
+        return core::unexpected(rowError(
+            "unmatched_requirement", "/gameplay/requirements/" + std::to_string(unmatched->second),
+            "an authored timing row has no merged requirement"));
+    }
+    return {};
+}
+
+template <typename Row, typename Key> auto ordinalIndex(const std::vector<Row>& rows, Key key) {
+    using KeyType = decltype(key(rows.front()));
+    std::map<KeyType, std::uint32_t> indices;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        indices.emplace(key(rows[i]), static_cast<std::uint32_t>(i));
+    }
+    return indices;
+}
+
+[[nodiscard]] auto linkCanonicalTables(CanonicalGraphTables& tables) -> core::Result<void> {
+    if (std::max({tables.requirements.size(), tables.patterns.size(), tables.measures.size(),
+                  tables.domains.size(), tables.resources.size(), tables.solverProfiles.size(),
+                  tables.factBindings.size()}) > std::numeric_limits<std::uint32_t>::max()) {
+        return core::unexpected(
+            rowError("row_count_overflow", "/GPH0", "a canonical table exceeds the u32 frame"));
+    }
+    const auto domains = ordinalIndex(
+        tables.domains, [](const auto& row) { return std::string_view{row.domainId}; });
+    const auto resources = ordinalIndex(
+        tables.resources, [](const auto& row) { return std::string_view{row.ref.resourceId}; });
+    const auto solvers = ordinalIndex(
+        tables.solverProfiles, [](const auto& row) { return std::string_view{row.solverId}; });
+    const auto namedPatterns = ordinalIndex(
+        tables.patterns, [](const auto& row) { return std::string_view{row.patternId}; });
+    const auto namedMeasures = ordinalIndex(tables.measures, [](const auto& row) {
+        return row.id ? std::string_view{*row.id} : std::string_view{};
+    });
+    const auto bindings = ordinalIndex(
+        tables.factBindings, [](const auto& row) { return std::string_view{row.bindingId}; });
+    if (solvers.size() != tables.solverProfiles.size()) {
+        return core::unexpected(rowError("duplicate_solver_profile", "/gameplay/solverProfiles",
+                                         "a solver id must resolve to one profile"));
+    }
+    tables.relationResources.reserve(tables.relations.size());
+    for (const auto& relation : tables.relations) {
+        const auto found = resources.find(relation.resourceRef.resourceId);
+        if (found == resources.end()) {
+            return core::unexpected(rowError("dangling_resource", "/gameplay/relations",
+                                             "a relation names an undeclared resource"));
+        }
+        tables.relationResources.push_back(found->second);
+    }
+    std::set<std::pair<std::uint32_t, ClaimPolicyDeclaration::CompetitionKey>> competitionKeys;
+    tables.requirementLinks.reserve(tables.requirements.size());
+    for (std::size_t i = 0; i < tables.requirements.size(); ++i) {
+        const auto& requirement = tables.requirements[i];
+        const auto path = "/gameplay/requirements/" + std::to_string(tables.authoredIndices[i]);
+        const auto domain = domains.find(requirement.judgementDomainId);
+        const auto solver = solvers.find(requirement.solverProfileRef);
+        if (domain == domains.end() || solver == solvers.end()) {
+            return core::unexpected(rowError(
+                "invalid_relation",
+                path + (domain == domains.end() ? "/judgementDomainId" : "/solverProfileRef"),
+                "a requirement names an undeclared domain or solver"));
+        }
+        RequirementRowIndices links;
+        links.domain = domain->second;
+        links.solver = solver->second;
+        if (requirement.pattern.patternId.empty()) {
+            const auto pattern = std::lower_bound(tables.patterns.begin(), tables.patterns.end(),
+                                                  requirement.pattern, patternLess);
+            // Every inline Pattern was inserted into this table by buildPatterns.
+            links.pattern = static_cast<std::uint32_t>(pattern - tables.patterns.begin());
+        } else {
+            links.pattern = namedPatterns.find(requirement.pattern.patternId)->second;
+        }
+        if (tables.namedMeasureIds[i].empty()) {
+            const BeatMeasureDefinition inlineMeasure{std::nullopt, requirement.measure};
+            const auto measure = std::lower_bound(tables.measures.begin(), tables.measures.end(),
+                                                  inlineMeasure, measureLess);
+            links.measure = static_cast<std::uint32_t>(measure - tables.measures.begin());
+        } else {
+            links.measure = namedMeasures.find(tables.namedMeasureIds[i])->second;
+        }
+        if (requirement.resourceClaims.size() > 1 ||
+            (!requirement.resourceClaims.empty() && requirement.independentCompetition)) {
+            return core::unexpected(
+                rowError("invalid_relation", path + "/resourceClaims",
+                         "a requirement may carry one claim or an independent competition key"));
+        }
+        if (!requirement.resourceClaims.empty()) {
+            const auto& claim = requirement.resourceClaims.front();
+            const auto resource = resources.find(claim.resourceRef.resourceId);
+            if (resource == resources.end()) {
+                return core::unexpected(rowError("dangling_resource", path + "/resourceClaims",
+                                                 "a resource claim names an undeclared resource"));
+            }
+            if (claim.intent != ResourceClaimIntent::observe && claim.claimPolicy.competition &&
+                !competitionKeys.emplace(resource->second, *claim.claimPolicy.competition).second) {
+                return core::unexpected(
+                    rowError("invalid_relation", path + "/resourceClaims",
+                             "occupying claims on one resource share a K4 key"));
+            }
+            tables.claims.push_back({static_cast<std::uint32_t>(i), resource->second});
+        }
+        for (const auto& binding : requirement.factBindingRefs) {
+            const auto found = bindings.find(binding);
+            if (found == bindings.end()) {
+                return core::unexpected(rowError("invalid_relation", path + "/factBindingRefs",
+                                                 "a requirement names an undeclared fact binding"));
+            }
+            links.bindings.push_back(found->second);
+        }
+        tables.requirementLinks.push_back(std::move(links));
+    }
+    // Table positions already strictly follow ResourceRef and RequirementIdentity respectively.
+    std::sort(tables.claims.begin(), tables.claims.end(), [](const auto& left, const auto& right) {
+        return std::tie(left.resource, left.requirement) <
+               std::tie(right.resource, right.requirement);
+    });
+    for (std::size_t i = 0; i < tables.claims.size(); ++i) {
+        tables.requirementLinks[tables.claims[i].requirement].claim = static_cast<std::uint32_t>(i);
+    }
+    return {};
+}
+
 } // namespace
 
 auto buildCanonicalGraphTables(const BeatGameplaySourceView& view)
@@ -469,27 +606,23 @@ auto buildCanonicalGraphTables(const BeatGameplaySourceView& view)
         !unique) {
         return core::unexpected(std::move(unique.error()));
     }
-    {
-        std::map<RequirementIdentity, std::uint32_t> ordinals;
-        for (const auto& authored : view.requirements) {
-            ordinals.emplace(authored.identity, authored.entityOrdinal);
-        }
-        tables.entityOrdinals.reserve(tables.requirements.size());
-        for (std::size_t index = 0; index < tables.requirements.size(); ++index) {
-            const auto found = ordinals.find(tables.requirements[index].identity);
-            if (found == ordinals.end()) {
-                return core::unexpected(
-                    rowError("dangling_requirement", "/gameplay/requirements",
-                             "a merged requirement has no authored timing row"));
-            }
-            if (found->second >= view.entityCount) {
-                return core::unexpected(rowError(
-                    "invalid_relation",
-                    "/gameplay/requirements/" + std::to_string(index) + "/entityOrdinal",
-                    "the requirement entity ordinal is not below the canonical entity count"));
-            }
-            tables.entityOrdinals.push_back(found->second);
-        }
+    if (auto matched = bindAuthoredRequirements(view, tables); !matched) {
+        return core::unexpected(std::move(matched.error()));
+    }
+    for (auto& requirement : tables.requirements) {
+        // Match the canonical graph's typed traversal without changing any declaration ordinal.
+        std::sort(requirement.phases.begin(), requirement.phases.end());
+        std::sort(requirement.requiredActions.begin(), requirement.requiredActions.end());
+        std::sort(requirement.patternArmRefs.begin(), requirement.patternArmRefs.end());
+        std::sort(requirement.factBindingRefs.begin(), requirement.factBindingRefs.end());
+        std::sort(requirement.atomBindings.begin(), requirement.atomBindings.end(),
+                  [](const auto& left, const auto& right) { return left.atomRef < right.atomRef; });
+        sortUnique(requirement.required.features);
+        sortUnique(requirement.required.capabilities);
+        sortUnique(requirement.pattern.required.features);
+        sortUnique(requirement.pattern.required.capabilities);
+        sortUnique(requirement.measure.required.features);
+        sortUnique(requirement.measure.required.capabilities);
     }
     tables.namedMeasureIds.reserve(tables.requirements.size());
     for (const auto& requirement : tables.requirements) {
@@ -560,10 +693,14 @@ auto buildCanonicalGraphTables(const BeatGameplaySourceView& view)
         !unique) {
         return core::unexpected(std::move(unique.error()));
     }
+    if (auto linked = linkCanonicalTables(tables); !linked) {
+        return core::unexpected(std::move(linked.error()));
+    }
     return tables;
 }
 
-auto buildCanonicalRows(const BeatGameplaySourceView& view, const CanonicalGraphTables& tables)
+auto buildCanonicalRows(const BeatGameplaySourceView& view, const CanonicalGraphTables& tables,
+                        std::span<const runtime::PreparedRequirement> prepared)
     -> core::Result<CanonicalGameplayRows> {
     CanonicalGameplayRows rows;
     rows.gpd0Patterns.reserve(tables.patterns.size());
@@ -597,6 +734,55 @@ auto buildCanonicalRows(const BeatGameplaySourceView& view, const CanonicalGraph
             return core::unexpected(std::move(row.error()));
         }
         rows.gpd0MergedDeclarations.push_back(std::move(*row));
+    }
+
+    rows.gpr0.reserve(tables.requirements.size());
+    for (std::size_t i = 0; i < tables.requirements.size(); ++i) {
+        auto row = writeRequirementRow(tables.requirements[i], prepared[i],
+                                       view.requirements[tables.authoredIndices[i]].entityOrdinal,
+                                       tables.requirementLinks[i]);
+        if (!row) {
+            return core::unexpected(std::move(row.error()));
+        }
+        rows.gpr0.push_back(std::move(*row));
+    }
+    for (const auto& resource : tables.resources) {
+        auto row = writeResourceRow(resource);
+        if (!row) {
+            return core::unexpected(std::move(row.error()));
+        }
+        rows.grc0Resources.push_back(std::move(*row));
+    }
+    for (std::size_t i = 0; i < tables.relations.size(); ++i) {
+        auto row = writeRelationRow(tables.relations[i], tables.relationResources[i]);
+        if (!row) {
+            return core::unexpected(std::move(row.error()));
+        }
+        rows.grc0Relations.push_back(std::move(*row));
+    }
+    for (const auto& solver : tables.solverProfiles) {
+        auto row = writeSolverRow(solver);
+        if (!row) {
+            return core::unexpected(std::move(row.error()));
+        }
+        rows.grc0SolverProfiles.push_back(std::move(*row));
+    }
+    for (const auto& binding : tables.factBindings) {
+        auto row = writeBindingRow(binding);
+        if (!row) {
+            return core::unexpected(std::move(row.error()));
+        }
+        rows.grc0FactBindings.push_back(std::move(*row));
+    }
+    rows.grc0Claims.reserve(tables.claims.size());
+    for (const auto& link : tables.claims) {
+        const auto& owner = tables.requirements[link.requirement];
+        auto row = writeClaimRow(owner.resourceClaims.front(), owner.identity, link.requirement,
+                                 link.resource);
+        if (!row) {
+            return core::unexpected(std::move(row.error()));
+        }
+        rows.grc0Claims.push_back(std::move(*row));
     }
 
     GlobalRowValues values;
@@ -682,16 +868,16 @@ auto buildCanonicalRows(const BeatGameplaySourceView& view, const CanonicalGraph
     values.derivedFeatures.features = std::move(derivedFeatures);
     values.derivedCapabilities.capabilities = std::move(derivedCapabilities);
     values.resourceClosure.resources = std::move(resourceClosure);
-    values.counts = {0,
-                     static_cast<std::uint32_t>(rows.gpd0Patterns.size()),
-                     static_cast<std::uint32_t>(rows.gpd0Measures.size()),
-                     static_cast<std::uint32_t>(rows.gpd0JudgementDomains.size()),
-                     static_cast<std::uint32_t>(rows.gpd0MergedDeclarations.size()),
-                     0,
-                     0,
-                     0,
-                     0,
-                     0};
+    values.counts = {rows.gpr0.size(),
+                     rows.gpd0Patterns.size(),
+                     rows.gpd0Measures.size(),
+                     rows.gpd0JudgementDomains.size(),
+                     rows.gpd0MergedDeclarations.size(),
+                     rows.grc0Resources.size(),
+                     rows.grc0Relations.size(),
+                     rows.grc0SolverProfiles.size(),
+                     rows.grc0FactBindings.size(),
+                     rows.grc0Claims.size()};
     auto gph0 = writeGlobalRow(values);
     if (!gph0) {
         return core::unexpected(std::move(gph0.error()));

@@ -20,6 +20,7 @@
 #include <cuexis/judgement/compiled_gameplay_rows.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
@@ -46,7 +47,7 @@ struct GlobalRowValues final {
     FeatureClosure derivedFeatures;
     ResourceClosure resourceClosure;
     const LatePolicyParameters* latePolicy{};
-    std::array<std::uint32_t, 10> counts{};
+    std::array<std::size_t, 10> counts{};
 };
 
 //  One owning row writer. A failed registry lookup or an unrepresentable count records the first
@@ -149,6 +150,23 @@ class RowWriter final {
 [[nodiscard]] auto rowError(std::string reason, std::string path, std::string message)
     -> core::Error;
 
+struct RequirementRowIndices final {
+    std::uint32_t domain{};
+    std::uint32_t pattern{};
+    std::uint32_t measure{};
+    std::uint32_t solver{};
+    std::optional<std::uint32_t> claim;
+    std::vector<std::uint32_t> bindings;
+};
+
+[[nodiscard]] auto writeRequirementRow(const RequirementRecord& source,
+                                       const runtime::PreparedRequirement& prepared,
+                                       std::uint32_t entity, const RequirementRowIndices& indices)
+    -> core::Result<GraphRow>;
+[[nodiscard]] auto writeClaimRow(const ResourceClaimDeclaration& claim,
+                                 const RequirementIdentity& identity,
+                                 std::uint32_t requirementIndex, std::uint32_t resourceIndex)
+    -> core::Result<GraphRow>;
 [[nodiscard]] auto writeGlobalRow(const GlobalRowValues& values) -> core::Result<GraphRow>;
 [[nodiscard]] auto writePatternRow(const PatternDeclaration& pattern) -> core::Result<GraphRow>;
 [[nodiscard]] auto writeMeasureRow(const std::optional<std::string>& id,
