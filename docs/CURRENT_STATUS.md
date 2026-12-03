@@ -31,7 +31,7 @@ RR 产品任务已完成本轮设计裁定与实施准备复查。T-01 已完成
 
 2026-12-03 当前进展。T-11 单输入作者画幅切片成立，`5ec77124` 时匹配 12/12，`5df19223` 后匹配 11/12（动态验证同型 vector，生产字段接线经读码核对），候选 static/shared 各 1 case/60 assertions，相关 CTest 3/3、1/1；另有独立只读复核确认单一 source entry/loader、同源画幅移交和候选 build-only 边界，未重跑构建。完整 v5 Reader、实际 prepare/commit 与非空画幅帧待 T-13。见[可移植切片回执](stage_reports/stages/stage-07-rr/evidence/t-11/2026-12-03/single-input-scope.txt)。原始独立复核保存在本地 `out/review/stage-07-rr/T-11/20261203-author-framing/t11-scope-independent-check.md`。
 
-T-12 保持 active，Gate 0 开放。`36d6f506` 的独立 timing/Chart 为 12,529/356，窗口由测试投影。`b426e835` 经生产适配器及直接 view 复验为 12,529/374（CTest 2/2），runtime 22/22、Judgement 261/261。phase-target、BodyEnd 与资源竞争已有定向实测。15:26 两条 Stop 向量各四处失败，TT-03 探针因缺少 Hit/null 规则提前返回。刷新 timing 后 TT-01/02 分别通过 60/13 个断言，完整 GP-01 夹具的 TT-03 两次各通过 36 个断言。TT-07 含带符号零对照通过 48 个断言。TT-04 跨零单 Stop 的旧入口仍待厘清。第 47、51 行与 TT 精确向量仍有缺证项。默认及候选 static 安装隔离已在同一提交复验。见[卡级覆盖与分轮单据](stage_reports/stages/stage-07-rr/evidence/t-12/2026-12-03/card-coverage.txt)。
+T-12 于 2026-12-03 按卡级 Gate 0 完成，终点 `ce9435148cb61e103d2fce6ab111684023fed5c4`。Curie 签核 `a02a8bf0` 的 F302 静态安装和 `F69F272B…` 源文件的 TT-05。Kuhn 签核 `ce943514` 的 Gate 0 总绑定。终点 TT-05 loaded RuntimeSession 17/17、Chart behavior-candidate 71/71；候选 Runtime/Chart 全套分别 10,941/57 cases、42,861/233 cases 通过，Kuhn 独立树 Gate 0 直接运行四个 Catch selector，四项均 exit 0，CTest 注册另存（合同 13,262、Chart ordinal 541、F302 boundaries 43、TT-05 17 assertions）且独立 source consumer exit 0。F302 限于记录中的 Windows/MSVC Debug static default/candidate 安装头、消费者及 source/codec 隔离；prefix 实物绑定 `a02a8bf0`，不宣称由 ce943514 重建，不覆盖 shared/Release、T-13 Reader/Prepared 或阶段接受。旧红据保留为历史。详见 [T-12 卡级证据](stage_plans/active/stage-07-rr/tasks/T-12.md#证据)。
 
 T-13 的 Chart/CXT 试作在 D 盘，以 `5ec77124` 为基底。F431 修正后隔离 CTest 2/2，仍待集成。安装 probe 使用 `0063dfb9` 基底的冻结产品和后续探针输入，旧 lifecycle 与精确缺导出阴性成立；正例在 `prepareGameplayLoad+commit` 后仍因无 bound v3 advance run 而红。T-10/T-13 共同关闭点及 red8 哈希见[安装 facade 续记](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md)。
 
@@ -43,7 +43,7 @@ T-14 的 Playback 重开凭据已经裁定，待实现和双载体验收。见 [
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段；T-01、T-03、T-04 与波次 5 完成；T-17 主体完成（F508 第二轮；shared 与设备未做），T-11 单输入画幅切片及独立 scoped 核对成立、完整验收待 T-13；T-06/T-12 部分完成，T-12 生产 Chart 接缝、phase-target、BodyEnd 和资源竞争切片通过，精确源向量待补，Gate 0 开放，T-13 F431 隔离 2/2、公共安装正例仍红，T-10 重开为部分成立（安装 facade v3 绑定未闭合）；T-08 产品写域冻结，最终 full 矩阵、四安装消费者、导出与 F310 分类/兼容保留成立；两个 default full 的 manifest 为测试后回绑，公共退出/发布证据仍开放，T-08 卡仍部分成立，F135 已实现并独立复核（余项为运行覆盖、安装消费者与 shared/Release 全量验证，见登记册 §44） | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段；T-01、T-03、T-04 与波次 5 完成；T-17 主体完成（F508 第二轮；shared 与设备未做），T-11 单输入画幅切片及独立 scoped 核对成立、完整验收待 T-13；T-06 部分完成，T-12 卡级 Gate 0 已完成（`ce943514`，Kuhn 完成总绑定），不代表阶段接受；T-13 F431 隔离 2/2、公共安装正例仍红，T-10 重开为部分成立（安装 facade v3 绑定未闭合）；T-08 产品写域冻结，最终 full 矩阵、四安装消费者、导出与 F310 分类/兼容保留成立；两个 default full 的 manifest 为测试后回绑，公共退出/发布证据仍开放，T-08 卡仍部分成立，F135 已实现并独立复核（余项为运行覆盖、安装消费者与 shared/Release 全量验证，见登记册 §44） | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 

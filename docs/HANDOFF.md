@@ -46,7 +46,7 @@ owner 进一步确认：后续只维护当前一份 Chart 与一份 Gameplay，�
 
 2026-12-03 T-11 单输入作者画幅切片成立。`5ec77124` 的 12 项源哈希一致，候选 static/shared 定向各 1 case/60 assertions，相关 CTest 3/3、1/1；另有独立只读复核确认 single-source entry/loader、生产 `PrepareArtifact` 接线（动态用例写入同型 vector）、v5 拒绝与失败重载保留 A，未重跑构建。此 scoped 结论不等于 T-11 全卡或 T-13 真实 Reader/prepare/非空帧验收。见[可移植回执](stage_reports/stages/stage-07-rr/evidence/t-11/2026-12-03/single-input-scope.txt)及本地独立复核 `out/review/stage-07-rr/T-11/20261203-author-framing/t11-scope-independent-check.md`。
 
-T-12 保持 active，Gate 0 开放。`36d6f506` 的独立 timing/Chart 为 12,529/356，窗口由测试投影。`b426e835` 经生产适配器及直接 view 复验为 12,529/374（CTest 2/2），runtime 22/22、Judgement 261/261。phase-target、BodyEnd 与资源竞争已有定向实测。15:26 两条 Stop 向量各四处失败，TT-03 探针因缺少 Hit/null 规则提前返回。刷新 timing 后 TT-01/02 分别通过 60/13 个断言，完整 GP-01 夹具的 TT-03 两次各通过 36 个断言。TT-07 含带符号零对照通过 48 个断言。TT-04 跨零单 Stop 的旧入口仍待厘清。接续第 47、51 行和 TT 源向量对账，使用现存 D 盘构建及缓存。见[卡级覆盖与缺项](stage_reports/stages/stage-07-rr/evidence/t-12/2026-12-03/card-coverage.txt)。
+T-12 卡级 Gate 0 于 2026-12-03 以 `ce9435148cb61e103d2fce6ab111684023fed5c4` 完成。Curie 签核 `a02a8bf0` 的 F302 静态安装和 `F69F272B…` 源文件的 TT-05。Kuhn 签核 `ce943514` 的 Gate 0 总绑定。终点、94ca6d4d dirty-tree 与最终提交差异、F302 边界和断言依据见 [T-12 卡级证据](stage_plans/active/stage-07-rr/tasks/T-12.md#证据)。F302 不扩展为 T-13 Reader/Prepared、shared/Release 安装矩阵或阶段接受。
 
 T-13 的 Chart/CXT 试作在 D 盘，以 `5ec77124` 为基底。F431 修正后隔离 CTest 2/2，仍待集成。安装 probe 使用 `0063dfb9` 基底的冻结产品和后续探针输入；公开 `prepareGameplayLoad+commit` 后 buffer 正例因未绑定 v3 advance run 退出 2，缺导出负例以精确 `prepareBuffer` 的 LNK2019/LNK1120 成立。T-10/T-13 共同关闭点、历史与新红边界见[安装 facade 续记](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md)。三路真实内容、CXT2、纯 Reader 隔离与公共正例仍待验。见[T-13 证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)。
 
@@ -60,8 +60,8 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 下一次对话直接接续 Stage 7-RR，按 ADR 0048、修订任务卡和[唯一调度](stage_plans/active/stage-07-rr/schedule.md)完成剩余实现与验收；旧代码删除不作为开工前置条件。
 
-1. 核对 HEAD、各写域与现存回执，保留并行改动。T-12 按卡级清单补源向量与逐条断言；T-13 隔离试作单独登记，不能代替顺序中的集成验收。
-2. 保持 T-06 已核实的 F207 处置、F427 局部验收、六帧 smoke 与格式门禁；非空作者画幅端到端仍待 T-13。T-08 产品冻结及 T-09 冻结源矩阵边界不变。T-10 仍部分成立，公共 facade v3 绑定及第 61 行正例待验。T-11 仅单输入画幅切片成立；T-12 按既有调度核对未覆盖的精确向量，继续复用现存 D 盘构建与依赖缓存；T-13 继续推进隔离试作和集成复验。
+1. 核对 HEAD、各写域与现存回执，保留并行改动。T-12 卡级验收已完成；按 schedule 推进 T-13 隔离试作集成与真实 Reader/Prepared 验收。
+2. 保持 T-06 已核实的 F207 处置、F427 局部验收、六帧 smoke 与格式门禁；非空作者画幅端到端仍待 T-13。T-08 产品冻结及 T-09 冻结源矩阵边界不变。T-10 仍部分成立，公共 facade v3 绑定及第 61 行正例待验。T-11 仅单输入画幅切片成立；T-12 卡级验收已完成；T-13 继续按调度推进隔离试作和集成复验，并复用现存 D 盘构建与依赖缓存。
 3. 按 owner 已采纳的 T-14 Playback 重开凭据方案推进（Kuhn 已实查现行合同/代码，不再等待 owner 决定）：Playback 在首次实际解析时记录实际 carrier、原始载体路径和首次实际 entry，当前播放会话持有内部凭据；来源、首次 entry、用途和启动偏好按合同锁定到进程结束。Retry 复用 A；Reload 使用同一 carrier、同一 entry path 读取新字节。显式 path 解析后绑定，自动选择在首次成功解析 entry 时绑定，包括随后 prepare/device 失败；覆盖 epoch 切换及 prepare/device 失败，旧回执不得改变新局。最小双载体真实验收使用旧 ProjectConfig v1 与旧普通 CXC，复用现有真实目录/Reader，T-15 的 P4-06 再验外壳端到端；ProjectConfig v1 bootstrap 改变时，若当前格式没有其它成员声明义务，继续锁原有效路径并重跑载体验证，格式明确要求成员声明则按格式执行并报告移除。生产 buffer validator 归 T-10，T-14 只接其 facade/P 槽生命周期；仍须验证 gameplay 暂停与恢复、设备/窗口/音频 smoke 及 renderer 活动资源恢复，T-14 保持部分成立。设备与实体听音项由 owner 配合取得证据，未验证项继续保留。
 4. 每卡执行原有构建与测试矩阵及任务级验收，回写发现处置和交接；在役旧路径保留检查和未通过项。当前任务遇到共享代码故障时正常修复，暂不开展独立旧代码删除或额外兼容建设。文档收尾运行文档总入口、事实与对应生成物检查；产品构建、测试和阶段退场不得以本轮文档检查替代。
 
@@ -69,7 +69,7 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 阻塞与待决
 
-T-12 待补卡第 47 行的原始合法源、TT 精确向量及第 51 行完整夹具对照。T-13 待完成集成和真实三路 Prepared，T-10 同步收口公共 v3 绑定与第 61 行正例。T-14 重开凭据已由 owner 裁定，待实现并验双载体、epoch 和失败边界。T-15、T-16、T-07 按唯一调度执行。T-09 的 2026-11-25 草稿判退场不成立，保留 18 项缺口；正式接受与具名例外由 owner 按[阶段验收](stage_plans/active/stage-07-rr/acceptance.md)复核。
+T-12 卡级 Gate 0 已完成，见任务卡证据段；T-13 待完成集成和真实三路 Prepared，T-10 同步收口公共 v3 绑定与第 61 行正例。T-14 重开凭据已由 owner 裁定，待实现并验双载体、epoch 和失败边界。T-15、T-16、T-07 按唯一调度执行。T-09 的 2026-11-25 草稿判退场不成立，保留 18 项缺口；正式接受与具名例外由 owner 按[阶段验收](stage_plans/active/stage-07-rr/acceptance.md)复核。
 
 F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。
 
