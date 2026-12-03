@@ -2,6 +2,7 @@
 //  validate(): 无副作用检查排序、parent 引用、Behavior 引用、组件一致性
 //  instantiate(): 创建 Entity → 设置 Transform/Hierarchy/Renderable/Behavior/GameplayTag
 //  → 建立层级 → 更新世界矩阵 → 构建 ObjectEntityMap
+//  父关系参与者没有 authored cuexis.transform 时补单位 local transform，保持层级可表示
 //  阶段 1A 无资源时 Renderable 返回明确错误；阶段 1B 从 Scope 注入 Handle
 
 #include <cuexis/runtime/chart_world_instantiator.hpp>
@@ -412,6 +413,30 @@ auto ChartWorldInstantiator::instantiate(
                     const auto& cam = *object.components.camera;
                     registry.emplace<render::CameraComponent>(
                         entity, cam.type, cam.fovY, cam.nearPlane, cam.farPlane, 0.0, 0.0, 0.0);
+                }
+            }
+
+            // The World transform system composes a hierarchy child from its parent and requires
+            // every participant of a parent relation to carry a local transform. A chart may omit
+            // `cuexis.transform` on either side, so the missing side receives the identity local
+            // transform here. The declared ChartRuntime components stay untouched: semantic
+            // identity, wire payloads and Behavior target validation keep their meaning, and an
+            // authored transform is never replaced. This pass does not allocate.
+            {
+                const internal::pd::memory::SemanticOwnerScope memoryOwner{world.get()};
+                for (std::size_t index = 0; index < runtime.objects.size(); ++index) {
+                    const auto parentIndex = runtime.objects[index].parentIndex;
+                    if (!parentIndex.has_value()) {
+                        continue;
+                    }
+                    const entt::entity child = objects.entries_[index].entity;
+                    const entt::entity parent = objects.entries_[*parentIndex].entity;
+                    if (registry.try_get<world::TransformComponent>(child) == nullptr) {
+                        registry.emplace<world::TransformComponent>(child);
+                    }
+                    if (registry.try_get<world::TransformComponent>(parent) == nullptr) {
+                        registry.emplace<world::TransformComponent>(parent);
+                    }
                 }
             }
 

@@ -380,6 +380,72 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             checkActive();
         }
     }
+    SECTION("T-13 default local transform keeps published parent relations representable") {
+        const auto makeObject = [](std::string_view id, std::string_view parent,
+                                   const char* transform) {
+            auto value = jsonValue(std::string{"{\"id\":\""} + std::string{id} +
+                                   "\",\"parent\":" + std::string{parent} +
+                                   ",\"extensions\":{},\"components\":{"
+                                   "\"cuexis.element\":{\"version\":1}}}");
+            if (transform != nullptr)
+                value.find("components")
+                    ->object()
+                    ->emplace("cuexis.transform", jsonValue(transform));
+            return value;
+        };
+        const auto documentWith = [&](const char* rootTransform, const char* childTransform) {
+            auto document = dynamicSource(sourceText);
+            json::Value::Array objects;
+            objects.push_back(
+                makeObject("019c0000-0000-5abc-8def-000000000010", "null", rootTransform));
+            objects.push_back(
+                makeObject("019c0000-0000-5abc-8def-000000000011",
+                           R"({"domain":"object","id":"019c0000-0000-5abc-8def-000000000010"})",
+                           childTransform));
+            objects.push_back(makeObject("019c0000-0000-5abc-8def-000000000012", "null", nullptr));
+            *document.find("objects") = json::Value{json::Value::Array{std::move(objects)}};
+            return ok(json::serialize(document));
+        };
+        const auto run = [&](std::string_view text, const auto& check) {
+            for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+                CAPTURE(carriers[carrier]);
+                pb::PlaybackSession session{caps};
+                loadArtifact(session, throughCarrier(compile(text, {}), carrier, ctx, limits));
+                REQUIRE(session.update({0, 0, 0}));
+                check(ok(session.extractFrame({800, 600})));
+            }
+        };
+        run(documentWith(nullptr, nullptr), [](const pb::FrameSnapshot& frame) {
+            const auto& root = findObject(frame, "019c0000-0000-5abc-8def-000000000010");
+            const auto& child = findObject(frame, "019c0000-0000-5abc-8def-000000000011");
+            const auto& orphan = findObject(frame, "019c0000-0000-5abc-8def-000000000012");
+            CHECK(root.hasTransform);
+            CHECK(child.hasTransform);
+            CHECK_FALSE(orphan.hasTransform);
+            for (const auto axis : {12, 13, 14}) {
+                CHECK(root.worldMatrix[axis] == 0.0F);
+                CHECK(child.worldMatrix[axis] == 0.0F);
+            }
+        });
+        const auto rootTransform = R"({"version":1,"position":[1,2,3],
+            "rotation":[0,0,0,1],"scale":[1,1,1]})";
+        const auto childTransform = R"({"version":1,"position":[0,0,4],
+            "rotation":[0,0,0,1],"scale":[1,1,1]})";
+        run(documentWith(rootTransform, childTransform), [](const pb::FrameSnapshot& frame) {
+            const auto& root = findObject(frame, "019c0000-0000-5abc-8def-000000000010");
+            const auto& child = findObject(frame, "019c0000-0000-5abc-8def-000000000011");
+            const auto& orphan = findObject(frame, "019c0000-0000-5abc-8def-000000000012");
+            CHECK(root.hasTransform);
+            CHECK(child.hasTransform);
+            CHECK_FALSE(orphan.hasTransform);
+            CHECK(root.worldMatrix[12] == 1.0F);
+            CHECK(root.worldMatrix[13] == 2.0F);
+            CHECK(root.worldMatrix[14] == 3.0F);
+            CHECK(child.worldMatrix[12] == 1.0F);
+            CHECK(child.worldMatrix[13] == 2.0F);
+            CHECK(child.worldMatrix[14] == 7.0F);
+        });
+    }
     SECTION("PA-02 loops Stop and finite fill sample real frames through all carriers") {
         auto document = dynamicSource(sourceText);
         *document.find("timing")->find("stops") = jsonValue(R"([
