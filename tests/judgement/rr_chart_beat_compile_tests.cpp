@@ -1,6 +1,5 @@
 #include <cuexis/chart/chart_v5_document.hpp>
-#include <cuexis/chart/chart_v5_timing.hpp>
-#include <cuexis/chart/timing_source_adapter.hpp>
+#include <cuexis/gameplay_packed/chart_beat_gameplay.hpp>
 #include <cuexis/judgement/beat_us_compile.hpp>
 
 #include <array>
@@ -19,6 +18,7 @@ namespace {
 
 namespace chart = cuexis::chart;
 namespace timing = cuexis::timing;
+namespace packed = cuexis::gameplay_packed;
 using namespace cuexis::judgement;
 
 // The T-11 parser carries the timing and scoring DTOs. The fixed graph context below supplies
@@ -75,9 +75,7 @@ constexpr std::string_view kChart = R"chart({
         {"phase": "tap", "outcome": "miss", "grade": null, "qualifies": false,
          "judgePoints": 0, "combo": "keep"},
         {"phase": "tap", "outcome": "hit", "grade": "Great", "qualifies": true,
-         "judgePoints": 2, "combo": "increment"},
-        {"phase": "tail", "outcome": "miss", "grade": "Good", "qualifies": true,
-         "judgePoints": 1, "combo": "keep"}
+         "judgePoints": 2, "combo": "increment"}
       ]
     },
     "graceInputs": [], "declarations": [], "resources": [], "relations": [],
@@ -116,7 +114,7 @@ constexpr std::string_view kChart = R"chart({
         "endBeat": {"numerator": 21, "denominator": 10},
         "phaseTargets": [{"phase": "tap", "beat": {"numerator": 2, "denominator": 1}}],
         "successWindows": [
-          {"phase": {"kind": "tap", "declarationOrdinal": WINDOW_ORDINAL},
+          {"phase": {"kind": "tap", "declarationOrdinal": 1},
            "startMs": -50, "endMs": 50}
         ]
       },
@@ -138,13 +136,8 @@ auto beat(std::int64_t numerator, std::int64_t denominator) -> timing::RationalB
     return *value;
 }
 
-auto loadChart(std::uint32_t windowOrdinal) -> chart::ChartV5SourceDocument {
-    std::string text{kChart};
-    constexpr std::string_view marker = "WINDOW_ORDINAL";
-    const auto at = text.find(marker);
-    REQUIRE(at != std::string::npos);
-    text.replace(at, marker.size(), std::to_string(windowOrdinal));
-    auto parsed = chart::ChartV5Loader::load(text, chart::ChartLimits{});
+auto loadChart() -> chart::ChartV5SourceDocument {
+    auto parsed = chart::ChartV5Loader::load(kChart, chart::ChartLimits{});
     for (const auto& diagnostic : parsed.diagnostics.items()) {
         UNSCOPED_INFO(diagnostic.fieldPath() << ": " << diagnostic.message());
     }
@@ -180,7 +173,8 @@ void checkRows(const std::vector<GraphRow>& actual, const std::vector<GraphRow>&
     }
 }
 
-void requireWindowRelationError(const cuexis::core::Result<BeatGameplayProduct>& result) {
+template <typename Product>
+void requireWindowRelationError(const cuexis::core::Result<Product>& result) {
     REQUIRE_FALSE(result);
     CHECK(result.error().code() == "judgement.execution.relation_invalid");
     bool foundReason = false;
@@ -319,63 +313,64 @@ TEST_CASE("cuexis_rr_chart_beat_compile_ordinal", "[judgement][beat-us]") {
     CHECK(expected->normalizedScore.basis.jMax == 2);
     CHECK(expected->normalizedScore.basis.cMax == 1);
 
-    for (const auto ordinal : {1U, 2U}) {
-        CAPTURE(ordinal);
-        const auto document = loadChart(ordinal);
-        REQUIRE(document.gameplay.requirements.size() == 1);
-        const auto& row = document.gameplay.requirements.front();
-        REQUIRE(row.phases.size() == 1);
-        REQUIRE(row.phases.front() == chart::BeatPhaseSource{chart::BeatPhaseKind::tap, 1});
-        REQUIRE(row.timing.phaseTargets.size() == 1);
-        REQUIRE(row.timing.phaseTargets.front().phase == chart::BeatPhaseKind::tap);
-        REQUIRE(row.timing.successWindows.size() == 1);
-        const auto& window = row.timing.successWindows.front();
-        REQUIRE(window.phase == chart::BeatPhaseSource{chart::BeatPhaseKind::tap, ordinal});
-        REQUIRE(row.gradeTables.size() == 1);
-        REQUIRE(row.gradeTables.front().phase == chart::BeatPhaseKind::tap);
-        REQUIRE(row.identity.chartEntryId == direct.identity.chartEntryId);
-        REQUIRE(row.identity.requirementLocalId == direct.identity.requirementLocalId);
+    auto document = loadChart();
+    REQUIRE(document.gameplay.requirements.size() == 1);
+    auto& row = document.gameplay.requirements.front();
+    REQUIRE(row.phases.size() == 1);
+    REQUIRE(row.phases.front() == chart::BeatPhaseSource{chart::BeatPhaseKind::tap, 1});
+    REQUIRE(row.timing.successWindows.size() == 1);
+    auto& window = row.timing.successWindows.front();
+    REQUIRE(window.phase == chart::BeatPhaseSource{chart::BeatPhaseKind::tap, 1});
+    const auto compileChart = [&] {
+        auto resolved = graph.source;
+        // The production adapter takes the phase declarations from the parsed DTO.
+        resolved.document.requirements.front().phases.clear();
+        const std::array placements{packed::ChartBeatRequirementPlacement{0, 0, 0}};
+        return packed::compileChartBeatGameplay(document.timing, document.gameplay,
+                                                {{std::move(resolved)},
+                                                 placements,
+                                                 1,
+                                                 {},
+                                                 {},
+                                                 graph.late,
+                                                 graph.capabilities,
+                                                 graph.features,
+                                                 graph.contributions},
+                                                {graph.compileCapabilities, graph.contentLimits,
+                                                 graph.patternBudget, graph.prepareLimits});
+    };
 
-        BeatRequirementSource adapted{};
-        adapted.identity = direct.identity;
-        adapted.beats.end = beat(row.timing.endBeat.numerator, row.timing.endBeat.denominator);
-        const auto& target = row.timing.phaseTargets.front().beat;
-        adapted.beats.phaseTargets = {{PhaseKind::tap, beat(target.numerator, target.denominator)}};
-        adapted.successWindows = {
-            {{PhaseKind::tap, window.phase.declarationOrdinal}, window.startMs, window.endMs}};
-        adapted.gradeTables = {{PhaseKind::tap, row.gradeTables.front().gradeTable}};
-        std::vector<BeatGradeTable> tables;
-        for (const auto& input : document.gameplay.common.gradeTables) {
-            BeatGradeTable out{input.id, input.exactStartMs, input.exactEndMs, {}};
-            for (const auto& interval : input.intervals) {
-                out.intervals.push_back({interval.grade, interval.startMs, interval.endMs});
-            }
-            tables.push_back(std::move(out));
-        }
-        const std::array chartAnchors{adapted.beats.phaseTargets.front().second, adapted.beats.end};
-        const auto compiled = chart::compileChartTiming(document.timing, chartAnchors);
-        REQUIRE(compiled);
-        const auto declared = chart::makeChartTiming(document.timing);
-        REQUIRE(declared);
-        const auto timing = chart::makeTimingSource(*declared);
-        REQUIRE(timing);
-        const auto actual = graph.compile(timing->view(), compiled->map, adapted, tables);
-        if (ordinal == 1) {
-            REQUIRE(actual);
-            checkRow(actual->rows.gph0, expected->rows.gph0);
-            checkRows(actual->rows.gpr0, expected->rows.gpr0);
-            checkRows(actual->rows.gpd0Patterns, expected->rows.gpd0Patterns);
-            checkRows(actual->rows.gpd0Measures, expected->rows.gpd0Measures);
-            checkRows(actual->rows.gpd0JudgementDomains, expected->rows.gpd0JudgementDomains);
-            checkRows(actual->rows.grc0SolverProfiles, expected->rows.grc0SolverProfiles);
-            REQUIRE(actual->requirements.size() == 1);
-            CHECK(actual->requirements.front().timing == expected->requirements.front().timing);
-        } else {
-            requireWindowRelationError(actual);
-            auto invalidDirect = direct;
-            invalidDirect.successWindows.front().phase.declarationOrdinal = 2;
-            requireWindowRelationError(
-                graph.compile(directTiming, *directMap, invalidDirect, directTables));
-        }
+    SECTION("parsed declarations and windows yield the direct canonical rows") {
+        const auto actual = compileChart();
+        REQUIRE(actual);
+        const auto& gameplay = actual->gameplay;
+        checkRow(gameplay.rows.gph0, expected->rows.gph0);
+        checkRows(gameplay.rows.gpr0, expected->rows.gpr0);
+        checkRows(gameplay.rows.gpd0Patterns, expected->rows.gpd0Patterns);
+        checkRows(gameplay.rows.gpd0Measures, expected->rows.gpd0Measures);
+        checkRows(gameplay.rows.gpd0JudgementDomains, expected->rows.gpd0JudgementDomains);
+        checkRows(gameplay.rows.gpd0MergedDeclarations, expected->rows.gpd0MergedDeclarations);
+        checkRows(gameplay.rows.grc0Resources, expected->rows.grc0Resources);
+        checkRows(gameplay.rows.grc0Relations, expected->rows.grc0Relations);
+        checkRows(gameplay.rows.grc0SolverProfiles, expected->rows.grc0SolverProfiles);
+        checkRows(gameplay.rows.grc0FactBindings, expected->rows.grc0FactBindings);
+        checkRows(gameplay.rows.grc0Claims, expected->rows.grc0Claims);
+        REQUIRE(gameplay.requirements.size() == 1);
+        CHECK(gameplay.requirements.front().phases == expected->requirements.front().phases);
+        CHECK(gameplay.requirements.front().timing == expected->requirements.front().timing);
+        REQUIRE(gameplay.beatKeys.size() == 1);
+        CHECK(gameplay.beatKeys.front().phaseTargets == expected->beatKeys.front().phaseTargets);
+        CHECK(gameplay.normalizedScore.basis.jMax == 2);
+        CHECK(gameplay.normalizedScore.basis.cMax == 1);
+    }
+    SECTION("changing only the parsed ordinal rejects both entries") {
+        window.phase.declarationOrdinal = 2;
+        requireWindowRelationError(compileChart());
+        direct.successWindows.front().phase.declarationOrdinal = 2;
+        requireWindowRelationError(graph.compile(directTiming, *directMap, direct, directTables));
+    }
+    SECTION("changing only the parsed kind reaches the author relation check") {
+        window.phase.kind = chart::BeatPhaseKind::head;
+        requireWindowRelationError(compileChart());
     }
 }

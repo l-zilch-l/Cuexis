@@ -1619,6 +1619,7 @@ if(CUEXIS_BUILD_TESTS)
         ALLOWED
             cuexis::judgement
             cuexis::judgement_compile
+            cuexis::gameplay_packed
             cuexis::chart_tools
             cuexis::json_support
             cuexis::timing

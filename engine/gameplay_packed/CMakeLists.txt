@@ -16,6 +16,12 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_BUILD_DEVELOPER_TOOLS OR
         src/gameplay_capsule_visit_internal.hpp
         src/gameplay_capsule.cpp
     )
+    # Use the existing candidate build closure until the compiled Source target owns this unit.
+    if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+        target_sources(cuexis_gameplay_packed PRIVATE src/chart_beat_gameplay.cpp)
+        target_include_directories(cuexis_gameplay_packed PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/source_include)
+    endif()
     add_library(cuexis::gameplay_packed ALIAS cuexis_gameplay_packed)
     set_target_properties(cuexis_gameplay_packed PROPERTIES EXPORT_NAME InternalGameplayPacked)
     target_compile_features(cuexis_gameplay_packed PUBLIC cxx_std_20)
