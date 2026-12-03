@@ -1,0 +1,556 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cuexis.dev/schemas/candidate/cuexis.gameplay-entry.v2.schema.json",
+  "title": "CXC candidate Gameplay entry extension v2",
+  "description": "The value stored under extensions[cuexis.gameplay-entry.v2]: one closed directory with source, packed-chart and gameplay-graph carriers. Typed readers still enforce manifest/actual-file identity, path ordering, limits and the compiled metadata checks of the consuming codec.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "entries"
+  ],
+  "properties": {
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 65534,
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(?:/[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "i64": {
+      "type": "integer",
+      "minimum": -9223372036854775808,
+      "maximum": 9223372036854775807
+    },
+    "capabilityPair": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "capabilityClosure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "declared",
+        "derived",
+        "requiredFeatures"
+      ],
+      "properties": {
+        "declared": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/capabilityPair"
+          }
+        },
+        "derived": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/capabilityPair"
+          }
+        },
+        "requiredFeatures": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "rulesetBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modeId",
+        "scoreDigest"
+      ],
+      "properties": {
+        "modeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scoreDigest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "rootId",
+        "logicalSource",
+        "dependencies",
+        "byteCount",
+        "sha256"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "rootId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "logicalSource": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "byteCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "emissionStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodeId",
+        "repeatIndex"
+      ],
+      "properties": {
+        "nodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repeatIndex": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        }
+      },
+      "$comment": "emissionPath is a RequirementIdentity; repeatIndex is a canonical u64 decimal string exactly as in the gameplay author profile and the v5 gp.Identity shape."
+    },
+    "bindingSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chartEntryId",
+        "invocationId",
+        "moduleId",
+        "exportId",
+        "requirementLocalId",
+        "emissionPath"
+      ],
+      "properties": {
+        "chartEntryId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invocationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exportId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirementLocalId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "emissionPath": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/emissionStep"
+          }
+        }
+      },
+      "$comment": "The six-field RequirementIdentity shape; its emissionPath steps use canonical u64 decimal strings and intentionally share that encoding with gp.Identity."
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bindingId",
+        "source",
+        "phase",
+        "outcome",
+        "timing",
+        "target",
+        "visible",
+        "start",
+        "end",
+        "aggregation",
+        "groupMembers"
+      ],
+      "properties": {
+        "bindingId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/bindingSource"
+        },
+        "phase": {
+          "enum": [
+            "tap",
+            "head",
+            "body",
+            "tail"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "hit",
+            "miss"
+          ]
+        },
+        "timing": {
+          "enum": [
+            "any",
+            "early",
+            "exact",
+            "late"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "start": {
+          "$ref": "#/$defs/i64"
+        },
+        "end": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/i64"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "aggregation": {
+          "enum": [
+            "any",
+            "all",
+            "groupCommit"
+          ]
+        },
+        "groupMembers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "sourceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "version",
+        "path",
+        "playback",
+        "entryKind",
+        "encoding",
+        "compilerProfile",
+        "artifactIdentity"
+      ],
+      "properties": {
+        "format": {
+          "const": "cuexis.gameplay-entry"
+        },
+        "version": {
+          "const": 2
+        },
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "playback": {
+          "const": true
+        },
+        "entryKind": {
+          "const": "chart"
+        },
+        "encoding": {
+          "const": "source-json"
+        },
+        "compilerProfile": {
+          "const": "gameplay.author.beat-us.v1"
+        },
+        "artifactIdentity": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "sourceOf": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "documentIds"
+      ],
+      "properties": {
+        "kind": {
+          "const": "not-packaged"
+        },
+        "documentIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "chartResourceUse": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "items": false
+    },
+    "resourcePresentationClosure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gameplayResources",
+        "chartResources",
+        "assets",
+        "bindings"
+      ],
+      "properties": {
+        "gameplayResources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "chartResources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/chartResourceUse"
+          }
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/asset"
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/binding"
+          }
+        }
+      }
+    },
+    "packedRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "version",
+        "path",
+        "playback",
+        "entryKind",
+        "encoding",
+        "compilerProfile",
+        "artifactIdentity",
+        "expandedEntityCount",
+        "expandedRequirementCount",
+        "compiledSemanticIdentity",
+        "rulesetBinding",
+        "capabilityClosure",
+        "resourcePresentationClosure",
+        "sourceOf"
+      ],
+      "properties": {
+        "format": {
+          "const": "cuexis.gameplay-entry"
+        },
+        "version": {
+          "const": 2
+        },
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "playback": {
+          "const": true
+        },
+        "entryKind": {
+          "const": "packed-chart"
+        },
+        "encoding": {
+          "const": "capsule.5"
+        },
+        "compilerProfile": {
+          "const": "gameplay.author.beat-us.v1"
+        },
+        "artifactIdentity": {
+          "$ref": "#/$defs/sha256"
+        },
+        "expandedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expandedRequirementCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compiledSemanticIdentity": {
+          "$ref": "#/$defs/sha256"
+        },
+        "rulesetBinding": {
+          "$ref": "#/$defs/rulesetBinding"
+        },
+        "capabilityClosure": {
+          "$ref": "#/$defs/capabilityClosure"
+        },
+        "resourcePresentationClosure": {
+          "$ref": "#/$defs/resourcePresentationClosure"
+        },
+        "sourceOf": {
+          "$ref": "#/$defs/sourceOf"
+        }
+      }
+    },
+    "graphRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "version",
+        "path",
+        "playback",
+        "entryKind",
+        "encoding",
+        "compilerProfile",
+        "artifactIdentity",
+        "expandedEntityCount",
+        "expandedRequirementCount",
+        "compiledSemanticIdentity",
+        "rulesetBinding",
+        "capabilityClosure",
+        "resourcePresentationClosure",
+        "sourceOf"
+      ],
+      "properties": {
+        "format": {
+          "const": "cuexis.gameplay-entry"
+        },
+        "version": {
+          "const": 2
+        },
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "playback": {
+          "const": true
+        },
+        "entryKind": {
+          "const": "gameplay-graph"
+        },
+        "encoding": {
+          "const": "graph.2"
+        },
+        "compilerProfile": {
+          "const": "gameplay.author.beat-us.v1"
+        },
+        "artifactIdentity": {
+          "$ref": "#/$defs/sha256"
+        },
+        "expandedEntityCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expandedRequirementCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compiledSemanticIdentity": {
+          "$ref": "#/$defs/sha256"
+        },
+        "rulesetBinding": {
+          "$ref": "#/$defs/rulesetBinding"
+        },
+        "capabilityClosure": {
+          "$ref": "#/$defs/capabilityClosure"
+        },
+        "resourcePresentationClosure": {
+          "$ref": "#/$defs/resourcePresentationClosure"
+        },
+        "sourceOf": {
+          "$ref": "#/$defs/sourceOf"
+        }
+      }
+    },
+    "entry": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/sourceRecord"
+        },
+        {
+          "$ref": "#/$defs/packedRecord"
+        },
+        {
+          "$ref": "#/$defs/graphRecord"
+        }
+      ]
+    }
+  }
+}

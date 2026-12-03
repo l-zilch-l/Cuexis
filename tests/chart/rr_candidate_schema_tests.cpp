@@ -13,6 +13,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -93,6 +94,39 @@ void expectSchemaInvalid(const cuexis::json::Value& schema, std::string_view ins
     REQUIRE(position != std::string::npos);
     text.replace(position, from.size(), to);
     return text;
+}
+
+[[nodiscard]] auto candidateSchema(std::string_view fileName) -> const cuexis::json::Value& {
+    static const auto schemas = [] {
+        std::map<std::string, cuexis::json::Value> loaded;
+        for (const auto* name :
+             {"cuexis.gameplay-entry.v2.schema.json", "cuexis.gameplay-graph.v2.schema.json",
+              "cuexis.animation-template.beat-us.v2.schema.json"}) {
+            loaded.emplace(name, parseArtifact(std::filesystem::path{CUEXIS_SOURCE_DIR} /
+                                               "schemas" / "candidate" / name));
+        }
+        return loaded;
+    }();
+    const auto found = schemas.find(std::string{fileName});
+    REQUIRE(found != schemas.end());
+    return found->second;
+}
+
+[[nodiscard]] auto sourceText(std::string_view relativePath) -> std::string {
+    return readFile(std::filesystem::path{CUEXIS_SOURCE_DIR} / relativePath);
+}
+
+[[nodiscard]] auto serializeValue(const cuexis::json::Value& value) -> std::string {
+    auto serialized = cuexis::json::serialize(value);
+    REQUIRE(serialized.has_value());
+    return std::move(*serialized);
+}
+
+template <class Mutator>
+[[nodiscard]] auto mutatedJson(std::string_view relativePath, Mutator mutate) -> std::string {
+    auto value = parseArtifact(std::filesystem::path{CUEXIS_SOURCE_DIR} / relativePath);
+    mutate(value);
+    return serializeValue(value);
 }
 
 //  GP-01 author payload with one declared tap/1 phase. `windowOrdinal` changes only the
@@ -789,6 +823,195 @@ TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
         CHECK(ChartV5Loader::isV5(chartText(gameplayPayload()), ChartLimits{}));
         CHECK_FALSE(ChartV5Loader::isV5(std::string{"{\"format\":\"cuexis.chart\",\"version\":4}"},
                                         ChartLimits{}));
+    }
+
+    SECTION("the candidate gameplay entry v2 directory accepts the three carriers") {
+        const auto& schema = candidateSchema("cuexis.gameplay-entry.v2.schema.json");
+        const std::string digest(64, '0');
+        const std::string binding =
+            R"({"bindingId":"binding.one","source":{"chartEntryId":"doc.chart","invocationId":"chart.entry.one","moduleId":"module.one","exportId":"export.one","requirementLocalId":"req.one","emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}]},"phase":"tap","outcome":"hit","timing":"any","target":"019c0000-0000-5abc-8def-000000000001","visible":true,"start":0,"end":null,"aggregation":"any","groupMembers":[]})";
+        const std::string sourceRow =
+            std::string{
+                R"({"format":"cuexis.gameplay-entry","version":2,"path":"chart/source.chart.json","playback":true,"entryKind":"chart","encoding":"source-json","compilerProfile":"gameplay.author.beat-us.v1","artifactIdentity":")"} +
+            digest + R"("})";
+        const auto compiledRow = [&](std::string_view entryKind, std::string_view encoding) {
+            return std::string{
+                       R"({"format":"cuexis.gameplay-entry","version":2,"path":"compiled/artifact.bin","playback":true,"entryKind":")"} +
+                   std::string{entryKind} + R"(","encoding":")" + std::string{encoding} +
+                   R"(","compilerProfile":"gameplay.author.beat-us.v1","artifactIdentity":")" +
+                   digest +
+                   R"(","expandedEntityCount":1,"expandedRequirementCount":0,"compiledSemanticIdentity":")" +
+                   digest + R"(","rulesetBinding":{"modeId":"standard","scoreDigest":")" + digest +
+                   R"("},"capabilityClosure":{"declared":[],"derived":[],"requiredFeatures":[]},"resourcePresentationClosure":{"gameplayResources":[],"chartResources":[],"assets":[],"bindings":[)" +
+                   binding +
+                   R"(]},"sourceOf":{"kind":"not-packaged","documentIds":["doc.chart"]}})";
+        };
+        const auto directory = [](const std::string& rows) {
+            return std::string{R"({"entries":[)"} + rows + "]}";
+        };
+        const auto packedRow = compiledRow("packed-chart", "capsule.5");
+        const auto graphRow = compiledRow("gameplay-graph", "graph.2");
+        expectSchemaValid(schema, directory(sourceRow + "," + packedRow + "," + graphRow));
+        expectSchemaInvalid(schema, R"({"entries":[]})");
+        expectSchemaInvalid(schema,
+                            replaceOnce(directory(packedRow), R"("entryKind":"packed-chart")",
+                                        R"("entryKind":"chart")"));
+        expectSchemaInvalid(
+            schema, replaceOnce(directory(packedRow),
+                                R"("sourceOf":{"kind":"not-packaged","documentIds":["doc.chart"]})",
+                                R"("sourceOf":{"kind":"packaged","documentIds":["doc.chart"]})"));
+        expectSchemaInvalid(schema, replaceOnce(directory(packedRow), R"(,"groupMembers":[])", ""));
+        expectSchemaInvalid(schema,
+                            replaceOnce(directory(packedRow), R"("start":0)", R"("start":"0")"));
+        expectSchemaInvalid(schema,
+                            replaceOnce(directory(sourceRow), digest, std::string(64, 'A')));
+        expectSchemaInvalid(
+            schema,
+            replaceOnce(
+                directory(sourceRow), R"("compilerProfile":"gameplay.author.beat-us.v1")",
+                R"("compilerProfile":"gameplay.author.beat-us.v1","compiledSemanticIdentity":")" +
+                    digest + "\""));
+        expectSchemaInvalid(schema, replaceOnce(directory(graphRow), R"("encoding":"graph.2")",
+                                                R"("encoding":"capsule.5")"));
+        expectSchemaInvalid(schema,
+                            replaceOnce(directory(sourceRow), R"("version":2)", R"("version":1)"));
+        const std::string u64Max = "18446744073709551615";
+        expectSchemaValid(schema, replaceOnce(directory(packedRow), R"("repeatIndex":"0")",
+                                              R"("repeatIndex":")" + u64Max + "\""));
+        expectSchemaInvalid(schema, replaceOnce(directory(packedRow), R"("repeatIndex":"0")",
+                                                R"("repeatIndex":0)"));
+        expectSchemaInvalid(schema, replaceOnce(directory(packedRow), R"("repeatIndex":"0")",
+                                                R"("repeatIndex":"00")"));
+        expectSchemaInvalid(schema, replaceOnce(directory(packedRow), R"("repeatIndex":"0")",
+                                                R"("repeatIndex":"100000000000000000000")"));
+    }
+
+    SECTION("the candidate gameplay graph v2 accepts the canonical graph and rejects drift") {
+        const auto& schema = candidateSchema("cuexis.gameplay-graph.v2.schema.json");
+        constexpr std::string_view graphFixture =
+            "tests/consumers/gameplay-compiled-reader/source.graph";
+        const auto graph = sourceText(graphFixture);
+        expectSchemaValid(schema, graph);
+        expectSchemaInvalid(
+            schema, replaceOnce(graph, R"("graphFormatRevision":2)", R"("graphFormatRevision":1)"));
+        expectSchemaInvalid(schema,
+                            replaceOnce(graph, R"("capsuleRevision":5)", R"("capsuleRevision":3)"));
+        expectSchemaInvalid(schema, mutatedJson(graphFixture, [](cuexis::json::Value& value) {
+                                value.object()->erase("resourcePayload");
+                            }));
+        expectSchemaInvalid(schema, mutatedJson(graphFixture, [](cuexis::json::Value& value) {
+                                *value.find("scenePayload") =
+                                    cuexis::json::Value{std::string{"AA"}};
+                            }));
+        expectSchemaInvalid(schema, mutatedJson(graphFixture, [](cuexis::json::Value& value) {
+                                *value.find("resourcePayload") =
+                                    cuexis::json::Value{std::string{"abc"}};
+                            }));
+        expectSchemaInvalid(schema, mutatedJson(graphFixture, [](cuexis::json::Value& value) {
+                                value.object()->emplace("extra",
+                                                        cuexis::json::Value{std::int64_t{0}});
+                            }));
+    }
+
+    SECTION("the candidate animation template v2 splits Core gameplay and Animation branches") {
+        const auto& schema = candidateSchema("cuexis.animation-template.beat-us.v2.schema.json");
+        constexpr std::string_view coreFixture =
+            "tests/gameplay_packed/fixtures/core_twin_module.cxt.json";
+        const std::string coreWithGameplay = sourceText(coreFixture);
+        const std::string coreWithoutGameplay =
+            R"({"format":"cuexis.animation-template","version":2,"moduleId":"module.core","moduleKind":"prototype","metadata":{},"parameters":[],"prototypes":[],"patterns":[],"animations":[],"exports":[{"kind":"pattern","id":"pattern.one"}],"requiredExtensions":[],"extensions":{}})";
+        const std::string animation =
+            R"({"format":"cuexis.animation-template","version":2,"moduleId":"motion.move-y","moduleKind":"animation","metadata":{"name":"moveY"},"parameters":[],"prototypes":[],"patterns":[],"animations":[{"id":"move-y.export","application":{"coordinateSpace":"local","blendMode":"additive","iterations":1,"fillMode":"hold"},"clip":{"version":2,"durationBeats":{"numerator":1,"denominator":1},"tracks":[{"property":"transform.position.y","segments":[{"startBeat":{"numerator":0,"denominator":1},"durationBeats":{"numerator":1,"denominator":1},"startValue":0,"endValue":1,"startSlope":1,"endSlope":1}]}],"stepTracks":[]}}],"exports":[{"kind":"animation","id":"move-y.export"}],"requiredExtensions":[],"extensions":{}})";
+        expectSchemaValid(schema, coreWithGameplay);
+        expectSchemaValid(schema, coreWithoutGameplay);
+        expectSchemaValid(schema, animation);
+
+        const auto alphaAnimation =
+            replaceOnce(replaceOnce(animation, R"("transform.position.y")", R"("render.alpha")"),
+                        R"("startValue":0,"endValue":1)", R"("startValue":0,"endValue":255)");
+        expectSchemaValid(schema, alphaAnimation);
+
+        const auto tintAnimation = replaceOnce(
+            replaceOnce(animation, R"("transform.position.y")", R"("material.tint")"),
+            R"("startValue":0,"endValue":1)", R"("startValue":[0,0.5,1],"endValue":[1,0.5,0])");
+        expectSchemaValid(schema, tintAnimation);
+        expectSchemaInvalid(schema, replaceOnce(tintAnimation, R"("startValue":[0,0.5,1])",
+                                                R"("startValue":[0,1.5,1])"));
+
+        const std::string coreWithPrototype =
+            R"({"format":"cuexis.animation-template","version":2,"moduleId":"module.core","moduleKind":"prototype","metadata":{},"parameters":[],"prototypes":[{"id":"p","slots":[],"components":[],"requirements":[],"extensions":{}}],"patterns":[],"animations":[],"exports":[{"kind":"prototype","id":"p"}],"requiredExtensions":[],"extensions":{}})";
+        expectSchemaValid(schema, coreWithPrototype);
+        expectSchemaInvalid(schema, replaceOnce(coreWithPrototype, R"("requirements":[])",
+                                                R"("requirements":[{}])"));
+        expectSchemaValid(
+            schema,
+            replaceOnce(
+                coreWithPrototype, R"("parameters":[])",
+                R"("parameters":[{"id":"offset","type":"beat","default":{"numerator":-1,"denominator":2}}])"));
+
+        const auto oldExtension = replaceOnce(coreWithoutGameplay, R"("extensions":{})",
+                                              R"("extensions":{"cuexis.gameplay.v2":{}})");
+        expectSchemaInvalid(schema, oldExtension);
+
+        const auto rootGameplay = replaceOnce(coreWithGameplay, R"("moduleId": "module.one",)",
+                                              R"("gameplay": {}, "moduleId": "module.one",)");
+        expectSchemaInvalid(schema, rootGameplay);
+
+        const auto clipV1 =
+            replaceOnce(animation, R"("clip":{"version":2)", R"("clip":{"version":1)");
+        expectSchemaInvalid(schema, clipV1);
+
+        const auto opacity =
+            replaceOnce(animation, R"("transform.position.y")", R"("material.opacity")");
+        expectSchemaInvalid(schema, opacity);
+
+        const auto twoExports = replaceOnce(
+            animation, R"("exports":[{"kind":"animation","id":"move-y.export"}])",
+            R"("exports":[{"kind":"animation","id":"move-y.export"},{"kind":"animation","id":"move-y.export"}])");
+        expectSchemaInvalid(schema, twoExports);
+
+        const auto infiniteHold = replaceOnce(animation, R"("iterations":1,"fillMode":"hold")",
+                                              R"("iterations":"infinite","fillMode":"hold")");
+        expectSchemaInvalid(schema, infiniteHold);
+
+        const auto animationGameplayExtension = replaceOnce(
+            animation, R"("extensions":{})", R"("extensions":{"cuexis.gameplay.v3":{}})");
+        expectSchemaInvalid(schema, animationGameplayExtension);
+
+        const auto coreAnimation = replaceOnce(coreWithoutGameplay, R"("animations":[])",
+                                               R"("animations":[)" + animation + "]");
+        expectSchemaInvalid(schema, coreAnimation);
+
+        const auto floatAlpha =
+            replaceOnce(alphaAnimation, R"("endValue":255)", R"("endValue":255.0)");
+        expectSchemaInvalid(schema, floatAlpha);
+    }
+
+    SECTION("chart v5 presentation bindings stay optional and keep the source shape") {
+        const auto& schema = chartSchema();
+        const std::string fixture =
+            sourceText("tests/playback/fixtures/compiled_presentation.chart.json");
+        const std::string binding =
+            R"({"bindingId":"binding.one","source":{"chartEntryId":"doc.chart","invocationId":"chart.entry.one","moduleId":"module.one","exportId":"export.one","requirementLocalId":"req.one","emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}]},"phase":"tap","outcome":"hit","timing":"any","target":"019c0000-0000-5abc-8def-000000000001","visible":true,"start":0,"end":null,"aggregation":"any","groupMembers":[]})";
+        expectSchemaValid(schema, fixture);
+        const auto withBindings =
+            replaceOnce(fixture, R"("factBindings": [],)",
+                        R"("factBindings": [], "presentationBindings": [)" + binding + "],");
+        expectSchemaValid(schema, withBindings);
+        const std::string u64Max = "18446744073709551615";
+        expectSchemaValid(schema, replaceOnce(withBindings, R"("repeatIndex":"0")",
+                                              R"("repeatIndex":")" + u64Max + "\""));
+        expectSchemaInvalid(
+            schema, replaceOnce(withBindings, R"("repeatIndex":"0")", R"("repeatIndex":0)"));
+        expectSchemaInvalid(
+            schema, replaceOnce(withBindings, R"("repeatIndex":"0")", R"("repeatIndex":"00")"));
+        expectSchemaInvalid(schema, replaceOnce(withBindings, R"("repeatIndex":"0")",
+                                                R"("repeatIndex":"100000000000000000000")"));
+        expectSchemaInvalid(schema, replaceOnce(withBindings, R"(,"groupMembers":[])", ""));
+        expectSchemaInvalid(schema, replaceOnce(withBindings, R"("start":0)", R"("start":"0")"));
+        expectSchemaInvalid(schema,
+                            replaceOnce(withBindings, R"("phase":"tap")", R"("phase":"hold")"));
+        expectSchemaInvalid(schema, replaceOnce(withBindings, R"("end":null)", R"("end":0.5)"));
     }
 }
 

@@ -3542,6 +3542,14 @@
             "minLength": 1
           }
         },
+        "presentationBindings": {
+          "$comment": "Optional; absent means the empty array. The S2 source adapter resolves that default; the JSON Schema keeps the property optional and adds default:[] for consumers that materialize defaults. emissionPath.repeatIndex is the canonical u64 decimal string shared with gp.Identity.",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/gp.PresentationBinding"
+          }
+        },
         "judgementDomains": {
           "type": "array",
           "items": {
@@ -3642,6 +3650,112 @@
         },
         "rankAssignment": {
           "$ref": "#/$defs/gp.RankAssignment"
+        }
+      }
+    },
+    "gp.BindingEmissionStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId", "repeatIndex"],
+      "properties": {
+        "nodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repeatIndex": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        }
+      }
+    },
+    "gp.BindingSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chartEntryId", "invocationId", "moduleId", "exportId", "requirementLocalId", "emissionPath"],
+      "properties": {
+        "chartEntryId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "invocationId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exportId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requirementLocalId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "emissionPath": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/gp.BindingEmissionStep"
+          }
+        }
+      }
+    },
+    "gp.PresentationBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bindingId", "source", "phase", "outcome", "timing", "target", "visible", "start", "end", "aggregation", "groupMembers"],
+      "properties": {
+        "bindingId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/gp.BindingSource"
+        },
+        "phase": {
+          "enum": ["tap", "head", "body", "tail"]
+        },
+        "outcome": {
+          "enum": ["hit", "miss"]
+        },
+        "timing": {
+          "enum": ["any", "early", "exact", "late"]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "start": {
+          "type": "integer",
+          "minimum": -9223372036854775808,
+          "maximum": 9223372036854775807
+        },
+        "end": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": -9223372036854775808,
+              "maximum": 9223372036854775807
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "aggregation": {
+          "enum": ["any", "all", "groupCommit"]
+        },
+        "groupMembers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     }
