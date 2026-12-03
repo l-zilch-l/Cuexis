@@ -36,7 +36,7 @@ target_link_libraries(rr_chart_codec_consumer PRIVATE Cuexis::Core cuexis::chart
 #    - `cxt2_loader`:        CXT2 expansion belongs to cuexis_chart_tools
 #    - `candidate_lowering`: candidate source lowering belongs to cuexis_chart_tools
 set(CUEXIS_CHART_CODEC_CONSUMER_NEGATIVE "" CACHE STRING
-    "Negative translation unit to build: cxt2_loader or candidate_lowering")
+    "Negative translation unit to build: cxt2_loader, candidate_lowering, or v5_document")
 if(CUEXIS_CHART_CODEC_CONSUMER_NEGATIVE STREQUAL "cxt2_loader")
     add_executable(rr_chart_codec_negative_cxt2_loader negative_cxt2_loader.cpp)
     target_compile_features(rr_chart_codec_negative_cxt2_loader PRIVATE cxx_std_20)
@@ -47,6 +47,10 @@ elseif(CUEXIS_CHART_CODEC_CONSUMER_NEGATIVE STREQUAL "candidate_lowering")
     target_compile_features(rr_chart_codec_negative_candidate_lowering PRIVATE cxx_std_20)
     target_link_libraries(rr_chart_codec_negative_candidate_lowering PRIVATE Cuexis::Core
                                                                            cuexis::chart_codec)
+elseif(CUEXIS_CHART_CODEC_CONSUMER_NEGATIVE STREQUAL "v5_document")
+    add_executable(rr_chart_codec_negative_v5_document negative_v5_document.cpp)
+    target_compile_features(rr_chart_codec_negative_v5_document PRIVATE cxx_std_20)
+    target_link_libraries(rr_chart_codec_negative_v5_document PRIVATE Cuexis::Core cuexis::chart_codec)
 elseif(NOT CUEXIS_CHART_CODEC_CONSUMER_NEGATIVE STREQUAL "")
     message(FATAL_ERROR "Unknown CUEXIS_CHART_CODEC_CONSUMER_NEGATIVE value: "
                         "${CUEXIS_CHART_CODEC_CONSUMER_NEGATIVE}")

@@ -187,6 +187,7 @@ cuexis_report("")
 set(negative_cases
     cxt2_loader|cxt_v2_loader.hpp
     candidate_lowering|candidate_lowering.hpp
+    v5_document|chart_v5_document.hpp
 )
 foreach(negative_case IN LISTS negative_cases)
     string(REPLACE "|" ";" negative_parts "${negative_case}")
@@ -224,5 +225,5 @@ endforeach()
 cuexis_report("")
 cuexis_report("result: passed")
 message(STATUS
-    "VerifyChartCodecConsumer: positive compiled and ran, both tools headers failed to compile "
+    "VerifyChartCodecConsumer: positive compiled and ran, all tools headers failed to compile "
     "(work root '${CUEXIS_CONSUMER_WORK_ROOT}')")
