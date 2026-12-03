@@ -61,6 +61,9 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     #  target keeps as a private dependency; the test names the directly used edge.
     target_link_libraries(cuexis_judgement_tests PRIVATE
         cuexis::chart_tools cuexis::json_support cuexis::gameplay_packed_source)
+    #  The capsule fixture also exercises the legacy read/write adapter; its encode/decode symbols
+    #  live in the build-only gameplay_packed archive, not in the source reader above.
+    target_link_libraries(cuexis_judgement_tests PRIVATE cuexis::gameplay_packed)
     target_include_directories(cuexis_judgement_tests PRIVATE
         ${PROJECT_SOURCE_DIR}/engine/gameplay_packed/source_include ${CMAKE_CURRENT_SOURCE_DIR})
     #  The capsule fixture names the legacy read/write adapter header, which lives outside the

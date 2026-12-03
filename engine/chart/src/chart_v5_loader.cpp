@@ -1,8 +1,8 @@
 #include <cuexis/chart/chart_v5_document.hpp>
 
 #include <cuexis/chart/uuid.hpp>
-#include <cuexis/json/parse.hpp>
 #include <cuexis/json/gameplay_author.hpp>
+#include <cuexis/json/parse.hpp>
 #include <cuexis/json/reader.hpp>
 #include <cuexis/json/schema.hpp>
 
@@ -828,7 +828,10 @@ void readRequirementSelections(const Value& requirement, BeatRequirementSource& 
 void readGameplay(const Value& gameplay, GameplayAuthorSource& source,
                   core::Diagnostics& diagnostics, const Value* module = nullptr) {
     auto graph = json::gameplay::readBeatGraphFields(gameplay, module);
-    if (!graph) { addParseError(diagnostics, graph.error()); return; }
+    if (!graph) {
+        addParseError(diagnostics, graph.error());
+        return;
+    }
     source.graphFields = std::make_shared<const json::gameplay::AuthorSource>(std::move(*graph));
     const auto gameplayPath = std::string{"$/gameplay"};
     static_cast<void>(asString(member(gameplay, "sourceDocumentId"), source.sourceDocumentId));
@@ -1027,7 +1030,8 @@ void readPresentation(const Value& root, ChartV5SourceDocument& document,
 
 } // namespace
 
-auto readCoreGameplayPayload(const json::Value& value, const json::Value& module, core::Diagnostics& diagnostics)
+auto readCoreGameplayPayload(const json::Value& value, const json::Value& module,
+                             core::Diagnostics& diagnostics)
     -> std::optional<GameplayAuthorSource> {
     auto schema = json::parse(detail::kChartV5Schema,
                               {detail::kChartV5Schema.size(), 128, detail::kChartV5Schema.size()});

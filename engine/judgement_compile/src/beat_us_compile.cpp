@@ -552,9 +552,9 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
             [](const auto& left, const auto& right) { return left.first == right.first; });
         if (beats.phaseTargets.size() != source.phases.size() ||
             duplicateTarget != beats.phaseTargets.end() ||
-            std::any_of(beats.phaseTargets.begin(), beats.phaseTargets.end(), [&](const auto& target) {
-                return !declaredPhase(source.phases, target.first);
-            })) {
+            std::any_of(
+                beats.phaseTargets.begin(), beats.phaseTargets.end(),
+                [&](const auto& target) { return !declaredPhase(source.phases, target.first); })) {
             return core::unexpected(relationError("phase_target", path + "/timing/phaseTargets",
                                                   "beat targets must match declared phases"));
         }

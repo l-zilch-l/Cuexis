@@ -3,8 +3,8 @@
 
 #include "canonical_chart_event_reader_internal.hpp"
 #include "chart_parameter_resolver_internal.hpp"
-#include "chart_v5_core_reader_internal.hpp"
 #include "chart_v4_resolver_units_internal.hpp"
+#include "chart_v5_core_reader_internal.hpp"
 
 namespace cuexis::chart {
 
@@ -52,8 +52,12 @@ auto compileChartV5Source(std::string_view text, std::span<const ProjectDocument
     if (diagnostics.hasErrors()) {
         return reject();
     }
-    auto generated=resolveCoreScene(source,documents,limits,diagnostics);if(diagnostics.hasErrors()){return reject();}
-    return {ChartV5CompiledSource{std::move(source),std::move(generated), std::move(program.program),
+    auto generated = resolveCoreScene(source, documents, limits, diagnostics);
+    if (diagnostics.hasErrors()) {
+        return reject();
+    }
+    return {ChartV5CompiledSource{std::move(source), std::move(generated),
+                                  std::move(program.program),
                                   std::move(imported.imports->materials)},
             std::move(diagnostics)};
 }

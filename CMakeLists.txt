@@ -1652,6 +1652,9 @@ if(CUEXIS_BUILD_TESTS)
             cuexis::judgement
             cuexis::judgement_compile
             cuexis::gameplay_packed_source
+            # The candidate-only capsule fixture uses the build-only legacy read/write adapter as
+            # its byte oracle, matching cuexis_gameplay_packed_tests above.
+            cuexis::gameplay_packed
             cuexis::chart_tools
             cuexis::json_support
             cuexis::timing

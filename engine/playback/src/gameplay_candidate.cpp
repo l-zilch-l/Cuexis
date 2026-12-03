@@ -9,8 +9,8 @@
 #include <exception>
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
 #include <cuexis/cxc/cxc_package.hpp>
-#include <cuexis/world/property.hpp>
 #include <cuexis/gameplay_packed/compiled_capsule.hpp>
+#include <cuexis/world/property.hpp>
 #endif
 
 namespace cuexis::playback {

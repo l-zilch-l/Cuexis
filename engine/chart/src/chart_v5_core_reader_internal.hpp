@@ -4,7 +4,8 @@
 namespace cuexis::chart {
 void readCoreInvocations(const json::Value& root, ChartV5SourceDocument& source,
                          const ChartLimits& limits, core::Diagnostics& diagnostics);
-[[nodiscard]] auto readCoreGameplayPayload(const json::Value&, const json::Value&, core::Diagnostics&)
+[[nodiscard]] auto readCoreGameplayPayload(const json::Value&, const json::Value&,
+                                           core::Diagnostics&)
     -> std::optional<GameplayAuthorSource>;
 [[nodiscard]] auto resolveCoreScene(ChartV5SourceDocument&, std::span<const ProjectDocument>,
                                     const ChartLimits&, core::Diagnostics&)

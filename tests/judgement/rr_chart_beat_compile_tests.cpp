@@ -347,7 +347,10 @@ TEST_CASE("cuexis_rr_chart_beat_compile_ordinal", "[judgement][beat-us]") {
         const auto four = chart::RationalBeat::create(4, 1).value();
         document.timing.tempoEvents = {{chart::RationalBeat::zero(), four, 120, 240, 1, 1}};
         document.behaviors = {
-            {"visibility", 2, {{chart::BehaviorStepProperty::RenderVisible, two, true, {}}}}};
+            {.id = {"visibility"},
+             .type = "behavior.event",
+             .version = 2,
+             .stepEvents = {{chart::BehaviorStepProperty::RenderVisible, two, true, {}}}}};
         const std::array placements{packed::ChartBeatRequirementPlacement{0, 0, 0}};
         const auto both =
             packed::compileChartBeatGameplay(document,

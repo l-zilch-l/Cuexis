@@ -23,7 +23,9 @@
 #include <string>
 #include <vector>
 
-namespace cuexis::json::gameplay { struct AuthorSource; }
+namespace cuexis::json::gameplay {
+struct AuthorSource;
+}
 namespace cuexis::chart {
 
 struct ProjectDocument;

@@ -1002,13 +1002,12 @@ auto AdvanceKernel::resourceAvailableFor(const PreparedRequirement& requirement)
     }
     // A successful head holds its slot until done. A successful tap or an ended hold
     // leaves the slot terminal only when the prepared resource declares that policy.
-    return std::none_of(resource->requirementIndices.begin(), resource->requirementIndices.end(),
-                        [&](auto index) {
-                            const auto& run = runs_[index];
-                            return run.successfulPress &&
-                                   (run.stage != RequirementRun::Stage::done ||
-                                    resource->terminalAfterTermination);
-                        });
+    return std::none_of(
+        resource->requirementIndices.begin(), resource->requirementIndices.end(), [&](auto index) {
+            const auto& run = runs_[index];
+            return run.successfulPress &&
+                   (run.stage != RequirementRun::Stage::done || resource->terminalAfterTermination);
+        });
 }
 
 auto AdvanceKernel::requirementIndexFor(const TickRecord& record, Tick dispatch) const
@@ -1026,13 +1025,15 @@ auto AdvanceKernel::requirementIndexFor(const TickRecord& record, Tick dispatch)
     std::optional<Competition> selectedKey;
     for (std::size_t index = 0; index < requirements.size(); ++index) {
         const auto& requirement = requirements[index];
-        if (runs_[index].stage != RequirementRun::Stage::dormant || dispatch >= requirement.deadline ||
+        if (runs_[index].stage != RequirementRun::Stage::dormant ||
+            dispatch >= requirement.deadline ||
             (!requirement.resourceClaims.empty() &&
              requirement.resourceClaims.front().intent == ResourceClaimIntent::observe)) {
             continue;
         }
-        const bool hasTap = std::any_of(requirement.phases.begin(), requirement.phases.end(),
-                                        [](const auto& phase) { return phase.kind == PhaseKind::tap; });
+        const bool hasTap =
+            std::any_of(requirement.phases.begin(), requirement.phases.end(),
+                        [](const auto& phase) { return phase.kind == PhaseKind::tap; });
         const auto root = hasTap ? PhaseKind::tap : PhaseKind::head;
         if ((!hasTap && (channelOwned || !requirement.timing.body ||
                          dispatch > requirement.timing.body->start)) ||
@@ -1139,9 +1140,8 @@ auto AdvanceKernel::emit(std::size_t requirement, PhaseKind phase, Tick tick, Ou
     event.gradeIndex = std::numeric_limits<std::uint32_t>::max();
     event.tick = tick;
     const auto& phases = prepared_->requirements()[requirement].phases;
-    const auto declaration = std::find_if(phases.begin(), phases.end(), [&](const auto& value) {
-        return value.kind == phase;
-    });
+    const auto declaration = std::find_if(phases.begin(), phases.end(),
+                                          [&](const auto& value) { return value.kind == phase; });
     if (declaration == phases.end()) {
         throw std::logic_error{"settlement phase is not declared by the selected requirement"};
     }
@@ -1291,12 +1291,12 @@ void AdvanceKernel::settleRecord(std::size_t recordIndex) {
     }
     const auto tailTarget = targetOf(preparedRequirement, PhaseKind::tail);
     const auto tailEnd = std::min(lastTailEnd(preparedRequirement), preparedRequirement.deadline);
-    const bool tailHit = dispatch < tailEnd &&
-                         inWindow(preparedRequirement, PhaseKind::tail, observation) &&
-                         inWindow(preparedRequirement, PhaseKind::tail, dispatch) &&
-                         std::any_of(preparedRequirement.atomBindings.begin(),
-                                     preparedRequirement.atomBindings.end(),
-                                     [&](const auto& binding) { return matchesBinding(binding, record); });
+    const bool tailHit =
+        dispatch < tailEnd && inWindow(preparedRequirement, PhaseKind::tail, observation) &&
+        inWindow(preparedRequirement, PhaseKind::tail, dispatch) &&
+        std::any_of(
+            preparedRequirement.atomBindings.begin(), preparedRequirement.atomBindings.end(),
+            [&](const auto& binding) { return matchesBinding(binding, record); });
     if (tailHit) {
         const auto error = observation.value() - tailTarget.value();
         emit(requirement, PhaseKind::tail, dispatch, Outcome::hit, error);
@@ -1330,8 +1330,8 @@ void AdvanceKernel::settleTimers(Tick tick, Tick sealLimit) {
             if (interrupted && hasTail) {
                 emit(index, PhaseKind::tail, bodyEnd, Outcome::miss, std::nullopt);
             }
-            run.stage = !interrupted && hasTail ? RequirementRun::Stage::tail
-                                                : RequirementRun::Stage::done;
+            run.stage =
+                !interrupted && hasTail ? RequirementRun::Stage::tail : RequirementRun::Stage::done;
         }
         const auto tailEnd = lastTailEnd(requirement);
         if (run.stage == RequirementRun::Stage::tail && tick >= tailEnd && sealLimit >= tailEnd) {
