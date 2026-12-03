@@ -45,6 +45,23 @@ constexpr std::array<double, 8> quadratureWeights{
         .withContext("fieldPath", std::move(path));
 }
 
+// Contract-specific Stop geometry diagnostics use the original source or wire row index.
+[[nodiscard]] auto stopExtentError(std::string_view table, std::size_t index, bool collision)
+    -> core::Error {
+    auto error = core::Error{collision ? "judgement.timebase.stop_endpoint_collision"
+                                       : "judgement.timebase.stop_quantized_interval_invalid",
+                             collision ? "adjacent Stop endpoints coincide"
+                                       : "the quantized Stop interval is empty or reversed"}
+                     .withContext("category", "invalid_relation")
+                     .withContext("severity", "error")
+                     .withContext("faulted", "false")
+                     .withContext("reason", collision ? "stop_overlap" : "stop_bounds")
+                     .withContext("fieldPath", std::string{table} + std::to_string(index));
+    if (collision)
+        error.withContext("relatedFieldPath", std::string{table} + std::to_string(index - 1));
+    return error;
+}
+
 [[nodiscard]] auto sourceError(std::string reason, std::string path, std::string message)
     -> core::Error {
     return core::Error{"timing.source_invalid", std::move(message)}
@@ -460,21 +477,14 @@ using Storage = detail::TimingMapStorage;
         if (!end) {
             return core::unexpected(std::move(end.error()));
         }
-        if (end->value <= start->value) {
-            return core::unexpected(relationError("stop_bounds", "/timing/stops",
-                                                  "a Stop does not cover a positive tick extent"));
-        }
-        if (!storage.stopBoundaries.empty() &&
-            start->value <= storage.stopBoundaries.back().start.value) {
-            return core::unexpected(relationError("stop_overlap", "/timing/stops",
-                                                  "Stop start ticks must be strictly increasing"));
-        }
-        if (!storage.stopBoundaries.empty() &&
-            storage.stopBoundaries.back().end.value == start->value) {
-            return core::unexpected(
-                relationError("stop_overlap", "/timing/stops",
-                              "a preceding Stop ends where the next one starts"));
-        }
+        const auto index = storage.stopBoundaries.size();
+        if (end->value <= start->value)
+            return core::unexpected(stopExtentError("/timing/stops/", index, false));
+        if (index && storage.stopBoundaries.back().end.value == start->value)
+            return core::unexpected(stopExtentError("/timing/stops/", index, true));
+        if (index && storage.stopBoundaries.back().end.value > start->value)
+            return core::unexpected(relationError(
+                "stop_bounds", "/timing/stops/" + std::to_string(index), "Stop extents overlap"));
         storage.stopBoundaries.push_back(StopBoundary{stop.beat, *start, *end});
     }
 
@@ -583,16 +593,12 @@ using Storage = detail::TimingMapStorage;
         }
         const auto& stop = boundaries.stops[index];
         if (stop.end.value <= stop.start.value) {
-            return core::unexpected(
-                relationError("stop_bounds", "/TIM1/stops",
-                              "a saved Stop does not cover a positive tick extent"));
+            return core::unexpected(stopExtentError("/TIM1/stops/", index, false));
         }
         if (index > 0) {
             const auto& previous = boundaries.stops[index - 1];
             if (previous.end.value == stop.start.value) {
-                return core::unexpected(
-                    relationError("stop_overlap", "/TIM1/stops",
-                                  "a preceding saved Stop ends where the next one starts"));
+                return core::unexpected(stopExtentError("/TIM1/stops/", index, true));
             }
             if (previous.end.value > stop.start.value) {
                 return core::unexpected(
@@ -790,76 +796,55 @@ auto TimingMap::beatToTime(RationalBeat beat) const -> core::Result<TimeUs> {
 auto TimingMap::timeToBeat(TimeUs time) const -> core::Result<BeatSample> {
     //  A Stop is authoritative in the reverse direction: `[S, E)` keeps the exact Stop beat and
     //  `E` leaves the Stop at the same beat.
-    for (const auto& stop : storage_->stopBoundaries) {
-        if (time.value >= stop.start.value && time.value < stop.end.value) {
-            const double start = static_cast<double>(stop.start.value);
-            const double end = static_cast<double>(stop.end.value);
-            double progress = (static_cast<double>(time.value) - start) / (end - start);
-            const double largestBelowOne = std::nextafter(1.0, 0.0);
-            if (!(progress >= 0.0) || progress > largestBelowOne) {
-                progress = std::max(0.0, std::min(progress, largestBelowOne));
-            }
-            return BeatSample{stop.beat.toDouble(), stop.beat, true, progress};
+    const auto& stops = storage_->stopBoundaries;
+    const auto nextStop = std::upper_bound(
+        stops.begin(), stops.end(), time.value,
+        [](auto tick, const StopBoundary& stop) { return tick < stop.start.value; });
+    std::optional<TempoBoundary> left, right;
+    if (nextStop != stops.begin()) {
+        const auto& stop = *(nextStop - 1);
+        if (time.value < stop.end.value) {
+            const double progress =
+                static_cast<double>(tickDistance(time.value, stop.start.value)) /
+                static_cast<double>(tickDistance(stop.end.value, stop.start.value));
+            return BeatSample{stop.beat.toDouble(), stop.beat, true,
+                              std::min(progress, std::nextafter(1.0, 0.0))};
         }
-        if (time.value == stop.end.value) {
+        if (time.value == stop.end.value)
             return BeatSample{stop.beat.toDouble(), stop.beat, false, 0.0};
-        }
+        left = TempoBoundary{stop.beat, stop.end};
     }
-
-    if (storage_->stopBoundaries.size() > 0) {
-        //  A tick before the first Stop and after the last one needs no adjustment; in between,
-        //  remove the duration of every Stop that has already ended.
-        double completed = 0.0;
-        for (const auto& stop : storage_->stopBoundaries) {
-            if (time.value >= stop.end.value) {
-                completed += static_cast<double>(tickDistance(stop.end.value, stop.start.value));
-            }
-        }
-        const double tempoUs =
-            static_cast<double>(time.value) - completed + storage_->tempoUsAtZero;
-        if (!std::isfinite(tempoUs)) {
-            return core::unexpected(rangeError("the reverse conversion left the continuous range"));
-        }
-        double beat = 0.0;
-        if (storage_->compiledTempos.empty()) {
-            beat = tempoUs * storage_->defaultBpm / microsecondsPerMinute;
-        } else {
-            const auto next =
-                std::upper_bound(storage_->compiledTempos.begin(), storage_->compiledTempos.end(),
-                                 tempoUs, [](double value, const Storage::CompiledTempo& event) {
-                                     return value < event.startUs;
-                                 });
-            if (next == storage_->compiledTempos.begin()) {
-                const auto& first = storage_->compiledTempos.front();
-                beat = first.startBeat +
-                       (tempoUs - first.startUs) * storage_->defaultBpm / microsecondsPerMinute;
-            } else {
-                const auto& event = *(next - 1);
-                if (event.endBeat > event.startBeat && tempoUs < event.endUs) {
-                    double lower = event.startBeat;
-                    double upper = event.endBeat;
-                    for (std::size_t iteration = 0; iteration < inverseIterations; ++iteration) {
-                        const double midpoint = (lower + upper) * 0.5;
-                        if (tempoTimeUs(*storage_, midpoint) < tempoUs) {
-                            lower = midpoint;
-                        } else {
-                            upper = midpoint;
-                        }
-                    }
-                    beat = (lower + upper) * 0.5;
-                } else {
-                    beat = event.endBeat +
-                           (tempoUs - event.endUs) * event.endBpm / microsecondsPerMinute;
-                }
-            }
-        }
-        if (!std::isfinite(beat)) {
-            return core::unexpected(rangeError("the reverse conversion left the continuous range"));
-        }
-        return BeatSample{beat, std::nullopt, false, 0.0};
+    if (nextStop != stops.end())
+        right = TempoBoundary{nextStop->beat, nextStop->start};
+    const auto& tempos = storage_->tempoBoundaries;
+    const auto nextTempo =
+        std::upper_bound(tempos.begin(), tempos.end(), time.value,
+                         [](auto tick, const TempoBoundary& edge) { return tick < edge.at.value; });
+    if (nextTempo != tempos.begin()) {
+        const auto& edge = *(nextTempo - 1);
+        if (!left || edge.at.value > left->at.value ||
+            (edge.at == left->at && left->beat < edge.beat))
+            left = edge;
     }
+    if (nextTempo != tempos.end() &&
+        (!right || nextTempo->at.value < right->at.value ||
+         (nextTempo->at == right->at && nextTempo->beat < right->beat)))
+        right = *nextTempo;
 
-    const double tempoUs = static_cast<double>(time.value) + storage_->tempoUsAtZero;
+    // Align to the saved discrete interval. Both sides of a Stop map to the same point
+    // on the tempo-only integral. Arbitrary event anchors do not affect interpolation.
+    const auto integral = [&](const TempoBoundary& edge) {
+        return tempoTimeUs(*storage_, edge.beat.toDouble());
+    };
+    double tempoUs = static_cast<double>(time.value) + storage_->tempoUsAtZero;
+    if (left && right) {
+        const double fraction = static_cast<double>(tickDistance(time.value, left->at.value)) /
+                                static_cast<double>(tickDistance(right->at.value, left->at.value));
+        tempoUs = std::lerp(integral(*left), integral(*right), fraction);
+    } else if (left)
+        tempoUs = integral(*left) + static_cast<double>(tickDistance(time.value, left->at.value));
+    else if (right)
+        tempoUs = integral(*right) - static_cast<double>(tickDistance(right->at.value, time.value));
     if (!std::isfinite(tempoUs)) {
         return core::unexpected(rangeError("the reverse conversion left the continuous range"));
     }
