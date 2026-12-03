@@ -56,7 +56,7 @@
 
 #include "timebase_profile.hpp"
 #include "timebase_rational.hpp"
-#include "timebase_tick.hpp"
+#include <cuexis/judgement/timebase_tick.hpp>
 
 #include <cuexis/core/result.hpp>
 

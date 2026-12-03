@@ -33,6 +33,9 @@ enum class AdvanceFaultPoint : std::uint8_t {
     //  Throw std::overflow_error (a checked-arithmetic failure) before any slot/frontier
     //  publication.
     arithmeticBeforeSeal = 6,
+    //  Throw std::bad_alloc while cloning a v3 snapshot, before the session's SnapshotStorage
+    //  allocation.
+    snapshotAllocationFailure = 7,
 };
 
 struct AdvanceTestControls final {

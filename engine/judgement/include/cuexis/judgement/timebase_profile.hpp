@@ -3,7 +3,7 @@
 //  Judgement typed kernel - tempo and stop sections, late policy and TimebaseProfile.
 
 #include "timebase_rational.hpp"
-#include "timebase_tick.hpp"
+#include <cuexis/judgement/timebase_tick.hpp>
 
 #include <cuexis/core/result.hpp>
 #include <cuexis/judgement/diagnostic.hpp>

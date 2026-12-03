@@ -289,7 +289,7 @@ auto ExecutionKernel::seekCandidate(const ReplayArchive& archive, Tick horizon,
             auto origin = seekCandidate(archive, chosen->horizon, controls, &chosen->cut);
             if (origin) {
                 auto full = (*origin)->snapshot();
-                verified = full && sameSnapshot((*full)->dto, *chosen->state);
+                verified = full && sameSnapshot((*full)->dto.value(), *chosen->state);
             }
         }
         if (verified) {

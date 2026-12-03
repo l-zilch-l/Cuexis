@@ -1006,6 +1006,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         cuexis_cxc_candidate
         cuexis_chart_codec
         cuexis_chart_tools
+        cuexis_judgement_compile
     )
 endif()
 install(TARGETS ${CUEXIS_PUBLIC_EXPORT_TARGETS}
@@ -1268,6 +1269,7 @@ if(TARGET cuexis_gameplay_packed)
             cuexis::chart_codec
             cuexis::chart_tools
             cuexis::judgement
+            cuexis::judgement_compile
             cuexis::filesystem
             cuexis::core
     )
@@ -1351,6 +1353,7 @@ cuexis_verify_target_dependencies(cuexis_playback
         cuexis::runtime
         cuexis::world
         cuexis::judgement
+        cuexis::judgement_compile
         cuexis::gameplay_packed
         cuexis::cxc_candidate
         cuexis::chart_codec
@@ -1371,6 +1374,7 @@ cuexis_verify_target_dependencies(cuexis_playback_frame_layout_attach_object
         cuexis::render
         cuexis::world
         cuexis::judgement
+        cuexis::judgement_compile
         cuexis::gameplay_packed
         cuexis::json_support
 )
@@ -1755,6 +1759,7 @@ if(CUEXIS_BUILD_TESTS)
             cuexis::playback
             cuexis::gameplay_packed
             cuexis::judgement
+            cuexis::judgement_compile
             Catch2::Catch2WithMain
             cuexis::json_support
     )

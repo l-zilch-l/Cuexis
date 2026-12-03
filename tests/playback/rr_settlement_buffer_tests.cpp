@@ -14,6 +14,7 @@
 
 #include <cuexis/judgement/advance.hpp>
 #include <cuexis/judgement/advance_kernel.hpp>
+#include <cuexis/judgement/canonical_ingress.hpp>
 #include <cuexis/judgement/normalized_score.hpp>
 #include <cuexis/judgement/phase_types.hpp>
 #include <cuexis/judgement/prepared_gameplay.hpp>
@@ -22,6 +23,7 @@
 #include <cuexis/playback/experimental/gameplay.hpp>
 
 #include "advance_testing.hpp"
+#include "execution_testing.hpp"
 #include "playback_settlement_internal.hpp"
 
 #if defined(CUEXIS_SETTLEMENT_BUFFER_ALLOCATION_PROBE)
@@ -30,10 +32,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -60,6 +65,20 @@ using cuexis::playback::PlaybackSession;
 
 namespace experimental = cuexis::playback::experimental;
 namespace settlement = cuexis::playback::detail;
+
+// A minimal legacy content used only to exercise an ordinary PlaybackSession update while
+// the independent v3 settlement binding remains live.
+constexpr std::string_view kSettlementSessionChart = R"json(
+{
+  "format":"cuexis.chart","version":1,
+  "chartId":"019b0000-0000-7abc-8def-000000000401","metadata":{},
+  "timing":{"offsetMs":0,"defaultBpm":120,"bpmChanges":[],"stops":[]},
+  "templates":[],"behaviors":[],
+  "objects":[{"id":"019b0000-0000-7abc-8def-000000000410","parent":null,
+    "components":{"cuexis.element":{"version":1}},"extensions":{}}],
+  "requiredExtensions":[],"extensions":{}
+}
+)json";
 
 // ---------------------------------------------------------------------------------------------
 // The runtime fixtures. They build a real prepared run; no settlement value is fabricated.
@@ -353,13 +372,61 @@ auto bindAndPrepare(PlaybackSession& session, runtime::PreparedGameplay prepared
     return std::optional<GameplaySettlementBuffer>{std::move(*buffer)};
 }
 
+auto canonicalAction(runtime::InputAction action) -> InputAction {
+    switch (action) {
+    case runtime::InputAction::press:
+        return InputAction::press;
+    case runtime::InputAction::release:
+        return InputAction::release;
+    case runtime::InputAction::update:
+        return InputAction::update;
+    }
+    return InputAction::press;
+}
+
+auto canonicalBatch(std::vector<runtime::TickRecord> records) -> std::vector<CanonicalInput> {
+    std::vector<CanonicalInput> batch;
+    batch.reserve(records.size());
+    for (const auto& record : records) {
+        batch.push_back(CanonicalInput{
+            CanonicalObservationKey{ObservationTick{record.observationTick}, record.domainToken,
+                                    record.sourceClass, record.channelToken,
+                                    canonicalAction(record.action), record.amount, std::nullopt},
+            IngressSequence{},
+        });
+    }
+    return batch;
+}
+
 auto receive(PlaybackSession& session, std::vector<runtime::TickRecord> records) -> bool {
-    auto* kernel = settlement::GameplaySettlementAccess::kernel(session);
-    if (kernel == nullptr) {
+    auto* owner = settlement::GameplaySettlementAccess::sessionForTest(session);
+    if (owner == nullptr) {
         return false;
     }
-    auto receipts = kernel->receiveCanonicalBatch(records);
-    return receipts.has_value() && receipts->size() == records.size();
+    const auto expectedSize = records.size();
+    auto receipts = owner->submitCanonical(canonicalBatch(std::move(records)));
+    return receipts.has_value() && receipts->size() == expectedSize;
+}
+
+auto injectAdvance(PlaybackSession& session, runtime::detail::AdvanceFaultPoint point,
+                   std::size_t sealOrdinal = 1, std::function<void()> atSeal = {}) -> bool {
+    auto* owner = settlement::GameplaySettlementAccess::sessionForTest(session);
+    if (owner == nullptr) {
+        return false;
+    }
+    auto injected = cuexis::judgement::detail::KernelTestAccess::injectAdvance(
+        *owner, static_cast<std::uint8_t>(point), sealOrdinal, std::move(atSeal));
+    return injected.has_value();
+}
+
+auto clearAdvanceInjection(PlaybackSession& session) -> bool {
+    auto* owner = settlement::GameplaySettlementAccess::sessionForTest(session);
+    if (owner == nullptr) {
+        return false;
+    }
+    auto injected = cuexis::judgement::detail::KernelTestAccess::injectAdvance(
+        *owner, static_cast<std::uint8_t>(runtime::detail::AdvanceFaultPoint::none), 1, {});
+    return injected.has_value();
 }
 
 auto advanceBound(PlaybackSession& session, std::int64_t horizon, GameplayRunKey run,
@@ -499,6 +566,12 @@ void checkEvent(const GameplaySettlementEvent& event, const ExpectedEvent& expec
     }
 }
 
+auto sameSettlementEvent(const SettlementEvent& left, const SettlementEvent& right) -> bool {
+    return left.tick == right.tick && left.phaseIndex == right.phaseIndex &&
+           left.gradeIndex == right.gradeIndex && left.outcome == right.outcome &&
+           left.error == right.error && left.direction == right.direction;
+}
+
 void receiveVectorInput(PlaybackSession& session, const ExpectedSettlement& expected) {
     std::vector<runtime::TickRecord> batch{tickRecord(900)};
     if (expected.release) {
@@ -622,6 +695,177 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
             REQUIRE(ownedEvent.has_value());
             CHECK(ownedEvent->tick.value == 900);
         }
+    }
+
+    SECTION("the canonical producer and public entry share one kernel cursor") {
+        PlaybackSession session;
+        const auto run = GameplayRunKey{30, 1};
+        auto bufferValue = bindAndPrepare(session, gp02Prepared(), RunKey{30, 1});
+        REQUIRE(bufferValue.has_value());
+        auto& buffer = *bufferValue;
+        auto* owner = settlement::GameplaySettlementAccess::sessionForTest(session);
+        REQUIRE(owner != nullptr);
+        const auto* const ownerAddress = owner;
+        auto ownerRun = cuexis::judgement::detail::SessionAccess::run(*owner);
+        REQUIRE(ownerRun.has_value());
+        CHECK(*ownerRun == RunKey{30, 1});
+        const auto& bufferState = settlement::GameplaySettlementAccess::stateForTest(buffer);
+        CHECK(bufferState.run == GameplayRunKey{30, 1});
+        auto ownerIdentity = cuexis::judgement::detail::SessionAccess::preparedIdentity(*owner);
+        REQUIRE(ownerIdentity.has_value());
+        CHECK(bufferState.preparedIdentity == *ownerIdentity);
+        auto ownerCapacity = cuexis::judgement::detail::SessionAccess::settlementCapacity(*owner);
+        REQUIRE(ownerCapacity.has_value());
+        CHECK(bufferState.capacity == *ownerCapacity);
+
+        auto firstBatch = canonicalBatch({tickRecord(900)});
+        auto firstReceipts = cuexis::judgement::detail::receiveCanonicalBatch(*owner, firstBatch);
+        REQUIRE(firstReceipts.has_value());
+        REQUIRE(firstReceipts->size() == 1);
+        CHECK(firstBatch.front().sequence.value() == 0);
+        CHECK(firstReceipts->front().sequence.value() == 0);
+
+        auto secondBatch = canonicalBatch({tickRecord(1000)});
+        auto secondReceipts = cuexis::judgement::detail::receiveCanonicalBatch(*owner, secondBatch);
+        REQUIRE(secondReceipts.has_value());
+        REQUIRE(secondReceipts->size() == 1);
+        CHECK(secondBatch.front().sequence.value() == 1);
+        CHECK(secondReceipts->front().sequence.value() == 1);
+
+        auto afterProducer = cuexis::judgement::detail::SessionAccess::replay(*owner);
+        REQUIRE(afterProducer.has_value());
+        REQUIRE(afterProducer->records.size() == 2);
+        CHECK(afterProducer->records[0].sequence.value() == 0);
+        CHECK(afterProducer->records[1].sequence.value() == 1);
+        CHECK(afterProducer->nextSequence.value() == 2);
+        REQUIRE(afterProducer->acceptedThrough.has_value());
+        CHECK(afterProducer->acceptedThrough->value() == 1);
+
+        // The public session entry delegates to the same producer. It must not start a second
+        // cursor or replace the owner that the Playback binding already validated.
+        auto publicReceipts = owner->submitCanonical(canonicalBatch({tickRecord(1100)}));
+        REQUIRE(publicReceipts.has_value());
+        REQUIRE(publicReceipts->size() == 1);
+        CHECK(settlement::GameplaySettlementAccess::sessionForTest(session) == ownerAddress);
+
+        auto afterPublic = cuexis::judgement::detail::SessionAccess::replay(*owner);
+        REQUIRE(afterPublic.has_value());
+        REQUIRE(afterPublic->records.size() == 3);
+        CHECK(afterPublic->records[2].sequence.value() == 2);
+        CHECK(afterPublic->nextSequence.value() == 3);
+        REQUIRE(afterPublic->acceptedThrough.has_value());
+        CHECK(afterPublic->acceptedThrough->value() == 2);
+        auto next = cuexis::judgement::detail::SessionAccess::nextSequence(*owner);
+        REQUIRE(next.has_value());
+        CHECK(*next == afterPublic->nextSequence);
+    }
+
+    SECTION("a source replay read is non-consuming and the same owner continues through Stop") {
+        PlaybackSession session;
+        const auto run = GameplayRunKey{31, 1};
+        auto bufferValue = bindAndPrepare(session, gp02Prepared(), RunKey{31, 1});
+        REQUIRE(bufferValue.has_value());
+        auto& buffer = *bufferValue;
+        auto* owner = settlement::GameplaySettlementAccess::sessionForTest(session);
+        REQUIRE(owner != nullptr);
+        const auto* const ownerAddress = owner;
+
+        auto firstBatch = canonicalBatch({tickRecord(900)});
+        auto firstReceipts = cuexis::judgement::detail::receiveCanonicalBatch(*owner, firstBatch);
+        REQUIRE(firstReceipts.has_value());
+        REQUIRE(firstReceipts->size() == 1);
+        CHECK(firstBatch.front().sequence.value() == 0);
+        CHECK(firstReceipts->front().sequence.value() == 0);
+        auto firstAdvance = advanceBound(session, 900, run, buffer);
+        REQUIRE(firstAdvance.has_value());
+        CHECK(firstAdvance->status == GameplayAdvanceStatus::Ongoing);
+        CHECK(firstAdvance->written == 1);
+
+        // A source replay is a read, not a cursor allocation. The next batch after this read must
+        // receive sequence 1 rather than restarting at zero.
+        auto source = cuexis::judgement::detail::SessionAccess::replay(*owner);
+        REQUIRE(source.has_value());
+        REQUIRE(source->records.size() == 1);
+        CHECK(source->records.front().sequence.value() == 0);
+        REQUIRE(source->acceptedThrough.has_value());
+        CHECK(source->acceptedThrough->value() == 0);
+        CHECK(source->nextSequence.value() == 1);
+        CHECK_FALSE(source->receiveClosed);
+        REQUIRE(source->events.size() == 1);
+
+        auto publicReceipts = owner->submitCanonical(
+            canonicalBatch({tickRecord(1011, runtime::InputAction::release)}));
+        REQUIRE(publicReceipts.has_value());
+        REQUIRE(publicReceipts->size() == 1);
+        auto afterPublicReceipt = cuexis::judgement::detail::SessionAccess::replay(*owner);
+        REQUIRE(afterPublicReceipt.has_value());
+        REQUIRE(afterPublicReceipt->records.size() == 2);
+        CHECK(afterPublicReceipt->records[1].sequence.value() == 1);
+        CHECK(afterPublicReceipt->nextSequence.value() == 2);
+        REQUIRE(afterPublicReceipt->acceptedThrough.has_value());
+
+        auto secondAdvance = advanceBound(session, 1003, run, buffer);
+        REQUIRE(secondAdvance.has_value());
+        CHECK(secondAdvance->status == GameplayAdvanceStatus::Ongoing);
+        CHECK(secondAdvance->written == 1);
+        auto beforeStop = cuexis::judgement::detail::SessionAccess::replay(*owner);
+        REQUIRE(beforeStop.has_value());
+        REQUIRE(beforeStop->events.size() == 2);
+        CHECK(beforeStop->frontier == Tick{1003});
+        CHECK_FALSE(beforeStop->receiveClosed);
+        CHECK_FALSE(beforeStop->completed);
+        auto accepted = cuexis::judgement::detail::SessionAccess::acceptedIngressThrough(*owner);
+        REQUIRE(accepted.has_value());
+        REQUIRE(accepted->has_value());
+        CHECK(accepted->value() == *afterPublicReceipt->acceptedThrough);
+
+        auto& bufferState = settlement::GameplaySettlementAccess::stateForTest(buffer);
+        auto stop = owner->advanceStopCut(runtime::StopCut{RunKey{31, 1}, *accepted, Tick{1103}},
+                                          std::span<SettlementEvent>{bufferState.slots});
+        REQUIRE(stop.has_value());
+        CHECK(stop->status == AdvanceStatus::completed);
+        CHECK(stop->written == 1);
+        REQUIRE(stop->score.has_value());
+        CHECK(stop->score->score == 50);
+        CHECK(settlement::GameplaySettlementAccess::sessionForTest(session) == ownerAddress);
+
+        const auto projected = settlement::GameplaySettlementAccess::project(buffer, *stop);
+        CHECK(projected.status == GameplayAdvanceStatus::Completed);
+        CHECK(projected.written == 1);
+        auto stopEvent = buffer.at(0);
+        REQUIRE(stopEvent.has_value());
+        CHECK(stopEvent->tick.value == 1011);
+        CHECK(stopEvent->phaseIndex == 2);
+        CHECK(stopEvent->outcome == GameplayOutcome::Miss);
+        CHECK(stopEvent->gradeIndex == 1);
+        CHECK(buffer.at(1) == std::nullopt);
+
+        auto afterStop = cuexis::judgement::detail::SessionAccess::replay(*owner);
+        REQUIRE(afterStop.has_value());
+        REQUIRE(afterStop->events.size() == beforeStop->events.size() + stop->written);
+        CHECK(std::equal(beforeStop->events.begin(), beforeStop->events.end(),
+                         afterStop->events.begin()));
+        REQUIRE(afterStop->records.size() == 2);
+        CHECK(afterStop->records[1].sequence.value() == 1);
+        CHECK(afterStop->nextSequence.value() == 2);
+        REQUIRE(afterStop->acceptedThrough.has_value());
+        CHECK(afterStop->acceptedThrough == *accepted);
+        CHECK(afterStop->receiveClosed);
+        CHECK(afterStop->completed);
+
+        // Stop closes the same cursor. A later batch is refused without consuming a sequence or
+        // appending a replay record, and the projection already delivered by Stop stays intact.
+        auto stoppedRecords = afterStop->records.size();
+        auto stoppedSequence = afterStop->nextSequence;
+        auto late = owner->submitCanonical(canonicalBatch({tickRecord(1050)}));
+        REQUIRE_FALSE(late.has_value());
+        auto afterRejected = cuexis::judgement::detail::SessionAccess::replay(*owner);
+        REQUIRE(afterRejected.has_value());
+        CHECK(afterRejected->records.size() == stoppedRecords);
+        CHECK(afterRejected->nextSequence == stoppedSequence);
+        CHECK(afterRejected->receiveClosed);
+        CHECK(buffer.at(0).has_value());
+        CHECK(buffer.at(1) == std::nullopt);
     }
 
     SECTION("the empty run completes at zero with an empty dictionary") {
@@ -853,7 +1097,7 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
         CHECK(attached.error().code() == "playback.gameplay.invalid");
         CHECK(contextValue(attached.error(), "reason") == "v3_score_missing");
         CHECK(contextValue(attached.error(), "fieldPath") == "/score");
-        CHECK(settlement::GameplaySettlementAccess::kernel(session) == nullptr);
+        CHECK(settlement::GameplaySettlementAccess::sessionForTest(session) == nullptr);
         //  A second attach after a successful one is refused instead of silently rebinding.
         PlaybackSession bound;
         REQUIRE(settlement::GameplaySettlementAccess::attach(bound, gp02Prepared(), RunKey{4, 2})
@@ -883,10 +1127,42 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
         worker.join();
         CHECK(code == "session.mutation_rejected");
         CHECK(path == "/session/owner");
-        auto* kernel = settlement::GameplaySettlementAccess::kernel(session);
-        REQUIRE(kernel != nullptr);
-        CHECK_FALSE(kernel->frontier().has_value());
+        auto* owner = settlement::GameplaySettlementAccess::sessionForTest(session);
+        REQUIRE(owner != nullptr);
+        auto replay = cuexis::judgement::detail::SessionAccess::replay(*owner);
+        REQUIRE(replay.has_value());
+        CHECK_FALSE(replay->frontier.has_value());
         CHECK(buffer.at(0) == std::nullopt);
+    }
+
+    SECTION("the shared validator refuses reentry before the kernel transaction") {
+        PlaybackSession session;
+        const auto run = GameplayRunKey{9, 1};
+        auto bufferValue = bindAndPrepare(session, gp02Prepared(), RunKey{9, 1});
+        REQUIRE(bufferValue.has_value());
+        auto& buffer = *bufferValue;
+        bool nestedCalled = false;
+        bool nestedRejected = false;
+        std::string nestedReason;
+        REQUIRE(injectAdvance(session, runtime::detail::AdvanceFaultPoint::reentrantSeal, 1, [&] {
+            nestedCalled = true;
+            auto nested = advanceBound(session, 1103, run, buffer);
+            nestedRejected = !nested.has_value();
+            if (!nested) {
+                nestedReason = contextValue(nested.error(), "reason");
+            }
+        }));
+
+        receiveVectorInput(session, gp02Vectors().front());
+        auto outer = advanceBound(session, 1103, run, buffer);
+        REQUIRE(clearAdvanceInjection(session));
+
+        CHECK(nestedCalled);
+        CHECK(nestedRejected);
+        CHECK(nestedReason == "reentrant");
+        REQUIRE(outer.has_value());
+        CHECK(outer->status == GameplayAdvanceStatus::Completed);
+        CHECK(outer->written == 3);
     }
 
     SECTION("a kernel or Fold fault arrives as an Ok outcome without a score") {
@@ -898,10 +1174,7 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
             REQUIRE(bufferValue.has_value());
             auto& buffer = *bufferValue;
             REQUIRE(receive(session, {tickRecord(900)}));
-            auto* kernel = settlement::GameplaySettlementAccess::kernel(session);
-            REQUIRE(kernel != nullptr);
-            runtime::detail::AdvanceTestAccess::inject(
-                *kernel, {runtime::detail::AdvanceFaultPoint::beforeSeal, 2});
+            REQUIRE(injectAdvance(session, runtime::detail::AdvanceFaultPoint::beforeSeal, 2));
             auto faulted = advanceBound(session, 1103, run, buffer);
             REQUIRE(faulted.has_value());
             CHECK(faulted->status == GameplayAdvanceStatus::Faulted);
@@ -936,10 +1209,7 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
             REQUIRE(bufferValue.has_value());
             auto& buffer = *bufferValue;
             REQUIRE(receive(session, {tickRecord(900)}));
-            auto* kernel = settlement::GameplaySettlementAccess::kernel(session);
-            REQUIRE(kernel != nullptr);
-            runtime::detail::AdvanceTestAccess::inject(
-                *kernel, {runtime::detail::AdvanceFaultPoint::afterSealFold, 2});
+            REQUIRE(injectAdvance(session, runtime::detail::AdvanceFaultPoint::afterSealFold, 2));
             auto faulted = advanceBound(session, 1103, run, buffer);
             REQUIRE(faulted.has_value());
             CHECK(faulted->status == GameplayAdvanceStatus::Faulted);
@@ -964,10 +1234,8 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
             REQUIRE(bufferValue.has_value());
             auto& buffer = *bufferValue;
             REQUIRE(receive(session, {tickRecord(900)}));
-            auto* kernel = settlement::GameplaySettlementAccess::kernel(session);
-            REQUIRE(kernel != nullptr);
-            runtime::detail::AdvanceTestAccess::inject(
-                *kernel, {runtime::detail::AdvanceFaultPoint::allocationBeforeSeal});
+            REQUIRE(
+                injectAdvance(session, runtime::detail::AdvanceFaultPoint::allocationBeforeSeal));
             auto faulted = advanceBound(session, 1103, run, buffer);
             REQUIRE(faulted.has_value());
             CHECK(faulted->status == GameplayAdvanceStatus::Faulted);
@@ -1016,6 +1284,126 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
         auto noBuffer = experimental::prepareGameplaySettlementBuffer(session);
         REQUIRE_FALSE(noBuffer.has_value());
         CHECK(noBuffer.error().code() == "session.mutation_rejected");
+    }
+
+    SECTION("an ordinary session update keeps the current binding usable") {
+        PlaybackSession session;
+        REQUIRE(session.loadChart(kSettlementSessionChart).has_value());
+        const auto run = GameplayRunKey{9, 1};
+        auto bufferValue = bindAndPrepare(session, gp02Prepared(), RunKey{9, 1});
+        REQUIRE(bufferValue.has_value());
+        auto& buffer = *bufferValue;
+        receiveVectorInput(session, gp02Vectors().front());
+        auto first = advanceBound(session, 1103, run, buffer);
+        REQUIRE(first.has_value());
+
+        //  `PlaybackSession::update` advances the ordinary session generation. It is not a
+        //  content/run rebind and must not invalidate this buffer.
+        const auto bindingGeneration =
+            settlement::GameplaySettlementAccess::stateForTest(buffer).bindingGeneration;
+        REQUIRE(
+            session
+                .update(
+                    {.chartTimeMs = 250.0, .simulationDeltaTimeMs = 0.0, .timeDiscontinuityId = 1})
+                .has_value());
+        auto afterUpdate = advanceBound(session, 1103, run, buffer);
+        REQUIRE(afterUpdate.has_value());
+        CHECK(afterUpdate->status == GameplayAdvanceStatus::Completed);
+        CHECK(afterUpdate->written == 0);
+        CHECK(settlement::GameplaySettlementAccess::stateForTest(buffer).bindingGeneration ==
+              bindingGeneration);
+    }
+
+    SECTION("an unload and equal rebind rejects a buffer from the prior binding") {
+        PlaybackSession session;
+        const auto run = GameplayRunKey{9, 1};
+        auto firstBufferValue = bindAndPrepare(session, gp02Prepared(), RunKey{9, 1});
+        REQUIRE(firstBufferValue.has_value());
+        auto& first = *firstBufferValue;
+        CHECK(settlement::GameplaySettlementAccess::sessionForTest(session) != nullptr);
+        auto siblingBufferValue = experimental::prepareGameplaySettlementBuffer(session);
+        REQUIRE(siblingBufferValue.has_value());
+        auto& sibling = *siblingBufferValue;
+        CHECK(settlement::GameplaySettlementAccess::stateForTest(sibling).bindingGeneration ==
+              settlement::GameplaySettlementAccess::stateForTest(first).bindingGeneration);
+        receiveVectorInput(session, gp02Vectors()[1]);
+        auto firstAdvance = advanceBound(session, 1103, run, first);
+        REQUIRE(firstAdvance.has_value());
+        REQUIRE(firstAdvance->written == 3);
+        auto siblingAdvance = advanceBound(session, 1103, run, sibling);
+        REQUIRE(siblingAdvance.has_value());
+        CHECK(siblingAdvance->status == GameplayAdvanceStatus::Completed);
+        CHECK(siblingAdvance->written == 0);
+        const auto firstEvent0 = first.at(0);
+        const auto firstEvent1 = first.at(1);
+        const auto firstEvent2 = first.at(2);
+        REQUIRE(firstEvent0.has_value());
+        REQUIRE(firstEvent1.has_value());
+        REQUIRE(firstEvent2.has_value());
+        const auto firstWritten = settlement::GameplaySettlementAccess::stateForTest(first).written;
+        const auto firstGeneration =
+            settlement::GameplaySettlementAccess::stateForTest(first).bindingGeneration;
+        const auto firstSlots = settlement::GameplaySettlementAccess::stateForTest(first).slots;
+
+        REQUIRE(session.unload());
+        CHECK(settlement::GameplaySettlementAccess::sessionForTest(session) == nullptr);
+        auto secondBufferValue = bindAndPrepare(session, gp02Prepared(), RunKey{9, 1});
+        REQUIRE(secondBufferValue.has_value());
+        auto& second = *secondBufferValue;
+        CHECK(settlement::GameplaySettlementAccess::sessionForTest(session) != nullptr);
+        auto& firstState = settlement::GameplaySettlementAccess::stateForTest(first);
+        auto& secondState = settlement::GameplaySettlementAccess::stateForTest(second);
+        //  The motivating case: the old and new bindings expose the same session token, run,
+        //  prepared identity and capacity. Only the bind generation distinguishes them.
+        CHECK(firstState.sessionToken == secondState.sessionToken);
+        CHECK(firstState.run == secondState.run);
+        CHECK(firstState.preparedIdentity == secondState.preparedIdentity);
+        CHECK(firstState.capacity == secondState.capacity);
+        CHECK(firstState.bindingGeneration != secondState.bindingGeneration);
+
+        auto* reboundOwner = settlement::GameplaySettlementAccess::sessionForTest(session);
+        REQUIRE(reboundOwner != nullptr);
+        auto replayBefore = cuexis::judgement::detail::SessionAccess::replay(*reboundOwner);
+        REQUIRE(replayBefore.has_value());
+        const auto frontierBefore = replayBefore->frontier;
+        const auto sequenceBefore = replayBefore->nextSequence;
+        const auto acceptedBefore = replayBefore->acceptedThrough;
+        const auto secondSlotsBefore = secondState.slots;
+        const auto secondGenerationBefore = secondState.bindingGeneration;
+        auto stale = advanceBound(session, 1103, run, first);
+        REQUIRE_FALSE(stale.has_value());
+        CHECK(stale.error().code() == "playback.gameplay.invalid");
+        CHECK(contextValue(stale.error(), "reason") == "binding_generation");
+        CHECK(contextValue(stale.error(), "fieldPath") == "/buffer");
+        CHECK(firstState.written == firstWritten);
+        auto replayAfter = cuexis::judgement::detail::SessionAccess::replay(*reboundOwner);
+        REQUIRE(replayAfter.has_value());
+        CHECK(replayAfter->frontier == frontierBefore);
+        CHECK(first.at(0)->tick.value == firstEvent0->tick.value);
+        CHECK(first.at(1)->tick.value == firstEvent1->tick.value);
+        CHECK(first.at(2)->tick.value == firstEvent2->tick.value);
+        CHECK(firstState.bindingGeneration == firstGeneration);
+        CHECK(firstState.slots.size() == firstSlots.size());
+        CHECK(std::equal(firstSlots.begin(), firstSlots.end(), firstState.slots.begin(),
+                         sameSettlementEvent));
+        CHECK(replayAfter->nextSequence == sequenceBefore);
+        CHECK(replayAfter->acceptedThrough == acceptedBefore);
+        CHECK(replayAfter->state == replayBefore->state);
+        CHECK(replayAfter->fault.stage == replayBefore->fault.stage);
+        CHECK(replayAfter->fault.reason == replayBefore->fault.reason);
+        CHECK(replayAfter->completed == replayBefore->completed);
+        CHECK(secondState.written == 0);
+        CHECK(secondState.bindingGeneration == secondGenerationBefore);
+        CHECK(secondState.slots.size() == secondSlotsBefore.size());
+        CHECK(std::equal(secondSlotsBefore.begin(), secondSlotsBefore.end(),
+                         secondState.slots.begin(), sameSettlementEvent));
+
+        //  The new binding remains usable after the stale preflight is rejected.
+        receiveVectorInput(session, gp02Vectors()[1]);
+        auto fresh = advanceBound(session, 1103, run, second);
+        REQUIRE(fresh.has_value());
+        CHECK(fresh->written == 3);
+        CHECK(fresh->status == GameplayAdvanceStatus::Completed);
     }
 
     SECTION("the two advanceGameplay overloads never resolve to one another") {

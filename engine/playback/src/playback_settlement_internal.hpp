@@ -16,6 +16,7 @@
 
 #include <cuexis/judgement/advance.hpp>
 #include <cuexis/judgement/advance_kernel.hpp>
+#include <cuexis/judgement/judgement_session_runtime.hpp>
 #include <cuexis/playback/experimental/gameplay.hpp>
 
 #include <cstddef>
@@ -183,6 +184,8 @@ inline auto bufferRejection(std::string reason, std::string message) -> core::Er
 struct GameplaySettlementBufferState final {
     // The session that minted this buffer; another session refuses it without touching a kernel.
     std::uint64_t sessionToken{};
+    // The bind incarnation; an unload/rebind with equal run and prepared identity is stale.
+    std::uint64_t bindingGeneration{};
     GameplayRunKey run{};
     // The prepared identity of the bound run. The buffer is only usable for this exact prepared.
     std::string preparedIdentity;
@@ -194,14 +197,24 @@ struct GameplaySettlementBufferState final {
     GameplaySettlementDictionary dictionary;
 };
 
+// The private binding shared by the one facade `advance` implementation and the later T-14
+// start/capture/control/Stop paths. The pointers are borrowed for the duration of one already
+// validated owner operation; the JudgementSession owns the sole kernel and the prepared run. This
+// struct does not copy or otherwise create a second kernel.
+struct GameplaySettlementBinding final {
+    judgement::JudgementSession* session{};
+    GameplaySettlementBufferState* buffer{};
+    judgement::RunKey run{};
+};
+
 struct GameplaySettlementAccess final {
     // Binds one owning v3 prepared run to the session. This is the slice's test seam and the
     // integration point of the v3 prepare path; it does not publish any public entry of its own.
     // It is inline only so the build-only seam links in a shared test executable; the library
-    // still owns the only production caller.
+    // will own the only production caller.
     [[nodiscard]] static auto attach(PlaybackSession& session,
                                      judgement::runtime::PreparedGameplay prepared,
-                                     judgement::RunKey run) -> core::Result<void> {
+                                     judgement::RunKey run) -> core::Result<void> try {
         auto& state = *session.state_;
         if (!state.ownerThread.isCurrent()) {
             return core::unexpected(ownerError("gameplay_settlement_attach"));
@@ -209,13 +222,11 @@ struct GameplaySettlementAccess final {
         if (state.operationActive) {
             return core::unexpected(reentryError("gameplay_settlement_attach"));
         }
-        // One mode per run: a legacy Fold session and a v3 kernel never share the same session.
-        if (state.gameplay) {
-            return core::unexpected(
-                gameplayError("a legacy Gameplay session already owns this run"));
-        }
-        if (state.advancePrepared || state.advanceKernel) {
-            return core::unexpected(gameplayError("the session already owns a v3 advance run"));
+        // One mode per run: the same JudgementSession owns either the legacy Fold run or the v3
+        // advance kernel. Never replace a live owner; unloadContent clears the content-scoped v3
+        // owner before a later attach.
+        if (state.gameplayContent.valid() || state.gameplay) {
+            return core::unexpected(gameplayError("a Gameplay session already owns this run"));
         }
         const auto records = prepared.records();
         // A legacy content cannot feed the v3 kernel: it has no normalized score and it carries a
@@ -230,29 +241,55 @@ struct GameplaySettlementAccess final {
                 settlementError("playback.gameplay.invalid", "v3_score_missing", "/score",
                                 "the prepared run carries no normalized score"));
         }
-        auto kernel = judgement::runtime::AdvanceKernel::prepare(prepared, run);
-        if (!kernel) {
-            return core::unexpected(std::move(kernel.error()));
+        auto owner = judgement::JudgementSession::create();
+        if (!owner) {
+            return core::unexpected(std::move(owner.error()));
         }
-        state.advancePrepared = std::move(prepared);
-        state.advanceKernel = std::move(*kernel);
-        state.advanceRun = run;
+        const auto configuration = judgement::runtime::SessionConfiguration{
+            records.timebase,
+            records.latePolicy,
+            prepared.identityDeclarations(),
+            {},
+            std::string{records.executionProfile},
+            {},
+            {},
+            std::nullopt,
+        };
+        if (auto configured = owner->configure(configuration); !configured) {
+            return core::unexpected(std::move(configured.error()));
+        }
+        if (auto bound = owner->prepare(prepared, run); !bound) {
+            return core::unexpected(std::move(bound.error()));
+        }
+        state.gameplay = std::make_unique<judgement::JudgementSession>(std::move(*owner));
+        // The bound JudgementSession is the sole owner of the prepared run and kernel. There is no
+        // second prepared/kernel copy in PlaybackSession::State.
+        // A successful content/run bind changes only the settlement binding identity; ordinary
+        // session generation changes leave buffers from this bind usable.
+        state.bumpGameplayBindingGeneration();
+        state.bumpGeneration();
         return {};
+    } catch (...) {
+        return core::unexpected(gameplayError("Gameplay session binding allocation failed"));
     }
 
-    [[nodiscard]] static auto kernel(PlaybackSession& session) noexcept
-        -> judgement::runtime::AdvanceKernel* {
-        if (!session.state_ || !session.state_->advanceKernel) {
+    // Test-only: the single session that owns the sole v3 kernel. Production callers use bindings
+    // and never hold a kernel pointer. A legacy gameplay content is not a v3 settlement owner.
+    [[nodiscard]] static auto sessionForTest(PlaybackSession& session) noexcept
+        -> judgement::JudgementSession* {
+        if (!session.state_ || !session.state_->gameplay ||
+            session.state_->gameplayContent.valid()) {
             return nullptr;
         }
-        return &*session.state_->advanceKernel;
+        return session.state_->gameplay.get();
     }
-    [[nodiscard]] static auto kernel(const PlaybackSession& session) noexcept
-        -> const judgement::runtime::AdvanceKernel* {
-        if (!session.state_ || !session.state_->advanceKernel) {
+    [[nodiscard]] static auto sessionForTest(const PlaybackSession& session) noexcept
+        -> const judgement::JudgementSession* {
+        if (!session.state_ || !session.state_->gameplay ||
+            session.state_->gameplayContent.valid()) {
             return nullptr;
         }
-        return &*session.state_->advanceKernel;
+        return session.state_->gameplay.get();
     }
 
     // Test-only: the private binding values of one live buffer. Production never calls it; it
@@ -262,6 +299,15 @@ struct GameplaySettlementAccess final {
         -> GameplaySettlementBufferState& {
         return *buffer.state_;
     }
+
+    // The one production validator used by advance and by T-14's later start/capture/control/Stop
+    // paths. It validates the owning session, the prepared kernel binding and the buffer binding
+    // before any input, kernel, slot or result state can change. The returned pointers borrow the
+    // live session state; callers must use them on the same owner thread before the session state
+    // is replaced.
+    [[nodiscard]] static auto validateBinding(PlaybackSession& session, GameplayRunKey run,
+                                              GameplaySettlementBuffer& buffer)
+        -> core::Result<GameplaySettlementBinding>;
 
     // Allocates the owning dictionary, the kernel slots and the binding values. Every allocation
     // and every string copy happens here, before the run starts; a failure leaves the run intact.
@@ -275,10 +321,34 @@ struct GameplaySettlementAccess final {
         -> core::Result<GameplayAdvanceOutcome>;
 
     // The only post-seal projection entry: `noexcept`, allocation-free, no dictionary copy. The
-    // `written` clamp is defensive; the kernel never reports more slots than the capacity.
+    // `written` clamp is defensive; the kernel never reports more slots than the capacity. This is
+    // inline so the private, non-exported test seam remains callable by both static and shared test
+    // executables; it is still the same single projection implementation used by the library.
     [[nodiscard]] static auto project(GameplaySettlementBuffer& buffer,
                                       const judgement::AdvanceOutcome& outcome) noexcept
-        -> GameplayAdvanceOutcome;
+        -> GameplayAdvanceOutcome {
+        auto* state = buffer.state_.get();
+        if (state == nullptr) {
+            return GameplayAdvanceOutcome{};
+        }
+        state->written = outcome.written < state->capacity ? outcome.written : state->capacity;
+        GameplayAdvanceOutcome projected;
+        projected.run = GameplayRunKey{outcome.run.sessionScope, outcome.run.runEpoch};
+        projected.written = state->written;
+        if (outcome.processedThrough) {
+            projected.processedThrough = GameplayTick{outcome.processedThrough->value()};
+        }
+        projected.status = toPlaybackStatus(outcome.status);
+        projected.fault = GameplayFaultCode{toPlaybackFaultStage(outcome.fault.stage),
+                                            toPlaybackFaultReason(outcome.fault.reason)};
+        if (outcome.score) {
+            projected.score = GameplayNormalizedScoreResult{
+                outcome.score->j,     outcome.score->jMax,  outcome.score->c,
+                outcome.score->cMax,  outcome.score->mj,    outcome.score->mc,
+                outcome.score->score, outcome.score->combo, outcome.score->maxCombo};
+        }
+        return projected;
+    }
 };
 
 } // namespace cuexis::playback::detail

@@ -18,6 +18,7 @@ constexpr std::uint8_t kBeforeNumbering = 3;
 constexpr std::uint8_t kReentrantSeal = 4;
 constexpr std::uint8_t kAllocationBeforeSeal = 5;
 constexpr std::uint8_t kArithmeticBeforeSeal = 6;
+constexpr std::uint8_t kSnapshotAllocationFailure = 7;
 
 //  The production classification of one transaction exception: an allocation failure is a
 //  resource fault, a checked-arithmetic failure is an arithmetic fault, everything else is an
@@ -144,8 +145,8 @@ AdvanceKernel::AdvanceKernel(AdvanceKernel&& other) noexcept
       j_(other.j_), c_(other.c_), score_(other.score_), combo_(other.combo_),
       maxCombo_(other.maxCombo_), prepared_(std::move(other.prepared_)),
       configuration_(std::move(other.configuration_)), run_(other.run_),
-      late_(std::move(other.late_)), state_(other.state_), fault_(other.fault_),
-      inTransaction_(false), completed_(other.completed_),
+      late_(std::move(other.late_)), owner_(std::move(other.owner_)), state_(other.state_),
+      fault_(other.fault_), inTransaction_(false), completed_(other.completed_),
       settlementCapacity_(other.settlementCapacity_), terminalHorizon_(other.terminalHorizon_),
       frontier_(other.frontier_), acceptedThrough_(other.acceptedThrough_),
       nextSequence_(other.nextSequence_), receiveClosed_(other.receiveClosed_),
@@ -176,6 +177,7 @@ auto AdvanceKernel::operator=(AdvanceKernel&& other) noexcept -> AdvanceKernel& 
     configuration_ = std::move(other.configuration_);
     run_ = other.run_;
     late_ = std::move(other.late_);
+    owner_ = std::move(other.owner_);
     state_ = other.state_;
     fault_ = other.fault_;
     inTransaction_ = false;
@@ -200,12 +202,97 @@ auto AdvanceKernel::operator=(AdvanceKernel&& other) noexcept -> AdvanceKernel& 
     return *this;
 }
 
+AdvanceKernel::AdvanceKernel(const AdvanceKernel& other)
+    : runs_(other.runs_), units_(other.units_), phaseOffsets_(other.phaseOffsets_),
+      staged_(other.staged_), j_(other.j_), c_(other.c_), score_(other.score_),
+      combo_(other.combo_), maxCombo_(other.maxCombo_), prepared_(other.prepared_),
+      configuration_(other.configuration_), run_(other.run_), late_(other.late_),
+      owner_(other.owner_), state_(other.state_), fault_(other.fault_), inTransaction_(false),
+      completed_(other.completed_), settlementCapacity_(other.settlementCapacity_),
+      terminalHorizon_(other.terminalHorizon_), frontier_(other.frontier_),
+      acceptedThrough_(other.acceptedThrough_), nextSequence_(other.nextSequence_),
+      receiveClosed_(other.receiveClosed_), archive_(other.archive_), records_(other.records_),
+      settled_(other.settled_), pending_(other.pending_), testFaultPoint_(std::nullopt),
+      testSealOrdinal_(1), testAtSeal_() {}
+
+auto AdvanceKernel::captureSnapshot() const
+    -> core::Result<std::shared_ptr<const AdvanceKernel>> try {
+    if (!owner_.isCurrent()) {
+        return core::unexpected(rejectWrongThread());
+    }
+    if (inTransaction_) {
+        return core::unexpected(kernelError("judgement.execution.relation_invalid", "snapshot_busy",
+                                            "/snapshot", "a transaction is in progress"));
+    }
+    if (testFaultPoint_ == kSnapshotAllocationFailure)
+        throw std::bad_alloc{};
+    if (!prepared_ || state_ == AdvanceSessionState::faulted) {
+        return core::unexpected(kernelError("judgement.execution.relation_invalid",
+                                            "snapshot_unavailable", "/snapshot",
+                                            "the advance kernel has no recoverable run state"));
+    }
+    return std::shared_ptr<const AdvanceKernel>{new AdvanceKernel{*this}};
+} catch (const std::exception&) {
+    return core::unexpected(kernelError("judgement.execution.relation_invalid",
+                                        "snapshot_allocation_failed", "/snapshot",
+                                        "the advance snapshot could not be allocated"));
+}
+
+auto AdvanceKernel::cloneForRecovery() const -> core::Result<AdvanceKernel> try {
+    if (!owner_.isCurrent()) {
+        return core::unexpected(rejectWrongThread());
+    }
+    if (inTransaction_) {
+        return core::unexpected(kernelError("judgement.execution.relation_invalid", "snapshot_busy",
+                                            "/snapshot", "a transaction is in progress"));
+    }
+    if (!prepared_ || state_ != AdvanceSessionState::prepared) {
+        return core::unexpected(kernelError("judgement.execution.relation_invalid",
+                                            "snapshot_terminal", "/snapshot",
+                                            "a faulted advance run cannot be restored"));
+    }
+    if (completed_ || receiveClosed_) {
+        return core::unexpected(kernelError("judgement.execution.relation_invalid",
+                                            "snapshot_terminal", "/snapshot",
+                                            "a terminal advance run cannot be restored"));
+    }
+    return AdvanceKernel{*this};
+} catch (const std::exception&) {
+    return core::unexpected(kernelError("judgement.execution.relation_invalid",
+                                        "snapshot_allocation_failed", "/snapshot",
+                                        "the advance snapshot could not be copied"));
+}
+
+auto AdvanceKernel::sessionConfiguration() const noexcept
+    -> const std::optional<SessionConfiguration>& {
+    return configuration_;
+}
+
 auto AdvanceKernel::prepare(PreparedGameplay prepared, RunKey run) -> core::Result<AdvanceKernel> {
     if (run.sessionScope == 0 || run.runEpoch == 0) {
         return core::unexpected(kernelError("session.mutation_rejected", "run_zero", "/run",
                                             "the run key components must be non-zero"));
     }
-    auto valid = validateLate(prepared.records().latePolicy);
+    const auto records = prepared.records();
+    if (records.ruleset != nullptr) {
+        return core::unexpected(
+            core::Error{"playback.gameplay.invalid", "a legacy ruleset cannot bind a v3 run"}
+                .withContext("category", "invalid_relation")
+                .withContext("severity", "error")
+                .withContext("faulted", "false")
+                .withContext("reason", "legacy_ruleset")
+                .withContext("fieldPath", "/session/ruleset"));
+    }
+    if (records.normalizedScore == nullptr) {
+        return core::unexpected(
+            core::Error{"playback.gameplay.invalid", "the prepared run carries no normalized score"}
+                .withContext("category", "invalid_relation")
+                .withContext("severity", "error")
+                .withContext("faulted", "false")
+                .withContext("reason", "v3_score_missing")
+                .withContext("fieldPath", "/score"));
+    }
+    auto valid = validateLate(records.latePolicy);
     if (!valid) {
         return core::unexpected(valid.error());
     }
@@ -327,7 +414,7 @@ auto AdvanceKernel::route(Tick observation, bool& forwarded) const -> std::optio
 }
 
 auto AdvanceKernel::receiveCanonicalBatch(std::span<const TickRecord> records)
-    -> core::Result<std::vector<IngressReceipt>> {
+    -> core::Result<std::vector<IngressReceipt>> try {
     if (!owner_.isCurrent()) {
         return core::unexpected(rejectWrongThread());
     }
@@ -358,12 +445,46 @@ auto AdvanceKernel::receiveCanonicalBatch(std::span<const TickRecord> records)
                                     .withContext("reason", "allocation_failed")
                                     .withContext("fieldPath", "/records"));
     }
-    for (const auto& record : records) {
+    for (std::size_t index = 0; index < records.size(); ++index) {
+        const auto& record = records[index];
         if (record.domainToken.empty() || record.sourceClass.empty() ||
             record.channelToken.empty()) {
             return core::unexpected(kernelError("judgement.execution.relation_invalid",
                                                 "canonical_invalid", "/records",
                                                 "a canonical record has an empty identity field"));
+        }
+        for (std::size_t prior = 0; prior < index; ++prior) {
+            if (records[prior] == record) {
+                return core::unexpected(kernelError("judgement.input.ingress_sequence_duplicate",
+                                                    "duplicate", "/records",
+                                                    "a canonical batch contains a duplicate"));
+            }
+        }
+    }
+    // A retransmitted canonical batch or record is idempotent: return the already committed
+    // receipt without consuming another ingress sequence. A partial overlap is not a complete
+    // retransmission and is rejected before numbering.
+    for (std::size_t start = 0; start + records.size() <= records_.size(); ++start) {
+        bool same = true;
+        for (std::size_t index = 0; index < records.size(); ++index) {
+            if (!(records_[start + index] == records[index])) {
+                same = false;
+                break;
+            }
+        }
+        if (same) {
+            return std::vector<IngressReceipt>{
+                archive_.begin() + static_cast<std::ptrdiff_t>(start),
+                archive_.begin() + static_cast<std::ptrdiff_t>(start + records.size())};
+        }
+    }
+    for (const auto& record : records) {
+        for (const auto& existing : records_) {
+            if (existing == record) {
+                return core::unexpected(kernelError("judgement.input.ingress_sequence_duplicate",
+                                                    "duplicate", "/records",
+                                                    "a canonical record was already received"));
+            }
         }
     }
     if (!records.empty() &&
@@ -371,12 +492,17 @@ auto AdvanceKernel::receiveCanonicalBatch(std::span<const TickRecord> records)
         return core::unexpected(kernelError("host.rpa.capacity_exceeded", "capacity", "/records",
                                             "the sequence space is exhausted"));
     }
+    if (records.empty())
+        return std::vector<IngressReceipt>{};
+
     TransactionGuard guard{inTransaction_};
-    //  Number the whole batch before any late/admission decision, then commit records and cursor
-    //  together. No operation after this point can fail.
+    //  Number the whole batch before any late/admission decision. All storage growth and all
+    //  string/vector copies happen in a draft; the cursor and archive become visible only after
+    //  the complete batch has been materialized.
     std::vector<IngressReceipt> receipts;
     receipts.reserve(records.size());
     auto sequence = nextSequence_.value();
+    std::optional<IngressSequence> acceptedThrough = acceptedThrough_;
     for (const auto& record : records) {
         bool forwarded = false;
         const auto dispatch = route(record.observationTick, forwarded);
@@ -389,19 +515,40 @@ auto AdvanceKernel::receiveCanonicalBatch(std::span<const TickRecord> records)
             receipt.rejectionCode = "judgement.late.rejected";
         }
         ++sequence;
+        acceptedThrough = receipt.sequence;
         receipts.push_back(std::move(receipt));
     }
+
+    auto nextArchive = archive_;
+    auto nextRecords = records_;
+    auto nextPending = pending_;
+    nextArchive.reserve(nextArchive.size() + receipts.size());
+    nextRecords.reserve(nextRecords.size() + receipts.size());
+    nextPending.reserve(nextPending.size() + receipts.size());
     for (std::size_t index = 0; index < receipts.size(); ++index) {
-        const auto& receipt = receipts[index];
-        archive_.push_back(receipt);
-        records_.push_back(records[index]);
-        if (receipt.accepted) {
-            pending_.push_back(archive_.size() - 1);
-        }
-        acceptedThrough_ = receipt.sequence;
+        nextArchive.push_back(receipts[index]);
+        nextRecords.push_back(records[index]);
+        if (receipts[index].accepted)
+            nextPending.push_back(nextArchive.size() - 1);
     }
+
+    archive_ = std::move(nextArchive);
+    records_ = std::move(nextRecords);
+    pending_ = std::move(nextPending);
+    acceptedThrough_ = acceptedThrough;
     nextSequence_ = IngressSequence{sequence};
     return receipts;
+} catch (const std::bad_alloc&) {
+    return core::unexpected(
+        core::Error{"host.rpa.allocation_failed", "the ingress reservation could not be allocated"}
+            .withContext("category", "budget_exceeded")
+            .withContext("severity", "error")
+            .withContext("faulted", "false")
+            .withContext("reason", "allocation_failed")
+            .withContext("fieldPath", "/records"));
+} catch (const std::exception&) {
+    return core::unexpected(kernelError("host.rpa.allocation_failed", "allocation_failed",
+                                        "/records", "the ingress reservation failed"));
 }
 
 auto AdvanceKernel::acceptedIngressThrough() const noexcept -> std::optional<IngressSequence> {
@@ -417,11 +564,36 @@ auto AdvanceKernel::replay() const -> ReplaySnapshot {
                                                 receipt.accepted, receipt.rejectionCode,
                                                 records_[index]});
     }
+    snapshot.pending.reserve(pending_.size());
+    for (const auto index : pending_) {
+        if (index >= archive_.size())
+            continue;
+        const auto& receipt = archive_[index];
+        snapshot.pending.push_back(ReplayRecord{receipt.sequence, receipt.dispatchTick,
+                                                receipt.accepted, receipt.rejectionCode,
+                                                records_[index]});
+    }
     snapshot.events = settled_;
     snapshot.frontier = frontier_;
     snapshot.j = j_;
     snapshot.c = c_;
     snapshot.score = score_;
+    snapshot.run = run_;
+    snapshot.state = state_;
+    snapshot.fault = fault_;
+    snapshot.acceptedThrough = acceptedThrough_;
+    snapshot.nextSequence = nextSequence_;
+    snapshot.receiveClosed = receiveClosed_;
+    snapshot.completed = completed_;
+    snapshot.combo = combo_;
+    snapshot.maxCombo = maxCombo_;
+    snapshot.factCursor = settled_.size();
+    snapshot.remainingPerUnit.reserve(units_.size());
+    snapshot.settledPerUnit.reserve(units_.size());
+    for (const auto& unit : units_) {
+        snapshot.remainingPerUnit.push_back(static_cast<std::uint32_t>(unit.remaining));
+        snapshot.settledPerUnit.push_back(unit.settled);
+    }
     return snapshot;
 }
 
@@ -466,10 +638,15 @@ auto AdvanceKernel::runTransaction(Tick horizon, const RunKey* run,
         return core::unexpected(
             rejectState("not_prepared", "the advance kernel has no prepared run"));
     }
-    if (closeReceive && receiveClosed_) {
+    if (receiveClosed_) {
+        if (closeReceive) {
+            return core::unexpected(kernelError("judgement.execution.relation_invalid",
+                                                "receive_closed", "/stopCut",
+                                                "a StopCut was already accepted"));
+        }
         return core::unexpected(kernelError("judgement.execution.relation_invalid",
-                                            "receive_closed", "/stopCut",
-                                            "a StopCut was already accepted"));
+                                            "receive_closed", "/horizon",
+                                            "a StopCut closed further advance"));
     }
     if (run != nullptr && *run != run_) {
         return core::unexpected(rejectRun("run_mismatch", "the advance call names another run"));
@@ -663,8 +840,12 @@ auto AdvanceKernel::runTransaction(Tick horizon, const RunKey* run,
     const bool terminal = std::all_of(runs_.begin(), runs_.end(), [](const auto& run) {
         return run.stage == RequirementRun::Stage::done;
     });
+    // A successful StopCut closes the run at its cutoff. It is a completed prefix even when the
+    // natural terminal horizon has not been reached; accepted work beyond the cutoff stays pending
+    // and is never folded into the delivered score.
     const bool finished =
-        frontier_.has_value() && *frontier_ >= terminalHorizon_ && pending_.empty() && terminal;
+        closeReceive ||
+        (frontier_.has_value() && *frontier_ >= terminalHorizon_ && pending_.empty() && terminal);
     auto summary = makeSummary(horizon, processedSealed, writtenTotal);
     if (finished) {
         summary.status = AdvanceStatus::completed;
@@ -877,9 +1058,6 @@ auto AdvanceKernel::emit(std::size_t requirement, PhaseKind phase, Tick tick, Ou
 auto AdvanceKernel::computeScore() const -> std::uint32_t {
     const auto* score = prepared_ ? prepared_->records().normalizedScore : nullptr;
     if (score == nullptr) {
-        return 0;
-    }
-    if (score->basis.jMax == 0 || score->basis.cMax == 0) {
         return 0;
     }
     const auto output = normalizedScoreOutput(score->mode.mj, score->mode.mc, score->mode.total,

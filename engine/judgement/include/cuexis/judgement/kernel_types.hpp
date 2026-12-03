@@ -2,6 +2,7 @@
 
 #include <cuexis/judgement/prepared_identity.hpp>
 #include <cuexis/judgement/ruleset.hpp>
+#include <cuexis/judgement/runtime_input.hpp>
 #include <cuexis/judgement/shared_sequence.hpp>
 
 #include <tuple>
@@ -46,23 +47,6 @@ struct SessionConfiguration final {
     std::optional<PreparedRuleset> ruleset;
 };
 
-struct CanonicalObservationKey final {
-    ObservationTick observationTick;
-    std::string domainToken, sourceClass, channelToken;
-    InputAction action;
-    std::optional<std::int64_t> amount;
-    // Present only in the RPA profile. Position belongs to originalTick/source, not delivery.
-    std::optional<std::uint64_t> sourceLocalPosition{};
-    friend auto operator==(const CanonicalObservationKey&, const CanonicalObservationKey&)
-        -> bool = default;
-    friend auto operator<=>(const CanonicalObservationKey& a, const CanonicalObservationKey& b) {
-        return std::tie(a.observationTick, a.domainToken, a.sourceClass, a.channelToken,
-                        a.sourceLocalPosition, a.action, a.amount) <=>
-               std::tie(b.observationTick, b.domainToken, b.sourceClass, b.channelToken,
-                        b.sourceLocalPosition, b.action, b.amount);
-    }
-};
-
 struct PauseTransition final {
     std::uint64_t sequence;
     CanonicalObservationKey observation;
@@ -104,15 +88,6 @@ struct AdmittedObservation final {
     bool wasForwarded;
     std::optional<Tick> admissionFrontier, admissionHorizon;
 };
-struct InputReceiptPending final {
-    CanonicalObservationKey observationKey;
-    Tick dispatchTick;
-    bool wasForwarded;
-    std::optional<Tick> admissionFrontier, admissionHorizon;
-    friend auto operator==(const InputReceiptPending&, const InputReceiptPending&)
-        -> bool = default;
-};
-
 struct ObservationOrigin final {
     Tick dispatchTick;
     CanonicalObservationKey observationKey;

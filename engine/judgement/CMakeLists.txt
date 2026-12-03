@@ -56,11 +56,15 @@ target_sources(cuexis_judgement
 # S1-04 / S7A-1: the internal archive is exported through CUEXIS_STATIC_IMPLEMENTATION_TARGETS and
 # the headers are not. There is deliberately no FILE_SET HEADERS and no install() rule here, so no
 # judgement header can reach the install tree.
-target_include_directories(cuexis_judgement PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+# The public build interface is the runtime value root. Legacy author headers stay private here and
+# are exposed only by the explicit compile-side target to consumers that still prepare old content.
+target_include_directories(cuexis_judgement
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/runtime_include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/internal
 )
-
-target_include_directories(cuexis_judgement PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/internal)
 
 target_compile_features(cuexis_judgement PUBLIC cxx_std_20)
 

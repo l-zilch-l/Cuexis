@@ -46,7 +46,8 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     target_include_directories(cuexis_playback_frame_layout_attach_object
         PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../judgement/internal")
     target_link_libraries(cuexis_playback_frame_layout_attach_object
-        PRIVATE cuexis::judgement cuexis::gameplay_packed cuexis::json_support)
+        PRIVATE cuexis::judgement cuexis::judgement_compile cuexis::gameplay_packed
+                cuexis::json_support)
 endif()
 
 add_library(cuexis_playback ${CUEXIS_LIBRARY_TYPE}
@@ -131,8 +132,9 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         src/playback_source_gameplay.cpp
         src/presentation_projection.cpp
         src/presentation_projection.hpp)
-    target_link_libraries(cuexis_playback PRIVATE cuexis::judgement cuexis::gameplay_packed
-        cuexis::cxc_candidate cuexis::chart_codec cuexis::chart_tools cuexis::json_support)
+    target_link_libraries(cuexis_playback PRIVATE cuexis::judgement cuexis::judgement_compile
+        cuexis::gameplay_packed cuexis::cxc_candidate cuexis::chart_codec cuexis::chart_tools
+        cuexis::json_support)
 endif()
 
 set_target_properties(cuexis_playback PROPERTIES EXPORT_NAME Playback)

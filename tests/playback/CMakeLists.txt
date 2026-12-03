@@ -111,7 +111,8 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         rr_session_unload_lifecycle_tests.cpp
         ../judgement/execution_reference.cpp
         "${PROJECT_SOURCE_DIR}/engine/playback/src/gameplay_entry.cpp")
-    target_link_libraries(cuexis_playback_tests PRIVATE cuexis::gameplay_packed cuexis::judgement cuexis::json_support)
+    target_link_libraries(cuexis_playback_tests PRIVATE cuexis::gameplay_packed cuexis::judgement
+        cuexis::judgement_compile cuexis::json_support)
     target_compile_definitions(cuexis_playback_tests
         PRIVATE
             CUEXIS_ENABLE_CHART_V5_CANDIDATE=1

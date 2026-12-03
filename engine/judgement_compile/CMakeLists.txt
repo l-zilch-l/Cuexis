@@ -14,6 +14,8 @@ target_sources(cuexis_judgement_compile
 target_include_directories(cuexis_judgement_compile
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/engine/judgement/include>
+        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/engine/judgement/runtime_include>
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/engine/judgement/internal>
     PRIVATE
         #  The only byte-exact structural key implementation is the running library's private

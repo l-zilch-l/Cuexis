@@ -277,6 +277,7 @@ struct PreparedTimebase final {
     std::int64_t microsecondsNumerator;
     std::int64_t microsecondsDenominator;
     Tick origin;
+    friend auto operator==(const PreparedTimebase&, const PreparedTimebase&) -> bool = default;
 };
 
 //  The borrowed, owning-buffer-free input view one prepared gameplay offers. The pointed values are

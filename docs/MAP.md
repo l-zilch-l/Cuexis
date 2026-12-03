@@ -172,7 +172,6 @@ authority: index
 | [stage_plans/active/stage-07-rr/tasks/T-07.md](stage_plans/active/stage-07-rr/tasks/T-07.md) | active | owns | T-07 RR-3/R6 与 RR-5 文档、注释减重 |
 | [stage_plans/active/stage-07-rr/tasks/T-08.md](stage_plans/active/stage-07-rr/tasks/T-08.md) | active | owns | T-08 独立 RR-4 公共面 |
 | [stage_plans/active/stage-07-rr/tasks/T-09.md](stage_plans/active/stage-07-rr/tasks/T-09.md) | active | owns | T-09 RR-6 退出与交接 |
-| [stage_plans/active/stage-07-rr/tasks/T-10.md](stage_plans/active/stage-07-rr/tasks/T-10.md) | active | owns | T-10 候选运行内核与当次输出 |
 | [stage_plans/active/stage-07-rr/tasks/T-11.md](stage_plans/active/stage-07-rr/tasks/T-11.md) | active | owns | T-11 候选格式、诊断与作者比例 |
 | [stage_plans/active/stage-07-rr/tasks/T-12.md](stage_plans/active/stage-07-rr/tasks/T-12.md) | active | owns | T-12 候选时间映射与作者编译 |
 | [stage_plans/active/stage-07-rr/tasks/T-13.md](stage_plans/active/stage-07-rr/tasks/T-13.md) | active | owns | T-13 候选成品装载 |
@@ -199,6 +198,7 @@ authority: index
 | [stage_plans/future/stage-13/plan.md](stage_plans/future/stage-13/plan.md) | future | none | Stage 13 计划（提纲）：高级表现与 Chart v8 |
 | [stage_plans/future/stage-14/plan.md](stage_plans/future/stage-14/plan.md) | future | none | Stage 14 计划（提纲）：稳定 ABI 与 Playback SDK v1 |
 | [stage_plans/active/stage-07-rr/documentation-governance.md](stage_plans/active/stage-07-rr/documentation-governance.md) | completed | owns | RR 文档管理与整理方案 |
+| [stage_plans/active/stage-07-rr/tasks/T-10.md](stage_plans/active/stage-07-rr/tasks/T-10.md) | completed | owns | T-10 候选运行内核与当次输出 |
 | [stage_plans/active/stage-07-rr/tasks/T-18.md](stage_plans/active/stage-07-rr/tasks/T-18.md) | completed | owns | T-18 文档管理与整理 |
 | [stage_plans/completed/260830-followup/plan.md](stage_plans/completed/260830-followup/plan.md) | completed | owns | 260830-followup 维护计划 |
 | [stage_plans/completed/260830-followup/task-2-chart-cxc-parse-once.md](stage_plans/completed/260830-followup/task-2-chart-cxc-parse-once.md) | completed | owns | 任务 2：Chart/CXC parse-once 实施计划 |

@@ -42,26 +42,45 @@ auto GameplaySettlementAccess::prepareBuffer(const PlaybackSession& session)
     if (state.operationActive) {
         return core::unexpected(reentryError("prepare_gameplay_settlement"));
     }
-    if (!state.advanceKernel || !state.advancePrepared) {
+    if (!state.gameplay || state.gameplayContent.valid()) {
         return core::unexpected(
             stateRejection("not_prepared", "the session has no bound v3 advance run"));
     }
-    const auto& kernel = *state.advanceKernel;
-    const auto advanceState = kernel.state();
-    if (advanceState != judgement::runtime::AdvanceSessionState::prepared) {
-        return core::unexpected(stateRejection(
-            advanceState == judgement::runtime::AdvanceSessionState::faulted ? "faulted"
-                                                                             : "not_prepared",
-            "the bound v3 advance run is not prepared"));
-    }
     try {
+        // `replay()` is a pre-seal read. It is used here, rather than on the advance path, to
+        // distinguish a prepared owner from a faulted one without exposing the session's kernel.
+        auto snapshot = judgement::detail::SessionAccess::replay(*state.gameplay);
+        if (!snapshot) {
+            return core::unexpected(std::move(snapshot.error()));
+        }
+        if (snapshot->state != judgement::runtime::AdvanceSessionState::prepared) {
+            return core::unexpected(
+                stateRejection(snapshot->state == judgement::runtime::AdvanceSessionState::faulted
+                                   ? "faulted"
+                                   : "not_prepared",
+                               "the bound v3 advance run is not prepared"));
+        }
+        auto capacity = judgement::detail::SessionAccess::settlementCapacity(*state.gameplay);
+        if (!capacity) {
+            return core::unexpected(std::move(capacity.error()));
+        }
+        auto identity = judgement::detail::SessionAccess::preparedIdentity(*state.gameplay);
+        if (!identity) {
+            return core::unexpected(std::move(identity.error()));
+        }
+        auto dictionary = judgement::detail::SessionAccess::dictionary(*state.gameplay);
+        if (!dictionary || *dictionary == nullptr) {
+            return core::unexpected(
+                stateRejection("not_prepared", "the bound v3 advance run has no dictionary"));
+        }
         auto bufferState = std::make_unique<GameplaySettlementBufferState>();
         bufferState->sessionToken = state.sessionToken;
-        bufferState->run = GameplayRunKey{state.advanceRun.sessionScope, state.advanceRun.runEpoch};
-        bufferState->preparedIdentity = std::string{state.advancePrepared->identity()};
-        bufferState->capacity = kernel.settlementCapacity();
+        bufferState->bindingGeneration = state.gameplayBindingGeneration;
+        bufferState->run = GameplayRunKey{snapshot->run.sessionScope, snapshot->run.runEpoch};
+        bufferState->preparedIdentity = std::string{*identity};
+        bufferState->capacity = *capacity;
         bufferState->slots.assign(bufferState->capacity, judgement::SettlementEvent{});
-        bufferState->dictionary = projectDictionary(kernel.dictionary());
+        bufferState->dictionary = projectDictionary(**dictionary);
         // The event `phaseIndex` and `gradeIndex` are the dictionary indices; a dictionary that
         // does not line up with the settlement capacity would silently shift every fact.
         if (bufferState->dictionary.phases.size() != bufferState->capacity) {
@@ -75,9 +94,13 @@ auto GameplaySettlementAccess::prepareBuffer(const PlaybackSession& session)
     }
 }
 
-auto GameplaySettlementAccess::advance(PlaybackSession& session, GameplayTick horizon,
-                                       GameplayRunKey run, GameplaySettlementBuffer& buffer)
-    -> core::Result<GameplayAdvanceOutcome> {
+auto GameplaySettlementAccess::validateBinding(PlaybackSession& session, GameplayRunKey run,
+                                               GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplaySettlementBinding> {
+    if (!session.state_) {
+        return core::unexpected(
+            stateRejection("not_prepared", "the session has no bound v3 advance run"));
+    }
     auto& state = *session.state_;
     if (!state.ownerThread.isCurrent()) {
         return core::unexpected(
@@ -87,85 +110,84 @@ auto GameplaySettlementAccess::advance(PlaybackSession& session, GameplayTick ho
         return core::unexpected(
             ownerRejection("reentrant", "the PlaybackSession operation is already active"));
     }
-    if (!state.advanceKernel || !state.advancePrepared) {
+    if (!state.gameplay || state.gameplayContent.valid()) {
         return core::unexpected(
             stateRejection("not_prepared", "the session has no bound v3 advance run"));
     }
-    const auto advanceState = state.advanceKernel->state();
-    if (advanceState != judgement::runtime::AdvanceSessionState::prepared) {
-        return core::unexpected(stateRejection(
-            advanceState == judgement::runtime::AdvanceSessionState::faulted ? "faulted"
-                                                                             : "not_prepared",
-            "the bound v3 advance run refuses further calls"));
+    // State and run are read from the single JudgementSession owner, never from a parallel
+    // Playback field. This preflight is deliberately before the buffer/run/slot mutation path.
+    auto owner = judgement::detail::SessionAccess::replay(*state.gameplay);
+    if (!owner) {
+        return core::unexpected(std::move(owner.error()));
+    }
+    if (owner->state == judgement::runtime::AdvanceSessionState::faulted) {
+        return core::unexpected(stateRejection("faulted", "the bound v3 advance run is faulted"));
+    }
+    if (owner->state != judgement::runtime::AdvanceSessionState::prepared) {
+        return core::unexpected(
+            stateRejection("not_prepared", "the bound v3 advance run is not prepared"));
     }
     auto* bufferState = buffer.state_.get();
     if (bufferState == nullptr) {
         return core::unexpected(
             bufferRejection("empty_buffer", "the settlement buffer carries no state"));
     }
-    // Run mismatch is reported before any buffer binding or kernel work, so a caller that names
-    // another run never reaches the slots.
     const auto bound = judgement::RunKey{run.sessionScope, run.runEpoch};
-    if (bound != state.advanceRun) {
+    if (bound != owner->run) {
         return core::unexpected(runRejection("the advance call names another run"));
     }
-    if (GameplayRunKey{bound.sessionScope, bound.runEpoch} != bufferState->run) {
+    if (GameplayRunKey{owner->run.sessionScope, owner->run.runEpoch} != bufferState->run) {
         return core::unexpected(runRejection("the settlement buffer belongs to another run"));
     }
     if (bufferState->sessionToken != state.sessionToken) {
         return core::unexpected(
             bufferRejection("session_binding", "the settlement buffer belongs to another session"));
     }
-    if (bufferState->preparedIdentity != state.advancePrepared->identity()) {
+    if (bufferState->bindingGeneration != state.gameplayBindingGeneration) {
+        return core::unexpected(bufferRejection(
+            "binding_generation", "the settlement buffer belongs to an older binding"));
+    }
+    auto identity = judgement::detail::SessionAccess::preparedIdentity(*state.gameplay);
+    if (!identity) {
+        return core::unexpected(std::move(identity.error()));
+    }
+    if (bufferState->preparedIdentity != *identity) {
         return core::unexpected(bufferRejection(
             "prepared_identity", "the settlement buffer belongs to another prepared run"));
     }
-    if (bufferState->capacity != state.advanceKernel->settlementCapacity()) {
+    auto capacity = judgement::detail::SessionAccess::settlementCapacity(*state.gameplay);
+    if (!capacity) {
+        return core::unexpected(std::move(capacity.error()));
+    }
+    if (bufferState->capacity != *capacity) {
         return core::unexpected(bufferRejection(
             "capacity", "the settlement buffer capacity differs from the prepared run"));
     }
+    return GameplaySettlementBinding{state.gameplay.get(), bufferState, owner->run};
+}
+
+auto GameplaySettlementAccess::advance(PlaybackSession& session, GameplayTick horizon,
+                                       GameplayRunKey run, GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayAdvanceOutcome> {
+    auto binding = validateBinding(session, run, buffer);
+    if (!binding) {
+        return core::unexpected(std::move(binding.error()));
+    }
+    auto& state = *session.state_;
     // From here the call is one session transaction: a reentrant call from the kernel's own test
     // hook observes the active operation instead of entering the run again.
     SessionOperation operation{state.operationActive};
-    auto summary =
-        state.advanceKernel->advance(judgement::Tick{horizon.value}, bound,
-                                     std::span<judgement::SettlementEvent>{bufferState->slots});
-    if (!summary) {
+    auto outcome =
+        binding->session->advance(judgement::Tick{horizon.value}, binding->run,
+                                  std::span<judgement::SettlementEvent>{binding->buffer->slots});
+    if (!outcome) {
         // A pre-check rejection leaves the buffer's `written` range exactly as it was.
-        return core::unexpected(std::move(summary.error()));
+        return core::unexpected(std::move(outcome.error()));
     }
-    const auto outcome = judgement::runtime::toAdvanceOutcome(*summary, bound);
-    auto projected = project(buffer, outcome);
-    state.bumpGeneration();
-    return projected;
-}
-
-auto GameplaySettlementAccess::project(GameplaySettlementBuffer& buffer,
-                                       const judgement::AdvanceOutcome& outcome) noexcept
-    -> GameplayAdvanceOutcome {
-    auto* state = buffer.state_.get();
-    if (state == nullptr) {
-        return GameplayAdvanceOutcome{};
-    }
-    // Defensive clamp: the kernel never reports more slots than the capacity, and the clamp keeps
-    // an out-of-range `written` from ever exposing an unfilled slot.
-    state->written = outcome.written < state->capacity ? outcome.written : state->capacity;
-    GameplayAdvanceOutcome projected;
-    projected.run = GameplayRunKey{outcome.run.sessionScope, outcome.run.runEpoch};
-    projected.written = state->written;
-    if (outcome.processedThrough) {
-        projected.processedThrough = GameplayTick{outcome.processedThrough->value()};
-    }
-    projected.status = toPlaybackStatus(outcome.status);
-    projected.fault = GameplayFaultCode{toPlaybackFaultStage(outcome.fault.stage),
-                                        toPlaybackFaultReason(outcome.fault.reason)};
-    if (outcome.score) {
-        projected.score = GameplayNormalizedScoreResult{
-            outcome.score->j,     outcome.score->jMax,  outcome.score->c,
-            outcome.score->cMax,  outcome.score->mj,    outcome.score->mc,
-            outcome.score->score, outcome.score->combo, outcome.score->maxCombo};
-    }
-    return projected;
+    // A successful run changes the kernel frontier, not the bind incarnation. Keeping this token
+    // stable lets every buffer minted from the same bind continue to address the same owner while
+    // an unload plus a later attach mints a new bind generation.
+    return project(buffer, *outcome);
 }
 
 } // namespace cuexis::playback::detail

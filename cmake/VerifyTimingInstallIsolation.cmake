@@ -5,8 +5,8 @@
 # not the source tree's intent:
 #
 #   - the default static SDK carries the InternalTiming and InternalJudgement implementation
-#     archives, and the experimental static SDK additionally carries InternalChartCodec and
-#     InternalChartTools;
+#     archives, and the experimental static SDK additionally carries InternalChartCodec,
+#     InternalChartTools, and the T-10/T-12 InternalJudgementCompile slice;
 #   - no Chart codec/tools, candidate or judgement-compile archive leaks into an installation that
 #     does not export it, even when developer tools or the test suite created those targets;
 #   - no build-only Chart/timing/judgement header is installed;
@@ -141,17 +141,25 @@ if(NOT CUEXIS_LIBRARY_TYPE STREQUAL "STATIC")
 elseif(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     # The experimental static closure links the Chart support archives, so its installation must
     # export them. The private candidate/Packed implementation archives are part of that closure as
-    # well; the judgement_compile archive is intentionally left out of this gate because its
-    # experimental installation list is owned by the judgement compile task, not by the Chart split.
-    list(APPEND expected_archives cuexis_chart_codec cuexis_chart_tools)
-    list(APPEND expected_exported_targets Cuexis::InternalChartCodec Cuexis::InternalChartTools)
+    # well. T-10/T-12 also export the judgement compile archive here; this is an implemented
+    # cross-card slice, while the default SDK must continue to omit it.
+    list(APPEND expected_archives
+        cuexis_judgement_compile
+        cuexis_chart_codec
+        cuexis_chart_tools
+    )
+    list(APPEND expected_exported_targets
+        Cuexis::InternalChartCodec
+        Cuexis::InternalChartTools
+        Cuexis::InternalJudgementCompile
+    )
 else()
     # The default SDK must never grow the Chart support, candidate or compile-side archives, even
     # when developer tools or the test suite created those targets in the same build tree.
     set(forbidden_archives
+        cuexis_judgement_compile
         cuexis_chart_codec
         cuexis_chart_tools
-        cuexis_judgement_compile
         cuexis_cxc_candidate
         cuexis_gameplay_packed
     )

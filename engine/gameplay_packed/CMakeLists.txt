@@ -34,6 +34,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_BUILD_DEVELOPER_TOOLS OR
             cuexis::chart
             cuexis::chart_codec
             cuexis::judgement
+            cuexis::judgement_compile
             cuexis::filesystem
             cuexis::core
         PRIVATE

@@ -36,7 +36,7 @@ owner 进一步确认：后续只维护当前一份 Chart 与一份 Gameplay，�
 
 2026-12-03 T-08 最终矩阵验收记录：Windows MSVC Debug 四配置 full CTest 合计 5,106 项，5,092 通过、14 跳过、0 失败，四份日志均 `exit=0`。final-freeze 四安装面与直接 `find_package` consumers 均 4/4 通过，默认/候选精确导出 gate 与比较 `exit=0`；F310 full AST 为 1,381 行，分类与兼容保留成立。两个 default full 的 manifest 字段在测试后从旧值回绑到最终 `1847E863...C9C2B`，raw log 只自证冻结 source/head；最终同源判断是 manifest、state、audit 的组合证据。报告见[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)，可随 repo 摘要见[final-matrix-summary](stage_reports/stages/stage-07-rr/evidence/t-08/2026-12-03/final-matrix-summary.txt)。T-08 卡总体仍为部分成立，公共退出/发布证据不由本矩阵关闭。
 
-2026-12-03 T-10 当前实施：T-10 已获独占产品实施许可，正在完成 Gameplay 生产接线与恢复；尚未通过 T-10 整卡或阶段验收。T-08 最终矩阵展示与报告已归档，T-09 跨卡矩阵仍只在同一冻结源复验，不再修改 T-08 产品。T-09 full/跨波矩阵是阶段退出证据，不作为 T-10 开工前置；只有 T-08 卡内消费者、导出、host、F310 等直接红项会影响冻结结论。
+2026-12-03 T-10 卡级结案：两名审阅者的 W1–W4、StopCut 终态与 unload/rebind 动态验证通过，Franklin 的真实安装消费者以 1/1、相关四项 4/4 补入；T-10 卡结论为**成立**，报告见[T-10 卡级结案](stage_reports/stages/stage-07-rr/implementation/2026-12-03-t-10-card-closeout.md)。T-08 最终矩阵展示与报告已归档，T-09 跨卡矩阵仍只在同一冻结源复验，不再修改 T-08 产品。T-09 full/跨波矩阵是阶段退出证据，不作为 T-10 开工前置；只有 T-08 卡内消费者、导出、host、F310 等直接红项会影响冻结结论。
 
 以下实施进度与远端 CI 为此前记录的快照，接手时按实际提交和新增证据刷新，不代表本轮复验：
 
@@ -49,11 +49,11 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 下一次对话直接接续 Stage 7-RR，按 ADR 0048、修订任务卡和[唯一调度](stage_plans/active/stage-07-rr/schedule.md)完成剩余实现与验收；旧代码删除不作为开工前置条件。
 
 1. 先核对 HEAD、工作区、CURRENT_STATUS 和登记册，核对本次文档提交并保留后续工作区改动；确认 T-12 是否已有其他 agent 的接续结果，避免覆盖或重复实施。以调度前置关系和现有证据定位最早未闭合任务，已经完成的切片沿用有效证据。
-2. 收口 T-06 剩余边界：F207 已由 Kuhn 完成最终独立验证并记 `已核实 / 已修`，五类 fallback、完整 cycle 因果链、状态回滚与恢复均成立；F427 两后端局部子进程验收、六帧 Player smoke 与整仓格式门禁已通过，非空作者画幅表仍跨 T-11/T-13。T-08 产品写域已冻结，最终矩阵与报告已归档，T-09 跨卡矩阵仍只在冻结源复验；T-10 已获独占产品实施许可，当前做 Gameplay 生产接线与恢复，尚未通过整卡或阶段验收；核验 T-11 交付后接续 T-12 的 GPR0/GRC0、精确原子断言与负例、实验安装。T-12 原检查点为 `039d1a83`，接手记录在 `out/review/stage-07-rr/T-12/rows/checkpoint.md`，以实际最新进展为准。
+2. 收口 T-06 剩余边界：F207 已由 Kuhn 完成最终独立验证并记 `已核实 / 已修`，五类 fallback、完整 cycle 因果链、状态回滚与恢复均成立；F427 两后端局部子进程验收、六帧 Player smoke 与整仓格式门禁已通过，非空作者画幅表仍跨 T-11/T-13。T-08 产品写域已冻结，最终矩阵与报告已归档，T-09 跨卡矩阵仍只在冻结源复验；T-10 已完成卡级结案；核验在途 T-11 交付后接续 T-12 的 GPR0/GRC0、精确原子断言与负例、实验安装。T-12 原检查点为 `039d1a83`，接手记录在 `out/review/stage-07-rr/T-12/rows/checkpoint.md`，以实际最新进展为准。
 3. 按 owner 已采纳的 T-14 Playback 重开凭据方案推进（Kuhn 已实查现行合同/代码，不再等待 owner 决定）：Playback 在首次实际解析时记录实际 carrier、原始载体路径和首次实际 entry，当前播放会话持有内部凭据；来源、首次 entry、用途和启动偏好按合同锁定到进程结束。Retry 复用 A；Reload 使用同一 carrier、同一 entry path 读取新字节。显式 path 解析后绑定，自动选择在首次成功解析 entry 时绑定，包括随后 prepare/device 失败；覆盖 epoch 切换及 prepare/device 失败，旧回执不得改变新局。最小双载体真实验收使用旧 ProjectConfig v1 与旧普通 CXC，复用现有真实目录/Reader，T-15 的 P4-06 再验外壳端到端；ProjectConfig v1 bootstrap 改变时，若当前格式没有其它成员声明义务，继续锁原有效路径并重跑载体验证，格式明确要求成员声明则按格式执行并报告移除。生产 buffer validator 归 T-10，T-14 只接其 facade/P 槽生命周期；仍须验证 gameplay 暂停与恢复、设备/窗口/音频 smoke 及 renderer 活动资源恢复，T-14 保持部分成立。设备与实体听音项由 owner 配合取得证据，未验证项继续保留。
 4. 每卡执行原有构建与测试矩阵及任务级验收，回写发现处置和交接；在役旧路径保留检查和未通过项。当前任务遇到共享代码故障时正常修复，暂不开展独立旧代码删除或额外兼容建设。文档收尾运行文档总入口、事实与对应生成物检查；产品构建、测试和阶段退场不得以本轮文档检查替代。
 
-5. T-08 冻结与 T-10 生产实施：T-08 产品写域保持冻结，最终四配置 full 矩阵、四安装表面/直接消费者、默认/候选导出 gate 与 F310 full AST 已在冻结源留证；报告见[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)。四配置合计 5,106 项，5,092 通过、14 跳过、0 失败；两个 default full 的 manifest 为测试后回绑，执行日志只自证冻结 source/head，最终同源判断依赖 state/audit。F310 分类与兼容保留成立，F306/F405/F510 的公共退出/发布证据仍按原合同开放，不因 CTest 绿或 F310 分类关闭。T-09 跨波 full 是阶段退出长矩阵，按冻结源另行复验，不是 T-08 卡级内容验收或 T-10 前置。T-10 当前在独占产品写域做生产实现，尚未通过整卡或阶段验收。
+5. T-08 冻结与 T-10 卡级收尾：T-08 产品写域保持冻结，最终四配置 full 矩阵、四安装表面/直接消费者、默认/候选导出 gate 与 F310 full AST 已在冻结源留证；报告见[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)。四配置合计 5,106 项，5,092 通过、14 跳过、0 失败；两个 default full 的 manifest 为测试后回绑，执行日志只自证冻结 source/head，最终同源判断依赖 state/audit。F310 分类与兼容保留成立，F306/F405/F510 的公共退出/发布证据仍按原合同开放，不因 CTest 绿或 F310 分类关闭。T-09 跨波 full 是阶段退出长矩阵，按冻结源另行复验，不是 T-08 卡级内容验收或 T-10 前置。T-10 已按双审动态结果、StopCut 修复和 Franklin 真实安装消费者完成卡级结案；阶段仍未通过，T-11 继续在途。
 
 ## 阻塞与待决
 
@@ -61,6 +61,7 @@ owner 于 2026-11-25 决定 T-12 暂由其他 agent 接续，当前停在 `039d1
 
 ## 验证状态
 
+2026-12-03 T-10 结案验证：R2 冻结 69 项，6 项窄清单在冻结与收尾复核均为 0 mismatch；static/shared Judgement 各 259/259，`cuexis_rr_advance_contract` 713 assertions，`rr_settlement_buffer` 734 assertions。稳定快照定向 Judgement 13/13（340 assertions），early StopCut 34 assertions，完整 Judgement 260/260，Hilbert consumer 2/2；post-fix Stop 复现 `status=1`、score 存在、`post_stop_advance=0`、frontier 1000。W4 static/shared 的普通更新复用为各 10 assertions，相同身份重绑拒绝为各 53 assertions。Franklin 在 Windows MSVC `candidate-shared-debug` 得到真实安装 consumer 1/1（15.63 s）、相关四项 4/4（17.45 s）。R2 全量当前树收尾时因 T-11 修改 `engine/playback/CMakeLists.txt` 出现 1 个冻结外漂移；T-10 检查点只收冻结内容，导出提交另按 69 项复验。
 2026-12-03 F207 补录：Kuhn 最终独立验证为普通套件 28/357、注入套件 2/110、CTest 21/21、Runtime/Portable 4/4；五类 fallback 65 assertions 均走公开请求，cycle 45 assertions 校验三层 dependency_failed 到 dependency_cycle、回滚与恢复。owner guard 14、真实建库拒环 6、manager expiration 9 与 manager fallback failure 46 assertions 成立。fresh `debug` target facts 为 82 项，专用 target 位于第 49 行；`BUILDING.md` 已按该事实刷新。F207 记 `已核实 / 已修`。最终文档检查通过：`CUEXIS_TARGETS_FILE` 指向 fresh facts 时 `check_docs.py` 校验 806 个 Markdown、20 个 candidate JSON/CXT，事实检查版本漂移 0；登记册历史保护、RR 调度、787 个生成文档和 `git diff --check` 均退出 0。
 
 2026-12-02 T-06 补录：F427 两后端各 6 assertions，两个错线程场景 exit=91 且完整 marker，owner exit=0，相邻生命周期 4/4，架构检查通过；F207 七个 ResourceScope 用例 7/7、128 assertions；真实 Player smoke 修复前复现 reload 后 Paused/Frame 5 未到 625 ms，修复后 shared、candidate-shared、static 均完成 6 帧。F427 仅 Windows MSVC debug/真实 GL 局部验收；格式化后整仓 `cuexis_format_check` 退出 0。F207 只记录正常路径受验切片，整体仍开放且动态分支缺证。关键回执已精简为 `docs/stage_reports/stages/stage-07-rr/evidence/t-06/2026-12-02/` 下的脱敏结果摘要和格式摘要；最终 20 个受验代码文件重算后与 manifest 逐项一致（代码集 SHA-256 `B008323570C5C9817735C14D71779DE3177FEDA97681674478DBF2589C3C354C`）。文档总入口检查（805 个 Markdown、20 个 candidate 文件）、事实检查（SDK 0.10.0、build 26.11.24-2）、RR 调度检查、对 `ef9793d` 的登记册历史保护、786 个文档的生成页新鲜度与 `git diff --check` 均退出 0。
@@ -107,6 +108,7 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 
 ## 最近改动
 
+2026-12-03：完成 T-10 卡级结案，归档 repo 内报告和证据摘要，记录双审动态结果、StopCut 修复、W4 unload/rebind 与 Franklin 真实安装消费者；同步 T-10 卡、CURRENT_STATUS、阶段计划和报告索引。T-10 完成不等于阶段通过，T-11 在途文件与 T-14 决策文档不进入本卡检查点。
 2026-12-03：归档 T-08 最终 full CTest 矩阵验收报告、repo 内摘要和报告索引；记录 5,106 项/14 跳过、两个 default 事后 manifest 回绑边界、四安装/导出/宿主回执与 F310 最终展示，并同步 CURRENT_STATUS/HANDOFF。本轮未重跑产品测试，未修改 T-10/T-14 在途工作。
 
 2026-12-03：补录 F207 最终独立验证、专用测试域与 `已核实 / 已修` 处置；T-06 卡记录 `tests/assets` 测试域补充及最终 target 名称，报告、登记册、当前状态和报告索引同步。`BUILDING.md` target 块由 fresh `debug` 82-target 产物刷新，专用 target 位于第 49 行。

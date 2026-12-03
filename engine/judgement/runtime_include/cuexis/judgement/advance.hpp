@@ -64,6 +64,7 @@ struct SettlementEvent final {
     Outcome outcome;
     std::optional<TickDelta> error;
     std::optional<TimingDirection> direction;
+    friend auto operator==(const SettlementEvent&, const SettlementEvent&) -> bool = default;
 };
 
 //  One dictionary entry: the phase instance and its declaration kind.

@@ -101,6 +101,8 @@ class CanonicalIdentityBytes;
 class ChartIdentity;
 class ContentIdentity;
 class PreparedIdentity;
+struct KernelProjection;
+struct SnapshotDTO;
 namespace detail {
 struct IdentityFactory;
 }
@@ -148,7 +150,9 @@ class CanonicalIdentityBytes final {
     }
 
   private:
+    friend class PreparedIdentity;
     friend struct detail::IdentityFactory;
+    CanonicalIdentityBytes() noexcept = default;
     friend auto makeRuntimePreparedIdentity(const CanonicalGameplayGraph&,
                                             const PreparedIdentityDeclarations&,
                                             const InputMappingProfile&, const LatePolicyParameters&,
@@ -226,7 +230,11 @@ class PreparedIdentity final {
         -> bool = default;
 
   private:
+    friend struct SnapshotDTO;
+    friend struct KernelProjection;
     friend struct detail::IdentityFactory;
+    //  Only the v3 snapshot shell uses this empty value; no prepared run publishes it.
+    PreparedIdentity() noexcept = default;
     friend auto makeRuntimePreparedIdentity(const CanonicalGameplayGraph&,
                                             const PreparedIdentityDeclarations&,
                                             const InputMappingProfile&, const LatePolicyParameters&,

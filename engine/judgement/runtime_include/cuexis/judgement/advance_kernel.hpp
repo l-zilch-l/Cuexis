@@ -16,6 +16,7 @@
 #include <compare>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -54,6 +55,7 @@ struct TickRecord final {
     std::string channelToken;
     InputAction action{};
     std::optional<std::int64_t> amount;
+    friend auto operator==(const TickRecord&, const TickRecord&) -> bool = default;
 };
 
 //  One archived ingress row: the canonical record, its true sequence and dispatch decision.
@@ -63,17 +65,39 @@ struct ReplayRecord final {
     bool accepted;
     std::string rejectionCode;
     TickRecord record;
+    friend auto operator==(const ReplayRecord&, const ReplayRecord&) -> bool = default;
 };
+
+//  The observable lifecycle of one kernel. A default-constructed kernel is `unprepared`; a faulted
+//  kernel freezes and refuses every later mutating call.
+enum class AdvanceSessionState : std::uint8_t { unprepared, prepared, faulted };
 
 //  The in-memory replay of one open or stopped run. `events` are the settled events in emission
 //  order; `records` retain every numbered row, including rejected rows.
 struct ReplaySnapshot final {
     std::vector<ReplayRecord> records;
+    //  Accepted ingress that is still waiting for a later horizon. The records above retain
+    //  rejected and already dispatched rows in their original sequence order.
+    std::vector<ReplayRecord> pending;
     std::vector<SettlementEvent> events;
     std::optional<Tick> frontier;
     std::int64_t j{0};
     std::int64_t c{0};
     std::uint32_t score{0};
+    //  The exact same-run continuation state. These values are retained so an in-memory replay
+    //  can distinguish a restored frontier from a replayed or renumbered run.
+    RunKey run{};
+    AdvanceSessionState state{AdvanceSessionState::unprepared};
+    FaultCode fault{AdvanceFaultStage::none, AdvanceFaultReason::none};
+    std::optional<IngressSequence> acceptedThrough;
+    IngressSequence nextSequence{};
+    bool receiveClosed{false};
+    bool completed{false};
+    std::uint32_t combo{0};
+    std::uint32_t maxCombo{0};
+    std::size_t factCursor{0};
+    std::vector<std::uint32_t> remainingPerUnit;
+    std::vector<bool> settledPerUnit;
 };
 
 //  The accepted or rejected outcome of one record. `dispatchTick` is the original tick when the
@@ -109,11 +133,9 @@ struct SessionConfiguration final {
     std::string factSemanticRevision;
     //  Any value means "this call carries a legacy ruleset"; the v3 runtime boundary refuses it.
     std::optional<std::string> legacyRulesetToken;
+    friend auto operator==(const SessionConfiguration&, const SessionConfiguration&)
+        -> bool = default;
 };
-
-//  The observable lifecycle of one kernel. A default-constructed kernel is `unprepared`; a faulted
-//  kernel freezes and refuses every later mutating call.
-enum class AdvanceSessionState : std::uint8_t { unprepared, prepared, faulted };
 
 //  The result of one advance or Stop transaction. `normalized` is present only on the first normal
 //  completion of the run; a faulted call keeps the sealed prefix (`settledEvents`, slots) and
@@ -160,7 +182,6 @@ class AdvanceKernel final {
     //  An unprepared kernel carries no prepared handle and refuses every mutating call with
     //  `session.mutation_rejected` at `/session/state`.
     AdvanceKernel() noexcept = default;
-    AdvanceKernel(const AdvanceKernel&) = delete;
     AdvanceKernel(AdvanceKernel&& other) noexcept;
     auto operator=(AdvanceKernel&& other) noexcept -> AdvanceKernel&;
     auto operator=(const AdvanceKernel&) -> AdvanceKernel& = delete;
@@ -203,6 +224,9 @@ class AdvanceKernel final {
     [[nodiscard]] auto run() const noexcept -> RunKey {
         return run_;
     }
+    [[nodiscard]] auto preparedIdentity() const noexcept -> std::string_view {
+        return prepared_ ? prepared_->identity() : std::string_view{};
+    }
     [[nodiscard]] auto state() const noexcept -> AdvanceSessionState {
         return state_;
     }
@@ -230,9 +254,20 @@ class AdvanceKernel final {
     //  Read-only, owning replay: no renumbering, no re-emission, no allocation of sequence.
     [[nodiscard]] auto replay() const -> ReplaySnapshot;
 
+    //  In-memory recovery seam. The snapshot owns a complete copy of this run; recovery restores
+    //  that copy without rebuilding records or replaying events. Terminal and Stop-final states
+    //  are intentionally rejected by the recovery clone, while a caller may still inspect the
+    //  captured replay and dictionary.
+    [[nodiscard]] auto captureSnapshot() const
+        -> core::Result<std::shared_ptr<const AdvanceKernel>>;
+    [[nodiscard]] auto cloneForRecovery() const -> core::Result<AdvanceKernel>;
+    [[nodiscard]] auto sessionConfiguration() const noexcept
+        -> const std::optional<SessionConfiguration>&;
+
   private:
     friend class detail::AdvanceTestAccess;
 
+    AdvanceKernel(const AdvanceKernel& other);
     AdvanceKernel(PreparedGameplay prepared, RunKey run, LatePolicyParameters late);
 
     struct RequirementRun final {

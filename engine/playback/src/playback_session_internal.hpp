@@ -250,13 +250,17 @@ struct PlaybackSession::State final {
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     GameplayContent gameplayContent;
     std::unique_ptr<judgement::JudgementSession> gameplay;
-    // v3 run binding. The legacy gameplay session and this binding are mutually exclusive: one
-    // session carries either one legacy Fold session or one v3 advance kernel, never both. The
-    // prepared handle stays beside the kernel so the owning buffer can compare the prepared
-    // identity it was built for; the production binding path belongs to the v3 prepare slice.
-    std::optional<judgement::runtime::PreparedGameplay> advancePrepared;
-    std::optional<judgement::runtime::AdvanceKernel> advanceKernel;
-    judgement::RunKey advanceRun{};
+    // Settlement bind identity is independent of `generation`: ordinary session updates
+    // must not stale a buffer, while a successful content/run rebind must mint a new one.
+    std::uint64_t gameplayBindingGeneration{1};
+    void bumpGameplayBindingGeneration() noexcept {
+        if (++gameplayBindingGeneration == 0) {
+            sessionToken = allocatePlaybackSessionToken();
+            gameplayBindingGeneration = 1;
+        }
+    }
+    // The single owning session. A legacy Fold run and a v3 advance run are
+    // mutually exclusive modes of this same object; v3 has no parallel fields here.
     GameplayState gameplayState{GameplayState::Inactive};
     std::unique_ptr<judgement::ExecutionScheduler> executionScheduler;
     // Transfer only across explicit state replacement; the active scheduler owns the frontier.

@@ -396,6 +396,10 @@ auto emptyPrepared() -> runtime::PreparedGameplay {
     auto policy = runtimePolicy();
     auto identities = runtimeIdentities();
     const runtime::PreparedTimebase timebase{"engine.tick.us.v1", 1, 1, Tick{0}};
+    // P=0 is legal, but a runtime v3 Prepared still carries the normalized scoring product. A
+    // missing score is the separate `v3_score_missing` negative case, not the empty-run fixture.
+    std::vector<runtime::PreparedRequirement> noRequirements;
+    auto score = tapUnitScore(noRequirements, {});
     runtime::CompiledGameplayView view{timebase,
                                        policy,
                                        identities,
@@ -403,7 +407,7 @@ auto emptyPrepared() -> runtime::PreparedGameplay {
                                        "",
                                        "",
                                        nullptr,
-                                       nullptr,
+                                       &score,
                                        std::span<const runtime::PreparedRequirement>{},
                                        std::span<const runtime::PreparedResource>{},
                                        std::span<const runtime::PreparedTimerKey>{}};
@@ -939,20 +943,77 @@ TEST_CASE("cuexis_rr_advance_contract", "[playback][judgement][rr][advance]") {
         CHECK_FALSE(kernel->receiveClosed());
         CHECK(kernel->acceptedIngressThrough()->value() == 1);
 
-        std::vector<SettlementEvent> slots(prepared.settlementCapacity());
-        auto stop = kernel->advanceStopCut(
-            runtime::StopCut{RunKey{9, 2}, runtime::IngressSequence{1}, Tick{100}}, slots);
+        std::vector<SettlementEvent> slots(prepared.settlementCapacity(), sentinelEvent());
+        const runtime::StopCut cut{RunKey{9, 2}, runtime::IngressSequence{1}, Tick{100}};
+        auto stop = kernel->advanceStopCut(cut, slots);
         REQUIRE(stop);
+        CHECK(stop->status == AdvanceStatus::completed);
         CHECK(stop->processedThrough == Tick{100});
         CHECK(stop->processedRecords == 1);
+        CHECK(stop->written == 0);
+        CHECK(stop->score == 0);
+        REQUIRE(stop->normalized.has_value());
+        CHECK(stop->normalized->j == 0);
+        CHECK(stop->normalized->jMax == 2);
+        CHECK(stop->normalized->c == 0);
+        CHECK(stop->normalized->cMax == 1);
+        CHECK(stop->normalized->mj == 900000);
+        CHECK(stop->normalized->mc == 100000);
+        CHECK(stop->normalized->score == 0);
+        CHECK(stop->normalized->combo == 0);
+        CHECK(stop->normalized->maxCombo == 0);
+        CHECK(isSentinel(slots.front()));
         CHECK(kernel->receiveClosed());
         CHECK(kernel->frontier() == Tick{100});
 
+        const auto stoppedReplay = kernel->replay();
+        CHECK(stoppedReplay.completed);
+        CHECK(stoppedReplay.receiveClosed);
+        CHECK(stoppedReplay.frontier == Tick{100});
+        CHECK(stoppedReplay.score == 0);
+        REQUIRE(stoppedReplay.pending.size() == 1);
+        CHECK(stoppedReplay.pending.front().sequence == runtime::IngressSequence{0});
+        CHECK(stoppedReplay.pending.front().dispatchTick == Tick{105});
+        CHECK(stoppedReplay.pending.front().record.observationTick == Tick{105});
+        CHECK(stoppedReplay.remainingPerUnit == std::vector<std::uint32_t>{1});
+        CHECK(stoppedReplay.settledPerUnit == std::vector<bool>{false});
+
         const auto sequenceAfterStop = kernel->nextSequence().value();
+        const auto recordsAfterStop = stoppedReplay.records.size();
+        const auto eventsAfterStop = stoppedReplay.events.size();
+
+        std::vector<SettlementEvent> repeatedSlots(prepared.settlementCapacity(), sentinelEvent());
+        auto repeated = kernel->advanceStopCut(cut, repeatedSlots);
+        REQUIRE_FALSE(repeated);
+        CHECK(repeated.error().code() == "judgement.execution.relation_invalid");
+        CHECK(contextValue(repeated.error(), "reason") == "receive_closed");
+        CHECK(contextValue(repeated.error(), "fieldPath") == "/stopCut");
+        CHECK(isSentinel(repeatedSlots.front()));
+
+        std::vector<SettlementEvent> postStopSlots(prepared.settlementCapacity(), sentinelEvent());
+        auto postStop = kernel->advance(Tick{1050}, RunKey{9, 2}, postStopSlots);
+        REQUIRE_FALSE(postStop);
+        CHECK(postStop.error().code() == "judgement.execution.relation_invalid");
+        CHECK(contextValue(postStop.error(), "reason") == "receive_closed");
+        CHECK(contextValue(postStop.error(), "fieldPath") == "/horizon");
+        CHECK(isSentinel(postStopSlots.front()));
+
+        const auto afterRejectedMutations = kernel->replay();
+        CHECK(afterRejectedMutations.completed);
+        CHECK(afterRejectedMutations.frontier == Tick{100});
+        CHECK(afterRejectedMutations.score == 0);
+        CHECK(afterRejectedMutations.records.size() == recordsAfterStop);
+        CHECK(afterRejectedMutations.events.size() == eventsAfterStop);
+        CHECK(afterRejectedMutations.pending.size() == 1);
+        CHECK(afterRejectedMutations.remainingPerUnit == std::vector<std::uint32_t>{1});
+        CHECK(afterRejectedMutations.settledPerUnit == std::vector<bool>{false});
+
         auto closed =
             kernel->receiveCanonicalBatch(std::vector<runtime::TickRecord>{tickRecord(95)});
         REQUIRE_FALSE(closed);
         CHECK(closed.error().code() == "judgement.execution.relation_invalid");
+        CHECK(contextValue(closed.error(), "reason") == "receive_closed");
+        CHECK(contextValue(closed.error(), "fieldPath") == "/receive");
         CHECK(kernel->nextSequence().value() == sequenceAfterStop);
         CHECK(kernel->archivedRecords().size() == 2);
     }
@@ -1214,12 +1275,30 @@ TEST_CASE("cuexis_rr_advance_contract", "[playback][judgement][rr][advance]") {
         REQUIRE(stopped);
         REQUIRE(stopped->receiveCanonicalBatch(
             std::vector<runtime::TickRecord>{tickRecord(1100), tickRecord(1000)}));
-        std::vector<SettlementEvent> stopSlots(3);
-        auto cut = stopped->advanceStopCut(
-            runtime::StopCut{RunKey{14, 1}, stopped->acceptedIngressThrough(), Tick{1000}},
-            stopSlots);
+        std::vector<SettlementEvent> stopSlots(3, sentinelEvent());
+        const runtime::StopCut stopCut{RunKey{14, 1}, stopped->acceptedIngressThrough(),
+                                       Tick{1000}};
+        auto cut = stopped->advanceStopCut(stopCut, stopSlots);
         REQUIRE(cut);
+        CHECK(cut->status == AdvanceStatus::completed);
+        CHECK(cut->processedThrough == Tick{1000});
         CHECK(cut->settledEvents == 1);
+        CHECK(cut->written == 1);
+        CHECK(cut->j == 2);
+        CHECK(cut->c == 1);
+        CHECK(cut->score == 1000000);
+        CHECK(cut->combo == 1);
+        CHECK(cut->maxCombo == 1);
+        REQUIRE(cut->normalized.has_value());
+        CHECK(cut->normalized->j == 2);
+        CHECK(cut->normalized->jMax == 2);
+        CHECK(cut->normalized->c == 1);
+        CHECK(cut->normalized->cMax == 1);
+        CHECK(cut->normalized->mj == 900000);
+        CHECK(cut->normalized->mc == 100000);
+        CHECK(cut->normalized->score == 1000000);
+        CHECK(cut->normalized->combo == 1);
+        CHECK(cut->normalized->maxCombo == 1);
         const auto replay = stopped->replay();
         REQUIRE(replay.records.size() == 2);
         CHECK(replay.records[0].sequence == runtime::IngressSequence{0});
@@ -1227,7 +1306,34 @@ TEST_CASE("cuexis_rr_advance_contract", "[playback][judgement][rr][advance]") {
         CHECK(replay.records[1].accepted);
         CHECK(replay.events.size() == 1);
         CHECK(replay.frontier == Tick{1000});
+        CHECK(replay.completed);
+        CHECK(replay.receiveClosed);
+        CHECK(replay.score == 1000000);
+        CHECK(replay.combo == 1);
+        CHECK(replay.maxCombo == 1);
+        REQUIRE(replay.pending.size() == 1);
+        CHECK(replay.pending.front().sequence == runtime::IngressSequence{0});
+        CHECK(replay.pending.front().dispatchTick == Tick{1100});
+        CHECK(replay.pending.front().record.observationTick == Tick{1100});
+        CHECK(replay.remainingPerUnit == std::vector<std::uint32_t>{0});
+        CHECK(replay.settledPerUnit == std::vector<bool>{true});
         CHECK(stopped->nextSequence() == runtime::IngressSequence{2});
+
+        std::vector<SettlementEvent> repeatedSlots(3, sentinelEvent());
+        auto repeated = stopped->advanceStopCut(stopCut, repeatedSlots);
+        REQUIRE_FALSE(repeated);
+        CHECK(repeated.error().code() == "judgement.execution.relation_invalid");
+        CHECK(contextValue(repeated.error(), "reason") == "receive_closed");
+        CHECK(contextValue(repeated.error(), "fieldPath") == "/stopCut");
+        CHECK(isSentinel(repeatedSlots.front()));
+        const auto afterRepeat = stopped->replay();
+        CHECK(afterRepeat.completed);
+        CHECK(afterRepeat.score == 1000000);
+        CHECK(afterRepeat.events.size() == 1);
+        CHECK(afterRepeat.pending.size() == 1);
+        CHECK(afterRepeat.remainingPerUnit == std::vector<std::uint32_t>{0});
+        CHECK(afterRepeat.settledPerUnit == std::vector<bool>{true});
+
         auto rejected =
             stopped->receiveCanonicalBatch(std::vector<runtime::TickRecord>{tickRecord(95)});
         REQUIRE_FALSE(rejected);

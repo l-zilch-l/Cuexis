@@ -389,8 +389,14 @@ function(cuexis_verify_source_architecture source_dir)
             "gameplay_graph.hpp|semanticDiff"
             "gameplay_graph.hpp|equivalent")
         _cuexis_split_entry("${judgement_graph_entry}" judgement_graph_owner judgement_graph_surface)
-        _cuexis_partition_text("${source_dir}" "engine/judgement/include/cuexis/judgement"
-            "${judgement_graph_owner}" judgement_graph_text)
+        if(judgement_graph_owner STREQUAL "phase_types.hpp")
+            _cuexis_partition_text("${source_dir}"
+                "engine/judgement/runtime_include/cuexis/judgement"
+                "${judgement_graph_owner}" judgement_graph_text)
+        else()
+            _cuexis_partition_text("${source_dir}" "engine/judgement/include/cuexis/judgement"
+                "${judgement_graph_owner}" judgement_graph_text)
+        endif()
         _cuexis_declaration_pattern("${judgement_graph_surface}" judgement_graph_pattern)
         if(NOT judgement_graph_text MATCHES "${judgement_graph_pattern}")
             message(FATAL_ERROR
@@ -455,6 +461,10 @@ function(cuexis_verify_source_architecture source_dir)
             #  author headers re-include that header instead of repeating the definitions.
             _cuexis_partition_text("${source_dir}" "engine/judgement"
                 "${judgement_assembler_owner}" judgement_assembler_text)
+        elseif(judgement_assembler_owner STREQUAL "prepared_identity.hpp")
+            _cuexis_partition_text("${source_dir}"
+                "engine/judgement/runtime_include/cuexis/judgement"
+                "${judgement_assembler_owner}" judgement_assembler_text)
         else()
             _cuexis_partition_text("${source_dir}" "engine/judgement/include/cuexis/judgement"
                 "${judgement_assembler_owner}" judgement_assembler_text)
@@ -480,9 +490,12 @@ function(cuexis_verify_source_architecture source_dir)
         prepared_gameplay.hpp
         identity_bytes.hpp
         prepared_identity_bytes.hpp
-        advance_kernel.hpp)
+        advance_kernel.hpp
+        judgement_session_runtime.hpp
+        runtime_input.hpp
+        runtime_recovery.hpp)
     foreach(runtime_value_header IN LISTS judgement_runtime_value_headers)
-        _cuexis_partition_text("${source_dir}" "engine/judgement/include/cuexis/judgement"
+        _cuexis_partition_text("${source_dir}" "engine/judgement/runtime_include/cuexis/judgement"
             "${runtime_value_header}" runtime_value_text)
         if(runtime_value_text MATCHES
            "#[ \t]*include[ \t]*[<\"]cuexis/judgement/(gameplay_assembler|gameplay_graph|gameplay_prepare|timebase\\.hpp|timebase_rational|timebase_profile|ruleset|execution_profile|input_boundary|recovery|kernel_types|judgement_session)")

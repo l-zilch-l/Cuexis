@@ -42,6 +42,7 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-03 | [T-10 候选运行内核与当次输出卡级结案](implementation/2026-12-03-t-10-card-closeout.md) | W1–W4、StopCut 终态与 unload/rebind 双审通过；Hilbert consumer 与 Franklin 真实安装 consumer 1/1、相关四项 4/4 补入；仓库内结果摘要随报告归档 |
 | 2026-11-23 | [T-03 合同与诊断](implementation/2026-11-23-t-03-contracts-and-diagnostics.md) | 8 篇合同订正、四个 `rr2_contract_*` 与两条 RPA 对照在 candidate-debug 通过；F131 分层、F135 基线表与移交 |
 | 2026-11-23 | [文档治理交付](implementation/2026-11-23-documentation-governance.md) | 规则、登记册、检查器、历史保护与报告分类迁移 |
 | 2026-11-17 | [文档治理重构（第一批）](implementation/2026-11-17-documentation-refactor.md) | 元数据、MAP/AGENTS 生成、证据统一头、计划状态纠偏、7 处假断言订正、新增事实检查器；含验证结果与未做清单 |
@@ -50,6 +51,8 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-03 | [T-10 第二份动态语义复核](verification/2026-12-03-t-10-second-dynamic-semantic-review.md) | D 盘 60 秒稳定快照通过 producer、恢复、序号/接收、Hilbert consumer 与 260 项 Judgement；早先两项 StopCut 红项由 post-fix 正式回归和独立复现关闭，T-14 生产接线仍待验证 |
+| 2026-12-03 | [T-10 W4 settlement unload/rebind 独立复核](verification/2026-12-03-t-10-w4-unload-rebind-independent-review.md) | bind generation、单 session owner、相同身份重绑拒绝及 preflight 原子性通过；static/shared 目标与 7 个 Gameplay filter 通过，四配置 T-08 full matrix 未重跑 |
 | 2026-12-03 | [T-08 最终 full CTest 矩阵验收与 F310 展示](verification/2026-12-03-t-08-final-matrix-acceptance.md) | Windows MSVC Debug 四配置 5,106 项：5,092 通过、14 跳过、0 失败；记录冻结 manifest 同源组合证据、两个 default 事后回绑边界与 F310 1,381 行最终展示 |
 | 2026-12-03 | [T-08 导出门禁与矩阵独立复核底稿](verification/2026-12-03-t-08-export-gate-independent-review-draft.md) | 当前导出门禁正例通过；比较器、变异、矩阵回执和 F310 分类缺口待最小补证 |
 | 2026-12-03 | [T-08 F135 shared owning Error 独立回归](verification/2026-12-03-t-08-f135-shared-owning-error.md) | 精确复现 `0 > 0`，核对 EXE/DLL new/delete 边界；Debug 四配置与 Release static/shared 的 F135/core 切片通过，T-08 其余补证仍开放 |
