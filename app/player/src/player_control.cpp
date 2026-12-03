@@ -421,7 +421,7 @@ auto preparePlayerLoadBundle(playback::PlaybackSource source, playback::Playback
     if (!prepared) {
         return core::unexpected(std::move(prepared.error()));
     }
-    return PlayerLoadBundle{std::move(session), std::move(*prepared), mode, config};
+    return PlayerLoadBundle{std::move(session), std::move(*prepared), mode, config, {}};
 }
 
 auto PlayerController::adoptStartupLoad(PlayerLoadBundle&& load) -> core::Result<void> {
