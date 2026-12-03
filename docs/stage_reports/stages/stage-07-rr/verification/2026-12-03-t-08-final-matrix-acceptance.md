@@ -132,6 +132,12 @@ F310 的可展示结论为：分类与兼容保留成立。四配置显式节点
 
 > T-08 在 Windows MSVC Debug 的冻结 source/head 上完成四配置 full CTest：5,106 项中 5,092 通过、14 跳过、0 失败，四份日志均 `exit=0`。两个 default full 的最终 manifest 是测试后回绑，raw log 只自证冻结 source/head，最终同源结论依赖状态、manifest 与 audit 的组合证据。F310 以 final-freeze 四安装面和 1,381 行 full AST 支撑 9 migrated / 1,280 protected-retention / 92 internal 的分类与兼容保留；公共退出和 T-08 其他发布证据仍开放。
 
+### 2026-12-03 R3/B3 overlay 定向附注
+
+Kuhn 已复核 Gibbs 的本地提交 `b0a0c7d81583f57cfcb5785c8510055be885a1eb`：据 owner 转述的独立回执，同一哈希上一个 R3 注册项重复执行三次，各 12,459 assertions，唯一 lifecycle 为 close accepted/retired/confirmed 各 1、owners exited、control sequence 前进一次；B3 为 108 assertions；独立定向复核 2/2。该提交是在 clean snapshot `cb833dee` 上只叠加 `tests/rpa/r3_seek_matrix_tests.hpp` 与 `tests/rpa/rpa_b3_checkpoint_tests.cpp`，属于新增 overlay 的定向证据。
+
+上述结果不替换前文的四配置 full：旧 full 仍是 `ef9793d` 加 `r3-close-gibbs` overlay 的 5,106 项、5,092 通过、14 跳过、0 失败回执，本附注没有重跑该 full，也没有把 R3/B3 定向结果升级为更广矩阵或 T-08 卡级完成。可随 repo 取用的摘要见[`r3-b3-overlay-summary.txt`](../evidence/t-08/2026-12-03/r3-b3-overlay-summary.txt)。
+
 ## 限制与未做
 
 - 四配置均为 Windows MSVC Debug；没有用本矩阵证明 Linux、GCC、Clang、Release、设备、hosted、GPU 或性能结果。

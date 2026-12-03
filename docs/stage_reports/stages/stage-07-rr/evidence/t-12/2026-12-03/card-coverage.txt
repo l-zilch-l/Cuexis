@@ -1,0 +1,47 @@
+T-12 卡级证据对照　2026-12-03　部分成立，active / Gate 0 开放
+
+冻结回执（上海时间）
+13:20、13:27 两轮 double Tap 红据、Gibbs 13:23 的 phase-target 42/2、13:36/13:41 selector 11,640 均见同目录 timing-current-red-summary.txt，各数字只描述各自时点。
+13:51 独立 review-four，28 项输入。timing 12,187、runtime 22/22。phase-target 集合与次序 97、BodyEnd 114、持有期间回滚 122、无 Tail 85、资源争用 129 个断言通过。
+14:35 独立 36d6f506，40 项输入。timing 12,529、Chart 356、runtime 22/22、Judgement 261/261。BodyEnd 181（重复推进零事件，转发 release 后两条无档 Miss，精确 release 命中 Tail），Held/Terminal/Free 与 deadline 107，priority/tieRank 220。Chart 窗口当时由测试投影。
+15:14 独立 b426e835，生产 Chart typed adapter。Franklin 7/7 同哈希，独立 43 项清单在构建前、构建后、测试后均为 C6C7E2EFA988FABDFFF14F705EE16D5B2338E5CBCD7CEA26D5640A73BF723EF8。合同 2/2（timing 12,529、Chart 374），runtime 22/22、Judgement 261/261，构建与三组运行 exit 0。
+原始索引：D:/Cuexis-t12-independent-20261203/ 下 review-four-independent-135142668、timer-chart-independent-143517296、adapter-final-151417912 同名前缀各自的 contract、runtime、judgement 或定向日志及 exit/sha256，具体集合以各轮回执为准。主树 out/review/stage-07-rr/T-12/20261203-owner-resumed/chart-final-151251955-after.sha256 为最后一轮七项输入。
+
+后续独立探针（c53ce60a 基底加当时工作树测试）
+Kuhn 的 D:/Cuexis-t12-independent-20261203/card-second/TT-{01,02,03,05,07}.log 依次记录以下切片。这组定向日志独立于 b426e835 的 43 项清单。
+TT-01　60 断言，4 失败。负拍与零拍 Stop 两侧 S−1/E+1 连续反查与合同相差 0.02 拍。Franklin 接续时间库。
+TT-02　13 断言，4 失败。合法 (0,1) 及两种拒绝行为已运行。错误码均为通用 relation_invalid，缺合同的两个专属 code 和碰撞涉及的两个索引路径。
+TT-03　11 断言，1 失败。夹具编译返回 score_rule_missing，未取得 product，两个目标窗断言未执行。先补夹具必需评分规则，再验端点、溢出与同 tick 身份。
+TT-05　18/18。120→240 曲线第 2 拍的锚与编译 target 同为 810930，此时反查 beat<2。仍需在 810929/810930 实际运行 Step 与判定观察两侧。
+TT-07　26/26。仅零拍锚时 120 同源编译通过，60/121 各在 /timing 拒绝。合法浮点字段 −0/+0 对照尚待点证。
+
+b426e835 及此前卡项 → 当时已有测试与通过范围 → 与合同的差距（TT 后续结果见上）
+下文 timing 合同源指 tests/judgement/rr_timing_contract_tests.cpp，时间库单测指 tests/timing/timing_map_tests.cpp。行号按 b426e835。缺证指未在已核日志中定位合同所指定的输入、断言或两者关联。
+
+47 / GP-01　timing 合同 1474、1820、1839、1952、2082、2123、2842：反序双 Tap、重复 selection、部分表/规则排序、exact_band 与 interval_collapsed 两种返回、实例覆盖、未选表保留真实误差且无档/方向、非末 Miss 后 B 仍得分。直接 view 用例没有证明同一组源先过 T-11。补查或补测唯一键重排后表/interval/rule/unit 的完整序列、各类重复源键先拒、原始间隙拒绝、共享端点与非对称宽度的精确 tick、phase 与 Measure component 错配。两个量化负例分别要绑定原始合法源到无产物和相应 reason。合同 runtime-timing 表 Table 允许 Exact 端点独立于档区间，不能仅凭两者范围不同判定源非法。
+49 / GP-01　tests/judgement/rr_chart_beat_compile_tests.cpp 与直接 view 对照。在 b426e835，生产适配首次承接解析得到的 phase/window。tap/1 两路得到相同行，单改 ordinal 或 kind 均拒绝，定位 successWindows/0/phase。此源编译切片成立。成品三路属 T-13。
+51　timing 合同 1087、1308、1639、1676–1710：RowFixture 对 unused.pattern（doc.alpha/100）作 instant→skip，保留 unused.measure，逐项比 GPD0 预期、GPH0/GPR0、资源 rows 及 press@970000 至 1050003 的结算与分数。Pattern/Measure 各自 missing/orphan/duplicate 均有拒绝。受验手写投影还带 alias.measure 与第二个 requirement，待把字段逐项对到 prepared-artifact 的完整作者夹具或用原样投影复验。变体 digest 与三路 Reader 归 T-13。
+TT-01　时间库 81、timing 合同 1736 覆盖零拍 20 ms Stop [0,20000) 与 E/E+1。补同图负一拍 10 ms 和零拍两个 Stop 的 S−1/S/S+1/E−1/E/E+1、精确 beat/progress。
+TT-02　时间库 195 的 fromCompiled 拒绝起点为已编译表。补源 Stop 在 b=1/2000000 时两种时长得 (0,1)/(0,0)，再验两 Stop 量化相碰拒绝、错误附两条 stops 路径。
+TT-03　时间库 41 验五个正负半点、大有限数及 NaN，125 验不同 tick tempo。补 −2.5、±2^63、+inf、绝对加法溢出、100/101 共用相对端点的两窗，以及同 tick 两 tempo 的拍序与两 phase 的身份。
+TT-04　tests/judgement/timebase_mapping_tests.cpp:48 已验 v2 相邻 [−2,0)/[0,2) 映射。补合同 [−1,0)/[0,1) 的旧 digest 与跨零 [−1,1) 按 legacy 拒绝。
+TT-05　timing 合同 1754 用定速有理拍验证 810929/810930 与 half-even。补 BPM 120→240 曲线在第 2 拍的同锚 Step 和 judgement，并在这两个 tick 同步观察两侧。解码成品后复演归 T-13。
+TT-07　timing 合同 1933 验 120 map 与 60 view 在 /timing 拒绝。时间库 144 验 121 的 matchesSource。补仅含零拍锚的 120→60/121 两组编译拒绝、同源通过及合法 −0/+0 对照。
+GP-02/04　timing 合同 2232–2453、2716、2778、2842 验四种 release、转发和短 Hold，200/1000 个 A、A/B 与 solo 的 662500/1000000 和非末 Miss。对照源编译拒绝的缺失必需键、耗尽规则、奖励段及篡改分母须逐项定位；Reader 变异属 T-13。
+53 架构　review-four-arch-manifest.txt 基线/恢复 exit 0，运行 TU 注入 rows 的尖括号与引号相对路径、运行可达头注入 timing，各 exit 1 且命中相应文件。judgement-closure.txt/commands.log 的实际命令无 timing/rows，链接依赖仅 core。standalone-consumer-141851770-exits.txt 正例 configure/build/run 0，Chart 与真实 Reader 头阴性分别 C1083、build 2，恢复 configure 0。架构 CTest 1/1。原始构建闭包与注入记录按各自快照使用。
+F302　历史 f302-report.md 与 f302-* 原日志：四个 preset 的 codec 消费者持有 CompiledChartTiming，两个 tools 头 C1083，四预设 Playback 隔离各 1/1。12/03 较早工具关闭的两 static prefix 分别验证 InternalJudgementCompile 有/无（反置各拒）。b426e835 默认及候选构建/VerifyTimingInstallIsolation 均 exit 0，adapter 内部头在两 prefix 均缺席，输入清单前后一致。D:/Cuexis-build/stage-07-rr/T-12/curie-final-install-20261203/{default-151403697,candidate-151412299} 含 exits.txt、verify.log、prefix.log、targets.txt；consumer-151913511 的 default-final 与 candidate-optin 安装 Playback-only 消费者各 1/1。现有两个 tools 头阴性与后建 v5 文档头的 codec 阴性需分别列证。T-13 Reader 消费者单验。
+F133　tests/behavior/behavior_system_tests.cpp、tests/runtime/behavior_runtime_tests.cpp 和早期 report.md/commands.log：旧毫秒重载取 Beat 0，完整 sample 按实际拍位驱动 Event/Step。behavior 5/39、runtime 56/10924、时间库 11/176 为早期各套件通过数。卡内行为切片成立。
+F505　engine/judgement/include/cuexis/judgement/timebase.hpp:97 声明、engine/judgement/src/timebase.cpp:707 定义。仓内生产调用为零，tests 仍有引用。登记册 RR-F505 为开放，§24 归 R4 决定旧入口去留。
+
+15:29 F302 续记。独立 card-second/codec-v5.log（SHA-256 25C60DD71DCACFEF6636278E078AAA276C51FD0CDF51E24596AC39E01F0034FA）记录纯 codec 消费者 configure 成功。negative_v5_document.cpp 编译时因 cuexis/chart/chart_v5_document.hpp 不可见报 C1083，单项阴性成立。
+
+2026-12-03 TT-03 冻结后独立日志复读。原始文件位于 D:/Cuexis-t12-independent-20261203/card-second/。
+15:26 原探针 11 次断言，1 次失败。timing-sections.tmp 的 CompileFixture 清空了 tap 的选表，保留的规则只有 Hit/Good、Hit/Bad、Miss/null。无选表的成功窗产生 Hit/null。derived_score.cpp 的 collectLocalKeys 与 findRule 对应缺少的必需键，返回 score_rule_missing，窗口断言未执行。
+15:41 gp3 定向与 15:42 后 final 定向分别为 1 case、36 次断言全部通过。手写 makeGp01Fixture 配置完整计分规则及 NoteType 默认选表。实际 target 100/101 的窗口为 [98,102) / [99,103)。有符号边界与 +inf 亦经断言。此回执覆盖已运行的 TT-03 切片。
+SHA-256
+E04793668F064CA14F5BFAA67684259A65D02285A567D02EE37171F5D8739C32  TT-03.log
+5E4884A038D48ABDA05DA9A4283A1EB4F5F6FE2C5C57667EF3F5339B39BD1F6E  timing-sections.tmp
+F885B1904580702A49D575FAE39AD488FDE9FDFA54EC56ED2E56D496402D639D  gp3-3-TT-03.log
+9DE088378AEDDFBC581EAE3561B2A44E43B3D7579A0532DE3BFCD1C1EB212CB4  TT-03-final.log
+
+同轮独立 TT-01/02 各 60/13 断言通过。TT-07 含带符号零的交叉配对共 48 个断言通过。TT-04 邻接映射七项通过，mapBeatToTick 对跨零单 Stop 返回成功，旧入口合同与旧行为仍待核。原始运行见同目录 gp3-1-TT-01.log、gp3-2-TT-02.log、TT-07-final.log、gp3-5-TT-04.log。

@@ -51,9 +51,11 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-03 | [T-10 安装 facade 续记](verification/2026-12-03-t-10-installed-facade-continuation.md) | 旧 4/4 与历史静态/动态结果保留；新安装 public facade 在 prepare/commit 后返回无绑定 v3，任务重开为部分成立；列 T-13 三路内容与共同关闭点 |
+| 2026-12-03 | [T-12 卡级覆盖与缺项](evidence/t-12/2026-12-03/card-coverage.txt)、[早期 timing 红据与 selector 复验](evidence/t-12/2026-12-03/timing-current-red-summary.txt) | `36d6f506` timing/Chart 12,529/356，`b426e835` 生产接缝 12,529/374。随后独立复跑 TT-01/02 及完整夹具 TT-03 均通过，旧红据按时点保留，Gate 0 开放 |
 | 2026-12-03 | [T-10 第二份动态语义复核](verification/2026-12-03-t-10-second-dynamic-semantic-review.md) | D 盘 60 秒稳定快照通过 producer、恢复、序号/接收、Hilbert consumer 与 260 项 Judgement；早先两项 StopCut 红项由 post-fix 正式回归和独立复现关闭，T-14 生产接线仍待验证 |
 | 2026-12-03 | [T-10 W4 settlement unload/rebind 独立复核](verification/2026-12-03-t-10-w4-unload-rebind-independent-review.md) | bind generation、单 session owner、相同身份重绑拒绝及 preflight 原子性通过；static/shared 目标与 7 个 Gameplay filter 通过，四配置 T-08 full matrix 未重跑 |
-| 2026-12-03 | [T-08 最终 full CTest 矩阵验收与 F310 展示](verification/2026-12-03-t-08-final-matrix-acceptance.md) | Windows MSVC Debug 四配置 5,106 项：5,092 通过、14 跳过、0 失败；记录冻结 manifest 同源组合证据、两个 default 事后回绑边界与 F310 1,381 行最终展示 |
+| 2026-12-03 | [T-08 最终 full CTest 矩阵验收与 F310 展示](verification/2026-12-03-t-08-final-matrix-acceptance.md) | Windows MSVC Debug 四配置 5,106 项：5,092 通过、14 跳过、0 失败；记录冻结 manifest 同源组合证据、两个 default 事后回绑边界与 F310 1,381 行最终展示；另附 `b0a0c7d8` R3/B3 overlay 定向复核，不替换旧 full |
 | 2026-12-03 | [T-08 导出门禁与矩阵独立复核底稿](verification/2026-12-03-t-08-export-gate-independent-review-draft.md) | 当前导出门禁正例通过；比较器、变异、矩阵回执和 F310 分类缺口待最小补证 |
 | 2026-12-03 | [T-08 F135 shared owning Error 独立回归](verification/2026-12-03-t-08-f135-shared-owning-error.md) | 精确复现 `0 > 0`，核对 EXE/DLL new/delete 边界；Debug 四配置与 Release static/shared 的 F135/core 切片通过，T-08 其余补证仍开放 |
 | 2026-12-03 | [T-06 F207 受控动态复核](verification/2026-12-03-t-06-f207-controlled-dynamic.md) | 普通 28/357、注入 2/110、CTest 21/21、Runtime/Portable 4/4；五类 fallback、三层 dependency_failed→dependency_cycle、状态回滚与恢复成立，F207 记已核实/已修 |
