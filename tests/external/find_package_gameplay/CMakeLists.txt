@@ -5,3 +5,7 @@ find_package(Cuexis 0.10.0 CONFIG REQUIRED COMPONENTS Playback)
 add_executable(cuexis_gameplay_consumer ../gameplay_consumer.cpp)
 target_link_libraries(cuexis_gameplay_consumer PRIVATE Cuexis::Playback)
 target_compile_features(cuexis_gameplay_consumer PRIVATE cxx_std_20)
+
+add_executable(cuexis_gameplay_settlement_buffer_consumer ../gameplay_settlement_buffer_consumer.cpp)
+target_link_libraries(cuexis_gameplay_settlement_buffer_consumer PRIVATE Cuexis::Playback)
+target_compile_features(cuexis_gameplay_settlement_buffer_consumer PRIVATE cxx_std_20)

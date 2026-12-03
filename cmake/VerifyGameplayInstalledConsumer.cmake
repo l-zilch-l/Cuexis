@@ -12,6 +12,20 @@ function(run_checked description)
     endif()
     message(STATUS "${description}: ${output}")
 endfunction()
+function(run_expected_link_failure description expected_symbol)
+    execute_process(COMMAND ${ARGN} RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE errors)
+    set(diagnostics "${output}${errors}")
+    if(status EQUAL 0)
+        message(FATAL_ERROR "${description} unexpectedly linked; the detail seam is exported")
+    endif()
+    # Match the named symbol on the actual linker diagnostic, including ld64's continuation.
+    set(undefined "LNK2019|LNK2001|unresolved external|undefined reference|undefined symbol")
+    if(NOT diagnostics MATCHES "(${undefined})[^\r\n]*(${expected_symbol})" AND
+       NOT diagnostics MATCHES "(${expected_symbol})[^\r\n]*\", referenced from:")
+        message(FATAL_ERROR "${description} failed without the expected unresolved symbol:\n${diagnostics}")
+    endif()
+    message(STATUS "${description}: expected unresolved symbol (${status}):\n${diagnostics}")
+endfunction()
 string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef nonce)
 set(work "${CUEXIS_BINARY_DIR}/s7a78-installed/${nonce}")
 set(prefix "${work}/prefix")
@@ -52,6 +66,18 @@ run_checked("Installed consumer configure" "${CMAKE_COMMAND}"
     -S "${CUEXIS_SOURCE_DIR}/tests/external/find_package_gameplay" -B "${work}/consumer"
     ${common} -DCuexis_ALLOW_EXPERIMENTAL=ON)
 run_checked("Installed consumer build" "${CMAKE_COMMAND}" --build "${work}/consumer" --config "${CUEXIS_BUILD_TYPE}")
+# Only shared libraries enforce this dynamic export boundary.
+load_cache("${CUEXIS_BINARY_DIR}" READ_WITH_PREFIX installed_ CUEXIS_LIBRARY_TYPE)
+if(installed_CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
+    run_checked("Installed settlement buffer negative export configure" "${CMAKE_COMMAND}"
+        -S "${CUEXIS_SOURCE_DIR}/tests/external/find_package_gameplay_negative_export"
+        -B "${work}/negative-export" ${common} -DCuexis_ALLOW_EXPERIMENTAL=ON)
+    run_expected_link_failure("Installed settlement buffer negative export link"
+        "GameplaySettlementAccess::prepareBuffer|[?]prepareBuffer@GameplaySettlementAccess"
+        "${CMAKE_COMMAND}" --build "${work}/negative-export" --config "${CUEXIS_BUILD_TYPE}")
+elseif(NOT installed_CUEXIS_LIBRARY_TYPE STREQUAL "STATIC")
+    message(FATAL_ERROR "Unknown installed library type: ${installed_CUEXIS_LIBRARY_TYPE}")
+endif()
 set(program "${work}/consumer/cuexis_gameplay_consumer${CMAKE_EXECUTABLE_SUFFIX}")
 if(WIN32)
     set(program "${work}/consumer/cuexis_gameplay_consumer.exe")
@@ -60,6 +86,12 @@ elseif(UNIX AND NOT APPLE)
     set(ENV{LD_LIBRARY_PATH} "${prefix}/lib")
 endif()
 run_checked("Actual installed GameplayOnly lifecycle" "${program}" "${CUEXIS_BINARY_DIR}/s7a78-public-fixture/main.packed" "${work}/realtime.packed")
+set(settlement_program "${work}/consumer/cuexis_gameplay_settlement_buffer_consumer${CMAKE_EXECUTABLE_SUFFIX}")
+if(WIN32)
+    set(settlement_program "${work}/consumer/cuexis_gameplay_settlement_buffer_consumer.exe")
+endif()
+run_checked("Actual installed settlement buffer facade" "${settlement_program}"
+    "${CUEXIS_SOURCE_DIR}/tests/playback/fixtures/settlement_buffer/source.capsule")
 message(STATUS "S7A78 installed Gameplay-only consumer passed; work=${work}")
 
 if(DEFINED CUEXIS_GAMEPLAY_TOOL AND NOT "${CUEXIS_GAMEPLAY_TOOL}" STREQUAL "")

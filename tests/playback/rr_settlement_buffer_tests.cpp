@@ -7,10 +7,9 @@
 // `cuexis_rr_advance_contract`; the real-time scheduler reply path belongs to T-14 and is not
 // exercised here.
 //
-// The v3 prepared binding has no production path in this slice (the v3 Reader is T-13), so the test
-// reaches the run through the build-only `detail::GameplaySettlementAccess` seam. The seam binds a
-// real `runtime::PreparedGameplay` and the kernel's own canonical ingress; nothing here fakes a
-// production entry or a settlement value.
+// This fixture binds real runtime::PreparedGameplay through GameplaySettlementAccess so each case
+// controls its run key and canonical ingress. The installed consumer exercises public
+// prepare/commit.
 
 #include <cuexis/judgement/advance.hpp>
 #include <cuexis/judgement/advance_kernel.hpp>
@@ -33,6 +32,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -1058,9 +1058,33 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
         auto otherBufferValue = bindAndPrepare(other, gp02Prepared(), RunKey{9, 1});
         REQUIRE(otherBufferValue.has_value());
         auto& otherBuffer = *otherBufferValue;
-        auto foreignSession = advanceBound(other, 1103, run, otherBuffer);
-        REQUIRE(foreignSession.has_value());
-        CHECK(foreignSession->written == 0);
+        // No input reached this Hold. Its deadline is 1040 and the close threshold is 3.
+        auto beforeDeadlineSeal = advanceBound(other, 1042, run, otherBuffer);
+        REQUIRE(beforeDeadlineSeal.has_value());
+        CHECK(beforeDeadlineSeal->written == 0);
+        CHECK(beforeDeadlineSeal->status == GameplayAdvanceStatus::Ongoing);
+        auto deadlineSeal = advanceBound(other, 1043, run, otherBuffer);
+        REQUIRE(deadlineSeal.has_value());
+        constexpr std::array phases{GameplayPhase::Head, GameplayPhase::Body, GameplayPhase::Tail};
+        REQUIRE(deadlineSeal->written == phases.size());
+        CHECK(deadlineSeal->status == GameplayAdvanceStatus::Completed);
+        const auto checkDeadlineMisses = [&](const GameplaySettlementBuffer& sealed) {
+            for (std::uint32_t i = 0; i < phases.size(); ++i) {
+                const auto event = sealed.at(i);
+                REQUIRE(event.has_value());
+                const ExpectedEvent expected{1040,
+                                             i,
+                                             std::numeric_limits<std::uint32_t>::max(),
+                                             GameplayOutcome::Miss,
+                                             phases[i],
+                                             {},
+                                             {},
+                                             {}};
+                checkEvent(*event, expected, sealed.dictionary());
+            }
+            CHECK_FALSE(sealed.at(phases.size()).has_value());
+        };
+        checkDeadlineMisses(otherBuffer);
         //  The foreign *buffer* (minted by `session`) addressed from `other` is a session mismatch.
         auto foreignBuffer = advanceBound(other, 1103, run, buffer);
         REQUIRE_FALSE(foreignBuffer.has_value());
@@ -1074,7 +1098,8 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
         REQUIRE_FALSE(emptyBuffer.has_value());
         CHECK(emptyBuffer.error().code() == "playback.gameplay.invalid");
         CHECK(contextValue(emptyBuffer.error(), "reason") == "empty_buffer");
-        CHECK(moved.at(0) == std::nullopt);
+        CHECK_FALSE(otherBuffer.at(0).has_value());
+        checkDeadlineMisses(moved);
 
         //  A session without a bound v3 run refuses both entries at `/session/state`.
         PlaybackSession unbound;

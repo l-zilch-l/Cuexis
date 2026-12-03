@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.25)
+project(CuexisInstalledSettlementBufferNegativeExport LANGUAGES CXX)
+
+find_package(Cuexis 0.10.0 CONFIG REQUIRED COMPONENTS Playback)
+add_executable(cuexis_gameplay_settlement_buffer_negative_export
+    ../gameplay_settlement_buffer_negative_export.cpp)
+target_link_libraries(cuexis_gameplay_settlement_buffer_negative_export PRIVATE Cuexis::Playback)
+target_compile_features(cuexis_gameplay_settlement_buffer_negative_export PRIVATE cxx_std_20)
