@@ -19,9 +19,8 @@ class BehaviorSystem final {
     [[nodiscard]] static auto evaluate(const BehaviorProgram& program, double chartTimeMs,
                                        world::PropertyWriteBuffer& writes) -> core::Result<void>;
 
-    //  Full sample overload. Event and Step tracks are evaluated at `sample.beat`; keyframe tracks
-    //  keep using `sample.chartTimeMs`. `inStop` and `stopProgress` are carried for the caller's
-    //  freeze semantics; the sampler itself only reads the Beat value.
+    //  Full sample overload. Legacy Event and Step tracks use sample.beat. Compiled Step tracks
+    //  select the last saved boundary at or before sample.chartTick. Keyframes use chartTimeMs.
     [[nodiscard]] static auto evaluate(const BehaviorProgram& program, const BehaviorSample& sample,
                                        world::PropertyWriteBuffer& writes) -> core::Result<void>;
 };

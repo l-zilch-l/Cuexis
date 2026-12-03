@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cuexis/chart/chart_runtime.hpp>
 #include <cuexis/chart/chart_v5_document.hpp>
 #include <cuexis/chart/compiled_chart_timing.hpp>
 #include <cuexis/judgement/beat_us_compile.hpp>
@@ -37,12 +38,18 @@ struct ResolvedChartBeatGameplay final {
 struct ChartBeatGameplayProduct final {
     chart::CompiledChartTiming timing;
     judgement::BeatGameplayProduct gameplay;
+    std::vector<chart::RuntimeBehavior> stepBehaviors{};
 };
 
 // Accepts T-11 typed source values. Expanded requirements must already be on absolute chart beats.
 // The same compiled timing map is returned with the unterminated result for artifact assembly.
 [[nodiscard]] auto compileChartBeatGameplay(const chart::ChartTimingSource& timing,
                                             const chart::GameplayAuthorSource& author,
+                                            ResolvedChartBeatGameplay graph,
+                                            const judgement::GameplayCompileContext& context)
+    -> core::Result<ChartBeatGameplayProduct>;
+
+[[nodiscard]] auto compileChartBeatGameplay(const chart::ChartV5SourceDocument& document,
                                             ResolvedChartBeatGameplay graph,
                                             const judgement::GameplayCompileContext& context)
     -> core::Result<ChartBeatGameplayProduct>;

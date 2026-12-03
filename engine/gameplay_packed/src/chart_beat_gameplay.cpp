@@ -253,4 +253,38 @@ auto compileChartBeatGameplay(const chart::ChartTimingSource& timing,
     return ChartBeatGameplayProduct{std::move(*compiledTiming), std::move(*gameplay)};
 }
 
+auto compileChartBeatGameplay(const chart::ChartV5SourceDocument& document,
+                              ResolvedChartBeatGameplay graph,
+                              const j::GameplayCompileContext& context)
+    -> core::Result<ChartBeatGameplayProduct> {
+    std::vector<timing::RationalBeat> anchors(graph.additionalAnchors.begin(),
+                                              graph.additionalAnchors.end());
+    for (const auto& behavior : document.behaviors) {
+        for (const auto& step : behavior.stepEvents) {
+            auto beat =
+                timing::RationalBeat::create(step.beat.numerator(), step.beat.denominator());
+            if (!beat)
+                return core::unexpected(std::move(beat.error()));
+            anchors.push_back(*beat);
+        }
+    }
+    graph.additionalAnchors = anchors;
+    auto result =
+        compileChartBeatGameplay(document.timing, document.gameplay, std::move(graph), context);
+    if (!result)
+        return core::unexpected(std::move(result.error()));
+    for (const auto& behavior : document.behaviors) {
+        auto tracks = chart::compileChartStepTracks(behavior.stepEvents, result->timing);
+        if (!tracks)
+            return core::unexpected(std::move(tracks.error()));
+        result->stepBehaviors.push_back(chart::RuntimeBehavior{chart::BehaviorId{behavior.id},
+                                                               "behavior.event",
+                                                               behavior.version,
+                                                               {},
+                                                               {},
+                                                               std::move(*tracks)});
+    }
+    return result;
+}
+
 } // namespace cuexis::gameplay_packed

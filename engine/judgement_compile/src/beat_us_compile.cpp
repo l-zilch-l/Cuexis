@@ -157,8 +157,9 @@ namespace {
     -> core::Result<Tick> {
     auto result = offsetTicks(base, TickSpan{delta});
     if (!result) {
-        return core::unexpected(relationError("tick_overflow", std::move(path),
-                                              "a window endpoint leaves the tick range"));
+        return core::unexpected(std::move(result.error())
+                                    .withContext("reason", "tick_overflow")
+                                    .withContext("fieldPath", std::move(path)));
     }
     return *result;
 }
@@ -594,11 +595,11 @@ auto compileBeatGameplay(const BeatGameplaySourceView& view, const timing::Timin
             if (!end) {
                 return core::unexpected(std::move(end.error()));
             }
-            auto startTick = checkedTickOffset(target->chartTick, *start, windowPath + "/phase");
+            auto startTick = checkedTickOffset(target->chartTick, *start, windowPath + "/startMs");
             if (!startTick) {
                 return core::unexpected(std::move(startTick.error()));
             }
-            auto windowEndTick = checkedTickOffset(target->chartTick, *end, windowPath + "/phase");
+            auto windowEndTick = checkedTickOffset(target->chartTick, *end, windowPath + "/endMs");
             if (!windowEndTick) {
                 return core::unexpected(std::move(windowEndTick.error()));
             }

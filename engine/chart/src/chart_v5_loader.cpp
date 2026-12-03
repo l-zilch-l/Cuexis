@@ -5,6 +5,7 @@
 #include <cuexis/json/reader.hpp>
 #include <cuexis/json/schema.hpp>
 
+#include "behavior_step_reader.hpp"
 #include "chart_v5_schema.hpp"
 #include "diagnostic_limit.hpp"
 
@@ -1106,7 +1107,7 @@ void readAnimator(const Value& component, const std::string& ownerId,
     }
 }
 
-void readPresentation(const Value& root, ChartV5SourceDocument& document,
+void readPresentation(const Value& root, ChartV5SourceDocument& document, const ChartLimits& limits,
                       core::Diagnostics& diagnostics) {
     std::set<std::string, std::less<>> importIds;
     if (const auto* imports = asArray(member(root, "animationTemplateImports"));
@@ -1205,7 +1206,16 @@ void readPresentation(const Value& root, ChartV5SourceDocument& document,
             if (!behaviorIds.emplace(id).second) {
                 addRelationError(diagnostics, "Behavior id is duplicated", behaviorPath + "/id");
             }
-            document.behaviors.push_back(BehaviorSummary{id, 2});
+            auto& summary = document.behaviors.emplace_back(BehaviorSummary{id, 2});
+            if (const auto* steps = asArray(member(behavior, "stepEvents"))) {
+                for (std::size_t i = 0; i < steps->size(); ++i) {
+                    json::Reader reader{(*steps)[i], diagnostics,
+                                        json::appendIndexPath(behaviorPath + "/stepEvents", i)};
+                    if (auto step = readBehaviorStep(reader, limits, diagnostics)) {
+                        summary.stepEvents.push_back(std::move(*step));
+                    }
+                }
+            }
             if (const auto* events = asArray(member(behavior, "events")); events != nullptr) {
                 for (std::size_t eventIndex = 0; eventIndex < events->size(); ++eventIndex) {
                     const auto& event = (*events)[eventIndex];
@@ -1360,7 +1370,7 @@ auto ChartV5Loader::load(std::string_view jsonText, const ChartLimits& limits)
     readChartTiming(*parsed, document, diagnostics);
     readGameplay(*parsed, document, diagnostics);
     readFramings(*parsed, document, diagnostics);
-    readPresentation(*parsed, document, diagnostics);
+    readPresentation(*parsed, document, limits, diagnostics);
     if (auto serialized = json::serialize(*parsed)) {
         document.canonicalSource.canonicalText = std::move(*serialized);
     } else {

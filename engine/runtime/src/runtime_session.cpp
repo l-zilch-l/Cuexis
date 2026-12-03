@@ -17,6 +17,7 @@
 #include <cuexis/core/error.hpp>
 #include <cuexis/render/camera_component.hpp>
 #include <cuexis/render/renderable_component.hpp>
+#include <cuexis/timing/timing_map.hpp>
 #include <cuexis/world/memory_access.hpp>
 #include <cuexis/world/property.hpp>
 #include <cuexis/world/resolver_access.hpp>
@@ -359,15 +360,24 @@ auto RuntimeSession::updatePrepared(world::World& targetWorld, RuntimeEvaluation
     if (!beatSample) {
         return core::unexpected(std::move(beatSample.error()));
     }
+    auto chartTick = frame.chartTick;
+    if (state.hasCompiledSteps && !chartTick) {
+        // Millisecond frame producers use the shared chart clock quantizer once per sample.
+        auto time = timing::roundMicroseconds(frame.chartTimeMs * 1000.0);
+        if (!time)
+            return core::unexpected(std::move(time.error()));
+        chartTick = time->value;
+    }
     auto evaluated = behavior::BehaviorSystem::evaluate(
         state.program,
         behavior::BehaviorSample{frame.chartTimeMs, beatSample->beat, beatSample->inStop,
-                                 beatSample->stopProgress},
+                                 beatSample->stopProgress, chartTick},
         state.writes);
     if (!evaluated) {
         return core::unexpected(std::move(evaluated.error()));
     }
 
+    state.sampledChartTick = chartTick;
     state.animationLayerContributions.clear();
     state.resolver.beginFrame();
     auto behaviorApplied =
@@ -585,16 +595,10 @@ auto RuntimeSession::captureDebug(const RuntimeEvaluationState& state,
                     truncated = true;
                     return {};
                 }
-                std::optional<std::size_t> eventIndex;
-                if (!track.events.empty() && beatValue >= track.events.front().beat) {
-                    const auto next = std::upper_bound(
-                        track.events.begin(), track.events.end(), beatValue,
-                        [](double value, const behavior::BehaviorStepEvent& event) {
-                            return value < event.beat;
-                        });
-                    eventIndex = static_cast<std::size_t>((next - 1) - track.events.begin());
-                }
-                append(binding, track.property, eventIndex, eventIndex ? 1.0 : 0.0,
+                auto index = track.indexAt(beatValue, state.sampledChartTick);
+                if (!index)
+                    return core::unexpected(std::move(index.error()));
+                append(binding, track.property, *index, *index ? 1.0 : 0.0,
                        writes[writeIndex].value);
                 ++writeIndex;
             }

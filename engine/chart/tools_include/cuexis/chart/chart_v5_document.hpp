@@ -222,6 +222,7 @@ struct AnimationClipSummary final {
 struct BehaviorSummary final {
     std::string id;
     std::uint32_t version{2};
+    std::vector<BehaviorStepEvent> stepEvents{};
 };
 
 struct AnimatorBindingSummary final {

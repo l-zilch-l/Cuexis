@@ -47,6 +47,8 @@ class RuntimeEvaluationState final {
     };
 
     behavior::BehaviorProgram program;
+    bool hasCompiledSteps{};
+    std::optional<std::int64_t> sampledChartTick;
     world::PropertyWriteBuffer writes;
     world::PropertyWriteBuffer animationWrites;
     world::PropertyResolver resolver;

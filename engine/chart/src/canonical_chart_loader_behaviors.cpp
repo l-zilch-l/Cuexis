@@ -6,6 +6,7 @@
 #include <cuexis/json/parse.hpp>
 #include <cuexis/json/reader.hpp>
 
+#include "behavior_step_reader.hpp"
 #include "canonical_chart_loader_internal.hpp"
 #include "canonical_chart_loader_units_internal.hpp"
 #include "canonical_chart_template_internal.hpp"
@@ -194,6 +195,44 @@ namespace cuexis::chart {
     return result;
 }
 
+auto readBehaviorStep(const json::Reader& eventReader, const ChartLimits& limits,
+                      core::Diagnostics& diagnostics) -> std::optional<BehaviorStepEvent> {
+    if (eventReader.readObject() == nullptr) {
+        return std::nullopt;
+    }
+    constexpr std::array eventFields{std::string_view{"property"}, std::string_view{"beat"},
+                                     std::string_view{"value"}, std::string_view{"groupId"}};
+    eventReader.rejectUnknownFields(eventFields);
+    const auto propertyReader = eventReader.requiredField("property");
+    const auto beatReader = eventReader.requiredField("beat");
+    const auto valueReader = eventReader.requiredField("value");
+    if (!propertyReader || !beatReader || !valueReader) {
+        return std::nullopt;
+    }
+    const auto property = readStepProperty(*propertyReader, diagnostics);
+    const auto beat = readBeat(*beatReader, limits, diagnostics);
+    std::optional<BehaviorStepValue> value;
+    if (property == BehaviorStepProperty::RenderVisible) {
+        if (const auto visible = valueReader->readBoolean()) {
+            value = BehaviorStepValue{*visible};
+        }
+    } else if (property == BehaviorStepProperty::RenderMaterial) {
+        if (const auto material = readReference(*valueReader, "asset", limits, diagnostics)) {
+            value = BehaviorStepValue{AssetId{*material}};
+        }
+    }
+    std::optional<std::string> groupId;
+    bool groupValid = true;
+    if (const auto groupReader = eventReader.optionalField("groupId")) {
+        groupId = readGroupId(*groupReader, limits, diagnostics);
+        groupValid = groupId.has_value();
+    }
+    if (!property || !beat || !value || !groupValid) {
+        return std::nullopt;
+    }
+    return BehaviorStepEvent{*property, *beat, std::move(*value), std::move(groupId)};
+}
+
 [[nodiscard]] auto parseEventBehaviors(const json::Reader& reader, const ChartLimits& limits,
                                        core::Diagnostics& diagnostics)
     -> std::vector<ChartBehavior> {
@@ -345,47 +384,12 @@ namespace cuexis::chart {
         std::vector<BehaviorStepEvent> typedStepEvents;
         typedStepEvents.reserve(stepEvents->size());
         for (std::size_t eventIndex = 0; eventIndex < stepEvents->size(); ++eventIndex) {
-            const auto eventReader = stepEventsReader->element(eventIndex);
-            if (!eventReader || eventReader->readObject() == nullptr) {
+            const auto reader = stepEventsReader->element(eventIndex);
+            auto step = reader ? readBehaviorStep(*reader, limits, diagnostics) : std::nullopt;
+            if (step)
+                typedStepEvents.push_back(std::move(*step));
+            else
                 behaviorValid = false;
-                continue;
-            }
-            constexpr std::array eventFields{std::string_view{"property"}, std::string_view{"beat"},
-                                             std::string_view{"value"},
-                                             std::string_view{"groupId"}};
-            eventReader->rejectUnknownFields(eventFields);
-            const auto propertyReader = eventReader->requiredField("property");
-            const auto beatReader = eventReader->requiredField("beat");
-            const auto valueReader = eventReader->requiredField("value");
-            if (!propertyReader || !beatReader || !valueReader) {
-                behaviorValid = false;
-                continue;
-            }
-            const auto property = readStepProperty(*propertyReader, diagnostics);
-            const auto beat = readBeat(*beatReader, limits, diagnostics);
-            std::optional<BehaviorStepValue> value;
-            if (property == BehaviorStepProperty::RenderVisible) {
-                if (const auto visible = valueReader->readBoolean()) {
-                    value = BehaviorStepValue{*visible};
-                }
-            } else if (property == BehaviorStepProperty::RenderMaterial) {
-                if (const auto material =
-                        readReference(*valueReader, "asset", limits, diagnostics)) {
-                    value = BehaviorStepValue{AssetId{*material}};
-                }
-            }
-            std::optional<std::string> groupId;
-            bool groupValid = true;
-            if (const auto groupReader = eventReader->optionalField("groupId")) {
-                groupId = readGroupId(*groupReader, limits, diagnostics);
-                groupValid = groupId.has_value();
-            }
-            if (!property || !beat || !value || !groupValid) {
-                behaviorValid = false;
-                continue;
-            }
-            typedStepEvents.push_back(
-                BehaviorStepEvent{*property, *beat, std::move(*value), std::move(groupId)});
         }
         if (behaviorValid) {
             result.push_back(ChartBehavior{.id = BehaviorId{*id},

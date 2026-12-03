@@ -275,6 +275,7 @@ auto RuntimeSession::reload(chart::ChartRuntime replacement, const RuntimeFrame&
     reloadFrame.simulationDeltaTimeMs = 0.0;
     if (policy == ReloadPolicy::RestartAtZero) {
         reloadFrame.chartTimeMs = 0.0;
+        reloadFrame.chartTick = 0;
     }
     auto frameValidation = validateFrame(reloadFrame, std::nullopt);
     if (!frameValidation) {

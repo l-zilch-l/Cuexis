@@ -429,6 +429,15 @@ void tickOverrideLifetimes(std::vector<world::OverrideToken>& tokens) noexcept {
         for (auto& runtimeTrack : runtimeBehavior.stepTracks) {
             behavior::BehaviorStepTrack track{.property = toPropertyId(runtimeTrack.property),
                                               .events = {}};
+            if (!runtimeTrack.savedTicks.empty()) {
+                if (runtimeTrack.savedTicks.size() != runtimeTrack.events.size() ||
+                    !std::ranges::is_sorted(runtimeTrack.savedTicks)) {
+                    return core::unexpected(core::Error{"behavior.sample.step_timing_invalid",
+                                                        "Invalid compiled Step boundaries"});
+                }
+                state->hasCompiledSteps = true;
+            }
+            track.savedTicks = runtimeTrack.savedTicks;
             track.events.reserve(runtimeTrack.events.size());
             for (auto& runtimeEvent : runtimeTrack.events) {
                 track.events.push_back(behavior::BehaviorStepEvent{

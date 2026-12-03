@@ -9,6 +9,7 @@
 //  candidate Playback source path stay outside the base Chart include root.
 
 #include <cuexis/chart/chart_document.hpp>
+#include <cuexis/chart/chart_runtime.hpp>
 #include <cuexis/chart/chart_v5_document.hpp>
 #include <cuexis/chart/compiled_chart_timing.hpp>
 #include <cuexis/core/result.hpp>
@@ -27,5 +28,10 @@ namespace cuexis::chart {
 [[nodiscard]] auto compileChartTiming(const ChartTimingSource& timing,
                                       std::span<const timing::RationalBeat> requiredAnchors)
     -> core::Result<CompiledChartTiming>;
+
+// Bind typed finite Steps to the same saved anchors as the gameplay targets.
+[[nodiscard]] auto compileChartStepTracks(std::span<const BehaviorStepEvent> events,
+                                          const CompiledChartTiming& timing)
+    -> core::Result<std::vector<RuntimeStepTrack>>;
 
 } // namespace cuexis::chart
