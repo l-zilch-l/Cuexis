@@ -27,7 +27,14 @@ else()
     message(STATUS "cuexis_cxc_tests: developer tool layer absent; candidate CXC cases excluded")
 endif()
 
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    list(APPEND cuexis_cxc_test_sources gameplay_package_directory_tests.cpp)
+endif()
+
 add_executable(cuexis_cxc_tests ${cuexis_cxc_test_sources})
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_link_libraries(cuexis_cxc_tests PRIVATE cuexis::json_support)
+endif()
 
 target_compile_definitions(cuexis_cxc_tests
     PRIVATE

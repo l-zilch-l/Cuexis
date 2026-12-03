@@ -73,6 +73,9 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_BUILD_DEVELOPER_TOOLS OR
             src
     )
 
+    if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+        target_sources(cuexis_cxc_candidate PRIVATE src/cxc_gameplay_package.cpp)
+    endif()
     target_compile_features(cuexis_cxc_candidate PUBLIC cxx_std_20)
 
     target_link_libraries(cuexis_cxc_candidate

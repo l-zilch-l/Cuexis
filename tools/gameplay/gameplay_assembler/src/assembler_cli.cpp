@@ -1,6 +1,8 @@
+#include "beat_us_internal.hpp"
 #include "gameplay_entry_internal.hpp"
 #include <charconv>
 #include <cuexis/chart/packed_chart_io.hpp>
+#include <cuexis/cxc/cxc_gameplay_package.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/tools/asset_publish.hpp>
@@ -95,6 +97,57 @@ auto packageAssets(const cxc::CxcPackage& package)
             result.push_back({asset.id, type, index.rootId, asset.source, asset.dependencies});
         }
     return result;
+}
+auto runBeatUs(int argc, char** argv) -> int {
+    const std::set<std::string, std::less<>> required{"--base",    "--entry",    "--output",
+                                                      "--publish", "--encoding", "--test-only"};
+    const std::set<std::string, std::less<>> optional{"--graph-budget"};
+    std::map<std::string, std::string, std::less<>> args;
+    for (int i = 2; i < argc; i += 2) {
+        require(i + 1 < argc && std::string_view{argv[i + 1]}.size() > 0,
+                "beat-us options require explicit values");
+        const std::string option = argv[i];
+        require((required.contains(option) || optional.contains(option)) &&
+                    args.emplace(option, argv[i + 1]).second,
+                "Unknown or duplicate beat-us option");
+    }
+    for (const auto& option : required)
+        require(args.contains(option), "Missing required beat-us option");
+    require(args.at("--test-only") == "true", "Explicit beat-us test-only execution required");
+    require(args.at("--publish") == "cxc" || args.at("--publish") == "filesystem",
+            "beat-us publish must be cxc or filesystem");
+    const auto encoding = args.at("--encoding");
+    require(encoding == "capsule.5" || encoding == "graph.2" || encoding == "both",
+            "beat-us encoding must be capsule.5, graph.2 or both");
+    const bool graph = encoding != "capsule.5";
+    require(graph == args.contains("--graph-budget"),
+            "--graph-budget is required only for graph.2 or both");
+    std::optional<gameplay_packed::GraphReaderLimits> budget;
+    if (graph) {
+        auto b = limits(args.at("--graph-budget"), 7);
+        budget = gameplay_packed::GraphReaderLimits{b[0], b[1], b[2], b[3], b[4], b[5], b[6], true};
+    }
+
+    auto base = cxc::loadGameplayPackageFile(args.at("--base"));
+    if (!base.package) {
+        for (const auto& diagnostic : base.diagnostics.items())
+            std::cerr << diagnostic.code() << ": " << diagnostic.message() << '\n';
+        require(false, "Base CXC invalid");
+    }
+    auto selected = checked(base.package->select(args.at("--entry")));
+    require(selected.encoding == cxc::GameplayEncoding::sourceJson,
+            "beat-us requires an explicitly selected source-json entry");
+    require(base.package->package.entryBytes(selected.path).has_value(),
+            "Selected source entry is unavailable in its validated package snapshot");
+    for (const auto& entry : base.package->package.entries())
+        require((encoding == "graph.2" || entry.path != selected.path + ".capsule.5") &&
+                    (!graph || entry.path != selected.path + ".graph.2"),
+                "beat-us output collides with a base entry");
+
+    checked(tools::publishBeatUs(*base.package, selected, args.at("--output"),
+                                 args.at("--publish") == "filesystem", encoding != "graph.2",
+                                 budget));
+    return 0;
 }
 int run(int argc, char** argv) {
     const std::set<std::string, std::less<>> required{
@@ -302,6 +355,8 @@ int run(int argc, char** argv) {
 } // namespace
 int cuexis::tools::runGameplayAssembler(int argc, char** argv) {
     try {
+        if (argc > 1 && std::string_view{argv[1]} == "beat-us")
+            return runBeatUs(argc, argv);
         return run(argc, argv);
     } catch (const Rejection& rejected) {
         std::cerr << rejected.error.code() << ": " << rejected.error.message() << '\n';

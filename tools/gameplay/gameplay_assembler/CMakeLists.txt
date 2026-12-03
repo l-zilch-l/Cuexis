@@ -11,21 +11,23 @@ target_link_libraries(cuexis_gameplay_author PUBLIC
     cuexis::judgement cuexis::gameplay_packed)
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-    add_library(cuexis_gameplay_author_cli STATIC src/assembler_cli.cpp
+    add_library(cuexis_gameplay_author_cli STATIC src/assembler_cli.cpp src/beat_us_publish.cpp src/compiled_directory.cpp
         "${PROJECT_SOURCE_DIR}/engine/playback/src/gameplay_entry.cpp")
     add_library(cuexis::gameplay_author_cli ALIAS cuexis_gameplay_author_cli)
     target_include_directories(cuexis_gameplay_author_cli PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_include_directories(cuexis_gameplay_author_cli PRIVATE
         "${PROJECT_SOURCE_DIR}/engine/core/internal" "${PROJECT_SOURCE_DIR}/engine/playback/src"
-        "${PROJECT_SOURCE_DIR}/engine/judgement/internal")
+        "${PROJECT_SOURCE_DIR}/engine/judgement/internal" "${PROJECT_SOURCE_DIR}/engine/judgement/src"
+        "${PROJECT_SOURCE_DIR}/engine/gameplay_packed/src" "${PROJECT_SOURCE_DIR}/engine/chart/src"
+        "${PROJECT_SOURCE_DIR}/tools/common/asset_publish/src")
     target_compile_features(cuexis_gameplay_author_cli PUBLIC cxx_std_20)
     target_link_libraries(cuexis_gameplay_author_cli
         PUBLIC
             cuexis::gameplay_author
         PRIVATE
             cuexis::core cuexis::chart_tools cuexis::playback cuexis::cxc cuexis::cxc_candidate
-            cuexis::asset_publish)
+            cuexis::asset_publish cuexis::gameplay_packed_source)
 
     add_executable(cuexis_gameplay_assemble src/main.cpp)
     target_compile_features(cuexis_gameplay_assemble PRIVATE cxx_std_20)

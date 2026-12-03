@@ -412,6 +412,15 @@ if(CUEXIS_BUILD_TESTS)
             "-DCUEXIS_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
             -P "${PROJECT_SOURCE_DIR}/cmake/VerifyArchitecture.cmake"
     )
+    if(CUEXIS_ENABLE_CHART_V5_CANDIDATE AND TARGET cuexis_gameplay_assemble AND
+       TARGET cuexis_chart_candidate AND TARGET cuexis_cxc_pack)
+        find_program(CUEXIS_COMPILE_PACK_PYTHON NAMES python python3 REQUIRED)
+        add_test(NAME rr_compile_pack_cli COMMAND "${CUEXIS_COMPILE_PACK_PYTHON}" -I -B
+            "${PROJECT_SOURCE_DIR}/tests/cxc/compile_pack_cli.py"
+            "$<TARGET_FILE:cuexis_gameplay_assemble>" "$<TARGET_FILE:cuexis_chart_candidate>"
+            "$<TARGET_FILE:cuexis_cxc_pack>")
+        set_tests_properties(rr_compile_pack_cli PROPERTIES LABELS "candidate;cxc;cli" TIMEOUT 180)
+    endif()
     if(TARGET cuexis_player)
         set(cuexis_rr_player_target ON)
     else()
@@ -1301,7 +1310,7 @@ endif()
 if(TARGET cuexis_gameplay_author_cli)
     cuexis_verify_target_dependencies(cuexis_gameplay_author_cli
         ALLOWED cuexis::gameplay_author cuexis::core cuexis::chart_tools cuexis::playback
-                cuexis::cxc cuexis::cxc_candidate cuexis::asset_publish)
+                cuexis::cxc cuexis::cxc_candidate cuexis::asset_publish cuexis::gameplay_packed_source)
 endif()
 if(TARGET cuexis_gameplay_assemble)
     cuexis_verify_target_dependencies(cuexis_gameplay_assemble ALLOWED
@@ -1614,6 +1623,7 @@ if(CUEXIS_BUILD_TESTS)
     )
     cuexis_verify_target_dependencies(cuexis_cxc_tests
         ALLOWED
+            cuexis::json_support
             cuexis_cxc
             cuexis::cxc_candidate
             cuexis::cxc_tool_common
