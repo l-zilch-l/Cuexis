@@ -1,4 +1,5 @@
 #include "compiled_wire_read_internal.hpp"
+#include <cstring>
 namespace cuexis::chart::packed::decoder_detail {
 auto readStatic5(std::span<const std::byte>, PackedChartLimits)
     -> core::Result<gameplay_detail::DecodedStatic>;
