@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-03
+更新日期：2026-12-04
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -16,7 +16,9 @@ authority: owns
 
 ## 当前任务
 
-2026-12-03本批文档收尾已定稿并暂停。三个已派worker的本批交付已收齐、独立读核并写入正式本地报告 `out/review/stage-07-rr/T-13/20261203-continued/poincare-batch-pause-report.md`；原子登记见同目录 `poincare-status-draft.md` S5。T-13保持active/部分成立，T-14保持queued；Cicero与Darwin双审签核均已收，两位未发现本批交付阻断，见[签核记录](E:/Cuexis-worktree/out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md)。目标恢复后按既定T-13调度接续剩余实现和完整矩阵。
+2026-12-04 T-13 已恢复推进。在途批次已提交并推送为 `287f8234`（PR 47）；审批评论 `7390273296`；Version Gate `47188728656` 成功。PA-05 正常入口默认变换修复已实施（`engine/runtime/src/chart_world_instantiator.cpp`、`tests/playback/rr_compiled_capsule_contract_tests.cpp` 为本批次工作改动），已双复核通过、owner 已接受跨路径统一语义，随本批次提交。本轮另修复 hosted CI 新增的两个红：`engine/gameplay_packed/src/compiled_capsule_read.cpp` 缺 `<cstring>`（GCC candidate 编译红）与 HANDOFF 指向 `out/` 的断链；`<cstring>` 已提交为 `fe7f9b91`，随本批次推送；HANDOFF 断链修复随本批次推送后复跑 hosted CI。当前 hosted CI 既有红：Windows MSVC/MinGW 的 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`）、GCC Shared Release 的 `reference_host_staging` 共享库缺失、vcpkg SSL 环境红、`cuexis_external_consumer_add_subdirectory_audio_sdl` 消费者红。
+
+2026-12-03 本批文档收尾记录（历史）。三个已派worker的本批交付已收齐、独立读核并写入正式本地报告 `out/review/stage-07-rr/T-13/20261203-continued/poincare-batch-pause-report.md`；原子登记见同目录 `poincare-status-draft.md` S5。Cicero与Darwin双审签核均已收，两位未发现本批交付阻断，见`out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md`（本地证据，`out/` 不入库）。该暂停状态已于 2026-12-04 解除：T-13 恢复推进，批次提交并推送为 `287f8234`，PA-05 正常入口默认变换修复随本批次提交；本段保留为历史记录。
 
 2026-12-03 PR 47 交接转为仅本地。撤销后续推送、批准评论及远端重跑。撤销前的推送回执记录 `stage-7-rr` 从 `5ec77124` 快进到 `d12e5d55cb6405971aaffe0da43690af183bc5ad`，推后读回 base `43eb0c94a015230afd336543058fda0f74c1d21b`、tree `36cdf0e4c04aa382bb6808ec7c0e8ec8a8fb0064`。本次推送只交付日期提交。Curie 和 Gibbs 分别签核了日期提交 `d12e5d55`。版本工具生成了绑定该 head 的 SDK 批准评论草稿。现有回执仅覆盖草稿生成，Stage 7-RR 正式接受仍开放。
 
@@ -50,7 +52,7 @@ owner 进一步确认：后续只维护当前一份 Chart 与一份 Gameplay，�
 
 T-12 卡级 Gate 0 于 2026-12-03 以 `ce9435148cb61e103d2fce6ab111684023fed5c4` 完成。Curie 签核 `a02a8bf0` 的 F302 静态安装和 `F69F272B…` 源文件的 TT-05。Kuhn 签核 `ce943514` 的 Gate 0 总绑定。终点、94ca6d4d dirty-tree 与最终提交差异、F302 边界和断言依据见 [T-12 卡级证据](stage_plans/active/stage-07-rr/tasks/T-12.md#证据)。F302 不扩展为 T-13 Reader/Prepared、shared/Release 安装矩阵或阶段接受。
 
-T-13当前为**部分成立**。本批最近具名结果为PA-01/04+Reader33/33（新增合同2691 assertions、真实发布190 assertions），Playback工厂直达路径1/1、2219 assertions及既有投影回归18/18、1943 assertions；PA-05最终15/17、exit8。正常nonfirst的GameplayOnly九组合112 assertions通过；两个normal-entry Presentation各九次prepare失败，均为`world.transform.hierarchy_without_transform`，未到update/非空帧，不能由2219直接工厂绿据覆盖。报告/manifest/实测EXE分轮绑定，详见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)和本地暂停报告。
+T-13当前为**推进中/部分成立**。批次已提交并推送为`287f8234`（PR 47；审批评论`7390273296`；Version Gate`47188728656`成功）；PA-05 正常入口默认变换已实施并双复核通过、owner 已接受跨路径统一语义，随本批次提交（详见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)的 2026-12-04 小节）。PA-01/04+Reader33/33（新增合同2691 assertions、真实发布190 assertions），Playback工厂直达路径1/1、2219 assertions及既有投影回归18/18、1943 assertions；正常nonfirst的GameplayOnly九组合112 assertions通过。剩余T-13项：普通源RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键、三个候选schema、PA-01..06/TT/GP/R5/P5矩阵与T-10/T-11共同关闭点。CI已知红：4个frame/GL用例（hosted runner GL能力限制）、GCC Shared Release的`reference_host_staging`共享库缺失、vcpkg SSL环境、`cuexis_external_consumer_add_subdirectory_audio_sdl`消费者。报告/manifest/实测EXE分轮绑定；历史31/31与本批33/33分轮。PA-05 第一版实现 `f6aeb605…` 每次 prepare 多一次堆分配（runtime 注入断言 10,941→10,964、PD3a 3,782→3,805），最终版改为零额外分配二次遍历（`f3aa5b33…`），runtime 恢复 10,941/57；归因证据在 `out/review/stage-07-rr/t-13-pa05-seam-20261204T040034/attribution/`，最终字节绑定为 `on-final-bytes/`（四目标 clean 重建构建日志均 exit 0，`BINARY_BINDING_STABLE=True`，新二进制 runtime `a0d74d71…`、playback `833da3ed…`、cxc `9dd22c7b…`、world `8e2db6da…`、runtime.lib `fcedfd50…`；world 测试不链 runtime，作为不变量基线单独 623/30），复核与 owner 接受摘要见同目录 `reviews/`。
 
 当前工厂直达切片的材质寿命、整数sampler和权威RES1消费已有新绿据；普通Source JSON的RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键继续开放。PA-03 fixture写入权威binding行后重新终结/digest，保存beat3变异另声明未绑定BHV Step，不能外推普通源lowering或完整锚全集。frame04/BPM137、124999材质红据、PA-04 reason及其后生产反例、旧public-bind和安装4/4全部保留时点。Darwin具名shared4/4、四参数Miss@1024390、真实at API变异及旧headless对照仍仅各自局部窗口；完整PA/TT/GP/R5/P5和T-10/T-11共同关闭点不缩减。
 
@@ -62,16 +64,18 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
-本批暂停在下列交付边界；目标恢复后按既定T-13调度、ADR 0048、修订任务卡和[唯一调度](stage_plans/active/stage-07-rr/schedule.md)接续剩余实现与验收。以下余项是暂停交接，本轮不启动新实施。
+T-13 已恢复推进：PA-05 正常入口默认变换修复已双复核通过、随本批次提交；剩余按既定 T-13 调度接续（普通源 lowering/锚键、三个候选 schema 与完整矩阵）。`<cstring>` 已提交为 `fe7f9b91`，随本批次推送；HANDOFF 断链修复随本批次推送后复跑；4 个 frame/GL 用例按能力探测分诊结论处理，决定 skip、工作流调整或 owner 豁免，不先改产品行为。以下余项是 T-13 恢复后的既定调度；本轮不启动新的大范围实施。
 
-1. Cicero与Darwin已核准本批暂停交付，双审已收，见[签核记录](E:/Cuexis-worktree/out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md)；两份结果均针对报告SHA `acc44098bc716967c0acae3827dfa281c7336f4e2e01e47061dd5b667ee84421`。三个当前批次已收齐，目标继续暂停。签核前报告、原始门禁与六项清单原样冻结；本次仅更新HANDOFF签核状态，后续更正具名另列。默认Transform seam、源lowering/锚键和完整矩阵列为目标恢复后的既定T-13调度事项。
+1. Cicero与Darwin对暂停前批次的签核保留（对象为报告SHA `acc44098bc716967c0acae3827dfa281c7336f4e2e01e47061dd5b667ee84421`，见`out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md`，本地证据，`out/` 不入库）；签核前报告、原始门禁与六项清单原样冻结，后续更正具名另列。T-13 已于 2026-12-04 恢复推进：PA-05 正常入口默认变换随本批次提交，普通源 lowering/锚键、三个候选 schema 和完整矩阵按既定调度接续。
 2. 保持T-06已核实的F207处置、F427局部验收、六帧smoke与格式门禁；非空作者画幅端到端仍待T-13。T-08产品冻结及T-09冻结源矩阵边界不变。T-10仍部分成立；旧buffer窄轮与新增四参数Miss/真实API变异分列，真实输入、deadline两侧及最终矩阵继续验。实际v3输入为source.capsule，main.packed仅旧lifecycle，任务级fixture口径留最终卡裁定。T-11仅单输入画幅切片成立；T-12卡级验收已完成；T-13按owner当前批次边界接收Reader/Prepared回执，后续复验需重新绑定源、产物与配置。
-3. T-14保持queued，本轮暂停不启动。后续方案已由owner采纳（Kuhn已实查现行合同/代码，方案无需重裁）：Playback 在首次实际解析时记录实际 carrier、原始载体路径和首次实际 entry，当前播放会话持有内部凭据；来源、首次 entry、用途和启动偏好按合同锁定到进程结束。Retry 复用 A；Reload 使用同一 carrier、同一 entry path 读取新字节。显式 path 解析后绑定，自动选择在首次成功解析 entry 时绑定，包括随后 prepare/device 失败；覆盖 epoch 切换及 prepare/device 失败，旧回执不得改变新局。最小双载体真实验收使用旧 ProjectConfig v1 与旧普通 CXC，复用现有真实目录/Reader，T-15 的 P4-06 再验外壳端到端；ProjectConfig v1 bootstrap 改变时，若当前格式没有其它成员声明义务，继续锁原有效路径并重跑载体验证，格式明确要求成员声明则按格式执行并报告移除。生产 buffer validator 归 T-10，T-14 只接其 facade/P 槽生命周期；仍须验证 gameplay 暂停与恢复、设备/窗口/音频 smoke 及 renderer 活动资源恢复，T-14 保持部分成立。设备与实体听音项由 owner 配合取得证据，未验证项继续保留。
+3. T-14保持queued，待 T-13 收尾后按既定调度启动。后续方案已由owner采纳（Kuhn已实查现行合同/代码，方案无需重裁）：Playback 在首次实际解析时记录实际 carrier、原始载体路径和首次实际 entry，当前播放会话持有内部凭据；来源、首次 entry、用途和启动偏好按合同锁定到进程结束。Retry 复用 A；Reload 使用同一 carrier、同一 entry path 读取新字节。显式 path 解析后绑定，自动选择在首次成功解析 entry 时绑定，包括随后 prepare/device 失败；覆盖 epoch 切换及 prepare/device 失败，旧回执不得改变新局。最小双载体真实验收使用旧 ProjectConfig v1 与旧普通 CXC，复用现有真实目录/Reader，T-15 的 P4-06 再验外壳端到端；ProjectConfig v1 bootstrap 改变时，若当前格式没有其它成员声明义务，继续锁原有效路径并重跑载体验证，格式明确要求成员声明则按格式执行并报告移除。生产 buffer validator 归 T-10，T-14 只接其 facade/P 槽生命周期；仍须验证 gameplay 暂停与恢复、设备/窗口/音频 smoke 及 renderer 活动资源恢复，T-14 保持部分成立。设备与实体听音项由 owner 配合取得证据，未验证项继续保留。
 4. 每卡执行原有构建与测试矩阵及任务级验收，回写发现处置和交接；在役旧路径保留检查和未通过项。当前任务遇到共享代码故障时正常修复，暂不开展独立旧代码删除或额外兼容建设。文档收尾运行文档总入口、事实与对应生成物检查；产品构建、测试和阶段退场不得以本轮文档检查替代。
 
 5. T-08 冻结与 T-10 卡级收尾：T-08 产品写域保持冻结，最终四配置 full 矩阵、四安装表面/直接消费者、默认/候选导出 gate 与 F310 full AST 已在冻结源留证；报告见[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)。四配置合计 5,106 项，5,092 通过、14 跳过、0 失败；两个 default full 的 manifest 为测试后回绑，执行日志只自证冻结 source/head，最终同源判断依赖 state/audit。F310 分类与兼容保留成立，F306/F405/F510 的公共退出/发布证据仍按原合同开放，不因 CTest 绿或 F310 分类关闭。T-09 跨波 full 是阶段退出长矩阵，按冻结源另行复验，不是 T-08 卡级内容验收或 T-10 前置。T-10 的旧双审、StopCut 和 Franklin 4/4 历史结果保留，随后 public facade 红据及后续两个 prefix 窄正例均保留各自身份，T-10 继续部分成立；第 61 行任务级 fixture 差异、公共运行和 T-10/T-13 共同关闭点仍待最终验收。阶段仍未通过；T-11 切片成立不等于整卡完成，T-12/T-13 的当前边界见本交接与任务卡。
 
 ## 阻塞与待决
+
+hosted CI 当前既有红：Windows MSVC/MinGW 的 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`，需判断能否沿用“SDL video 缺失即 skip”的能力探测）、GCC Shared Release 的 `reference_host_staging` 共享库缺失、vcpkg SSL 环境红、`cuexis_external_consumer_add_subdirectory_audio_sdl` 消费者红。`<cstring>` 已提交为 `fe7f9b91` 并随本批次推送；HANDOFF 断链修复随本批次推送后复跑。PA-05 正常入口默认变换已双复核通过、owner 已接受跨路径统一语义，随本批次提交。
 
 T-12 卡级 Gate 0 已完成，见任务卡证据段；T-13仍缺普通源RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键、正常CXC/Project Presentation入口及全量接受集；本批整数采样与权威RES1消费当前向量已通过；T-10 继续收口公共运行与任务级 fixture 的最终裁定。本次只采用已绑定的 scoped 事实，后续产品结果另验。T-14 重开凭据已由 owner 裁定，待实现并验双载体、epoch 和失败边界。T-15、T-16、T-07 按唯一调度执行。T-09 的 2026-11-25 草稿判退场不成立，保留 18 项缺口；正式接受与具名例外由 owner 按[阶段验收](stage_plans/active/stage-07-rr/acceptance.md)复核。
 
@@ -79,11 +83,15 @@ F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节
 
 ## 验证状态
 
-2026-12-03本批暂停接收独立复算：Reader封存1670/1670、留存源452/452与产物216/216；Playback23/23源副本、14/14证据和保存EXE；PA-05 12/12源及副本、8/8二进制、9/9fixture和4/4日志及副本均吻合。受验目录、配置、命令/退出码和SHA-256见T-13证据及本地S5，不能合并为同源全矩阵。原文档门禁`pause-doc-gates.json`、原始两门日志及六项清单`pause-final-doc-identities.json`均保留签核前冻结内容与哈希；Cicero和Darwin双审已收，见[签核记录](E:/Cuexis-worktree/out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md)。本次HANDOFF形成签核后的文档版本，两门重跑回执另存同目录`signoff-doc-gates.json`。
+2026-12-04 本轮文档门禁：修正 HANDOFF 中 3 处指向 `out/` 的断链（改为纯文本本地证据引用，`out/` 不入库），并把交接事实更新到 T-13 恢复推进、批次推送 `287f8234`、PA-05 正常入口默认变换已双复核通过并随本批次提交。`python -B tools/check_docs.py` exit 0（813 Markdown、20 candidate JSON/CXT）、`python -B tools/verification/check_docs_facts.py` exit 0（版本漂移 0）、`python -B tools/verification/gen_docs_map.py --check` exit 0（794 文档）；生成物已是最新，未刷新生成页。
+
+2026-12-04 PA-05 最终字节重绑：`out/review/stage-07-rr/t-13-pa05-seam-20261204T040034/on-final-bytes/RESULTS-v2.md` 记录四目标 clean rebuild（runtime 118 步/98.8s、world 6 步/11.8s、playback 185 步/283.0s、cxc 35 步/52.9s，均 exit 0）与全部重跑计数（world 623/30、runtime 10,941/57、playback 198/199 仅既有 :456 红、CXC 17/17、gameplay_packed 61/61、contract 2,303、PA-05 235/130）；`binaries-v2.tsv` 绑定新二进制，测试前后 `BINARY_BINDING_STABLE=True`。第一版“每次 prepare 多一次分配”的归因保留在 `attribution/`；world 测试不链 runtime，仅作不变量基线单独重建。复核摘要与 owner 接受记录见同目录 `reviews/`（原始复核输出未单独落盘）。
+
+2026-12-03本批暂停接收独立复算：Reader封存1670/1670、留存源452/452与产物216/216；Playback23/23源副本、14/14证据和保存EXE；PA-05 12/12源及副本、8/8二进制、9/9fixture和4/4日志及副本均吻合。受验目录、配置、命令/退出码和SHA-256见T-13证据及本地S5，不能合并为同源全矩阵。原文档门禁`pause-doc-gates.json`、原始两门日志及六项清单`pause-final-doc-identities.json`均保留签核前冻结内容与哈希；Cicero和Darwin双审已收，见`out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md`（本地证据，`out/` 不入库）。本次HANDOFF形成签核后的文档版本，两门重跑回执另存同目录`signoff-doc-gates.json`。
 
 2026-12-03 Darwin局部增补只读复核：新增报告、日志和清单161/161，二进制身份19/19，新shared产品87/87、复用static93/93，32份result及原日志哈希吻合；shared局部1599输入四清单相同。旧headless96/96和旧shared91/91产品仍吻合。Reader EXE/map/Judgement三份旧hash副本3/3吻合，Reader read归档已被后续工人刷新且无旧hash副本；13:00的103/103只表示历史瞬时实算。S4时局部清单已有30份源变化，该轮绿据只认证原局部窗口。独立审计与分轮身份见本地草稿S4和T-13证据。 S5另从PA-01/04的`frozen-pa06`独立核得349/349留存文件，包含旧read archive精确SHA `34ef3d834b961b3f69e9c8bfc1b361b4533b75d21696b7a06069383fbb0ee315`副本；此前S4“无旧副本”为当时观察，留存缺项现有新证据补齐。
 
-PR 47 批准助手的本地记录止于为 `d12e5d55` 生成 UTC 2026-12-03 的 SDK `0.9.1` → `0.10.0` 草稿。现有回执缺评论 ID、发布读回和新 head 的 Version Gate 结果，批准发布与门禁结果均无法核实。
+2026-12-04 PR 47 事实复核：PR #47 状态 open、headRefOid `287f8234`（与本机 HEAD 一致，已推送）；审批评论 `7390273296` 经 gh 只读确认存在（2026-12-03T19:48:49Z）；Version Gate run `47188728656` conclusion=success、headSha=`287f8234`。此前“缺评论 ID、缺 Version Gate 结果、无法核实”的记录由本轮刷新；SDK 批准评论的发布读回不在本交接范围。
 
 旧 head `5ec77124` 的 Documentation contracts 作业 `144056564918` 配置成功。第 9 步首条命令 `check_docs.py` 报一项错误：[BUILDING](guides/BUILDING.md) 生成块第 20 项缺 `cuexis_playback_frame_layout_attach_object`，退出 1，同一步后十条命令随即停止。隔离树 `5df19223` 用既有 debug 清单复现同一错误，补一行后 83 项顺序完全匹配，工作流第 9 步的 11 条命令在本地均退出 0。本次文档成稿及生成页修正待独立双审。
 
@@ -141,6 +149,10 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-04：三页文档校正 PA-05 最终字节证据：补记第一版 `f6aeb605…` 每次 prepare 多一次堆分配（runtime 10,941→10,964、PD3a 3,782→3,805）与最终零额外分配二次遍历 `f3aa5b33…`（runtime 恢复 10,941/57）；引用 `on-final-bytes/`（四目标 clean 重建、`BINARY_BINDING_STABLE=True`、world 不链 runtime 的单独基线）与新增 `reviews/owner-acceptance.md`、`reviews/review-receipts.md`；同步 `<cstring>` 已提交为 `fe7f9b91`。
+
+2026-12-04：T-13 恢复推进交接更新。批次已推送 `287f8234`（PR 47、审批评论 `7390273296`、Version Gate `47188728656` 成功，均经 gh 只读核对）；PA-05 正常入口默认变换修复已实施并双复核通过、随本批次提交；修复 hosted CI 新红（`engine/gameplay_packed/src/compiled_capsule_read.cpp` 补 `<cstring>`、HANDOFF 三处 `out/` 断链改纯文本），文档门禁重跑均 exit 0；4 个 frame/GL 用例分诊为 hosted runner GL 1.1 环境限制。
 
 2026-12-03：按 Cicero 三条具体修正更新本地 T-13 中间草稿，将 E05 六表级对照订正为五阴一阳，分开材质寿命与 FactBinding 证据，补具名帧/BPM137红据及 Reader 更新身份；仅将冻结 scoped 事实同步到 HANDOFF、CURRENT_STATUS 和 T-13 证据段。状态仍部分成立，历史红据、全量目标和 T-14 用户差异保留；双重二次验收由另一代理负责。
 

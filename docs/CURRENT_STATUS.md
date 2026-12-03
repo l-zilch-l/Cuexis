@@ -11,7 +11,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 状态：current
 
-更新日期：2026-12-03
+更新日期：2026-12-04
 
 当前任务、下一步与阻塞见 [交接页](HANDOFF.md)。
 
@@ -19,7 +19,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
-2026-12-03 PR 47 已按新指令转为仅本地工作。撤销前最后读回的 PR head 为日期提交 `d12e5d55`。批准助手留下草稿，评论发布与该 head 的 CI 结果尚缺回执。见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。
+2026-12-03 PR 47 已按新指令转为仅本地工作。撤销前最后读回的 PR head 为日期提交 `d12e5d55`。批准助手留下草稿；该状态已于 2026-12-04 刷新：批次重新提交并推送为 `287f8234`，审批评论 `7390273296` 与 Version Gate `47188728656` 成功回执已取得。见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。
 
 维护范围于 2026-11-29 按 [ADR 0048](adr/0048-latest-chart-gameplay-only.md) 调整：只维护当前选定的 Chart v5＋Gameplay v3；维护集合仅含一份 Chart 与一份 Gameplay，不维护跨代版本兼容矩阵；旧格式不属于新主线支持集，不再为持续旧谱兼容、旧规则运行和通用跨代迁移新增维护义务。已有旧实现仍在，退役前其构建与测试继续执行；默认入口和新目标尚待完成切换与实测；此决定不代表 v5/v3 已正式发行，也不改变当前阶段。
 
@@ -33,9 +33,9 @@ RR 产品任务已完成本轮设计裁定与实施准备复查。T-01 已完成
 
 T-12 于 2026-12-03 按卡级 Gate 0 完成，终点 `ce9435148cb61e103d2fce6ab111684023fed5c4`。Curie 签核 `a02a8bf0` 的 F302 静态安装和 `F69F272B…` 源文件的 TT-05。Kuhn 签核 `ce943514` 的 Gate 0 总绑定。终点 TT-05 loaded RuntimeSession 17/17、Chart behavior-candidate 71/71；候选 Runtime/Chart 全套分别 10,941/57 cases、42,861/233 cases 通过，Kuhn 独立树 Gate 0 直接运行四个 Catch selector，四项均 exit 0，CTest 注册另存（合同 13,262、Chart ordinal 541、F302 boundaries 43、TT-05 17 assertions）且独立 source consumer exit 0。F302 限于记录中的 Windows/MSVC Debug static default/candidate 安装头、消费者及 source/codec 隔离；prefix 实物绑定 `a02a8bf0`，不宣称由 ce943514 重建，不覆盖 shared/Release、T-13 Reader/Prepared 或阶段接受。旧红据保留为历史。详见 [T-12 卡级证据](stage_plans/active/stage-07-rr/tasks/T-12.md#证据)。
 
-T-13当前为**部分成立**，当前已派批次收尾后暂停。PA-01/04+Reader封存33/33（新增合同2691 assertions、真实发布190），Playback工厂直达1/1、2219 assertions及既有投影18/18、1943通过；PA-05为15/17、exit8。正常非首GameplayOnly九组合112 assertions通过；两个normal-entry Presentation共18次prepare失败均为`world.transform.hierarchy_without_transform`，未到update/非空帧，与2219直达路径分列。普通源RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键及全量接受仍开放；目标恢复后按既定T-13调度接续。旧frame/BPM137/材质及PA-04红据保留，旧Reader read archive已在PA-01/04冻结副本按原hash找到；历史31/31与本批33/33分轮。Darwin shared4/4、Miss@1024390、真实at变异和旧headless对照仍只认证各自局部窗口，同源全矩阵待最终冻结。完整PA/TT/GP/R5/P5及T-10/T-11共同关闭点不缩减，见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)。本地正式暂停报告为`out/review/stage-07-rr/T-13/20261203-continued/poincare-batch-pause-report.md`；Cicero与Darwin双审签核已收（对象为该报告冻结SHA `acc44098bc716967c0acae3827dfa281c7336f4e2e01e47061dd5b667ee84421`及同目录六文件清单，不覆盖其后字节），记录见同目录`pause-secondary-signoff-20261203.md`。
+T-13当前为**推进中/部分成立**。批次已提交并推送为`287f8234`（PR 47；审批评论`7390273296`；Version Gate`47188728656`成功）。PA-05 正常入口默认变换（normal-entry default Transform seam）已实施并双复核通过、owner 已接受跨路径统一语义，随本批次提交：对父关系参与者在缺少 authored transform 时补默认单位变换，显式声明不覆盖、非参与者不补，wire/ChartRuntime/Behavior 目标校验不变；证据登记见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)的 2026-12-04 小节；实现第一版 `f6aeb605…` 每次 prepare 多一次堆分配（runtime 注入断言 10,941→10,964、PD3a 3,782→3,805），最终版改为零额外分配二次遍历（`f3aa5b33…`），runtime 恢复 10,941/57，归因证据在 `out/review/stage-07-rr/t-13-pa05-seam-20261204T040034/attribution/`，最终字节绑定证据在 `on-final-bytes/`（四份完整构建日志 runtime 118 步 98.8s、world 6 步 11.8s、playback 185 步 283.0s、cxc 35 步 52.9s 均 exit 0，`BINARY_BINDING_STABLE=True`；world 测试不链 runtime，作为不变量基线单独 clean 重建 623/30），复核与 owner 接受摘要见同目录 `reviews/`。PA-01/04+Reader封存33/33（新增合同2691 assertions、真实发布190），Playback工厂直达1/1、2219 assertions及既有投影18/18、1943通过；正常非首GameplayOnly九组合112 assertions通过。剩余T-13项：普通源RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键、三个候选schema、PA-01..06/TT/GP/R5/P5矩阵与T-10/T-11共同关闭点。CI已知红：4个frame/GL用例（hosted runner GL能力限制）、GCC Shared Release的`reference_host_staging`共享库缺失、vcpkg SSL环境、`cuexis_external_consumer_add_subdirectory_audio_sdl`消费者。旧frame/BPM137/材质及PA-04红据保留，旧Reader read archive已在PA-01/04冻结副本按原hash找到；历史31/31与本批33/33分轮。Darwin shared4/4、Miss@1024390、真实at变异和旧headless对照仍只认证各自局部窗口，同源全矩阵待最终冻结。Cicero与Darwin双审签核保留（对象为暂停报告冻结SHA `acc44098bc716967c0acae3827dfa281c7336f4e2e01e47061dd5b667ee84421`及同目录六文件清单，不覆盖其后字节）。
 
-T-14保持queued，本批暂停不启动。Playback 重开凭据已经裁定，待实现和双载体验收。见 [T-12](stage_plans/active/stage-07-rr/tasks/T-12.md#证据)、[T-13](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)与 [T-14](stage_plans/active/stage-07-rr/tasks/T-14.md)。
+T-14保持queued，待 T-13 收尾后按既定调度启动。Playback 重开凭据已经裁定，待实现和双载体验收。见 [T-12](stage_plans/active/stage-07-rr/tasks/T-12.md#证据)、[T-13](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)与 [T-14](stage_plans/active/stage-07-rr/tasks/T-14.md)。
 
 早期记录。F508 与 F135 的裁定见登记册 §42，F508 落地与 PR 47 编译修复见 §43，F135 实施与独立复核见 §44；PR 47 的 GCC/MSVC/Clang 编译红灯、隔离门禁 Chart 源表漂移与 shared 导出名表已修复，T-10 第九轮、T-12、F508、F135、基线刷新与 SDK 0.10.0 推进已随 `662b03e7` 推送。F135 已实现并独立复核（`Error` 112 B），SDK API 升到 0.10.0；治理树引导 PR 48 已合并（`43eb0c94`），master 已并入分支，当时的历史构建为 `26.11.24-2`；已代发 owner 审批评论（绑定 `8bc2ec97`）；PR 47 CI 40 项通过、4 项跳过；后续本地提交待成批推送。状态见 [HANDOFF](HANDOFF.md)。
 
@@ -43,7 +43,7 @@ T-14保持queued，本批暂停不启动。Playback 重开凭据已经裁定，�
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段；T-01、T-03、T-04 与波次 5 完成；T-17 主体完成（F508 第二轮；shared 与设备未做），T-11 单输入画幅切片及独立 scoped 核对成立、完整验收待 T-13；T-06 部分完成，T-12 卡级 Gate 0 已完成（`ce943514`，Kuhn 完成总绑定），不代表阶段接受；T-13 部分成立、本批暂停（Reader33/33、工厂直达2219局部成立；PA-05正常Presentation红、普通源lowering/锚键和全量余项开放）；T-10 仍部分成立，共同关闭点未完成；T-08 产品写域冻结，最终 full 矩阵、四安装消费者、导出与 F310 分类/兼容保留成立；两个 default full 的 manifest 为测试后回绑，公共退出/发布证据仍开放，T-08 卡仍部分成立，F135 已实现并独立复核（余项为运行覆盖、安装消费者与 shared/Release 全量验证，见登记册 §44） | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段；T-01、T-03、T-04 与波次 5 完成；T-17 主体完成（F508 第二轮；shared 与设备未做），T-11 单输入画幅切片及独立 scoped 核对成立、完整验收待 T-13；T-06 部分完成，T-12 卡级 Gate 0 已完成（`ce943514`，Kuhn 完成总绑定），不代表阶段接受；T-13 推进中/部分成立（批次已推送 `287f8234`；PA-05 正常入口默认变换已复核通过并随批提交；Reader33/33、工厂直达2219局部成立；普通源lowering/锚键、候选schema和全量余项开放）；T-10 仍部分成立，共同关闭点未完成；T-08 产品写域冻结，最终 full 矩阵、四安装消费者、导出与 F310 分类/兼容保留成立；两个 default full 的 manifest 为测试后回绑，公共退出/发布证据仍开放，T-08 卡仍部分成立，F135 已实现并独立复核（余项为运行覆盖、安装消费者与 shared/Release 全量验证，见登记册 §44） | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 
