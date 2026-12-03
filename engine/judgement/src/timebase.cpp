@@ -420,7 +420,8 @@ struct Rational final {
         }
         //  A degenerate stop interval is rejected instead of being given an invented
         //  instantaneous meaning.
-        if (*span >= 0) {
+        // The v2 profile permits Stops to meet at beat zero only at an endpoint.
+        if (*span >= 0 || (section.startBeat.numerator() < 0 && section.endBeat.numerator() > 0)) {
             return core::unexpected(profileInvalidError(codes::kStopSectionsPath));
         }
         if (index == 0) {
