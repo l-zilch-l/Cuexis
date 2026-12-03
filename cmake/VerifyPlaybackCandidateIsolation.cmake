@@ -510,6 +510,10 @@ set(chart_codec_sources
 set(chart_tools_sources
     chart_migrator.cpp
     chart_v5_loader.cpp
+    chart_v5_core_reader.cpp
+    chart_v5_compiler.cpp
+    chart_v5_static_reader.cpp
+    cxt_v2_animation_adapter.cpp
     cxt_v2_loader.cpp
     cxt_v2_loader_expand.cpp
     cxt_v2_loader_parse_nodes.cpp
