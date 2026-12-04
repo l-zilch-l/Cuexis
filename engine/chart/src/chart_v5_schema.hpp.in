@@ -8,6 +8,6 @@
 
 namespace cuexis::chart::detail {
 
-inline constexpr std::string_view kChartV5Schema = R"cuexis_schema(@CUEXIS_CHART_V5_SCHEMA@)cuexis_schema";
+inline constexpr std::string_view kChartV5Schema = @CUEXIS_CHART_V5_SCHEMA_LITERALS@;
 
 } // namespace cuexis::chart::detail

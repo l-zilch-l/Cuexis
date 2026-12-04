@@ -133,18 +133,20 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_BUILD_DEVELOPER_TOOLS OR
     # The explicit v5 candidate loader embeds the candidate Chart schema at configure
     # time. The schema file stays the authority; the generated header only carries it into
     # the build-only loader so the two cannot drift apart unnoticed.
+    include("${PROJECT_SOURCE_DIR}/cmake/CuexisSchemaEmbed.cmake")
+
     set(CUEXIS_CHART_V5_SCHEMA_FILE
         "${PROJECT_SOURCE_DIR}/schemas/candidate/cuexis.chart.beat-us.v5.schema.json")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CUEXIS_CHART_V5_SCHEMA_FILE}")
     file(READ "${CUEXIS_CHART_V5_SCHEMA_FILE}" CUEXIS_CHART_V5_SCHEMA)
+    cuexis_embed_schema_literals(CUEXIS_CHART_V5_SCHEMA CUEXIS_CHART_V5_SCHEMA_LITERALS)
     configure_file(src/chart_v5_schema.hpp.in
         "${CMAKE_CURRENT_BINARY_DIR}/generated/chart_v5_schema.hpp" @ONLY)
 
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        # The embedded schema is one oversized string literal, and Clang concatenates
-        # adjacent literals before measuring them, so splitting cannot avoid
-        # -Woverlength-strings. Every supported compiler accepts the artifact; keep the
-        # portability warning off for the one translation unit that carries it.
+        # Clang concatenates adjacent literals before measuring them, so the chunked schema
+        # still trips -Woverlength-strings. Keep the warning off for the one translation unit
+        # that carries it; every supported MSVC compiles the chunks far below its limit.
         set_source_files_properties(src/chart_v5_loader.cpp PROPERTIES
             COMPILE_OPTIONS "-Wno-overlength-strings")
     endif()
