@@ -2,6 +2,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <cuexis/chart/chart_v5_document.hpp>
 #include <cuexis/chart/execution_identity.hpp>
 #include <cuexis/chart/packed_chart_primitives.hpp>
 #include <cuexis/gameplay_packed/compiled_source.hpp>
@@ -166,6 +167,27 @@ auto findObject(const pb::FrameSnapshot& snapshot, std::string_view id)
     return *found;
 }
 constexpr std::string_view dynamicObjectId = "019c0000-0000-5abc-8def-000000000001";
+
+//  CXT2 Animation module fixture for the RR-F547 acceptance matrix.
+constexpr std::string_view kCxt2AnimationModule = R"({
+  "format": "cuexis.animation-template", "version": 2,
+  "moduleId": "import.one", "moduleKind": "animation", "metadata": {},
+  "parameters": [], "prototypes": [], "patterns": [],
+  "animations": [
+    {"id":"unused", "application":{"coordinateSpace":"local","blendMode":"override",
+      "iterations":1,"fillMode":"none"},
+      "clip":{"version":2,"durationBeats":{"numerator":1,"denominator":1},"tracks":[],
+      "stepTracks":[{"property":"render.material","steps":[
+        {"beat":{"numerator":0,"denominator":1},"value":{"domain":"asset","id":"material.unused"}}]}]}},
+    {"id":"alpha.export", "application":{"coordinateSpace":"local","blendMode":"override",
+      "iterations":2,"fillMode":"hold"},
+      "clip":{"version":2,"durationBeats":{"numerator":1,"denominator":1},
+      "tracks":[{"property":"render.alpha","segments":[
+        {"startBeat":{"numerator":0,"denominator":1},"durationBeats":{"numerator":1,"denominator":1},
+         "startValue":128,"endValue":255,"startSlope":1,"endSlope":0.5}]}],"stepTracks":[]}}
+  ], "exports":[{"kind":"animation","id":"alpha.export"}],
+  "requiredExtensions":[],"extensions":{}
+})";
 
 // Authoritative RES1 fixture. Source JSON binding lowering is an independent adapter obligation.
 // Re-finalize every typed row and digest before exercising the factory and the two Readers.
@@ -1152,6 +1174,11 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
     }
     SECTION("PA-02 CXT2 scaled additive Y samples the same imported program") {
         auto document = dynamicSource(sourceText);
+        //  The duration scale is an author parameter reference; the chart default (2) must be
+        //  frozen into the compiled instance rather than read from a literal.
+        document.find("parameters")->array()->push_back(jsonValue(R"(
+            {"id":"motion.scale","type":"rational",
+             "default":{"numerator":2,"denominator":1},"constraints":{}})"));
         *document.find("timing")->find("stops") = jsonValue(R"([
             {"beat":{"numerator":5,"denominator":4},"durationMs":100}])");
         *document.find("animationTemplateImports") = jsonValue(R"([
@@ -1160,7 +1187,8 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         components.emplace("cuexis.animator",
                            jsonValue(R"({"version":1,"layers":[],"templateBindings":[{
             "bindingId":"scaled.y","template":{"domain":"animation-template","id":"import.one"},
-            "startBeat":{"numerator":8,"denominator":1},"durationScale":{"numerator":2,"denominator":1},
+            "startBeat":{"numerator":8,"denominator":1},
+            "durationScale":{"parameter":{"domain":"chart-parameter","id":"motion.scale"}},
             "weight":1,"priority":4}]})"));
         std::vector<chart::ProjectDocument> imported{{"templates/move-y.cxt", R"({
             "format":"cuexis.animation-template","version":2,"moduleId":"import.one","moduleKind":"animation",
@@ -1173,6 +1201,19 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
                         "startValue":0,"endValue":1,"startSlope":1,"endSlope":1}]}],"stepTracks":[]}}],
             "exports":[{"kind":"animation","id":"different.export"}],"requiredExtensions":[],"extensions":{}})"}};
         const auto text = ok(json::serialize(document));
+        {
+            const auto sourceArtifact = compile(text, imported);
+            REQUIRE(sourceArtifact.presentation.animation.objects.size() == 1);
+            const auto& layer = sourceArtifact.presentation.animation.objects.front().layers.at(0);
+            const auto& instance = layer.groups.at(0).instances.at(0);
+            CHECK(instance.scale.numerator() == 2);
+            CHECK(instance.scale.denominator() == 1);
+            //  The imported Clip2 carries transform.position.y only, so the CXT2 instance mask
+            //  holds exactly that bit; no author prefix input exists on this path.
+            constexpr auto yBit = static_cast<std::uint16_t>(1U << 1U);
+            CHECK(instance.mask == yBit);
+            CHECK(layer.mask == yBit);
+        }
         for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
             CAPTURE(carriers[carrier]);
             pb::PlaybackSession session{caps};
@@ -1186,6 +1227,166 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
                                std::min(1.0, (tick - 4100000) / 1000000.0)) < 1e-6);
                 CHECK(std::abs(object.materialOpacity - 128.0 / 255.0) < 1e-6);
             }
+        }
+    }
+    SECTION("RR-F547 CXT2 Animation rejects old syntax and bad references") {
+        auto document = dynamicSource(sourceText);
+        *document.find("animationTemplateImports") =
+            jsonValue(R"([{"id":"import.one","source":"templates/move-y.cxt"}])");
+        auto& components = *document.find("objects")->array()->front().find("components")->object();
+        components.emplace("cuexis.animator", jsonValue(R"({"version":1,"layers":[],
+            "templateBindings":[{"bindingId":"test.bind",
+            "template":{"domain":"animation-template","id":"import.one"},
+            "startBeat":{"numerator":8,"denominator":1},
+            "durationScale":{"numerator":2,"denominator":1},"weight":1,"priority":4}]})"));
+        const auto baseText = ok(json::serialize(document));
+        const auto replaceOnce = [](std::string text, std::string_view from, std::string_view to) {
+            const auto position = text.find(from);
+            REQUIRE(position != std::string::npos);
+            text.replace(position, from.size(), to);
+            return text;
+        };
+        constexpr std::string_view documentPath = "templates/move-y.cxt";
+        const auto module = std::string{kCxt2AnimationModule};
+        const auto docsWith = [&](std::string_view text) {
+            return std::vector<chart::ProjectDocument>{
+                {std::string{documentPath}, std::string{text}}};
+        };
+        const auto checkReject = [&](std::string_view chartText,
+                                     const std::vector<chart::ProjectDocument>& documents,
+                                     std::string_view code, std::string_view path,
+                                     std::span<const std::string_view> allowedCodes) {
+            CAPTURE(code, path);
+            const auto resolved = chart::compileChartV5Source(chartText, documents, limits.chart);
+            CHECK_FALSE(resolved.value.has_value());
+            bool found = false;
+            bool unexpectedCode = false;
+            for (const auto& item : resolved.diagnostics.items()) {
+                const std::string_view fieldPath = item.fieldPath();
+                found = found || (item.code() == code && fieldPath == path);
+                unexpectedCode = unexpectedCode ||
+                                 std::ranges::find(allowedCodes, item.code()) == allowedCodes.end();
+            }
+            CHECK(found);
+            CHECK_FALSE(unexpectedCode);
+            auto admission = ctx;
+            admission.expectedCompiledDigest.reset();
+            const auto rejected =
+                gp::compilePreparedArtifact(chartText, {admission, documents, indexed, {}}, limits);
+            REQUIRE_FALSE(rejected);
+        };
+        const auto expectReject = [&](std::string_view chartText,
+                                      const std::vector<chart::ProjectDocument>& documents,
+                                      std::string_view code, std::string_view path) {
+            const std::array<std::string_view, 1> allowed{code};
+            checkReject(chartText, documents, code, path, allowed);
+        };
+
+        expectReject(baseText, docsWith(replaceOnce(module, R"("version": 2)", R"("version": 1)")),
+                     "cxt.version.unsupported", "$/version");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"("moduleKind": "animation")",
+                                          R"("moduleKind": "pattern")")),
+                     "cxt.v2.module_kind_unsupported", "$/moduleKind");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"("moduleId": "import.one")",
+                                          R"("moduleId": "import.other")")),
+                     "cxt.template.id_mismatch", "$/moduleId");
+        expectReject(
+            baseText,
+            docsWith(replaceOnce(module, R"("exports":[{"kind":"animation","id":"alpha.export"}])",
+                                 R"("exports":[])")),
+            "cxt.v2.exports_invalid", "$/exports");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"({"kind":"animation","id":"alpha.export"})",
+                                          R"({"kind":"pattern","id":"alpha.export"})")),
+                     "cxt.v2.exports_invalid", "$/exports");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"({"kind":"animation","id":"alpha.export"})",
+                                          R"({"kind":"animation","id":"gone"})")),
+                     "cxt.v2.exports_invalid", "$/exports/0/id");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"("id":"unused")", R"("id":"alpha.export")")),
+                     "cxt.v2.id_duplicate", "$/animations/1/id");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"("parameters": [])", R"("parameters": [{}])")),
+                     "cxt.v2.module_shape_invalid", "$/parameters");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"("requiredExtensions":[])",
+                                          R"("requiredExtensions":[{}])")),
+                     "cxt.v2.extension_unsupported", "$/requiredExtensions");
+        expectReject(
+            baseText,
+            docsWith(replaceOnce(module, R"("clip":{"version":2)", R"("clip":{"version":1)")),
+            "chart.version.unsupported", "$/animations/0/clip/version");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"("property":"render.alpha")",
+                                          R"("property":"material.opacity")")),
+                     "chart.animation.clip_invalid", "$/animations/1/clip/tracks/0/property");
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"("endSlope":0.5)", R"("endSlope":-0.5)")),
+                     "chart.animation.clip_invalid", "$/animations/1/clip/tracks/0/segments/0");
+        for (const auto* token : {"-1", "256"}) {
+            const auto mutated =
+                replaceOnce(module, R"("endValue":255)", R"("endValue":)" + std::string{token});
+            expectReject(baseText, docsWith(mutated), "chart.animation.clip_invalid",
+                         "$/animations/1/clip/tracks/0/segments/0/endValue");
+        }
+        {
+            //  Integer overflow/negative inputs emit the typed clip diagnostic plus the schema
+            //  type diagnostic; the observed contract-relevant leaf is json.type.mismatch.
+            const std::array<std::string_view, 2> allowed{"json.type.mismatch",
+                                                          "chart.animation.clip_invalid"};
+            checkReject(
+                baseText, docsWith(replaceOnce(module, R"("endValue":255)", R"("endValue":255.0)")),
+                "json.type.mismatch", "$/animations/1/clip/tracks/0/segments/0/endValue", allowed);
+        }
+        expectReject(baseText,
+                     docsWith(replaceOnce(module, R"("coordinateSpace":"local")",
+                                          R"("coordinateSpace":"world")")),
+                     "cxt.template.invalid", "$/animations/0/application/coordinateSpace");
+        expectReject(
+            baseText,
+            docsWith(replaceOnce(module, R"("blendMode":"override")", R"("blendMode":"additive")")),
+            "chart.animation.additive_unsupported", "$/animations/0/clip/stepTracks");
+        //  Snapshot failures: a missing module document and a duplicate portable path.
+        expectReject(baseText, {}, "cxt.import.missing", "$/animationTemplateImports/0/source");
+        {
+            auto duplicated = docsWith(module);
+            duplicated.push_back({"templates/MOVE-Y.cxt", module});
+            expectReject(baseText, duplicated, "cxt.import.duplicate", "$/projectDocuments");
+        }
+        //  Binding relation failures.
+        const auto missingTemplate =
+            replaceOnce(baseText, R"("template":{"domain":"animation-template","id":"import.one"})",
+                        R"("template":{"domain":"animation-template","id":"missing.one"})");
+        expectReject(missingTemplate, docsWith(module),
+                     "chart.animation.template_reference_missing",
+                     "$/objects/0/components/cuexis.animator/templateBindings/0/template");
+        {
+            auto duplicateBinding = jsonValue(baseText);
+            auto& animator = *duplicateBinding.find("objects")
+                                  ->array()
+                                  ->front()
+                                  .find("components")
+                                  ->object()
+                                  ->at("cuexis.animator")
+                                  .object();
+            auto& bindings = *animator.at("templateBindings").array();
+            auto copy = bindings.front();
+            bindings.push_back(std::move(copy));
+            const auto text = ok(json::serialize(duplicateBinding));
+            expectReject(text, docsWith(module), "chart.animation.template_binding_conflict",
+                         "$/objects/0/components/cuexis.animator/templateBindings/1/bindingId");
+        }
+        //  Old v2 author syntax (Behavior Event v1 / Keyframe) never substitutes for v5.
+        for (const auto* behavior :
+             {R"({"id":"b.event","type":"behavior.event","version":1,"events":[]})",
+              R"({"id":"b.keys","type":"behavior.keyframe","version":1,"keys":[]})"}) {
+            auto old = jsonValue(baseText);
+            *old.find("behaviors") = jsonValue(std::string{"["} + behavior + "]");
+            expectReject(ok(json::serialize(old)), docsWith(module),
+                         "json.schema.validation_failed", "$/behaviors/0");
         }
     }
     SECTION("PA-02 capability admission keeps the active frame for both prepare intents") {
@@ -1411,5 +1612,52 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         REQUIRE_FALSE(rejected);
         CHECK(rejected.error().message().find("parallel to GPR0") != std::string::npos);
         CHECK(rejected.error().context().back().value == "/GPR0");
+    }
+    SECTION("RR-F431 v5 source stops local clip parsing at budget") {
+        const auto clipBody = [](std::string_view id) {
+            return std::string{R"({"id":")"} + std::string{id} +
+                   R"(","version":2,"durationBeats":{"numerator":1,"denominator":1},)"
+                   R"("tracks":[{"property":"transform.position.x","segments":[{)"
+                   R"("startBeat":{"numerator":0,"denominator":1},)"
+                   R"("durationBeats":{"numerator":1,"denominator":1},)"
+                   R"("startValue":0,"endValue":1,"startSlope":0,"endSlope":0}]}],)"
+                   R"("stepTracks":[]})";
+        };
+        const auto documentWithClips = [&](std::string_view clips) {
+            auto document = dynamicSource(sourceText);
+            *document.find("animationClips") =
+                jsonValue(std::string{"["} + std::string{clips} + "]");
+            return ok(json::serialize(document));
+        };
+        auto custom = limits;
+        custom.chart.maxAnimationClips = 2;
+        const auto compileWith = [&](std::string_view text) {
+            auto admission = ctx;
+            admission.expectedCompiledDigest.reset();
+            return gp::compilePreparedArtifact(text, {admission, docs, indexed, {}}, custom);
+        };
+        const auto first = clipBody("clip.one");
+        const auto second = clipBody("clip.two");
+        REQUIRE(compileWith(documentWithClips(first)).has_value());
+        REQUIRE(compileWith(documentWithClips(first + "," + second)).has_value());
+        // N+1: the third entry is a schema-valid duplicate whose typed parse would report
+        // chart.animation.clip_invalid; the budget must stop before it is parsed.
+        const auto overText = documentWithClips(first + "," + second + "," + first);
+        const auto over = compileWith(overText);
+        REQUIRE_FALSE(over);
+        CHECK(over.error().code() == "chart.animation.generated_limit");
+        CHECK(over.error().code() != "chart.animation.clip_invalid");
+        const auto hasCode = [](const auto& diagnostics, std::string_view code) {
+            return std::ranges::any_of(diagnostics.items(),
+                                       [&](const auto& item) { return item.code() == code; });
+        };
+        const auto resolved = chart::compileChartV5Source(overText, {}, custom.chart);
+        CHECK(hasCode(resolved.diagnostics, "chart.animation.generated_limit"));
+        CHECK_FALSE(hasCode(resolved.diagnostics, "chart.animation.clip_invalid"));
+        // With room for the third entry the same bad tail is parsed and rejected by its own code.
+        custom.chart.maxAnimationClips = 3;
+        const auto admitted = compileWith(overText);
+        REQUIRE_FALSE(admitted);
+        CHECK(admitted.error().code() == "chart.animation.clip_invalid");
     }
 }

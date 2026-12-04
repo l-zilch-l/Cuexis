@@ -573,3 +573,29 @@ TEST_CASE("compiled score payload rejects unsorted and duplicate canonical keys 
     checkRejected(f, malformed, "packed.requirements.invalid", "graph.structure.invalid",
                   "row_order", path);
 }
+
+TEST_CASE("gameplay static chart rejects a non-empty REQ0 table",
+          "[gameplay_packed][compiled][rr-f502]") {
+    Fixture f;
+    const auto canonical = f.decode();
+    const auto count = u32(f.capsule, 24);
+    std::size_t reqEntry = 0;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const auto d = 96 + static_cast<std::size_t>(i) * 32;
+        if (std::string_view{reinterpret_cast<const char*>(f.capsule.data() + d), 4} == "REQ0") {
+            reqEntry = d;
+            break;
+        }
+    }
+    REQUIRE(reqEntry != 0);
+    // Canonical gameplay static chart: zero records and the empty two-byte payload.
+    CHECK(u32(f.capsule, reqEntry + 20) == 0U);
+    CHECK(u32(f.capsule, reqEntry + 12) == 2U);
+    const Bytes nonEmptyPayload{std::byte{0}, std::byte{0}, std::byte{0}};
+    const auto malformed = repack(f.capsule, "REQ0", nonEmptyPayload, canonical.compiledDigest);
+    const auto rejected = reader::decodeCompiledCapsule(malformed, f.context, f.limits);
+    REQUIRE_FALSE(rejected);
+    // The header counter gate owns this contract rule and runs before the decoder-side guard.
+    CHECK(rejected.error().code() == "packed.header.invalid");
+    CHECK(rejected.error().code() != "packed.identity.mismatch");
+}

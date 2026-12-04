@@ -461,6 +461,47 @@ TEST_CASE("R2 ARCH and component-stream masks only use registered bits",
     }
 }
 
+TEST_CASE("R2 requirement component mask and REQ0 presence are bidirectional",
+          "[chart][packed][profile][r2]") {
+    SECTION("REQ0 rows without the ARCH requirement bit") {
+        auto chart = tapChart();
+        chart.entities.front().components.emplace_back(CanonicalTransform{});
+        auto patched = encodedBytes(chart);
+        const auto arch = findSection(patched, "ARCH");
+        REQUIRE(arch);
+        // Transform plus requirement presence; drop only bit 2 and keep the payload layout valid.
+        REQUIRE(readU64(patched, arch->offset) == 5U);
+        writeU64(patched, arch->offset, 1U);
+        refreshCrcs(patched, *arch);
+        CHECK(decodeCode(patched) == "packed.requirements.component");
+        CHECK(decodeCode(patched) != "packed.identity.mismatch");
+    }
+    SECTION("ARCH requirement bit without REQ0 rows") {
+        auto chart = tapChart();
+        chart.entities.front().requirements.clear();
+        auto patched = encodedBytes(chart);
+        const auto arch = findSection(patched, "ARCH");
+        const auto req = findSection(patched, "REQ0");
+        REQUIRE(arch);
+        REQUIRE(req);
+        REQUIRE(req->records == 0U);
+        REQUIRE(readU64(patched, arch->offset) == 0U);
+        writeU64(patched, arch->offset, 4U); // requirement presence with an empty REQ0 table
+        refreshCrcs(patched, *arch);
+        CHECK(decodeCode(patched) == "packed.requirements.component");
+        CHECK(decodeCode(patched) != "packed.identity.mismatch");
+    }
+    SECTION("zero REQ0 rows with a clear ARCH bit are accepted") {
+        auto chart = tapChart();
+        chart.entities.front().requirements.clear();
+        const auto patched = encodedBytes(chart);
+        const auto req = findSection(patched, "REQ0");
+        REQUIRE(req);
+        CHECK(req->records == 0U);
+        CHECK(decodeCode(patched) == "accepted");
+    }
+}
+
 TEST_CASE("R2 the Reader enforces the canonical internal ordering of every table",
           "[chart][packed][profile][r2]") {
     SECTION("STR0 strings") {
