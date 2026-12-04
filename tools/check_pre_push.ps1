@@ -242,39 +242,12 @@ function Invoke-QuickChecks {
 }
 
 function Initialize-MsvcEnvironment {
-    if ($null -ne (Get-Command "cl.exe" -ErrorAction SilentlyContinue)) {
-        return
-    }
-
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio/Installer/vswhere.exe"
-    if (-not (Test-Path -LiteralPath $vswhere)) {
-        throw "MSVC was not found and vswhere.exe is unavailable"
-    }
-
-    $installationPath = (& $vswhere -latest -products "*" `
-            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
-            -property installationPath | Select-Object -First 1).Trim()
-    if (-not $installationPath) {
-        throw "Visual Studio with the x64 C++ toolchain was not found"
-    }
-
-    $devCmd = Join-Path $installationPath "Common7/Tools/VsDevCmd.bat"
-    $command = "call `"$devCmd`" -no_logo -arch=x64 -host_arch=x64 >nul && set"
-    $environment = & $env:ComSpec /d /c $command
-    if ($LASTEXITCODE -ne 0) {
-        throw "VsDevCmd.bat failed with exit code $LASTEXITCODE"
-    }
-
-    foreach ($line in $environment) {
-        $separator = $line.IndexOf("=")
-        if ($separator -le 0) {
-            continue
-        }
-        $name = $line.Substring(0, $separator)
-        $value = $line.Substring($separator + 1)
-        [Environment]::SetEnvironmentVariable($name, $value, "Process")
-    }
-
+    #  Always import the default VS2026 18.x environment, even when cl.exe is already on PATH. A
+    #  developer shell may have loaded a different Visual Studio (for example VS2026); reusing it
+    #  would bypass the fixed toolchain. Import-MsvcEnvironment overwrites PATH/INCLUDE/LIB and
+    #  points VCPKG_VISUAL_STUDIO_PATH at the selected installation (VS2022 17.x via override).
+    . (Join-Path $PSScriptRoot "msvc-env.ps1")
+    $compiler = Import-MsvcEnvironment
     Require-Command "cl.exe" | Out-Null
 }
 

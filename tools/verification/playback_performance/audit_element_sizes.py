@@ -32,9 +32,63 @@ SCHEMA = "pd5.element-sizes.v1"
 ROOT = Path(__file__).resolve().parents[3]
 OUTPUT = Path(__file__).resolve().parent / "element_sizes.v1.json"
 
-DEFAULT_VSDEVCMD = Path(
-    r"D:\Program Files\Microsoft Visual Studio\18\Community\Common7\Tools\VsDevCmd.bat")
-DEFAULT_VCPKG_INCLUDE = Path(r"D:\vcpkg\installed\x64-windows\include")
+DEFAULT_VCPKG_TRIPLET = "x64-windows"
+
+
+def _vswhere() -> Path:
+    return (Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+            / "Microsoft Visual Studio/Installer/vswhere.exe")
+
+
+def _vsdevcmd() -> Path:
+    """Resolve the Visual Studio developer shell for the default VS2026 18.x toolset.
+
+    CUEXIS_VSDEVCMD wins when set; otherwise vswhere selects the installation matching
+    CUEXIS_MSVC_VSWHERE_VERSION (default ``[18.0,19.0)``; use ``[17.0,18.0)`` for VS2022), so the audit never depends on one
+    machine-specific Visual Studio path.
+    """
+    override = os.environ.get("CUEXIS_VSDEVCMD")
+    if override:
+        path = Path(override)
+        if not path.is_file():
+            raise SystemExit(f"CUEXIS_VSDEVCMD does not name a file: {path}")
+        return path
+    vswhere = _vswhere()
+    if not vswhere.is_file():
+        raise SystemExit(
+            "vswhere.exe was not found; install Visual Studio 2026 18.x or set "
+            "CUEXIS_VSDEVCMD")
+    version_range = os.environ.get("CUEXIS_MSVC_VSWHERE_VERSION") or "[18.0,19.0)"
+    completed = subprocess.run(
+        [str(vswhere), "-latest", "-version", version_range, "-products", "*",
+         "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+         "-property", "installationPath"],
+        capture_output=True, text=True)
+    installation = completed.stdout.strip().splitlines()[0].strip() \
+        if completed.returncode == 0 and completed.stdout.strip() else ""
+    if not installation:
+        raise SystemExit(
+            f"No Visual Studio installation matching CUEXIS_MSVC_VSWHERE_VERSION="
+            f"'{version_range}' with the x64 C++ toolchain was found; install Visual Studio "
+            f"2026 18.x (default) or VS2022 17.x with CUEXIS_MSVC_VSWHERE_VERSION="
+            f"'[17.0,18.0)' (CUEXIS_MSVC_VSWHERE_VERSION/CUEXIS_VSDEVCMD)")
+    devcmd = Path(installation) / "Common7/Tools/VsDevCmd.bat"
+    if not devcmd.is_file():
+        raise SystemExit(f"VsDevCmd.bat was not found under {installation}")
+    return devcmd
+
+
+def _vcpkg_include() -> Path:
+    """Derive the vcpkg include directory from VCPKG_ROOT instead of a hardcoded path."""
+    root = os.environ.get("VCPKG_ROOT") or os.environ.get("CUEXIS_VCPKG_ROOT")
+    if not root:
+        raise SystemExit("VCPKG_ROOT is not set; set it to the vcpkg checkout or pass --vcpkg-include")
+    include = Path(root) / "installed" / DEFAULT_VCPKG_TRIPLET / "include"
+    if not include.is_dir():
+        raise SystemExit(
+            f"vcpkg include directory not found: {include} (install the {DEFAULT_VCPKG_TRIPLET} "
+            f"triplet first, or pass --vcpkg-include)")
+    return include
 
 #: Release-profile preprocessor definitions, copied from the compile command that the Release
 #: build recorded for ``app/execution_host/frame_delivery.cpp``.  They are repeated here so the
@@ -161,14 +215,23 @@ def _generated_dir(explicit: Path | None) -> Path:
 
 def _includes(vcpkg_include: Path, generated: Path) -> list[Path]:
     found = sorted(ROOT.glob("engine/*/include"))
-    extra = [ROOT / "engine" / "core" / "internal", ROOT / "app" / "execution_host", generated]
+    extra = [
+        ROOT / "engine" / "core" / "internal",
+        ROOT / "app" / "execution_host",
+        generated,
+        #  The execution-host probe headers include the playback frame-bridge experimental values
+        #  (and their render-side counterparts); those roots are opt-in include roots, not part of
+        #  the default installed surface.
+        ROOT / "engine" / "playback" / "experimental_include",
+        ROOT / "engine" / "render_opengl" / "experimental_include",
+    ]
     ordered = [path for path in extra if path.is_dir()]
     ordered += found
     ordered.append(vcpkg_include)
     return ordered
 
 
-def _compile(tu: Path, includes: list[Path], workdir: Path) -> tuple[dict, str]:
+def _compile(tu: Path, includes: list[Path], workdir: Path, vsdevcmd: Path) -> tuple[dict, str]:
     response = workdir / "probe.rsp"
     lines = ["/nologo", "/TP", "/std:c++20", "/EHsc", "/MD", "/O2", "/DNDEBUG"]
     lines += [f"/D{define}" for define in DEFINITIONS]
@@ -182,7 +245,7 @@ def _compile(tu: Path, includes: list[Path], workdir: Path) -> tuple[dict, str]:
     batch = workdir / "build.bat"
     batch.write_text(
         "@echo off\r\n"
-        f'call "{DEFAULT_VSDEVCMD}" -arch=amd64 -no_logo >nul || exit /b 1\r\n'
+        f'call "{vsdevcmd}" -arch=amd64 -no_logo >nul || exit /b 1\r\n'
         "cl.exe @probe.rsp\r\n",
         encoding="ascii",
     )
@@ -207,9 +270,9 @@ def _compile(tu: Path, includes: list[Path], workdir: Path) -> tuple[dict, str]:
     return json.loads(ran.stdout), (completed.stdout or "")
 
 
-def measure(vcpkg_include: Path, generated: Path | None = None) -> dict:
-    if not DEFAULT_VSDEVCMD.is_file():
-        raise SystemExit(f"Visual Studio developer shell not found: {DEFAULT_VSDEVCMD}")
+def measure(vcpkg_include: Path | None = None, generated: Path | None = None) -> dict:
+    vsdevcmd = _vsdevcmd()
+    vcpkg_include = vcpkg_include if vcpkg_include is not None else _vcpkg_include()
     if not vcpkg_include.is_dir():
         raise SystemExit(f"vcpkg include directory not found: {vcpkg_include}")
     includes = _includes(vcpkg_include, _generated_dir(generated))
@@ -218,7 +281,7 @@ def measure(vcpkg_include: Path, generated: Path | None = None) -> dict:
         workdir = Path(scratch)
         tu = workdir / "pd5_element_sizes.cpp"
         tu.write_text(source, encoding="ascii")
-        probe, _ = _compile(tu, includes, workdir)
+        probe, _ = _compile(tu, includes, workdir, vsdevcmd)
 
     sizes = probe["sizes"]
     expected = [name for name, _ in ELEMENTS] + [
@@ -303,7 +366,8 @@ def main() -> int:
     parser.add_argument("--write", action="store_true", help="重新测量并写 element_sizes.v1.json")
     parser.add_argument("--check", action="store_true", help="重新测量并与文件比对")
     parser.add_argument("--markdown", action="store_true", help="输出报告用表格")
-    parser.add_argument("--vcpkg-include", type=Path, default=DEFAULT_VCPKG_INCLUDE)
+    parser.add_argument("--vcpkg-include", type=Path,
+                        help="vcpkg x64-windows include directory; default derives from VCPKG_ROOT")
     parser.add_argument("--generated", type=Path,
                         help="configured build's generated directory; required when several exist")
     args = parser.parse_args()

@@ -2,7 +2,7 @@
 
 状态：current；覆盖 Stage 7-RR 的现行构建、安装与质量门禁规范
 
-更新日期：2026-12-03
+更新日期：2026-12-04
 
 <!-- cuexis-meta
 id: GUIDE-BUILDING
@@ -130,6 +130,19 @@ The helper locates Visual Studio with `vswhere.exe`, imports `VsDevCmd.bat`, kee
 `VCPKG_ROOT`, and forwards the command and its exit code. Quote arguments that contain a drive
 letter after `=`. A Visual Studio Developer PowerShell also works unchanged.
 
+Local MSVC builds default to **Visual Studio 2026 18.x**, matching the hosted Windows MSVC lane
+(`CXX compiler identification is MSVC 19.52.37029.0`; CI run 47209743217). `tools/msvc-env.ps1`,
+`tools/with-msvc.ps1`, `tools/with-msvc.cmd` and `tools/check_pre_push.ps1` resolve the
+installation through vswhere with the version range `[18.0,19.0)`; set
+`CUEXIS_MSVC_VSWHERE_VERSION` to override that range, for example `[17.0,18.0)` for VS2022 17.x
+(v143).
+
+本轮验收以默认 VS2026 18.x 路径为准（与 hosted Windows MSVC 19.52 一致）；VS2022 17.x 仅作兼容覆盖，
+不是验收路径。已知兼容路径的候选测试未完成验收、待定位：`tests/chart/rr_candidate_schema_tests.cpp:943`
+的 `the candidate gameplay graph v2 accepts the canonical graph and rejects drift` 段在 VS2022 覆盖下
+失败（helper 第 68 行 `REQUIRE(result.has_value())`，无 fieldPath 诊断）；该失败尚未定位，不得写成
+已知限制或已修复。
+
 For the repository MinGW environment, use the matching preset and triplet instead. A fresh
 build directory is required when changing compiler or triplet:
 
@@ -170,8 +183,8 @@ SDL/OpenGL。ADR 0033 的 matching-toolchain C++ shared preview
 
 ```text
 Windows 10/11 x64
-Visual Studio 2022 或更新版本（x64 C++ 工具链），Desktop development with C++
-MSVC 工具集和 Windows SDK
+Visual Studio 2026 18.x（x64 C++ 工具链），Desktop development with C++
+MSVC 工具集和 Windows SDK（本地默认 VS2026 18.x；VS2022 17.x 通过 CUEXIS_MSVC_VSWHERE_VERSION='[17.0,18.0)' 使用）
 CMake >= 3.25
 Ninja
 clang-format
@@ -182,6 +195,12 @@ vcpkg
 设置 `VCPKG_ROOT` 指向 vcpkg 根目录。不得在 Preset 中提交个人绝对路径。
 
 使用 Visual Studio Developer PowerShell/Command Prompt，或通过 `tools/with-msvc.ps1` 加载开发环境；仅有 `cl.exe` 在 PATH 上不够，MSVC 还需要 `VsDevCmd.bat` 设置的 `INCLUDE`、`LIB` 与 Windows SDK 变量。
+
+宿主要求：系统/用户环境变量 `INCLUDE`、`LIB`、`VCINSTALLDIR` 必须为空或不含 VC98 路径，`PATH` 不得包含 VC98 目录。普通 shell 可以没有 `cl.exe`，统一通过上述 wrapper 或 Visual Studio Developer 环境加载。wrapper 在导入默认 VS2026 环境前会清空继承的开发者变量（`VSCMD_VER`、`VSINSTALLDIR`、`VCINSTALLDIR`、`VCToolsInstallDir`、`VCToolsVersion`、`WindowsSdkDir`、`INCLUDE`、`LIB`、`LIBPATH` 等）并剥离 `PATH` 中所有 `Microsoft Visual Studio`/`Windows Kits` 条目，避免已加载的其它 Visual Studio shell 保留旧 MSVC 路径。清理后 wrapper 重新保证 `cl`、`clang-format`、`ninja`、`cmake` 可解析：优先所选安装的 `VC\Tools\Llvm\x64\bin`、`Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja`、`...\CMake\CMake\bin`，缺失时只回退到清理前宿主解析到的同一工具目录，不会重新引入旧 `cl`/`INCLUDE`/`LIB`。
+
+vcpkg 的依赖二进制必须与所选 MSVC 工具链同工具链（默认 VS2026 18.x）。wrapper 会把 `VCPKG_VISUAL_STUDIO_PATH` 指向所选安装（显式设置该变量时以调用方为准），避免 vcpkg 自动探测到与所选编译器不同的 Visual Studio 后产出 STL ABI 不匹配的 Catch2 等静态库；若链接出现 `__std_find_last_not_of_trivial_pos_1` 一类 `LNK2019`，说明依赖由另一版 STL 构建，需清空构建目录并重新 `--fresh` 让 vcpkg 以当前工具链重装依赖；覆盖到 VS2022 17.x 时同理。跨工具链的旧 `vcpkg_installed`/对象不能与本次构建混用。
+
+工具链或编译器变化后必须重新 configure（`cmake --preset <preset> --fresh`）并全量重建；旧构建目录中的对象不可复用。当前验证过的工具版本：CMake 4.3.3、Ninja 1.13.2（当前由宿主 WinGet 提供，路径形如 `...\WinGet\Links\ninja.exe`）、Python 3.14.6（MSYS2 ucrt64）、git 2.53.0、gh 2.96.0、clang-format 22.1.3（默认 wrapper 解析到 VS2026 LLVM；覆盖 VS2022 时解析到其 LLVM 19.1.5，格式门禁均通过）、MinGW g++ 16.1.0、vcpkg（`VCPKG_ROOT` 指向的 checkout，`x64-windows`/`x64-mingw-static` triplet）；默认 MSVC 为 VS2026 18.12.12412.261 的 cl 19.52.37029。wrapper 保证 `cl`、`clang-format`、`ninja`、`cmake` 四项可解析：优先所选安装内的 LLVM/CMake/Ninja 目录，缺失时只回退清理前宿主解析到的同一辅助工具目录（不恢复旧 `cl`/`INCLUDE`/`LIB`）。若移除某套 Visual Studio，需确认宿主仍提供 `ninja`/`cmake` 并重新验证构建与格式门禁。
 
 MSVC + Ninja 配置会探测 `/showIncludes` 前缀。当前复现环境的输入代码页为 936、输出代码页为
 65001：CMake 按输入代码页误解码 UTF-8 编译器输出，修复使用 UTF-8 前缀。非 UTF-8 输出保留
@@ -515,6 +534,7 @@ warmed update/extract/validate 和 reload peak memory。数值用于同机趋势
 依赖版本漂移：检查 baseline 和 overlay port
 Catch2 测试未发现：确认 CUEXIS_BUILD_TESTS、BUILD_TESTING 和 test preset
 OpenGL 启动失败：记录 SDL driver、GL version、vendor 和 renderer
+C2026（字符串太大）：VS2022 19.44 及更旧 cl 对单条字符串字面量上限约 16K 字符；schema 嵌入已在 engine/json_support 与 engine/chart 的 CMake 中按 ≤11,000 字符分块为相邻 raw literal（默认 VS2026 不受此限，分块是旧版 cl 兼容路径），改动 schema 生成/嵌入时不要合并回单条
 ```
 
 ## SDK 组件与安装

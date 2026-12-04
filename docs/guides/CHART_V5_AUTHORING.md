@@ -2,7 +2,7 @@
 
 状态：现行 v5 候选作者指南；不是正式发行 Schema 或实现完成声明。
 
-更新日期：2026-10-14。按 owner 要求由原 v4 指南更新；
+更新日期：2026-12-04。按 owner 要求由原 v4 指南更新；
 
 <!-- cuexis-meta
 id: GUIDE-CHART_V5_AUTHORING
@@ -234,7 +234,8 @@ Windows / 已有 MSVC candidate 构建：
 
 ```powershell
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
-  -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+  -latest -version "[18.0,19.0)" -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+# VS2022 17.x 覆盖时先设 $env:CUEXIS_MSVC_VSWHERE_VERSION = "[17.0,18.0)"
   -property installationPath
 
 python -B tools/practice/build_entity_practice_compiler.py `
