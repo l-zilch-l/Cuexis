@@ -177,6 +177,9 @@ TEST_CASE("Source resolves explicit and twin Core requirement owners before fina
                                           std::move(product->gameplay),
                                           std::move(owners),
                                           std::move(resources)};
+    //  This fixture declares no presentation bindings: the source-side demand table stays
+    //  parallel to GPR0 with empty masks and refs, and GRC0 owns no FactBinding IDs.
+    rows.bindingSources.resize(rows.gameplay.requirements.size());
     gp::CompiledDecodeContext context{};
     context.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
     gp::CompiledArtifactLimits limits{};

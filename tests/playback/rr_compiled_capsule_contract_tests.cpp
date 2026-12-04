@@ -2,9 +2,12 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <cuexis/chart/execution_identity.hpp>
+#include <cuexis/chart/packed_chart_primitives.hpp>
 #include <cuexis/gameplay_packed/compiled_source.hpp>
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
 #include <cuexis/gameplay_packed/detail/compiled_artifact_rows.hpp>
+#include <cuexis/gameplay_packed/detail/compiled_payload_wire.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis/playback/compiled_source_access.hpp>
 #include <cuexis/playback/experimental/frame_layout.hpp>
@@ -17,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <stdexcept>
 
 #include "playback_settlement_internal.hpp"
@@ -181,12 +185,282 @@ auto withCompiledBindings(gp::CompiledCapsule artifact,
     artifact.resources.bindings = std::move(bindings);
     auto capabilities = std::move(artifact.sourceCapabilityRequirements);
     context.expectedCompiledDigest.reset();
-    auto finalized = ok(gp::detail::finalizeCompiledArtifact(
-        {std::move(artifact.chart), std::move(artifact.presentation), std::move(artifact.timing),
-         std::move(product), std::move(artifact.owners), std::move(artifact.resources)},
-        context, limits));
+    //  The authoritative RES1 fixture also owns the L221 source-side demand: one phase/graded
+    //  mask per GPR0 row, the fact-binding refs taken from the rows themselves, and the GRC0
+    //  FactBinding ID set. Requirements with no rows keep empty refs.
+    std::vector<std::vector<std::string>> bindingRefStorage(product.requirements.size());
+    std::vector<gp::PreparedBindingSource> bindingSources(product.requirements.size());
+    std::set<std::string> factBindingIds;
+    for (std::size_t i = 0; i < product.requirements.size(); ++i) {
+        auto& refs = bindingRefStorage[i];
+        for (const auto& row : artifact.resources.bindings)
+            if (row.requirement == i)
+                refs.push_back(row.id);
+        std::ranges::sort(refs);
+        refs.erase(std::unique(refs.begin(), refs.end()), refs.end());
+        std::uint8_t phaseMask = 0;
+        for (const auto& phase : product.requirements[i].phases)
+            phaseMask =
+                static_cast<std::uint8_t>(phaseMask | (1U << static_cast<unsigned>(phase.kind)));
+        std::uint8_t gradedMask = 0;
+        for (const auto& component : product.requirements[i].measure)
+            if (component.gradeTableIndex)
+                gradedMask = static_cast<std::uint8_t>(
+                    gradedMask | (1U << static_cast<unsigned>(component.phase)));
+        bindingSources[i] = gp::PreparedBindingSource{phaseMask, gradedMask, refs};
+    }
+    for (const auto& row : artifact.resources.bindings)
+        factBindingIds.insert(row.id);
+    gp::detail::CompiledArtifactRows rows{
+        std::move(artifact.chart), std::move(artifact.presentation), std::move(artifact.timing),
+        std::move(product),        std::move(artifact.owners),       std::move(artifact.resources)};
+    rows.bindingRefStorage = std::move(bindingRefStorage);
+    rows.bindingSources = std::move(bindingSources);
+    rows.factBindingIds.assign(factBindingIds.begin(), factBindingIds.end());
+    auto finalized = ok(gp::detail::finalizeCompiledArtifact(std::move(rows), context, limits));
     finalized.sourceCapabilityRequirements = std::move(capabilities);
     return finalized;
+}
+
+//  PA-03 authoritative fixture migration: write the RES1 rows back into the authored Chart/CXT
+//  gamepaly payload and recompile, so GRC0 FactBinding IDs and GPR0 factBindingRefs are produced
+//  by the same source adapter instead of being patched into an already-finalized artifact.
+constexpr std::array kPhaseNames{"tap", "head", "body", "tail"};
+constexpr std::array kOutcomeNames{"hit", "miss"};
+constexpr std::array kTimingNames{"any", "early", "exact", "late"};
+constexpr std::array kAggregationNames{"any", "all", "groupCommit"};
+
+auto identityMatches(const json::Value& identity, const judgement::RequirementIdentity& requirement)
+    -> bool {
+    for (const auto* key :
+         {"chartEntryId", "invocationId", "moduleId", "exportId", "requirementLocalId"}) {
+        const auto* field = identity.find(key);
+        if (field == nullptr || field->string() == nullptr) {
+            return false;
+        }
+        const auto* expected = std::string_view{key} == "chartEntryId"   ? &requirement.chartEntryId
+                               : std::string_view{key} == "invocationId" ? &requirement.invocationId
+                               : std::string_view{key} == "moduleId"     ? &requirement.moduleId
+                               : std::string_view{key} == "exportId"
+                                   ? &requirement.exportId
+                                   : &requirement.requirementLocalId;
+        if (*field->string() != *expected) {
+            return false;
+        }
+    }
+    const auto* path = identity.find("emissionPath");
+    if (path == nullptr || path->array() == nullptr ||
+        path->array()->size() != requirement.emissionPath.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < requirement.emissionPath.size(); ++i) {
+        const auto& step = (*path->array())[i];
+        const auto* node = step.find("nodeId");
+        const auto* repeat = step.find("repeatIndex");
+        if (node == nullptr || node->string() == nullptr || repeat == nullptr ||
+            repeat->string() == nullptr || *node->string() != requirement.emissionPath[i].nodeId ||
+            *repeat->string() != std::to_string(requirement.emissionPath[i].repeatIndex)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+auto authorBindingRowsJson(const gp::CompiledCapsule& artifact,
+                           const std::vector<gp::PreparedBindingRow>& rows) -> json::Value {
+    using V = json::Value;
+    using O = V::Object;
+    using A = V::Array;
+    A result;
+    for (const auto& row : rows) {
+        const auto& identity = artifact.owners.at(row.requirement).requirement;
+        A path;
+        for (const auto& step : identity.emissionPath) {
+            path.emplace_back(O{{"nodeId", V{step.nodeId}},
+                                {"repeatIndex", V{std::to_string(step.repeatIndex)}}});
+        }
+        V source{O{{"chartEntryId", V{identity.chartEntryId}},
+                   {"invocationId", V{identity.invocationId}},
+                   {"moduleId", V{identity.moduleId}},
+                   {"exportId", V{identity.exportId}},
+                   {"requirementLocalId", V{identity.requirementLocalId}},
+                   {"emissionPath", V{std::move(path)}}}};
+        A members;
+        for (const auto& member : row.groupMembers)
+            members.emplace_back(member);
+        result.emplace_back(O{{"bindingId", V{row.id}},
+                              {"source", std::move(source)},
+                              {"phase", V{kPhaseNames.at(row.phase)}},
+                              {"outcome", V{kOutcomeNames.at(row.outcome)}},
+                              {"timing", V{kTimingNames.at(row.timing)}},
+                              {"target", V{chart::candidateExecutionId(
+                                             artifact.chart.entities.at(row.target).identity)}},
+                              {"visible", V{row.visible}},
+                              {"start", V{row.start}},
+                              {"end", row.end ? V{*row.end} : V{}},
+                              {"aggregation", V{kAggregationNames.at(row.aggregation)}},
+                              {"groupMembers", V{std::move(members)}}});
+    }
+    return V{std::move(result)};
+}
+
+void patchAuthorRequirementRefs(json::Value& gameplay, const gp::CompiledCapsule& artifact,
+                                const std::vector<gp::PreparedBindingRow>& rows) {
+    auto* requirements = gameplay.find("requirements");
+    if (requirements == nullptr || requirements->array() == nullptr) {
+        return;
+    }
+    for (auto& requirement : *requirements->array()) {
+        const auto* identity = requirement.find("identity");
+        if (identity == nullptr) {
+            continue;
+        }
+        for (std::size_t i = 0; i < artifact.owners.size(); ++i) {
+            if (!identityMatches(*identity, artifact.owners[i].requirement)) {
+                continue;
+            }
+            std::set<std::string> unique;
+            for (const auto& row : rows)
+                if (row.requirement == i)
+                    unique.insert(row.id);
+            json::Value::Array refs;
+            for (const auto& id : unique)
+                refs.emplace_back(id);
+            requirement.object()->insert_or_assign("factBindingRefs", json::Value{std::move(refs)});
+            break;
+        }
+    }
+}
+
+auto withAuthorBindings(std::string chartText, const std::vector<chart::ProjectDocument>& documents,
+                        const gp::CompiledCapsule& artifact,
+                        const std::vector<gp::PreparedBindingRow>& rows)
+    -> std::pair<std::string, std::vector<chart::ProjectDocument>> {
+    auto chart = ok(json::parse(chartText, json::ParseLimits{1U << 22, 128, 1U << 20}));
+    auto* gameplay = chart.find("gameplay");
+    REQUIRE(gameplay != nullptr);
+    auto* common = gameplay->find("common");
+    REQUIRE(common != nullptr);
+    std::vector<std::string> ids;
+    for (const auto& row : rows)
+        ids.push_back(row.id);
+    std::ranges::sort(ids);
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    json::Value::Array factBindings;
+    for (const auto& id : ids)
+        factBindings.emplace_back(id);
+    common->object()->insert_or_assign("factBindings", json::Value{std::move(factBindings)});
+    common->object()->insert_or_assign("presentationBindings",
+                                       authorBindingRowsJson(artifact, rows));
+    patchAuthorRequirementRefs(*gameplay, artifact, rows);
+    std::vector<chart::ProjectDocument> patched;
+    patched.reserve(documents.size());
+    for (const auto& document : documents) {
+        auto parsed =
+            ok(json::parse(document.utf8Text, json::ParseLimits{1U << 22, 128, 1U << 20}));
+        if (auto* extensions = parsed.find("extensions");
+            extensions != nullptr && extensions->object() != nullptr) {
+            if (auto* extension = extensions->find("cuexis.gameplay.v3");
+                extension != nullptr && extension->object() != nullptr) {
+                patchAuthorRequirementRefs(*extension, artifact, rows);
+            }
+        }
+        patched.push_back({document.path, ok(json::serialize(parsed))});
+    }
+    return {ok(json::serialize(chart)), std::move(patched)};
+}
+
+auto readLe32(std::span<const std::byte> bytes, std::size_t offset) -> std::uint32_t {
+    auto value = std::uint32_t{};
+    for (std::size_t i = 0; i < 4; ++i)
+        value |= static_cast<std::uint32_t>(std::to_integer<unsigned>(bytes[offset + i]))
+                 << (8 * i);
+    return value;
+}
+
+void writeLe32(std::span<std::byte> bytes, std::size_t offset, std::uint32_t value) {
+    for (std::size_t i = 0; i < 4; ++i)
+        bytes[offset + i] = static_cast<std::byte>((value >> (8 * i)) & 255U);
+}
+
+auto encodeHex(std::span<const std::byte> bytes) -> std::string {
+    constexpr auto digits = "0123456789abcdef";
+    std::string hex;
+    hex.reserve(bytes.size() * 2);
+    for (const auto byte : bytes) {
+        const auto value = std::to_integer<unsigned>(byte);
+        hex += digits[value >> 4];
+        hex += digits[value & 15];
+    }
+    return hex;
+}
+
+auto decodeHex(std::string_view hex) -> std::vector<std::byte> {
+    REQUIRE(hex.size() % 2 == 0);
+    const auto nibble = [](char c) -> unsigned {
+        if (c >= '0' && c <= '9')
+            return static_cast<unsigned>(c - '0');
+        if (c >= 'a' && c <= 'f')
+            return static_cast<unsigned>(c - 'a' + 10);
+        throw std::runtime_error("invalid hex");
+    };
+    std::vector<std::byte> bytes(hex.size() / 2);
+    for (std::size_t i = 0; i < bytes.size(); ++i)
+        bytes[i] = static_cast<std::byte>((nibble(hex[2 * i]) << 4) | nibble(hex[2 * i + 1]));
+    return bytes;
+}
+
+//  Re-encode a valid artifact with one RES1 visibility byte flipped, keeping section and header
+//  CRCs consistent so only the binding validator can reject the decoded carrier.
+auto capsuleWithAliasConflict(const gp::CompiledCapsule& capsule,
+                              const gp::CompiledArtifactLimits& limits) -> std::vector<std::byte> {
+    auto bytes = ok(gp::encodeCompiledCapsule(capsule, limits));
+    const auto sections = readLe32(bytes, 24);
+    std::size_t sectionOffset = 0;
+    std::size_t sectionSize = 0;
+    std::size_t entry = 0;
+    for (std::uint32_t i = 0; i < sections; ++i) {
+        const auto candidate = 96 + static_cast<std::size_t>(i) * 32;
+        if (std::string_view{reinterpret_cast<const char*>(bytes.data() + candidate), 4} ==
+            "RES1") {
+            entry = candidate;
+            sectionOffset = readLe32(bytes, candidate + 8);
+            sectionSize = readLe32(bytes, candidate + 12);
+            break;
+        }
+    }
+    REQUIRE(entry != 0);
+    auto rows = ok(gp::detail::decodeResourcePayload(
+        std::span<const std::byte>{bytes}.subspan(sectionOffset, sectionSize), limits));
+    REQUIRE(rows.bindings.size() == 2);
+    rows.bindings[1].visible = true;
+    auto encoded = ok(gp::detail::encodeResourcePayload(rows, limits));
+    REQUIRE(encoded.size() == sectionSize);
+    std::ranges::copy(encoded, bytes.begin() + static_cast<std::ptrdiff_t>(sectionOffset));
+    writeLe32(bytes, entry + 24, chart::packed::crc32(encoded));
+    writeLe32(bytes, 92, chart::packed::crc32(std::span<const std::byte>{bytes}.first(92)));
+    return bytes;
+}
+
+auto graphWithAliasConflict(const gp::CompiledCapsule& capsule,
+                            const gp::CompiledArtifactLimits& limits) -> std::string {
+    auto text = ok(gp::encodeCompiledGraph(capsule, {1 << 22, 1 << 20, 1 << 18, true}, limits));
+    //  Edit only the payload hex in place: re-serializing the JSON would reorder keys and trip the
+    //  graph wire's ordering checks before the binding validator runs.
+    constexpr std::string_view key = "\"resourcePayload\":\"";
+    const auto keyAt = text.find(key);
+    REQUIRE(keyAt != std::string::npos);
+    const auto begin = keyAt + key.size();
+    const auto end = text.find('"', begin);
+    REQUIRE(end != std::string::npos);
+    auto bytes = decodeHex(std::string_view{text}.substr(begin, end - begin));
+    auto rows = ok(gp::detail::decodeResourcePayload(bytes, limits));
+    REQUIRE(rows.bindings.size() == 2);
+    rows.bindings[1].visible = true;
+    auto encoded = ok(gp::detail::encodeResourcePayload(rows, limits));
+    REQUIRE(encoded.size() == bytes.size());
+    text.replace(begin, end - begin, encodeHex(encoded));
+    return text;
 }
 } // namespace
 TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled-presentation]") {
@@ -743,9 +1017,10 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
                      2000000,
                      0,
                      {}}};
-                artifact = throughCarrier(
-                    withCompiledBindings(std::move(artifact), std::move(bindings), ctx, limits),
-                    carrier, ctx, limits);
+                auto [patchedText, patchedDocs] =
+                    withAuthorBindings(text, docs, artifact, bindings);
+                auto authoritative = compile(patchedText, patchedDocs);
+                artifact = throughCarrier(std::move(authoritative), carrier, ctx, limits);
                 REQUIRE(artifact.resources.bindings.size() == 3);
                 pb::PlaybackSession session{caps};
                 const auto resources = loadArtifact(session, std::move(artifact));
@@ -1056,5 +1331,85 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
                                                             {admission, docs, indexed, {}}, limits);
         REQUIRE_FALSE(missingExtension);
         CHECK(missingExtension.error().code() == "json.schema.validation_failed");
+    }
+    SECTION("same-id alias conflicts are rejected on Source, Capsule5 and Graph2") {
+        auto base = compile(sourceText, docs);
+        REQUIRE(base.owners.size() >= 2);
+        const auto target = static_cast<std::uint32_t>(std::distance(
+            base.chart.entities.begin(),
+            std::find_if(base.chart.entities.begin(), base.chart.entities.end(),
+                         [](const auto& entity) {
+                             return std::ranges::any_of(entity.components, [](const auto& c) {
+                                 return std::holds_alternative<chart::CanonicalRenderable>(c);
+                             });
+                         })));
+        REQUIRE(target < base.chart.entities.size());
+        const auto row = [&](std::uint32_t requirement, std::int64_t start,
+                             bool visible) -> gp::PreparedBindingRow {
+            return {"alias.one", requirement, 0,
+                    0,           0,           target,
+                    visible,     start,       std::optional<std::int64_t>{start + 2000000},
+                    0,           {}};
+        };
+        const auto expectRejected = [](const auto& rejected, const char* carrier) {
+            INFO(carrier);
+            REQUIRE_FALSE(rejected);
+            CHECK(rejected.error().code() == "packed.requirements.invalid");
+            CHECK(rejected.error().message().find("conflicting") != std::string::npos);
+        };
+        for (const bool sameRequirement : {true, false}) {
+            CAPTURE(sameRequirement);
+            std::vector<gp::PreparedBindingRow> valid{row(0, 0, false),
+                                                      row(sameRequirement ? 0U : 1U, 50, false)};
+            auto [validText, validDocs] = withAuthorBindings(sourceText, docs, base, valid);
+            auto validArtifact = compile(validText, validDocs);
+            REQUIRE(validArtifact.resources.bindings.size() == 2);
+            //  Source: the authored payload itself carries the divergent visible flag.
+            auto conflicted = valid;
+            conflicted[1].visible = true;
+            auto [badText, badDocs] = withAuthorBindings(sourceText, docs, base, conflicted);
+            auto admission = ctx;
+            admission.expectedCompiledDigest.reset();
+            expectRejected(
+                gp::compilePreparedArtifact(badText, {admission, badDocs, indexed, {}}, limits),
+                "Source");
+            //  Readers: flip only the RES1 visibility byte of an otherwise valid artifact while
+            //  keeping section/header CRCs consistent. Binding validation runs before the
+            //  compiled digest comparison, so the stale digest cannot mask the diagnostic.
+            const auto binaryBytes = capsuleWithAliasConflict(validArtifact, limits);
+            auto readerContext = ctx;
+            readerContext.expectedCompiledDigest.reset();
+            expectRejected(reader::decodeCompiledCapsule(binaryBytes, readerContext, limits),
+                           "Capsule5");
+            const auto graphTextInvalid = graphWithAliasConflict(validArtifact, limits);
+            expectRejected(reader::decodeCompiledGraph(
+                               graphTextInvalid, readerContext,
+                               {1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true},
+                               limits),
+                           "Graph2");
+        }
+    }
+    SECTION("non-empty requirements reject an empty binding source table") {
+        auto artifact = compile(sourceText, docs);
+        const auto view = artifact.gameplay.records();
+        judgement::BeatGameplayProduct product;
+        product.rows = std::move(artifact.rows);
+        product.beatKeys = std::move(artifact.beatKeys);
+        product.latePolicy = view.latePolicy;
+        product.requirements.assign(view.requirements.begin(), view.requirements.end());
+        product.resources.assign(view.resources.begin(), view.resources.end());
+        product.timers.assign(view.timers.begin(), view.timers.end());
+        product.normalizedScore = *view.normalizedScore;
+        gp::detail::CompiledArtifactRows rows{
+            std::move(artifact.chart),  std::move(artifact.presentation),
+            std::move(artifact.timing), std::move(product),
+            std::move(artifact.owners), std::move(artifact.resources)};
+        rows.bindingSources.clear();
+        auto admission = ctx;
+        admission.expectedCompiledDigest.reset();
+        auto rejected = gp::detail::finalizeCompiledArtifact(std::move(rows), admission, limits);
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().message().find("parallel to GPR0") != std::string::npos);
+        CHECK(rejected.error().context().back().value == "/GPR0");
     }
 }

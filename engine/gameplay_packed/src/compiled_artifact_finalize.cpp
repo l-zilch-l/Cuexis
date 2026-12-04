@@ -218,7 +218,6 @@ auto finalizeCompiledArtifact(CompiledArtifactRows&& rows, const CompiledDecodeC
             return invalid("packed.requirements.invalid", *problem, "/presentation");
         }
         const auto rowsBindings = std::span<const PreparedBindingRow>{rows.resources.bindings};
-        std::vector<PreparedBindingSource> bindingSources(rows.gameplay.requirements.size());
         std::vector<std::uint8_t> renderable(rows.chart.entities.size(), 0);
         for (std::size_t i = 0; i < rows.chart.entities.size(); ++i) {
             renderable[i] =
@@ -230,9 +229,35 @@ auto finalizeCompiledArtifact(CompiledArtifactRows&& rows, const CompiledDecodeC
                     ? 1
                     : 0;
         }
-        if (const auto binding = validatePreparedBindings(rowsBindings, bindingSources, renderable);
+        if (rows.bindingSources.size() != rows.gameplay.requirements.size()) {
+            return invalid("packed.requirements.invalid",
+                           "binding source table is not parallel to GPR0", "/GPR0");
+        }
+        if (const auto binding =
+                validatePreparedBindings(rowsBindings, rows.bindingSources, renderable);
             !binding) {
             return core::unexpected(binding.error());
+        }
+        {
+            //  L221 caller obligation: the requirement binding-ref union equals the GRC0
+            //  FactBinding IDs. The source adapter and both Readers supply the two tables from
+            //  their own typed rows; the finalizer only compares them.
+            std::set<std::string> demanded;
+            for (const auto& source : rows.bindingSources) {
+                demanded.insert(source.bindingRefs.begin(), source.bindingRefs.end());
+            }
+            std::set<std::string> declared(rows.factBindingIds.begin(), rows.factBindingIds.end());
+            if (declared.size() != rows.factBindingIds.size() ||
+                !std::is_sorted(rows.factBindingIds.begin(), rows.factBindingIds.end())) {
+                return invalid("packed.requirements.invalid",
+                               "GRC0 FactBinding IDs are duplicated or unsorted",
+                               "/GRC0/factBindings");
+            }
+            if (demanded != declared) {
+                return invalid("packed.requirements.invalid",
+                               "requirement bindingRefs union differs from GRC0 FactBinding IDs",
+                               "/GRC0/factBindings");
+            }
         }
 
         auto basis = judgement::runtime::deriveScoreBasis(

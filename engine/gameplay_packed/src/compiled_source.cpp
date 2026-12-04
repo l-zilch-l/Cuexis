@@ -136,10 +136,19 @@ struct RequirementMeta final {
     std::string key;
 };
 
+//  Rows plus the L221 source-side demand tables: per-GPR0 phase masks, graded masks and binding
+//  refs, with owning backing storage for the borrowed spans.
+struct LoweredSourceBindings final {
+    std::vector<PreparedBindingRow> rows;
+    std::vector<std::vector<std::string>> bindingRefStorage;
+    std::vector<PreparedBindingSource> sources;
+    std::vector<std::string> factBindingIds;
+};
+
 //  Source bindings live only in the Chart-level common. Core module payloads must not declare
 //  them (contract: presentationBindings only under Chart common).
 auto lowerSourceBindings(const CompiledChartScene& scene, const CompiledChartGraph& graph)
-    -> core::Result<std::vector<PreparedBindingRow>> try {
+    -> core::Result<LoweredSourceBindings> try {
     const auto& common = scene.source.gameplay.common;
     for (const auto& module : scene.source.coreGameplay) {
         require(module.gameplay.common.presentationBindings.empty(),
@@ -289,7 +298,32 @@ auto lowerSourceBindings(const CompiledChartScene& scene, const CompiledChartGra
                     "/RES1/bindings", "binding group member does not point back");
         }
     }
-    return rows;
+    LoweredSourceBindings result;
+    result.rows = std::move(rows);
+    result.factBindingIds = common.factBindings;
+    //  Authors may list the IDs in any order; GRC0 is canonical, so the finalizer's internal table
+    //  must be sorted. Duplicates stay and are rejected by the finalizer's uniqueness check.
+    std::ranges::sort(result.factBindingIds);
+    result.bindingRefStorage.resize(graph.owners.size());
+    result.sources.resize(graph.owners.size());
+    for (std::size_t index = 0; index < graph.owners.size(); ++index) {
+        const auto meta = requirements.find(ownerKey(graph.owners[index].requirement));
+        require(meta != requirements.end(), "/gameplay/requirements",
+                "compiled GPR0 row has no source requirement metadata");
+        const auto& source = *meta->second.source;
+        auto& storage = result.bindingRefStorage[index];
+        storage = source.factBindingRefs;
+        std::uint8_t phaseMask = 0;
+        std::uint8_t gradedMask = 0;
+        for (const auto& phase : source.phases) {
+            phaseMask = static_cast<std::uint8_t>(phaseMask | (1U << phaseIndex(phase.kind)));
+        }
+        for (const auto& table : source.gradeTables) {
+            gradedMask = static_cast<std::uint8_t>(gradedMask | (1U << phaseIndex(table.phase)));
+        }
+        result.sources[index] = PreparedBindingSource{phaseMask, gradedMask, storage};
+    }
+    return result;
 } catch (Reject& rejection) {
     return core::unexpected(std::move(rejection.error));
 }
@@ -318,7 +352,7 @@ auto compilePreparedArtifact(std::string_view text, const CompiledSourceContext&
     if (!sourceBindings)
         return core::unexpected(std::move(sourceBindings.error()));
     ResourceRows resources;
-    resources.bindings = std::move(*sourceBindings);
+    resources.bindings = std::move(sourceBindings->rows);
     resources.uses = std::move(scene.resourceUses);
     std::set<std::string> needed;
     for (auto& use : resources.uses)
@@ -345,10 +379,13 @@ auto compilePreparedArtifact(std::string_view text, const CompiledSourceContext&
         collect(collect, id, 0);
     for (auto& id : visited)
         resources.assets.push_back(*assets.at(id));
-    auto result = detail::finalizeCompiledArtifact(
-        {std::move(scene.chart), std::move(scene.presentation), std::move(game->timing),
-         std::move(game->gameplay), std::move(game->owners), std::move(resources)},
-        a, limits);
+    detail::CompiledArtifactRows artifactRows{
+        std::move(scene.chart),    std::move(scene.presentation), std::move(game->timing),
+        std::move(game->gameplay), std::move(game->owners),       std::move(resources)};
+    artifactRows.bindingRefStorage = std::move(sourceBindings->bindingRefStorage);
+    artifactRows.bindingSources = std::move(sourceBindings->sources);
+    artifactRows.factBindingIds = std::move(sourceBindings->factBindingIds);
+    auto result = detail::finalizeCompiledArtifact(std::move(artifactRows), a, limits);
     if (result)
         result->sourceCapabilityRequirements = std::move(scene.source.capabilityRequirements);
     return result;

@@ -1,15 +1,19 @@
 #include <algorithm>
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cuexis/chart/canonical_semantic_chart.hpp>
 #include <cuexis/chart/chart_v5_document.hpp>
 #include <cuexis/chart/execution_identity.hpp>
 #include <cuexis/gameplay_packed/compiled_source.hpp>
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
+#include <cuexis/gameplay_packed/prepared_binding_rows.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
 #include <cuexis_internal/sha256.hpp>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <variant>
 
@@ -370,5 +374,221 @@ TEST_CASE("source presentation bindings parse and lower to RES1 rows") {
         REQUIRE_FALSE(mismatched);
         CHECK(mismatched.error().code() == "judgement.execution.relation_invalid");
         CHECK(mismatched.error().message().find("factBindingRefs") != std::string::npos);
+    }
+}
+
+namespace {
+
+constexpr std::string_view kBindingTarget = "019c0000-0000-5abc-8def-000000000001";
+
+auto bindingRowJson(std::string_view id, std::string_view invocation, std::string_view outcome,
+                    std::string_view aggregation = "any", std::string_view members = "[]",
+                    std::string_view visible = "false") -> std::string {
+    return std::string{R"({"bindingId":")"} + std::string{id} +
+           R"(","source":{"chartEntryId":"chart.entry.one","invocationId":")" +
+           std::string{invocation} +
+           R"(","moduleId":"module.one","exportId":"export.one",)"
+           R"("requirementLocalId":"req.one","emissionPath":[{"nodeId":"__direct__",)"
+           R"("repeatIndex":"0"}]},"phase":"tap","outcome":")" +
+           std::string{outcome} + R"(","timing":"any","target":")" + std::string{kBindingTarget} +
+           R"(","visible":)" + std::string{visible} + R"(,"start":0,"end":2000000,)" +
+           R"("aggregation":")" + std::string{aggregation} + R"(","groupMembers":)" +
+           std::string{members} + "}";
+}
+
+auto bindingChartRows(std::string chart, std::string_view rows, std::string_view factIds)
+    -> std::string {
+    return replaceOnceBinding(std::move(chart), R"("factBindings": [],)",
+                              R"("factBindings": [)" + std::string{factIds} +
+                                  R"(], "presentationBindings": [)" + std::string{rows} + "],");
+}
+
+auto bindingModuleRefs(std::string module, std::string_view invocation, std::string_view refs)
+    -> std::string {
+    const auto owner = module.find(R"("invocationId": ")" + std::string{invocation} + R"(")");
+    if (owner == std::string::npos) {
+        throw std::runtime_error("binding requirement anchor not found");
+    }
+    const auto anchor = module.find(R"("factBindingRefs": [])", owner);
+    if (anchor == std::string::npos) {
+        throw std::runtime_error("binding refs anchor not found");
+    }
+    module.replace(anchor, std::string_view{R"("factBindingRefs": [])"}.size(),
+                   R"("factBindingRefs": [)" + std::string{refs} + "]");
+    return module;
+}
+
+} // namespace
+
+TEST_CASE("source binding alias, group and cross-row conflicts are deterministic") {
+    namespace gp = gameplay_packed;
+    const auto tests = std::filesystem::path{__FILE__}.parent_path();
+    const auto fixtureRoot = tests.parent_path() / "fixtures/chart_format_update";
+    const auto file = [&](const char* name) { return readFixture(tests / "fixtures" / name); };
+    const auto chartText = readFixture(tests / "fixtures" / "presentation_source_twin.chart.json");
+    gp::CompiledArtifactLimits limits{};
+    limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
+    limits.maxPropertyWritesPerFrame = 10000;
+    gp::CompiledDecodeContext ctx{};
+    ctx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    const auto assets = readAssets(fixtureRoot / "cfu_f_reference_project/assets", "main");
+    const auto compile = [&](std::string chart, std::string module) {
+        const std::vector<chart::ProjectDocument> docs{
+            {"templates/core.cxt", std::move(module)},
+            {"templates/move-y.cxt", file("presentation_twin.cxt.json")}};
+        return gp::compilePreparedArtifact(std::move(chart), {ctx, docs, assets, {}}, limits);
+    };
+    const auto plainModule = [&] {
+        auto module = bindingModuleRefs(file("core_twin_module.cxt.json"), "core.bind", "");
+        return module;
+    };
+
+    SECTION("empty binding sources are the legal no-binding state") {
+        auto product = ok(compile(std::string{chartText}, plainModule()));
+        CHECK(product.resources.bindings.empty());
+    }
+
+    SECTION("non-group aliases sharing id and aggregation are accepted") {
+        const auto rows = bindingRowJson("binding.one", "core.bind", "hit") + "," +
+                          bindingRowJson("binding.one", "core.bind", "miss");
+        auto module =
+            bindingModuleRefs(file("core_twin_module.cxt.json"), "core.bind", R"("binding.one")");
+        auto product = ok(compile(
+            bindingChartRows(std::string{chartText}, rows, R"("binding.one")"), std::move(module)));
+        REQUIRE(product.resources.bindings.size() == 2);
+        CHECK(product.resources.bindings[0].id == "binding.one");
+        CHECK(product.resources.bindings[1].id == "binding.one");
+    }
+
+    SECTION("exact duplicate binding rows are rejected") {
+        const auto row = bindingRowJson("binding.one", "core.bind", "hit");
+        auto module =
+            bindingModuleRefs(file("core_twin_module.cxt.json"), "core.bind", R"("binding.one")");
+        auto product =
+            compile(bindingChartRows(std::string{chartText}, row + "," + row, R"("binding.one")"),
+                    std::move(module));
+        REQUIRE_FALSE(product);
+        CHECK(product.error().code() == "packed.requirements.invalid");
+        CHECK(product.error().context().back().value.find("/RES1/bindings/") != std::string::npos);
+    }
+
+    SECTION("incomplete group membership closure is rejected") {
+        const auto rows =
+            bindingRowJson("group.a", "core.bind", "hit", "all", R"(["group.a","group.b"])") + "," +
+            bindingRowJson("group.b", "core.bind", "hit", "all", R"(["group.b"])");
+        auto module = bindingModuleRefs(file("core_twin_module.cxt.json"), "core.bind",
+                                        R"("group.a","group.b")");
+        auto product =
+            compile(bindingChartRows(std::string{chartText}, rows, R"("group.a","group.b")"),
+                    std::move(module));
+        REQUIRE_FALSE(product);
+        CHECK((product.error().code() == "packed.requirements.invalid" ||
+               product.error().code() == "judgement.execution.relation_invalid"));
+    }
+
+    SECTION("overlapping writes to one target on different sources conflict") {
+        const auto rows = bindingRowJson("write.a", "core.bind", "hit", "any", "[]", "false") +
+                          "," + bindingRowJson("write.b", "core.twin", "hit", "any", "[]", "true");
+        auto module =
+            bindingModuleRefs(file("core_twin_module.cxt.json"), "core.bind", R"("write.a")");
+        module = bindingModuleRefs(std::move(module), "core.twin", R"("write.b")");
+        auto product =
+            compile(bindingChartRows(std::string{chartText}, rows, R"("write.a","write.b")"),
+                    std::move(module));
+        REQUIRE_FALSE(product);
+        CHECK((product.error().code() == "packed.requirements.invalid" ||
+               product.error().code() == "judgement.execution.relation_invalid"));
+    }
+
+    SECTION("author factBindings order is canonicalized before finalize") {
+        const auto rows = bindingRowJson("binding.b", "core.bind", "hit") + "," +
+                          bindingRowJson("binding.a", "core.bind", "hit");
+        auto module = bindingModuleRefs(file("core_twin_module.cxt.json"), "core.bind",
+                                        R"("binding.a","binding.b")");
+        auto product =
+            compile(bindingChartRows(std::string{chartText}, rows, R"("binding.b","binding.a")"),
+                    std::move(module));
+        REQUIRE(product.has_value());
+        REQUIRE(product->resources.bindings.size() == 2);
+        CHECK(product->resources.bindings[0].id == "binding.a");
+        CHECK(product->resources.bindings[1].id == "binding.b");
+    }
+
+    SECTION("same-id aliases with overlapping divergent visibility are rejected") {
+        const auto rows = bindingRowJson("alias.one", "core.bind", "hit", "any", "[]", "false") +
+                          "," +
+                          bindingRowJson("alias.one", "core.bind", "hit", "any", "[]", "true");
+        auto module =
+            bindingModuleRefs(file("core_twin_module.cxt.json"), "core.bind", R"("alias.one")");
+        auto product = compile(bindingChartRows(std::string{chartText}, rows, R"("alias.one")"),
+                               std::move(module));
+        REQUIRE_FALSE(product);
+        CHECK(product.error().message().find("conflicting") != std::string::npos);
+    }
+
+    SECTION("same-id aliases across requirement predicates conflict") {
+        const auto rows = bindingRowJson("alias.one", "core.bind", "hit", "any", "[]", "false") +
+                          "," +
+                          bindingRowJson("alias.one", "core.twin", "hit", "any", "[]", "true");
+        auto module =
+            bindingModuleRefs(file("core_twin_module.cxt.json"), "core.bind", R"("alias.one")");
+        module = bindingModuleRefs(std::move(module), "core.twin", R"("alias.one")");
+        auto product = compile(bindingChartRows(std::string{chartText}, rows, R"("alias.one")"),
+                               std::move(module));
+        REQUIRE_FALSE(product);
+        CHECK(product.error().message().find("conflicting") != std::string::npos);
+    }
+}
+
+TEST_CASE("prepared binding validator rejects alias conflicts and empty source tables") {
+    namespace gp = gameplay_packed;
+    const auto row = [](std::uint32_t requirement, std::uint8_t outcome, std::int64_t start,
+                        bool visible) {
+        return gp::PreparedBindingRow{
+            "alias.one", requirement, 0,
+            outcome,     0,           0,
+            visible,     start,       std::optional<std::int64_t>{start + 1000},
+            0,           {}};
+    };
+    std::vector<std::string> refs{"alias.one"};
+    std::array<gp::PreparedBindingSource, 2> sources{gp::PreparedBindingSource{0x01, 0x00, refs},
+                                                     gp::PreparedBindingSource{0x01, 0x00, refs}};
+    std::array<std::uint8_t, 1> renderable{1};
+
+    SECTION("same-id rows with divergent visibility and overlap conflict") {
+        std::vector<gp::PreparedBindingRow> rows{row(0, 0, 0, false), row(0, 0, 50, true)};
+        auto result = gp::validatePreparedBindings(rows, sources, renderable);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().message().find("conflicting") != std::string::npos);
+        CHECK(result.error().context().back().value == "/RES1/bindings/1/target");
+    }
+
+    SECTION("different requirement predicates still conflict without exclusion") {
+        std::vector<gp::PreparedBindingRow> rows{row(0, 0, 0, false), row(1, 0, 50, true)};
+        auto result = gp::validatePreparedBindings(rows, sources, renderable);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().message().find("conflicting") != std::string::npos);
+    }
+
+    SECTION("same source predicate with divergent outcome is excluded") {
+        std::vector<gp::PreparedBindingRow> rows{row(0, 0, 0, false), row(0, 1, 50, true)};
+        CHECK(gp::validatePreparedBindings(rows, sources, renderable).has_value());
+    }
+
+    SECTION("grouped aliases must share the source predicate") {
+        std::vector<std::string> members{"alias.one"};
+        std::vector<gp::PreparedBindingRow> rows{
+            {"alias.one", 0, 0, 0, 0, 0, false, 0, std::optional<std::int64_t>{1000}, 2, members},
+            {"alias.one", 0, 0, 1, 0, 0, false, 50, std::optional<std::int64_t>{1050}, 2, members}};
+        auto result = gp::validatePreparedBindings(rows, sources, renderable);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().message().find("source predicate") != std::string::npos);
+    }
+
+    SECTION("non-empty rows cannot pass with an empty requirement table") {
+        std::vector<gp::PreparedBindingRow> rows{row(0, 0, 0, false)};
+        auto result = gp::validatePreparedBindings(rows, {}, renderable);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().message().find("dangling") != std::string::npos);
     }
 }

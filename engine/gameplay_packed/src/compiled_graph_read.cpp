@@ -153,14 +153,43 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
     std::vector<size_t> indices(m.indices.size());
     std::iota(indices.begin(), indices.end(), 0);
     product.timers = checked(buildTimers(product.requirements, indices));
+    //  L221 source-side demand reconstructed from the decoded GPR0 rows: the canonical fact
+    //  binding references and the declared/graded phase masks of each requirement.
+    const auto phaseBit = [](judgement::PhaseKind kind) {
+        return static_cast<std::uint8_t>(1U << static_cast<unsigned>(kind));
+    };
+    std::vector<std::vector<std::string>> bindingRefStorage(m.indices.size());
+    std::vector<gameplay_packed::PreparedBindingSource> bindingSources(m.indices.size());
+    for (std::size_t i = 0; i < m.indices.size(); ++i) {
+        //  GPR0 carries FactBinding table indices; the binding IDs live once in GRC0.
+        for (const auto bindingIndex : m.indices[i].bindings) {
+            require(bindingIndex < m.graph.factBindings.size(), "GPR0.factBindings",
+                    "binding index is dangling");
+            bindingRefStorage[i].push_back(m.graph.factBindings[bindingIndex].bindingId);
+        }
+        std::uint8_t phaseMask = 0;
+        for (const auto& phase : m.graph.requirements[i].phases)
+            phaseMask = static_cast<std::uint8_t>(phaseMask | phaseBit(phase.kind));
+        std::uint8_t gradedMask = 0;
+        for (const auto& component : product.requirements[i].measure)
+            if (component.gradeTableIndex)
+                gradedMask = static_cast<std::uint8_t>(gradedMask | phaseBit(component.phase));
+        bindingSources[i] =
+            gameplay_packed::PreparedBindingSource{phaseMask, gradedMask, bindingRefStorage[i]};
+    }
+    std::vector<std::string> factBindingIds;
+    factBindingIds.reserve(m.graph.factBindings.size());
+    for (const auto& binding : m.graph.factBindings)
+        factBindingIds.push_back(binding.bindingId);
     product.rows = std::move(wire.rows);
-    return checked(detail::finalizeCompiledArtifact({std::move(wire.chart),
-                                                     std::move(presentation),
-                                                     {std::move(map), timingData.offsetUs},
-                                                     std::move(product),
-                                                     std::move(owners),
-                                                     std::move(resources)},
-                                                    ctx, limits, wire.carrier));
+    detail::CompiledArtifactRows artifactRows{
+        std::move(wire.chart), std::move(presentation), {std::move(map), timingData.offsetUs},
+        std::move(product),    std::move(owners),       std::move(resources)};
+    artifactRows.bindingRefStorage = std::move(bindingRefStorage);
+    artifactRows.bindingSources = std::move(bindingSources);
+    artifactRows.factBindingIds = std::move(factBindingIds);
+    return checked(
+        detail::finalizeCompiledArtifact(std::move(artifactRows), ctx, limits, wire.carrier));
 }
 auto readGraph(std::string_view text, const CompiledDecodeContext& ctx, GraphReaderLimits gl,
                CompiledArtifactLimits limits) -> core::Result<CompiledCapsule> {
