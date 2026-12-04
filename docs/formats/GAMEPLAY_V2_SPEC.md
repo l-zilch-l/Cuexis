@@ -1421,6 +1421,8 @@ Requirement 的稳定寻址身份（CM-I03、FB §7）：
 
 `emissionPath` 是由稳定 `nodeId` 与 Repeat index 构成的有序路径。
 
+JSON 表面（作者源、configuration JSON、selected entry 与 compiled directory 元数据）以 canonical u64 十进制字符串表示该 index；wire 的 E 仍为二进制 u64。编码与拒绝规则见 [author profile](gameplay-v2-author-profile.md) 与 [prepared-artifact](../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#cxc-条目源包及派发)（owner 2026-12-04 决定严格字符串；旧数字候选产物不再接受，S5 重冻结）。
+
 | 变化 | Requirement identity | canonical / judgement identity |
 | --- | --- | --- |
 | 改 Beat / lane / 参数值 | 不变 | 改变 |

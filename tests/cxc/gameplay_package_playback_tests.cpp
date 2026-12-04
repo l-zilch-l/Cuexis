@@ -384,7 +384,7 @@ TEST_CASE("rr_cxc_gameplay_normal_entry_metadata", "[cxc][gameplay][playback][ca
     const auto& fixture = packageFixture();
     const auto& second = secondCarriers();
     const auto forgedBinding = parse(
-        R"([{"bindingId":"forged","source":{"chartEntryId":"chart.entry.one","invocationId":"invocation.one","moduleId":"__chart__","exportId":"__object__","requirementLocalId":"req.one","emissionPath":[{"nodeId":"__direct__","repeatIndex":0}]},"phase":"tap","outcome":"hit","timing":"any","target":"019c0000-0000-5abc-8def-000000000001","visible":false,"start":0,"end":null,"aggregation":"any","groupMembers":[]}])");
+        R"([{"bindingId":"forged","source":{"chartEntryId":"chart.entry.one","invocationId":"invocation.one","moduleId":"__chart__","exportId":"__object__","requirementLocalId":"req.one","emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}]},"phase":"tap","outcome":"hit","timing":"any","target":"019c0000-0000-5abc-8def-000000000001","visible":false,"start":0,"end":null,"aggregation":"any","groupMembers":[]}])");
     const std::vector<std::pair<std::string, Value>> mutations{
         {"expandedEntityCount", Value{std::uint64_t{123}}},
         {"expandedRequirementCount", Value{std::uint64_t{123}}},

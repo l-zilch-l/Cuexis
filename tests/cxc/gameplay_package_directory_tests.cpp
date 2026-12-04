@@ -380,7 +380,7 @@ TEST_CASE("rr_cxc_gameplay_directory_metadata", "[cxc][gameplay]") {
 
 TEST_CASE("rr_cxc_gameplay_directory_binding_shape", "[cxc][gameplay]") {
     const auto binding = parseValue(
-        R"({"bindingId":"binding.one","source":{"chartEntryId":"chart.one","invocationId":"invocation.one","moduleId":"__chart__","exportId":"__object__","requirementLocalId":"tap.one","emissionPath":[{"nodeId":"emit.one","repeatIndex":0}]},"phase":"tap","outcome":"hit","timing":"exact","target":"object.one","visible":false,"start":-1,"end":null,"aggregation":"any","groupMembers":[]})");
+        R"({"bindingId":"binding.one","source":{"chartEntryId":"chart.one","invocationId":"invocation.one","moduleId":"__chart__","exportId":"__object__","requirementLocalId":"tap.one","emissionPath":[{"nodeId":"emit.one","repeatIndex":"0"}]},"phase":"tap","outcome":"hit","timing":"exact","target":"object.one","visible":false,"start":-1,"end":null,"aggregation":"any","groupMembers":[]})");
     const std::vector<std::pair<std::string, Value>> mutations{
         {"bindingId", Value{""}},
         {"source/emissionPath/0/repeatIndex", Value{1.5}},
@@ -398,7 +398,7 @@ TEST_CASE("rr_cxc_gameplay_directory_binding_shape", "[cxc][gameplay]") {
         DirectoryFixture fixture;
         auto complete = binding;
         metadataField(complete, "source/emissionPath/0/repeatIndex") =
-            Value{(std::numeric_limits<std::uint64_t>::max)()};
+            Value{std::to_string((std::numeric_limits<std::uint64_t>::max)())};
         fixture.rows[0]
             .find("resourcePresentationClosure")
             ->find("bindings")

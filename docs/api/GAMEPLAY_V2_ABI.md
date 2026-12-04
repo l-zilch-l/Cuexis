@@ -1541,6 +1541,9 @@ scoreRule={phase,outcome,grade,delta,incrementsCombo}；binding={bindingId,sourc
 visible,start,end}；source={chartEntryId,invocationId,moduleId,exportId,requirementLocalId,emissionPath}；
 path step={nodeId,repeatIndex}。grade/end 显式 null 表示 absent/UntilReset。
 所有 Tick/score/rational/范围为 i64，combo/value/repeatIndex 为 u64；不经 f64。
+
+`repeatIndex` 在 JSON 表面（本 configuration 的 `path step`，以及 selected entry 元数据、compiled directory 元数据）统一为 canonical u64 十进制字符串：只允许 `^(0|[1-9][0-9]*)$`、最长 20 位、值域 `0..UINT64_MAX`；`encodeGameplayConfiguration` 只产出该形状，`decodeGameplayConfiguration` 只接受该形状，JSON number、前导零、加号/负号、空白、超长或超范围值均按 `playback.gameplay.invalid` 形状失败拒绝。最小形状：`"emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}]`。旧数字编码的候选配置与候选产物不再接受（候选实验面，S5 统一重冻结）；不升格式/SDK 版本，wire 二进制结构不变（由 owner 2026-12-04 决定严格字符串）。
+
 Phase 字符串为 tap/head/body/tail；outcome hit/miss；timing any/early/exact/late；
 programPolicy locked/extendable/open；outcomeScope declared/extended；arithmetic checked/clamp；
 hook consumer fold/kernel/shared，combine maximum/bit-or。其余 semantic 验证仍走实际 prepare。

@@ -257,9 +257,10 @@ inline auto binding(const gp::CompiledCapsule& capsule, const gp::PreparedBindin
                               {"requirementLocalId", V{id.requirementLocalId}},
                               {"emissionPath", list(id.emissionPath,
                                                     [](const auto& step) {
-                                                        return V{O{{"nodeId", V{step.nodeId}},
-                                                                   {"repeatIndex",
-                                                                    number(step.repeatIndex)}}};
+                                                        return V{O{
+                                                            {"nodeId", V{step.nodeId}},
+                                                            {"repeatIndex",
+                                                             V{std::to_string(step.repeatIndex)}}}};
                                                     })}}}},
                {"phase", V{std::array{"tap", "head", "body", "tail"}.at(b.phase)}},
                {"outcome", V{std::array{"hit", "miss"}.at(b.outcome)}},

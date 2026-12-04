@@ -411,6 +411,17 @@ constexpr auto kTemplatesAnimator = R"([
    }}}
 ])";
 
+//  One canonical author presentation binding row matching the GP-01 identity above. `start` and
+//  `end` are exact JSON integers (i64) in both the v5 and author candidate schemas.
+constexpr std::string_view kAuthorBindingRow =
+    R"({"bindingId":"binding.one","source":{"chartEntryId":"chart.entry.one","invocationId":"invocation.one","moduleId":"__chart__","exportId":"__object__","requirementLocalId":"req.one","emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}]},"phase":"tap","outcome":"hit","timing":"exact","target":"019c0000-0000-5abc-8def-000000000001","visible":false,"start":-5,"end":null,"aggregation":"any","groupMembers":[]})";
+
+[[nodiscard]] auto authorPayloadWithBinding(std::string_view row) -> std::string {
+    return replaceOnce(gameplayPayload(), R"("factBindings": [],)",
+                       R"("factBindings": ["binding.one"], "presentationBindings": [)" +
+                           std::string{row} + "],");
+}
+
 } // namespace
 
 TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
@@ -438,6 +449,49 @@ TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
         expectSchemaInvalid(authorSchema(),
                             replaceOnce(gameplayPayload(), R"("graphRevision": "3")",
                                         R"("graphRevision": "3", "rulesetRef": "ruleset.old")"));
+    }
+
+    SECTION("the authored v3 schema types presentation bindings exactly like v5") {
+        const auto row = [](std::string_view from, std::string_view to) {
+            return std::string{replaceOnce(kAuthorBindingRow, from, to)};
+        };
+        //  Shape positives, including the i64 boundaries and an integer end.
+        expectSchemaValid(authorSchema(), authorPayloadWithBinding(kAuthorBindingRow));
+        expectSchemaValid(authorSchema(), authorPayloadWithBinding(row(
+                                              R"("start":-5)", R"("start":-9223372036854775808)")));
+        expectSchemaValid(authorSchema(), authorPayloadWithBinding(row(
+                                              R"("start":-5)", R"("start":9223372036854775807)")));
+        expectSchemaValid(authorSchema(), authorPayloadWithBinding(row(R"("start":-5,"end":null)",
+                                                                       R"("start":-1,"end":10)")));
+        expectSchemaValid(authorSchema(), gameplayPayload());
+
+        //  start/end must be exact JSON integers (i64), not the old producer strings/floats.
+        expectSchemaInvalid(authorSchema(),
+                            authorPayloadWithBinding(row(R"("start":-5)", R"("start":"0")")));
+        expectSchemaInvalid(authorSchema(),
+                            authorPayloadWithBinding(row(R"("start":-5)", R"("start":1.5)")));
+        expectSchemaInvalid(authorSchema(),
+                            authorPayloadWithBinding(row(R"("start":-5)", R"("start":null)")));
+        expectSchemaInvalid(authorSchema(),
+                            authorPayloadWithBinding(row(R"("end":null)", R"("end":"0")")));
+        expectSchemaInvalid(authorSchema(),
+                            authorPayloadWithBinding(row(R"("end":null)", R"("end":true)")));
+        expectSchemaInvalid(authorSchema(), authorPayloadWithBinding(
+                                                row(R"("bindingId":"binding.one",)",
+                                                    R"("bindingId":"binding.one","extra":1,)")));
+        expectSchemaInvalid(authorSchema(), authorPayloadWithBinding(
+                                                row(R"("repeatIndex":"0")", R"("repeatIndex":0)")));
+        expectSchemaInvalid(authorSchema(), authorPayloadWithBinding(row(R"("repeatIndex":"0")",
+                                                                         R"("repeatIndex":"00")")));
+        expectSchemaInvalid(authorSchema(), authorPayloadWithBinding(row(R"("start":-5,)", "")));
+        expectSchemaInvalid(authorSchema(), authorPayloadWithBinding(
+                                                row(R"("requirementLocalId":"req.one",)", "")));
+        expectSchemaInvalid(authorSchema(), authorPayloadWithBinding(
+                                                row(R"("phase":"tap")", R"("phase":"unknown")")));
+        expectSchemaInvalid(authorSchema(), authorPayloadWithBinding(row(R"("groupMembers":[])",
+                                                                         R"("groupMembers":[1])")));
+        expectSchemaInvalid(authorSchema(),
+                            authorPayloadWithBinding(row(R"("visible":false)", R"("visible":1)")));
     }
 
     SECTION("the chart v5 schema accepts the base shell and rejects old presentation syntax") {

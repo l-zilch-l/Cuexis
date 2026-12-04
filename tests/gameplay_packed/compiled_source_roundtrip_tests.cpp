@@ -1,5 +1,8 @@
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <cuexis/chart/canonical_semantic_chart.hpp>
+#include <cuexis/chart/chart_v5_document.hpp>
+#include <cuexis/chart/execution_identity.hpp>
 #include <cuexis/gameplay_packed/compiled_source.hpp>
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
@@ -8,6 +11,7 @@
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+#include <variant>
 
 namespace {
 using namespace cuexis;
@@ -177,4 +181,194 @@ TEST_CASE(
     auto wrongGraph = reader::decodeCompiledGraph(text, ctx, gr, limits);
     REQUIRE_FALSE(wrongGraph);
     REQUIRE(wrongGraph.error().code() == "graph.identity.mismatch");
+}
+
+namespace {
+
+auto replaceAllBindings(std::string text, std::string_view from, std::string_view to)
+    -> std::string {
+    std::size_t position = 0;
+    while ((position = text.find(from, position)) != std::string::npos) {
+        text.replace(position, from.size(), to);
+        position += to.size();
+    }
+    return text;
+}
+
+auto replaceOnceBinding(std::string text, std::string_view from, std::string_view to)
+    -> std::string {
+    const auto position = text.find(from);
+    if (position == std::string::npos) {
+        throw std::runtime_error("binding fixture anchor not found");
+    }
+    text.replace(position, from.size(), to);
+    return text;
+}
+
+constexpr std::string_view kBindingRow =
+    R"({"bindingId":"binding.one","source":{"chartEntryId":"chart.entry.one","invocationId":"core.bind","moduleId":"module.one","exportId":"export.one","requirementLocalId":"req.one","emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}]},"phase":"tap","outcome":"hit","timing":"any","target":"019c0000-0000-5abc-8def-000000000001","visible":false,"start":1234,"end":null,"aggregation":"any","groupMembers":[]})";
+
+auto bindingChart(std::string chart, std::string_view bindingRow = kBindingRow) -> std::string {
+    return replaceOnceBinding(std::move(chart), R"("factBindings": [],)",
+                              R"("factBindings": ["binding.one"], "presentationBindings": [)" +
+                                  std::string{bindingRow} + "],");
+}
+
+auto bindingModule(std::string module) -> std::string {
+    // The Chart common owns the FactBinding ID list; a Core module only references it. Declaring
+    // the same ID in the module common would assemble a duplicate GRC0 row.
+    const auto owner = module.find(R"("invocationId": "core.bind")");
+    const auto refs = module.find(R"("factBindingRefs": [])", owner);
+    if (owner == std::string::npos || refs == std::string::npos) {
+        throw std::runtime_error("binding module anchors not found");
+    }
+    module.replace(refs, std::string_view{R"("factBindingRefs": [])"}.size(),
+                   R"("factBindingRefs": ["binding.one"])");
+    return module;
+}
+
+} // namespace
+
+TEST_CASE("source presentation bindings parse and lower to RES1 rows") {
+    namespace gp = gameplay_packed;
+    const auto tests = std::filesystem::path{__FILE__}.parent_path();
+    const auto fixtureRoot = tests.parent_path() / "fixtures/chart_format_update";
+    const auto file = [&](const char* name) { return readFixture(tests / "fixtures" / name); };
+    const auto chartPath = tests / "fixtures" / "presentation_source_twin.chart.json";
+    const auto chartText = readFixture(chartPath);
+    gp::CompiledArtifactLimits limits{};
+    limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
+    limits.maxPropertyWritesPerFrame = 10000;
+    gp::CompiledDecodeContext ctx{};
+    ctx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    const auto assets = readAssets(fixtureRoot / "cfu_f_reference_project/assets", "main");
+
+    SECTION("loader exposes the optional binding DTO with canonical string repeatIndex") {
+        auto loaded = chart::ChartV5Loader::load(bindingChart(chartText), {});
+        REQUIRE(loaded.hasValue());
+        const auto& bindings = loaded.document->gameplay.common.presentationBindings;
+        REQUIRE(bindings.size() == 1);
+        CHECK(bindings[0].bindingId == "binding.one");
+        CHECK(bindings[0].source.invocationId == "core.bind");
+        REQUIRE(bindings[0].source.emissionPath.size() == 1);
+        CHECK(bindings[0].source.emissionPath[0].nodeId == "__direct__");
+        CHECK(bindings[0].source.emissionPath[0].repeatIndex == 0);
+        CHECK(bindings[0].phase == chart::BeatPhaseKind::tap);
+        CHECK(bindings[0].target == "019c0000-0000-5abc-8def-000000000001");
+        CHECK_FALSE(bindings[0].end.has_value());
+        auto plain = chart::ChartV5Loader::load(std::string{chartText}, {});
+        REQUIRE(plain.hasValue());
+        CHECK(plain.document->gameplay.common.presentationBindings.empty());
+    }
+
+    SECTION("loader rejects invalid binding shapes with field-accurate diagnostics") {
+        const auto expectRejected = [&](std::string chart, std::string_view pathFragment) {
+            auto loaded = chart::ChartV5Loader::load(chart, {});
+            REQUIRE_FALSE(loaded.hasValue());
+            const auto found =
+                std::ranges::any_of(loaded.diagnostics.items(), [&](const auto& diagnostic) {
+                    return std::string_view{diagnostic.fieldPath()}.find(pathFragment) !=
+                           std::string_view::npos;
+                });
+            INFO("expected a diagnostic path containing " << pathFragment);
+            CHECK(found);
+        };
+        const auto withStep = [&](std::string_view replacement) {
+            return replaceOnceBinding(bindingChart(chartText),
+                                      R"({"nodeId":"__direct__","repeatIndex":"0"})",
+                                      std::string{replacement});
+        };
+        for (const auto& broken :
+             {std::string{R"("repeatIndex":0)"}, std::string{R"("repeatIndex":"00")"},
+              std::string{R"("repeatIndex":"-1")"}, std::string{R"("repeatIndex":null)"},
+              std::string{R"("repeatIndex":true)"},
+              std::string{R"("repeatIndex":"184467440737095516150")"}}) {
+            expectRejected(
+                replaceOnceBinding(bindingChart(chartText), R"("repeatIndex":"0")", broken),
+                "repeatIndex");
+        }
+        expectRejected(withStep(R"({"nodeId":"__direct__"})"), "emissionPath");
+        expectRejected(withStep(R"({"nodeId":"__direct__","repeatIndex":"0","extra":1})"),
+                       "emissionPath");
+        expectRejected(replaceOnceBinding(bindingChart(chartText), R"("bindingId":"binding.one",)",
+                                          R"("bindingId":"binding.one","extra":1,)"),
+                       "presentationBindings/0");
+        expectRejected(replaceOnceBinding(bindingChart(chartText), R"("visible":false,)", ""),
+                       "presentationBindings/0");
+        expectRejected(
+            replaceOnceBinding(bindingChart(chartText), R"("requirementLocalId":"req.one",)", ""),
+            "presentationBindings/0");
+    }
+
+    SECTION("source lowering resolves requirement and target and emits the row") {
+        const std::vector<chart::ProjectDocument> docs{
+            {"templates/core.cxt", bindingModule(file("core_twin_module.cxt.json"))},
+            {"templates/move-y.cxt", file("presentation_twin.cxt.json")}};
+        auto product = ok(
+            gp::compilePreparedArtifact(bindingChart(chartText), {ctx, docs, assets, {}}, limits));
+        const auto& rows = product.resources.bindings;
+        REQUIRE(rows.size() == 1);
+        CHECK(rows[0].id == "binding.one");
+        CHECK(rows[0].phase == 0);
+        CHECK(rows[0].outcome == 0);
+        CHECK(rows[0].timing == 0);
+        CHECK(rows[0].visible == false);
+        CHECK(rows[0].start == 1234);
+        CHECK_FALSE(rows[0].end.has_value());
+        CHECK(rows[0].aggregation == 0);
+        CHECK(rows[0].groupMembers.empty());
+        std::size_t ownerIndex = 0;
+        while (ownerIndex < product.owners.size() &&
+               product.owners[ownerIndex].requirement.invocationId != "core.bind") {
+            ++ownerIndex;
+        }
+        REQUIRE(ownerIndex < product.owners.size());
+        CHECK(rows[0].requirement == ownerIndex);
+        std::uint32_t targetIndex = 0;
+        while (targetIndex < product.chart.entities.size() &&
+               chart::candidateExecutionId(product.chart.entities[targetIndex].identity) !=
+                   "019c0000-0000-5abc-8def-000000000001") {
+            ++targetIndex;
+        }
+        REQUIRE(targetIndex < product.chart.entities.size());
+        CHECK(rows[0].target == targetIndex);
+        //  Generated scene entities project to `v5g1:` + SHA-256(domain + NUL + identity
+        //  bytes); lock the helper's bytes with golden values rather than reusing the helper.
+        std::vector<std::string> generatedIds;
+        for (const auto& entity : product.chart.entities) {
+            if (!std::holds_alternative<chart::ExplicitEntityIdentity>(entity.identity)) {
+                generatedIds.push_back(chart::candidateExecutionId(entity.identity));
+            }
+        }
+        REQUIRE(generatedIds.size() == 2);
+        for (const auto& id : generatedIds) {
+            CHECK(id.starts_with("v5g1:"));
+            CHECK(id.size() == 69);
+        }
+        std::ranges::sort(generatedIds);
+        const std::vector<std::string> golden{
+            "v5g1:174c542c9d93ccc8f325d1467daad193b421ad245054ac983097159899784ab4",
+            "v5g1:7013255084af5098449f6091353227acb49cc346091e95659e0db96188b886d7"};
+        CHECK(generatedIds == golden);
+    }
+
+    SECTION("lowering rejects unknown target and mismatched factBinding closure") {
+        auto compile = [&](std::string chart, std::string module) {
+            const std::vector<chart::ProjectDocument> docs{
+                {"templates/core.cxt", std::move(module)},
+                {"templates/move-y.cxt", file("presentation_twin.cxt.json")}};
+            return gp::compilePreparedArtifact(std::move(chart), {ctx, docs, assets, {}}, limits);
+        };
+        auto unknownTarget = compile(
+            bindingChart(chartText, replaceOnceBinding(std::string{kBindingRow},
+                                                       "019c0000-0000-5abc-8def-000000000001",
+                                                       "019c0000-0000-5abc-8def-0000000000ff")),
+            bindingModule(file("core_twin_module.cxt.json")));
+        REQUIRE_FALSE(unknownTarget);
+        CHECK(unknownTarget.error().code() == "judgement.execution.relation_invalid");
+        auto mismatched = compile(bindingChart(chartText), file("core_twin_module.cxt.json"));
+        REQUIRE_FALSE(mismatched);
+        CHECK(mismatched.error().code() == "judgement.execution.relation_invalid");
+        CHECK(mismatched.error().message().find("factBindingRefs") != std::string::npos);
+    }
 }

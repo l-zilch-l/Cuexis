@@ -1,6 +1,7 @@
 #include "beat_us_internal.hpp"
 #include "gameplay_capsule_operations_internal.hpp"
 #include "packed_identity_internal.hpp"
+#include <cuexis/chart/execution_identity.hpp>
 #include <cuexis/gameplay_packed/detail/compiled_payload_wire.hpp>
 #include <cuexis_internal/sha256.hpp>
 
@@ -31,14 +32,7 @@ V caps(const auto& rows) {
     return list(rows, [](const auto& c) { return V{A{V{c.capabilityId}, V{c.revision}}}; });
 }
 std::string targetId(const chart::CanonicalEntityIdentity& id) {
-    if (const auto* explicitId = std::get_if<chart::ExplicitEntityIdentity>(&id))
-        return explicitId->objectId.value;
-    const auto identity = checked(chart::packed::identity_detail::canonicalIdentityBytes(id));
-    constexpr char domain[] = "cuexis.entity.execution-id.v5.candidate.1";
-    const auto prefix = std::as_bytes(std::span{domain});
-    std::vector<std::byte> preimage(prefix.begin(), prefix.end());
-    preimage.insert(preimage.end(), identity.begin(), identity.end());
-    return "v5g1:" + core::detail::sha256Hex(preimage);
+    return chart::candidateExecutionId(id);
 }
 V binding(const gameplay_packed::CompiledCapsule& c, const gameplay_packed::PreparedBindingRow& b) {
     const auto& id = c.owners.at(b.requirement).requirement;
@@ -48,8 +42,8 @@ V binding(const gameplay_packed::CompiledCapsule& c, const gameplay_packed::Prep
                {"exportId", V{id.exportId}},
                {"requirementLocalId", V{id.requirementLocalId}},
                {"emissionPath", list(id.emissionPath, [](const auto& step) {
-                    return V{
-                        O{{"nodeId", V{step.nodeId}}, {"repeatIndex", number(step.repeatIndex)}}};
+                    return V{O{{"nodeId", V{step.nodeId}},
+                               {"repeatIndex", V{std::to_string(step.repeatIndex)}}}};
                 })}}};
     return V{O{{"bindingId", V{b.id}},
                {"source", std::move(source)},

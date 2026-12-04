@@ -5,7 +5,9 @@
 #include <cuexis/cxc/cxc_gameplay_package.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <limits>
+#include <string>
 
 namespace cuexis::cxc::gameplay_directory_internal {
 using json::Value;
@@ -64,6 +66,29 @@ inline auto signedInteger(const Value& value) -> bool {
                 static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)()));
 }
 
+//  Canonical u64 decimal string (author profile and CompiledCapsule metadata encoding):
+//  digits only, no leading zeros except "0", at most 20 characters, value fits uint64 and
+//  round-trips through to_string. The v2 entry metadata uses this encoding; a JSON number is
+//  not accepted here.
+inline auto canonicalU64(const Value& value) -> bool {
+    const auto* text = value.string();
+    if (text == nullptr || text->empty() || text->size() > 20) {
+        return false;
+    }
+    for (const auto character : *text) {
+        if (character < '0' || character > '9') {
+            return false;
+        }
+    }
+    if (text->size() > 1 && (*text)[0] == '0') {
+        return false;
+    }
+    std::uint64_t parsed{};
+    const auto result = std::from_chars(text->data(), text->data() + text->size(), parsed);
+    return result.ec == std::errc{} && result.ptr == text->data() + text->size() &&
+           std::to_string(parsed) == *text;
+}
+
 inline auto token(const Value& row, std::string_view key,
                   std::initializer_list<std::string_view> tokens) -> bool {
     return std::ranges::find(tokens, stringField(row, key)) != tokens.end();
@@ -95,8 +120,9 @@ inline auto bindingFieldError(const Value& row) -> std::optional<std::string> {
             return prefix;
         if (stringField(step, "nodeId").empty())
             return prefix + "/nodeId";
-        if (!integer(step, "repeatIndex"))
+        if (!canonicalU64(*step.find("repeatIndex"))) {
             return prefix + "/repeatIndex";
+        }
     }
     if (!token(row, "phase", {"tap", "head", "body", "tail"}))
         return "/phase";

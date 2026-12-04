@@ -144,8 +144,16 @@ struct ScoreModeSource final {
     std::string fieldPath;
 };
 
+//  One step of a binding's source identity (canonical u64 decimal string at the source edge).
+struct BindingEmissionStepSource final {
+    std::string nodeId;
+    std::uint64_t repeatIndex{};
+    std::string fieldPath;
+};
+
 struct RequirementIdentitySource final {
     std::string chartEntryId, invocationId, moduleId, exportId, requirementLocalId;
+    std::vector<BindingEmissionStepSource> emissionPath;
     std::string stableIdSourceDocumentId;
     std::uint32_t stableIdDeclarationOrdinal{};
 };
@@ -166,6 +174,7 @@ struct BeatRequirementSource final {
     std::optional<std::string> noteType;
     std::vector<GradeSelectionSource> gradeTables;
     std::vector<ScoreSelectionSource> scoring;
+    std::vector<std::string> factBindingRefs;
     std::string fieldPath;
 };
 
@@ -190,11 +199,41 @@ struct ChartTimingSource final {
     std::vector<ChartStopSource> stops;
 };
 
+struct BindingSourceIdentitySource final {
+    std::string chartEntryId, invocationId, moduleId, exportId, requirementLocalId;
+    std::vector<BindingEmissionStepSource> emissionPath;
+    std::string fieldPath;
+};
+
+enum class BindingOutcomeKind : std::uint8_t { hit, miss };
+enum class BindingTimingClass : std::uint8_t { any, early, exact, late };
+enum class BindingAggregationKind : std::uint8_t { any, all, groupCommit };
+
+//  One `gameplay.common.presentationBindings[]` row. This is a Chart build-only DTO: Playback's
+//  GameplayFactBinding type stays out of the Chart headers. The values are the exact JSON shape
+//  of the source contract, including canonical u64 decimal strings for repeatIndex.
+struct PresentationBindingSource final {
+    std::string bindingId;
+    BindingSourceIdentitySource source;
+    BeatPhaseKind phase{BeatPhaseKind::tap};
+    BindingOutcomeKind outcome{BindingOutcomeKind::hit};
+    BindingTimingClass timing{BindingTimingClass::any};
+    std::string target;
+    bool visible{};
+    std::int64_t start{};
+    std::optional<std::int64_t> end;
+    BindingAggregationKind aggregation{BindingAggregationKind::any};
+    std::vector<std::string> groupMembers;
+    std::string fieldPath;
+};
+
 struct GameplayCommonSource final {
     std::string chartEntryId;
     std::vector<GradeTableSource> gradeTables;
     std::vector<NoteTypeSource> noteTypes;
     std::optional<ScoreModeSource> scoreMode;
+    std::vector<PresentationBindingSource> presentationBindings;
+    std::vector<std::string> factBindings;
 };
 
 struct GameplayAuthorSource final {

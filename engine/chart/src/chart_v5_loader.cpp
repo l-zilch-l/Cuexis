@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -85,6 +86,11 @@ void addShapeError(core::Diagnostics& diagnostics, std::string message, std::str
 
 auto member(const Value& object, std::string_view name) -> const Value* {
     return object.find(name);
+}
+
+auto objectMember(const Value::Object& object, std::string_view name) -> const Value* {
+    const auto found = object.find(name);
+    return found == object.end() ? nullptr : &found->second;
 }
 
 auto asObject(const Value* value) -> const Value::Object* {
@@ -825,6 +831,226 @@ void readRequirementSelections(const Value& requirement, BeatRequirementSource& 
                       });
 }
 
+//  Canonical u64 decimal string from the author profile: digits only, no leading zeros (except
+//  "0"), at most 20 characters, value fits uint64 and round-trips through to_string. A JSON
+//  number is not the same encoding and is rejected on this path.
+auto parseCanonicalU64(const Value* value, std::uint64_t& out) -> bool {
+    const auto* text = value != nullptr ? value->string() : nullptr;
+    if (text == nullptr || text->empty() || text->size() > 20) {
+        return false;
+    }
+    for (const auto character : *text) {
+        if (character < '0' || character > '9') {
+            return false;
+        }
+    }
+    if (text->size() > 1 && (*text)[0] == '0') {
+        return false;
+    }
+    std::uint64_t parsed{};
+    const auto result = std::from_chars(text->data(), text->data() + text->size(), parsed);
+    if (result.ec != std::errc{} || result.ptr != text->data() + text->size() ||
+        std::to_string(parsed) != *text) {
+        return false;
+    }
+    out = parsed;
+    return true;
+}
+
+auto readBindingOutcome(const Value* value, BindingOutcomeKind& out) -> bool {
+    std::string token;
+    if (!asString(value, token)) {
+        return false;
+    }
+    if (token == "hit") {
+        out = BindingOutcomeKind::hit;
+    } else if (token == "miss") {
+        out = BindingOutcomeKind::miss;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+auto readBindingTiming(const Value* value, BindingTimingClass& out) -> bool {
+    std::string token;
+    if (!asString(value, token)) {
+        return false;
+    }
+    if (token == "any") {
+        out = BindingTimingClass::any;
+    } else if (token == "early") {
+        out = BindingTimingClass::early;
+    } else if (token == "exact") {
+        out = BindingTimingClass::exact;
+    } else if (token == "late") {
+        out = BindingTimingClass::late;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+auto readBindingAggregation(const Value* value, BindingAggregationKind& out) -> bool {
+    std::string token;
+    if (!asString(value, token)) {
+        return false;
+    }
+    if (token == "any") {
+        out = BindingAggregationKind::any;
+    } else if (token == "all") {
+        out = BindingAggregationKind::all;
+    } else if (token == "groupCommit") {
+        out = BindingAggregationKind::groupCommit;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+auto readBindingSource(const Value& row, const std::string& path, core::Diagnostics& diagnostics)
+    -> std::optional<BindingSourceIdentitySource> {
+    const auto* source = asObject(member(row, "source"));
+    if (source == nullptr) {
+        addShapeError(diagnostics, "Binding source requires an object", path);
+        return std::nullopt;
+    }
+    BindingSourceIdentitySource parsed;
+    parsed.fieldPath = path;
+    const auto readText = [&](std::string_view key, std::string& out) {
+        if (!asString(objectMember(*source, key), out) || out.empty()) {
+            addShapeError(diagnostics, "Binding source field is invalid",
+                          path + "/" + std::string{key});
+            return false;
+        }
+        return true;
+    };
+    const auto valid = readText("chartEntryId", parsed.chartEntryId) &
+                       readText("invocationId", parsed.invocationId) &
+                       readText("moduleId", parsed.moduleId) &
+                       readText("exportId", parsed.exportId) &
+                       readText("requirementLocalId", parsed.requirementLocalId);
+    if (valid == false) {
+        return std::nullopt;
+    }
+    const auto* pathSteps = asArray(objectMember(*source, "emissionPath"));
+    if (pathSteps == nullptr) {
+        addShapeError(diagnostics, "Binding source emissionPath requires an array", path);
+        return std::nullopt;
+    }
+    for (std::size_t index = 0; index < pathSteps->size(); ++index) {
+        const auto& step = (*pathSteps)[index];
+        BindingEmissionStepSource stepSource;
+        stepSource.fieldPath = json::appendIndexPath(path + "/emissionPath", index);
+        if (asObject(&step) == nullptr || !asString(member(step, "nodeId"), stepSource.nodeId) ||
+            stepSource.nodeId.empty() ||
+            !parseCanonicalU64(member(step, "repeatIndex"), stepSource.repeatIndex)) {
+            addShapeError(diagnostics,
+                          "Binding emissionPath step requires nodeId and canonical u64 repeatIndex",
+                          stepSource.fieldPath);
+            return std::nullopt;
+        }
+        parsed.emissionPath.push_back(std::move(stepSource));
+    }
+    return parsed;
+}
+
+void readPresentationBindings(const Value& common, GameplayCommonSource& out,
+                              core::Diagnostics& diagnostics) {
+    const auto* value = member(common, "presentationBindings");
+    if (value == nullptr) {
+        return;
+    }
+    const auto* rows = asArray(value);
+    if (rows == nullptr) {
+        addShapeError(diagnostics, "presentationBindings requires an array",
+                      "$/gameplay/common/presentationBindings");
+        return;
+    }
+    for (std::size_t index = 0; index < rows->size(); ++index) {
+        const auto& row = (*rows)[index];
+        const auto path = json::appendIndexPath("$/gameplay/common/presentationBindings", index);
+        if (asObject(&row) == nullptr) {
+            addShapeError(diagnostics, "Presentation binding requires an object", path);
+            continue;
+        }
+        PresentationBindingSource parsed;
+        parsed.fieldPath = path;
+        bool valid = true;
+        valid &= asString(member(row, "bindingId"), parsed.bindingId) && !parsed.bindingId.empty();
+        if (!valid) {
+            addShapeError(diagnostics, "Binding id must be a non-empty string",
+                          path + "/bindingId");
+        }
+        if (auto source = readBindingSource(row, path + "/source", diagnostics);
+            !source.has_value()) {
+            valid = false;
+        } else {
+            parsed.source = std::move(*source);
+        }
+        if (!readPhaseKind(member(row, "phase"), parsed.phase)) {
+            addShapeError(diagnostics, "Binding phase is invalid", path + "/phase");
+            valid = false;
+        }
+        if (!readBindingOutcome(member(row, "outcome"), parsed.outcome)) {
+            addShapeError(diagnostics, "Binding outcome is invalid", path + "/outcome");
+            valid = false;
+        }
+        if (!readBindingTiming(member(row, "timing"), parsed.timing)) {
+            addShapeError(diagnostics, "Binding timing is invalid", path + "/timing");
+            valid = false;
+        }
+        if (!asString(member(row, "target"), parsed.target) || parsed.target.empty()) {
+            addShapeError(diagnostics, "Binding target must be a non-empty string",
+                          path + "/target");
+            valid = false;
+        }
+        if (!asBool(member(row, "visible"), parsed.visible)) {
+            addShapeError(diagnostics, "Binding visible must be a boolean", path + "/visible");
+            valid = false;
+        }
+        if (!exactI64(member(row, "start"), parsed.start)) {
+            addShapeError(diagnostics, "Binding start must be an exact i64", path + "/start");
+            valid = false;
+        }
+        const auto* end = member(row, "end");
+        if (end != nullptr && !end->isNull()) {
+            std::int64_t endValue{};
+            if (!exactI64(end, endValue)) {
+                addShapeError(diagnostics, "Binding end must be null or an exact i64",
+                              path + "/end");
+                valid = false;
+            } else {
+                parsed.end = endValue;
+            }
+        }
+        if (!readBindingAggregation(member(row, "aggregation"), parsed.aggregation)) {
+            addShapeError(diagnostics, "Binding aggregation is invalid", path + "/aggregation");
+            valid = false;
+        }
+        const auto* members = asArray(member(row, "groupMembers"));
+        if (members == nullptr) {
+            addShapeError(diagnostics, "Binding groupMembers requires an array",
+                          path + "/groupMembers");
+            valid = false;
+        } else {
+            for (std::size_t memberIndex = 0; memberIndex < members->size(); ++memberIndex) {
+                std::string memberId;
+                if (!asString(&(*members)[memberIndex], memberId) || memberId.empty()) {
+                    addShapeError(diagnostics, "Binding group member must be a non-empty string",
+                                  json::appendIndexPath(path + "/groupMembers", memberIndex));
+                    valid = false;
+                    continue;
+                }
+                parsed.groupMembers.push_back(std::move(memberId));
+            }
+        }
+        if (valid) {
+            out.presentationBindings.push_back(std::move(parsed));
+        }
+    }
+}
+
 void readGameplay(const Value& gameplay, GameplayAuthorSource& source,
                   core::Diagnostics& diagnostics, const Value* module = nullptr) {
     auto graph = json::gameplay::readBeatGraphFields(gameplay, module);
@@ -844,6 +1070,20 @@ void readGameplay(const Value& gameplay, GameplayAuthorSource& source,
     readGradeTables(common, source.common, diagnostics);
     readNoteTypes(common, source.common, diagnostics);
     readScoreMode(common, source.common, diagnostics);
+    readPresentationBindings(*common, source.common, diagnostics);
+    if (const auto* factBindings = asArray(member(*common, "factBindings"));
+        factBindings != nullptr) {
+        for (std::size_t index = 0; index < factBindings->size(); ++index) {
+            std::string bindingId;
+            if (!asString(&(*factBindings)[index], bindingId) || bindingId.empty()) {
+                addShapeError(diagnostics,
+                              "Gameplay factBindings entries must be non-empty strings",
+                              json::appendIndexPath("$/gameplay/common/factBindings", index));
+                continue;
+            }
+            source.common.factBindings.push_back(std::move(bindingId));
+        }
+    }
 
     const auto* requirements = asArray(member(gameplay, "requirements"));
     if (requirements == nullptr) {
@@ -869,6 +1109,28 @@ void readGameplay(const Value& gameplay, GameplayAuthorSource& source,
                     asString(member(*identity, "exportId"), parsed.identity.exportId));
                 static_cast<void>(asString(member(*identity, "requirementLocalId"),
                                            parsed.identity.requirementLocalId));
+                if (const auto* pathSteps = asArray(member(*identity, "emissionPath"));
+                    pathSteps != nullptr) {
+                    for (std::size_t stepIndex = 0; stepIndex < pathSteps->size(); ++stepIndex) {
+                        const auto& step = (*pathSteps)[stepIndex];
+                        BindingEmissionStepSource stepSource;
+                        stepSource.fieldPath = json::appendIndexPath(
+                            parsed.fieldPath + "/identity/emissionPath", stepIndex);
+                        if (asObject(&step) == nullptr ||
+                            !asString(member(step, "nodeId"), stepSource.nodeId) ||
+                            stepSource.nodeId.empty() ||
+                            !parseCanonicalU64(member(step, "repeatIndex"),
+                                               stepSource.repeatIndex)) {
+                            addShapeError(
+                                diagnostics,
+                                "Requirement emissionPath step requires nodeId and canonical u64 "
+                                "repeatIndex",
+                                stepSource.fieldPath);
+                            continue;
+                        }
+                        parsed.identity.emissionPath.push_back(std::move(stepSource));
+                    }
+                }
             }
         }
         if (stableId != nullptr) {
@@ -878,6 +1140,19 @@ void readGameplay(const Value& gameplay, GameplayAuthorSource& source,
                           parsed.identity.stableIdDeclarationOrdinal)) {
                 addShapeError(diagnostics, "Requirement stableId source shape is invalid",
                               parsed.fieldPath + "/stableId");
+            }
+        }
+        if (const auto* refs = asArray(member(requirement, "factBindingRefs")); refs != nullptr) {
+            for (std::size_t refIndex = 0; refIndex < refs->size(); ++refIndex) {
+                std::string bindingRef;
+                if (!asString(&(*refs)[refIndex], bindingRef) || bindingRef.empty()) {
+                    addShapeError(
+                        diagnostics,
+                        "Requirement factBindingRefs entries must be non-empty strings",
+                        json::appendIndexPath(parsed.fieldPath + "/factBindingRefs", refIndex));
+                    continue;
+                }
+                parsed.factBindingRefs.push_back(std::move(bindingRef));
             }
         }
         if (const auto* phases = asArray(member(requirement, "phases")); phases != nullptr) {
