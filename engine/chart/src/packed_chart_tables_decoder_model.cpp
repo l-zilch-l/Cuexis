@@ -453,8 +453,8 @@ auto Decoder::readRequirements() -> core::Result<void> {
         // Contract: a gameplay static chart carries requirements in GPR0 and its header fixes the
         // REQ0 counter at zero. Keep an explicit decoder-side guard for completeness; the header
         // counter/CRC gate normally rejects a non-empty table before this point.
-        const auto* reqSection = section("REQ0");
-        if (reqSection->data.size() > 2U) {
+        const auto* staticReqSection = section("REQ0");
+        if (staticReqSection->data.size() > 2U) {
             return core::unexpected(fail("packed.requirements.component",
                                          "Gameplay static chart must not carry REQ0 rows"));
         }

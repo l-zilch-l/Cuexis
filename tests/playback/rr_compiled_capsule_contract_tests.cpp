@@ -1151,8 +1151,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             ->front()
             .find("components")
             ->object()
-            ->emplace("cuexis.animator",
-                      jsonValue(R"({"version":1,"templateBindings":[],"layers":[{
+            ->emplace("cuexis.animator", jsonValue(R"({"version":1,"templateBindings":[],"layers":[{
                 "layerId":"short.layer","priority":0,"weight":1,
                 "propertyMask":{"properties":["transform.position.x"],"prefixes":[]},
                 "blendGroups":[{"groupId":"short.group","mode":"override","weight":1,"instances":[{
