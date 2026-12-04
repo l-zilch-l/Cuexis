@@ -925,11 +925,17 @@ auto readBindingSource(const Value& row, const std::string& path, core::Diagnost
         }
         return true;
     };
-    const auto valid = readText("chartEntryId", parsed.chartEntryId) &
-                       readText("invocationId", parsed.invocationId) &
-                       readText("moduleId", parsed.moduleId) &
-                       readText("exportId", parsed.exportId) &
-                       readText("requirementLocalId", parsed.requirementLocalId);
+    //  Evaluate every readText call (each may add its own shape diagnostic) and only then combine
+    //  the results. Do not fold this back into a single `a && b && ...`: short-circuiting would
+    //  skip later diagnostics. The bitwise `&` form is rejected by Clang
+    //  (-Wbitwise-instead-of-logical), so use explicit bools and `&&`.
+    const bool chartEntryValid = readText("chartEntryId", parsed.chartEntryId);
+    const bool invocationValid = readText("invocationId", parsed.invocationId);
+    const bool moduleValid = readText("moduleId", parsed.moduleId);
+    const bool exportValid = readText("exportId", parsed.exportId);
+    const bool requirementValid = readText("requirementLocalId", parsed.requirementLocalId);
+    const bool valid =
+        chartEntryValid && invocationValid && moduleValid && exportValid && requirementValid;
     if (valid == false) {
         return std::nullopt;
     }
