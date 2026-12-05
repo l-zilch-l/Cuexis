@@ -396,6 +396,71 @@ TEST_CASE("Every application state and command pair follows the published table"
         CHECK(static_cast<int>(PlayerCommandKind::Retry) == 8);
         CHECK(cuexis::player_support::playerCommandName(PlayerCommandKind::Retry) == "retry");
     }
+
+    SECTION("default contexts and decisions carry the contract defaults") {
+        const PlayerCommandContext context;
+        CHECK(context.state == PlayerAppState::Empty);
+        CHECK_FALSE(context.transactionInProgress);
+        CHECK_FALSE(context.hasActiveContent);
+        CHECK_FALSE(context.hasConfiguredSource);
+        CHECK_FALSE(context.initialLoad);
+        CHECK_FALSE(context.realtimeGameplay);
+        CHECK(context.pauseAdmission == PlayerPauseAdmission::None);
+
+        const PlayerCommandDecision decision;
+        CHECK(decision.state == PlayerAppState::Empty);
+        CHECK_FALSE(decision.duplicate);
+        CHECK(decision.effect == PlayerCommandEffect::Execute);
+        CHECK(decision.successPolicy == PlayerSuccessStatePolicy::Fixed);
+    }
+
+    SECTION("command, effect, policy, and admission values stay append-only") {
+        // Existing spellings must not renumber: the owner, logs, and tests read these values.
+        CHECK(static_cast<int>(PlayerCommandKind::Load) == 1);
+        CHECK(static_cast<int>(PlayerCommandKind::Play) == 2);
+        CHECK(static_cast<int>(PlayerCommandKind::Pause) == 3);
+        CHECK(static_cast<int>(PlayerCommandKind::Stop) == 4);
+        CHECK(static_cast<int>(PlayerCommandKind::Seek) == 5);
+        CHECK(static_cast<int>(PlayerCommandKind::Reload) == 6);
+        CHECK(static_cast<int>(PlayerCommandKind::Rebuild) == 7);
+        CHECK(static_cast<int>(PlayerCommandKind::Retry) == 8);
+
+        CHECK(static_cast<int>(PlayerCommandEffect::Execute) == 1);
+        CHECK(static_cast<int>(PlayerCommandEffect::RegisterPause) == 2);
+        CHECK(static_cast<int>(PlayerCommandEffect::AlreadySatisfied) == 3);
+
+        CHECK(static_cast<int>(PlayerSuccessStatePolicy::Fixed) == 1);
+        CHECK(static_cast<int>(PlayerSuccessStatePolicy::RetryAfterDevices) == 2);
+        CHECK(static_cast<int>(PlayerSuccessStatePolicy::ReloadPaused) == 3);
+        CHECK(static_cast<int>(PlayerSuccessStatePolicy::ResumeAfterReasons) == 4);
+        CHECK(static_cast<int>(PlayerSuccessStatePolicy::RebuildAfterFacts) == 5);
+
+        CHECK(static_cast<int>(PlayerPauseAdmission::None) == 0);
+        CHECK(static_cast<int>(PlayerPauseAdmission::CurrentRun) == 1);
+        CHECK(static_cast<int>(PlayerPauseAdmission::PendingNewRun) == 2);
+        CHECK(static_cast<int>(PlayerPauseAdmission::AlreadyHeld) == 3);
+    }
+
+    SECTION("higher-priority rejections precede the transaction mutex") {
+        // An unknown kind is rejected before any context field is read.
+        auto busy = contextFor(PlayerAppState::Playing);
+        busy.transactionInProgress = true;
+        const auto unknown =
+            cuexis::player_support::evaluatePlayerCommand(busy, static_cast<PlayerCommandKind>(9));
+        REQUIRE_FALSE(unknown.has_value());
+        CHECK(unknown.error().code() == kUnknown);
+
+        // Empty-with-content is inconsistent even where the transaction gate or a qualified Pause
+        // would otherwise decide the command.
+        auto inconsistent = contextFor(PlayerAppState::Empty);
+        inconsistent.hasActiveContent = true;
+        inconsistent.transactionInProgress = true;
+        inconsistent.pauseAdmission = PlayerPauseAdmission::CurrentRun;
+        checkDecision(inconsistent, PlayerCommandKind::Pause, no(kStateInconsistent));
+        // The inconsistency also precedes the missing-source check for Reload.
+        inconsistent.hasConfiguredSource = false;
+        checkDecision(inconsistent, PlayerCommandKind::Reload, no(kStateInconsistent));
+    }
 }
 
 TEST_CASE("A transaction in progress admits only a qualified Pause", "[player][command]") {
