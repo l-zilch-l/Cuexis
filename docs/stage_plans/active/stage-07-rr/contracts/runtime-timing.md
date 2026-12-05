@@ -2,7 +2,7 @@
 
 状态：candidate
 
-更新日期：2026-11-23
+更新日期：2026-12-05
 
 实现状态：未实施。
 
@@ -12,13 +12,15 @@ status: candidate
 authority: references
 -->
 
+维护范围（2026-11-29）：按 [ADR 0048](../../../../adr/0048-latest-chart-gameplay-only.md)，当前目标为 Chart v5＋Gameplay v3。D-20 旧规则、旧 Replay/成绩等价和旧无源成品不再扩维护义务；现役旧实现仍编译或被调用时，其时间、判定、Replay、成品和安装消费者测试继续运行，失败不得降级。只有旧代码实际退役并清理调用后才可按退役证据调整专属测试。
+
 ## 范围与授权
 
-本页是 [P1/P3](../simplification-proposal.md) 的技术设计基线。D-05 的 RR-3 仍仅包含 R1/R5/R6；本页在 RR-3 内只排 R1。实施及发布分别依计划门禁授权。保持 D-20 的旧谱行为、D-21 的量化与反查、D-22 的等级目标和 D-24 的当次结算交付。新增 API、target、wire、诊断和命令未实施。源码基线 `9623efa3`。
+本页是 [P1/P3](../simplification-proposal.md) 的技术设计基线。D-05 的 RR-3 仍仅包含 R1/R5/R6；本页在 RR-3 内只排 R1。实施及发布分别依计划门禁授权。D-21 的量化与反查、D-22 的等级目标和 D-24 的当次结算交付继续有效；D-20 的旧兼容新增义务按 ADR 0048 撤销，现役旧路径测试与失败保留。新增 API、target、wire、诊断和命令未实施。源码基线 `9623efa3`。
 
-2026-11-21 的 [D-22](../architecture-design.md#d-22-谱师自定义判定等级)计分、误差与方向共识在下文落为实施候选合同。`NEXT` 保留为技术范围码；2026-11-23 owner 已将该包纳入本轮实验实现与验证，调度及基线采用见计划。旧 delta Fold 仅沿 D-20 的旧分支读取和运行。
+2026-11-21 的 [D-22](../architecture-design.md#d-22-谱师自定义判定等级)计分、误差与方向共识在下文落为实施候选合同。`NEXT` 保留为技术范围码；2026-11-23 owner 已将该包纳入本轮实验实现与验证，调度及基线采用见计划。旧 delta Fold 仅作为现役旧路径的兼容实现事实保留，不再扩展新兼容义务。
 
-**发行方向（2026-11-23 owner 续议已接受，未实施）。** Stage 8 正式主线改为 Chart v5＋Gameplay v3，替代先前保留 v2 正式目标的选择；RR 仍完整实现并通过独立实验入口验证 v3。同一 Chart v5 显式声明 `gameplay.version=3`，按本页及[成品合同](prepared-artifact.md)的具名组合编译与装载，不靠字段猜版本。[Stage 8](../../../future/stage-08/plan.md#已确认约束)负责正式规范、默认创作输出与经过验证的播放组合；[Chart v5 计划 §3.8](../../chart-format-update-for-v5/plan.md#38-gameplay-v2-route-selected-for-stage-7a8)保留旧 v2 路线的兼容边界。正式目标接受不代表实验编码已正式发布或默认 SDK 已晋升，RR 的构建/默认能力及任务验收边界不因此提前改变。决定见[续议记录](../findings.md#stage-8-正式主线续议2026-11-23)，任务仍按统一调度执行。Stage 7.5 新能力以 v3 为主线，Chart v6 保持表现扩展职责。原 v5 作者表现规则继续适用，不接受旧动画语法特许。
+**当前方向（2026-11-29 ADR 0048 修订，未实施）。** 当前维护目标为 Chart v5＋Gameplay v3，后继版本替换前任；同一 Chart v5 显式声明 `gameplay.version=3`，按本页及[成品合同](prepared-artifact.md)编译与装载，不靠字段猜版本。旧 v2 路线、旧规则/Replay、无源旧成品和跨代迁移不再扩维护义务；现役代码仍编译或被调用时，原测试与安装消费者继续执行。RR 仍完整实现并通过独立实验入口验证 v3，Stage 8 负责正式规范、默认创作输出与对外发行。正式目标接受不代表实验编码已正式发布或默认 SDK 已晋升。原 v5 作者表现规则继续适用，不接受旧动画语法特许。
 
 ## 构建、头与安装
 
@@ -293,6 +295,19 @@ T-10 逐函数在实验 shared 导出上述两个 facade，以及 `GameplaySettl
 
 **实际写点。** 在 `execution_scheduler.hpp` 增内部 `ScheduledSettlement { AdvanceRequest request; uint64_t decisionOrdinal; AdvanceOutcome outcome; }`。v3 内部 `request`、`deliver` 复用原参数和返回类型，各额外接 `std::span<SettlementEvent>` 与空的 `std::optional<ScheduledSettlement>&`；二者把同一输出传给 `tryStart`。owner 在输入变更前验证 buffer 的 run、prepared 身份与 P；等待记录只存现有 request/decision，不存 span、事件或成绩。连续 delivery、完整批片和真实 prefix 更新水位后，只有 `verifiedExclusive > H−W` 才可开始。占用原决定 ordinal 后，由 `tryStart` 调 v3 同步 seal，写本次槽并填原 `requestId/commandOrdinal/context` 对应的 `ScheduledSettlement`；成功、故障分别填原 `executed/failed` 决定。若 `request` 当场封定，同次请求带回；若先为 Waiting，由真正触发 seal 的 `SessionCaptureDelivery` 回复携带原推进请求身份及结果。空水位、相等水位、批片缺口、等待、未受理、取消和时钟撤权均无 settlement。`SessionQueryAdvance`、同 ID 同内容重投、`retire` 只读或回收原决定，不能再取事件或成绩；异内容沿原 conflict 路径。
 
+**公共 facade 与 scheduler 桥（2026-12-05 实现）。** `experimental/gameplay.hpp` 的 Stop 侧新增 `GameplayStopCut { GameplayRunKey run; optional<uint64_t> acceptedThrough; GameplayTick cutoff; }`、`GameplayStopCutQuery { GameplayRunKey run; optional<uint64_t> acceptedThrough; }`、`queryGameplayStopCut(const PlaybackSession&) -> core::Result<GameplayStopCutQuery>` 与 `advanceGameplayStopCut(PlaybackSession&, const GameplayStopCut&, GameplaySettlementBuffer&) -> core::Result<GameplayAdvanceOutcome>`。query 读 kernel 自己的 accepted ingress cursor，cut 由 kernel 原子核对 `acceptedThrough` 后才 seal；两者复用 T-10 的 buffer 校验与同一 post-seal 投影。`experimental/gameplay_realtime.hpp` 的推进侧新增 `GameplaySealedSettlement`、`GameplayAdvanceSettlementReply` 与 `requestGameplayAdvanceSettlement(PlaybackSession&, GameplayAdvanceRequest, const ClockObservation&, int64, GameplaySettlementBuffer&) -> core::Result<GameplayAdvanceSettlementReply>`，由 scheduler 的 v3 `request` 重载同步写槽后投影；旧 `requestGameplayAdvance` 保持原签名与行为。Pause/Resume 的 scheduler 重载已按 T-13 的 `advanceToFrontier(Tick{cut}, slots)`/`resumeSeal(run, Tick{cut}, slots)` 入口实现：Pause 不套 `horizon-W`，Resume 在 control proof 完成后先 `submitCanonical(trace)` 取得真实编号再 seal；trace 提交后 seal 失败不回滚编号，scheduler 继续拥有 epoch/证明/等待状态。旧无参 `pause()`/`resume()` 仍走原路径（v3 runtime 下保持原稳定拒绝，不消费 trace、不以空 slots 调 `advanceToFrontier`/`resumeSeal`）。Public settlement facade 侧 `experimental/gameplay_realtime.hpp` 新增 `captureGameplayDelivery(...)`、`pauseRealtimeGameplaySettlement(...)`、`resumeRealtimeGameplaySettlement(...)` 与值类型 `GameplayCaptureSettlementReply`、`GameplayStepSettlement`、`GameplayPauseSettlementReply`、`GameplayResumeSettlementReply`：capture 在 v3 `deliver` 解开 Waiting 时由 scheduler 自己的 request identity 写槽，Pause 用 `advanceToFrontier` 的 sealed prefix 投影，Resume 对 v3 跳过 legacy RPA logical 校验、保持同 RunKey 只增 clockSegment，proof 完成后经 `scheduler->resume(..., slots, settlement)` 的 trace→`resumeSeal` 路径投影；三条路径均不伪造事件、不新增 owner。Resume 的 legacy 路径仍走原 `controlRpa`，不回退。worker `postSettlement`/`pollProjected` 与 Stop host `CompletedRun` 单次移交仍待接线。
+
+**v3 kernel 控制入口（2026-12-05）。** 在 `runtime::AdvanceKernel` 增
+`advanceToFrontier(Tick, std::span<SettlementEvent>) -> core::Result<AdvanceSummary>` 与
+`resumeSeal(RunKey, Tick, std::span<SettlementEvent>) -> core::Result<AdvanceSummary>`；
+`JudgementSession` 同名入口返回 `AdvanceOutcome`，供 scheduler/Playback 控制路径使用。两者复用同一
+`runTransaction`：直接封到调用方给定 frontier，不应用普通推进的 `horizon−windowCloseThreshold`，
+且只由 StopCut 关闭 receive；Pause drain 成功后 receive 仍打开、cursor 与 owner 不变。Resume seal
+要求 Resume trace 已经同一 `receiveCanonicalBatch` 编号并提交，本入口不分配序号、不改 cursor、不重开
+receive，只封同一 cut；错 run/错状态/逆行或槽不足在任何 seal 前拒绝且不改前缀，seal 后 Fold 故障按
+既有事务保留已封事件与编号。T-14 S4-3 的 Pause/Resume 生产接线只调用这组入口与既有
+`receiveCanonicalBatch`，不以旧 `controlRpa` 或伪造事件替代。
+
 **Pause drain。** `acceptControl` 先取消仍等待的普通请求；验证实际 `EndRunEpoch`、匹配 cut/pauseEpoch 与完整捕获闭合证明后，`ExecutionScheduler::pause` 用额外 `span<SettlementEvent>`、`optional<AdvanceOutcome>&` 接 v3 drain 输出。保留旧 `checked(cut+W)` 和 `controlDrain=true` 的回放记账，实际封定用同一 `advanceToFrontier(cut, slots)`。`pauseExecutionStep` → `pauseRealtimeGameplay` → scheduler 将输出透传至 `HostCoordinationAccess::applyPause`/`SessionPause` 原 `StepKey` 回复；只有 `ledger.start` 首次执行时可能写。若 seal 后 `controlRpa(pause)` 或 `adoptTailPause` 失败，将该 drain outcome 改为 `faulted`、`fault.stage=control`、`score=nullopt`，保留 `written/processedThrough`，暂停提交失败并冻结故障局。后续 renderer/音频/清理失败也必须保留已交付的 drain 事件；外围失败不造新的 gameplay outcome。Pause 合流、重投及步骤查询只返回原决定。
 
 **Resume seal。** `SessionResume` → `HostCoordinationAccess::applyResume` → `resumeExecutionStep` → `resumeRealtimeGameplay` → `ExecutionScheduler::resume` 沿 Pause 同一槽/可选 outcome 参数链。`controlRpa(resume)` 在 cut 可能因真实暂停期间 release 中断已持有 Hold，写阶段 Miss；无误差证据则无档/方向。现行 `execution_kernel_advance.cpp::controlRpa` 在交接 `impl_->active` 时已 seal、随后独立做 Fold。v3 在该交接写新增阶段事件，Fold 重算从已有 tick-start checkpoint 同时恢复 normalized Fold，不能再发同 cut 既有事件。Fold 失败仍交付 Resume 已封前缀，`fault.stage=fold,score=nullopt`，不授权新路由；证明无效或旧重投无新 seal、无事件。Resume 不推进 cut，不因 Hold 中断把控制事务当正常终局；恢复或后续普通推进真正满足终局条件时才正常结清。Pause 也暂不消费正常终局成绩；成功 drain 达到自然尾界时，由随后同局普通完成或 Stop 确认终局一次。
@@ -458,6 +473,7 @@ struct BeatGradeSelection final { PhaseKind phase; std::string gradeTable; };
 struct BeatScoreSelection final { PhaseKind phase; std::optional<std::string> unit; }; // null: disabled
 struct BeatRequirementSource final {
     RequirementIdentity identity;
+    std::uint32_t entityOrdinal; // canonical staticChart.entities ordinal, supplied by the adapter
     CompiledBeatKeys beats;
     std::vector<BeatWindow> successWindows;
     std::optional<std::string> noteType;
@@ -481,6 +497,7 @@ struct BeatGameplaySourceView final {
     std::span<const PatternDeclaration> patternDefinitions;
     std::span<const BeatMeasureDefinition> measureDefinitions;
     std::span<const BeatRequirementSource> requirements;
+    std::uint32_t entityCount; // size of the canonical staticChart.entities table
     std::span<const BeatGradeTable> gradeTables;
     std::span<const BeatNoteType> noteTypes;
     const ScoreMode& scoreMode;
@@ -500,11 +517,13 @@ struct GameplayCompileContext final {
 
 `sources` 借合并前的已有 v3 graph 声明和已展开实例；每个实例的完整 `RequirementIdentity` 唯一匹配一个 `requirements` 项，拍已按 invocation 平移；旧 `RequirementRecord::timing` 必须为空，禁止双定义。版本/profile 由此入口固定，GPH0 镜像由模式派生。先 `map.matchesSource(view.timing)`，失败用 `judgement.execution.relation_invalid`、`reason=timing_source_mismatch`、`fieldPath=/timing`，不生成 rows；每个 `BeatWindow.phase` 保留源 `PhaseDeclaration` 的 `kind` 与 `declarationOrdinal`；先在对应 requirement 的 `phases` 中按两字段全等校验，失败报 `judgement.execution.relation_invalid / invalid_relation`，`fieldPath` 指向原 `requirements[i].timing.successWindows[j].phase` 的 JSON Pointer，不产出 rows。通过才按 `phase.kind` 找该阶段 target。`phaseTargets` 继续使用 `PhaseKind`；不增加运行或 wire 字段。随后只查 `boundaries().anchors` 的已存锚，不走插值 fallback。新入口无身份输入、不调用旧图出版物/Hasher。产物用[成品拥有关系](prepared-artifact.md#拥有关系与入口)的 `BeatGameplayProduct`，只含 owning 未终结 rows、beat keys、运行数组、late 及 score；其分母由 T-10 纯函数导出。T-13 的[身份终结](prepared-artifact.md#身份终结)才求 digest、绑定内容和 prepared 身份、调用最终 `prepareCompiledGameplay`；T-12 独立目标不链接后继终结器，验收直接核对未终结结果。
 
+`entityOrdinal` 是 requirement owner 在 canonical `staticChart.entities` 表（按 canonical identity bytes 排序）中的 ordinal，`entityCount` 是该表大小，两者都由 Chart 适配器填真值。编译入口在产出任何 row 前拒绝 `entityOrdinal >= entityCount`：`judgement.execution.relation_invalid / invalid_relation`，`fieldPath=/gameplay/requirements/i/entityOrdinal`，不生成 rows；0 是合法 ordinal，不是未赋值或缺失的占位。`rows` 是自含原子的 Graph2 行形态：`GraphAtom` 的 string 拥有 bytes、引用是 `{kind, token}`、canonical 表索引写 u32 ordinal、投影写完整结构键 token；字段序列镜像 `gameplay_capsule_visit_internal.hpp::visitFields`、各 `*Row` 遍历与 `gameplay_graph_writer_internal.hpp::GraphOutput`，不自行发明 wire 布局。GPH0 的 counts 只含 requirement、pattern、measure、domain、mergedDeclaration、resource、relation、solverProfile、factBinding、claim 十项，必须等于实际 row 数；旧物理 REF0 的 `referenceCount` 不是 owning row 字段，由 Writer 在编码时按实际字典派生。`compiled_gameplay_row_writer.*` 是唯一 GraphAtom 构造点，枚举 registry 是 `gameplay_capsule_visit_internal.hpp::registry` 的冻结副本，投影与 claim key 继续使用 `engine/judgement/src` 的同一结构键编码器（PRIVATE include，T-10 搬迁后收敛，不复制算法）。T-12 在 `judgement_compile` 内按旧 `mergeNamespace` 规则本地合并 `mergedDeclarations`（稳定 ID/具名唯一、引用可解析、required 集合规范排序），并按旧 `patternLess`/`measureLess` 生成保留未用定义的 GPD0 表；GPD0 每个 Measure component 的 `gradeTokens` 必须为空。
+
 两个定义 span 由 [Chart/CXT 源适配器](prepared-artifact.md#源输入与-lowering) 按既有 stable merge 交接，包含未被实例引用的定义体。编译侧沿 `gameplay_author.cpp` 的双向校验：每个 `patternDefinition` / `measureDefinition` 声明与同种、同名定义体恰好一对一；具名定义跨两种共用名称唯一约束，缺失、孤立或重复均按原定义关系错误拒绝。空 `patternId`、缺席 Measure `id` 不参与具名匹配，既有 inline 声明路径不变。`BeatMeasureDefinition` 属本编译头，复用现有 `MeasureSpecDeclaration` 类型，无 Packed 头依赖。编译以这些输入和 merged declarations 生成完整 canonical GPD0，保留未用定义；v3 Measure 声明行 `gradeTokens` 仍为空，实例选表独立处理。
 
 ## Playback 时钟与实时准入
 
-Player 负责适配器观测和设备 profile 的取得；Playback 负责查询时刻的 extrapolation、校正、offset、输入和显示分支。基线 [Player correction](../../../../../engine/player_support/src/audio_device_profile.cpp) 已做 `max(0,raw−correction)`，基线 [`RealtimeClock`](../../../../../engine/playback/src/realtime_clock.cpp) 使用已有 presented 锚点并减 offset；本段只给后继路径，不改变两个旧入口。`engine/playback/src/compiled_clock_mapping.hpp/.cpp` 私有、仅后继构建；在 Playback prepare/启用实时事务中把同一 Prepared 内容的 `CompiledChartTiming::chartOffsetUs` 直接复制到 `PreparedClockMapping::chartOffsetUs`，禁止从源或 TIME 的 `offsetMs` 重新换算，并绑定 prepared/timebase/calibration 与 `RunKey`；提交后不可原地换设备校准。公开实验操作仍借用 Playback session。
+Player 负责适配器观测和设备 profile 的取得；Playback 负责查询时刻的 extrapolation、校正、offset、输入和显示分支。基线 [Player correction](../../../../../app/player_support/src/audio_device_profile.cpp) 已做 `max(0,raw−correction)`，基线 [`RealtimeClock`](../../../../../engine/playback/src/realtime_clock.cpp) 使用已有 presented 锚点并减 offset；本段只给后继路径，不改变两个旧入口。`engine/playback/src/compiled_clock_mapping.hpp/.cpp` 私有、仅后继构建；在 Playback prepare/启用实时事务中把同一 Prepared 内容的 `CompiledChartTiming::chartOffsetUs` 直接复制到 `PreparedClockMapping::chartOffsetUs`，禁止从源或 TIME 的 `offsetMs` 重新换算，并绑定 prepared/timebase/calibration 与 `RunKey`；提交后不可原地换设备校准。公开实验操作仍借用 Playback session。
 
 ```cpp
 enum class PositionBasis : std::uint8_t { raw, alreadyCorrected };
@@ -548,7 +567,7 @@ D-04 先接受 Spec/ADR 再改 schema/实现。两个新增 Stop 码及容量码
 | horizon 逆转 | `judgement.timebase.time_reversal` / `invalid_relation`。 |
 | 预检后执行故障 | 当次只返回无分配的 `FaultCode`；Fold 的详细观察沿 `ruleset.transaction_failed` / `invalid_relation` + `session_faulted`；其它原内核故障诊断不改。 |
 
-迁移顺序：先冻结 v1–v4/v5 candidate、v2 Graph1/rev2–4 的接受与拒绝 fixture、wire/hash/replay golden；再注册上表新增码并生成 `python -B tools/verification/gen_docs_codes.py`，跑诊断门禁；接 timing/作者 schema 与新 Reader 并保持旧 readiness。Stage 8 将 v3 收敛为正式主线时，在 Chart v5 计划与发行矩阵明确正式组合、默认能力和旧内容兼容范围，更新 `CHART_V5_FORMAT`、Gameplay v3 Spec/ABI、`GAMEPLAY_GRAPH_*_FORMAT`、`GAMEPLAY_CAPSULE_*_FORMAT`、`CHART_ENTRY_V1_FORMAT`、`PACKED_CHART_FORMAT`、`TIMING_MODEL`、新版 schema/诊断/兼容说明，记录新创作默认 v3、旧版本直接读取及所用正式编码的接受证据；不再将 v2 完整正式化列作新交付。无 playback 路径自动转换旧输入；离线 Writer 只在字段、窗口、身份与能力可证明无损时生成新目标，失败保留原字节及当前会话。
+迁移顺序：先冻结 v1–v4/v5 candidate、v2 Graph1/rev2–4 的接受与拒绝 fixture、wire/hash/replay golden；再注册上表新增码并生成 `python -B tools/verification/gen_docs_codes.py`，跑诊断门禁；接 timing/作者 schema 与新 Reader 并保持旧 readiness。Stage 8 将 v3 收敛为正式主线时，在 Chart v5 计划与发行矩阵明确唯一目标、默认能力和旧输入拒绝边界，更新 `CHART_V5_FORMAT`、Gameplay v3 Spec/ABI、`GAMEPLAY_GRAPH_*_FORMAT`、`GAMEPLAY_CAPSULE_*_FORMAT`、`CHART_ENTRY_V1_FORMAT`、`PACKED_CHART_FORMAT`、`TIMING_MODEL`、新版 schema/诊断/兼容说明，记录新创作默认 v3、旧版本拒绝及所用正式编码的接受证据；不再将 v2 完整正式化列作新交付。无 playback 路径自动转换旧输入；离线 Writer 只在字段、窗口、身份与能力可证明无损时生成新目标，失败保留原字节及当前会话。
 
 ## 验收向量与任务前置
 
@@ -594,4 +613,4 @@ GP-01 作者 fixture：从 `tests/fixtures/gameplay_author/inline_prototype.json
 | [T-13](../tasks/T-13.md#任务级验收) | 依[成品验收](prepared-artifact.md)，跨源/Packed/Graph 核对 TT-05/06、GP-01/02/04 与变异分母拒绝。独立成品消费者无作者头或源即可准备。 |
 | [T-14](../tasks/T-14.md#任务级验收) | CLK-01…03、P4-07、P4-11～13。T-14 提供具名 Retry 生产命令及唯一 owner 消费，两个 Pause 与 Retry 各回一次终态；R/F5 键位接线归 T-15。准入拒绝不影响普通/旧映射；真实异步捕获、Pause/Resume/Stop seal 单次交付，Resume 同局换 segment，旧对照不变。 |
 
-**实施与发行门禁。** v5 增字段、v3 发行分支、诊断、SDK 窗口仍按计划取得采用与发行裁定。生产 late/scheduling 参数须通过具名实测行与 D-12/D-15 守卫，试验值不晋升；新 seek 仍延期。实施时验证源与成品的同一会话结果、独立 Reader 闭包、旧 ABI 及旧回放兼容。
+**实施与发行门禁。** v5/v3 的当前目标分支、诊断和 SDK 窗口仍按计划取得采用与发行裁定。生产 late/scheduling 参数须通过具名实测行与 D-12/D-15 守卫，试验值不晋升；新 seek 仍延期。实施时验证当前源与成品的同一会话结果、显式版本识别、不支持拒绝、独立 Reader 闭包及通用 SDK ABI；现役旧路径测试保留到实际退役和调用清理。

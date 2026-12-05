@@ -1,13 +1,20 @@
 #include <cuexis/playback/playback_source.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 
+#include "../support/subprocess_probe.hpp"
+#include "lifecycle_probe_entry.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <memory>
+#include <string>
+#include <string_view>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -43,7 +50,112 @@ void identityMatrix(float (&matrix)[16]) {
     return session.prepareLoad(std::move(*source), cuexis::playback::PlaybackMode::ChartClock);
 }
 
+[[nodiscard]] auto failedLifecycleProbe(std::string_view markerPath, std::string_view stage,
+                                        std::string_view detail) -> int {
+    const std::string marker =
+        "setup-failed " + std::string{stage} + ": " + std::string{detail} + "\n";
+    cuexis::test_support::appendMarker(std::string{markerPath}.c_str(), marker);
+    return 2;
+}
+
+[[nodiscard]] auto runLifecycleProbe(std::string_view mode, std::string_view markerPath) -> int {
+    cuexis::presentation_renderer::TestPresentationRenderer renderer;
+    cuexis::playback::PlaybackSession session;
+    auto prepared = prepareProject(session);
+    if (!prepared) {
+        return failedLifecycleProbe(markerPath, "prepare_project", prepared.error().code());
+    }
+
+    auto initial = renderer.prepare(*prepared);
+    if (!initial) {
+        return failedLifecycleProbe(markerPath, "prepare_candidate", initial.error().code());
+    }
+    if (!renderer.status().candidateOutstanding) {
+        return failedLifecycleProbe(markerPath, "prepare_candidate",
+                                    "candidate is not outstanding");
+    }
+    auto candidate =
+        std::make_unique<cuexis::presentation_renderer::PreparedPresentation>(std::move(*initial));
+    cuexis::test_support::appendMarker(std::string{markerPath}.c_str(), "candidate-ready\n");
+
+    if (mode == "destruct-foreign") {
+        cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                           "before destruct-foreign\n");
+        std::thread worker{[&candidate, markerPath]() {
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               "worker-start destruct\n");
+            cuexis::test_support::installTerminateProbe();
+            candidate.reset();
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               "worker-returned destruct\n");
+        }};
+        worker.join();
+        return failedLifecycleProbe(markerPath, "destruct-foreign",
+                                    "worker returned without terminating");
+    }
+
+    if (mode == "move-assign-foreign") {
+        cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                           "before move-assign-foreign\n");
+        std::thread worker{[&candidate, markerPath]() {
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               "worker-start move\n");
+            cuexis::test_support::installTerminateProbe();
+            *candidate = cuexis::presentation_renderer::PreparedPresentation{};
+            cuexis::test_support::appendMarker(std::string{markerPath}.c_str(),
+                                               "worker-returned move\n");
+        }};
+        worker.join();
+        return failedLifecycleProbe(markerPath, "move-assign-foreign",
+                                    "worker returned without terminating");
+    }
+
+    if (mode == "owner-control") {
+        candidate.reset();
+        if (renderer.status().candidateOutstanding) {
+            return failedLifecycleProbe(markerPath, "owner_destruct",
+                                        "pending state remained outstanding");
+        }
+        auto afterDestruct = renderer.prepare(*prepared);
+        if (!afterDestruct) {
+            return failedLifecycleProbe(markerPath, "owner_destruct_prepare_again",
+                                        afterDestruct.error().code());
+        }
+        renderer.discard(std::move(*afterDestruct));
+
+        auto beforeMove = renderer.prepare(*prepared);
+        if (!beforeMove) {
+            return failedLifecycleProbe(markerPath, "owner_move_prepare",
+                                        beforeMove.error().code());
+        }
+        auto moved = std::move(*beforeMove);
+        moved = cuexis::presentation_renderer::PreparedPresentation{};
+        if (moved.valid() || renderer.status().candidateOutstanding) {
+            return failedLifecycleProbe(markerPath, "owner_move_assign",
+                                        "detach did not clear the candidate");
+        }
+        auto afterMove = renderer.prepare(*prepared);
+        if (!afterMove) {
+            return failedLifecycleProbe(markerPath, "owner_move_prepare_again",
+                                        afterMove.error().code());
+        }
+        renderer.discard(std::move(*afterMove));
+        cuexis::test_support::appendMarker(std::string{markerPath}.c_str(), "owner-complete\n");
+        return 0;
+    }
+
+    return failedLifecycleProbe(markerPath, "mode", mode);
+}
+
 } // namespace
+
+namespace cuexis::test_support {
+
+auto runPresentationLifecycleProbe(std::string_view mode, std::string_view markerPath) -> int {
+    return runLifecycleProbe(mode, markerPath);
+}
+
+} // namespace cuexis::test_support
 
 TEST_CASE("Neutral commands sort opaque ids and transparent depth",
           "[presentation][renderer][commands]") {
@@ -247,12 +359,91 @@ TEST_CASE("Test renderer transactions reject failure and stale tokens",
     const auto closed = renderer.prepare(*reopened);
     REQUIRE_FALSE(closed.has_value());
     CHECK(closed.error().code() == "presentation.renderer.closed");
-    REQUIRE(renderer.rebuild().has_value());
-    auto restored = renderer.prepare(*reopened);
-    REQUIRE(restored.has_value());
-    const auto closeBlocked = renderer.close();
+    // Close is terminal for the lifecycle entries as well: neither rebuild nor resize may report a
+    // recovery that cannot present, and the generation stays where close left it.
+    const auto closedGeneration = renderer.identity().generation;
+    const auto rebuildClosed = renderer.rebuild();
+    REQUIRE_FALSE(rebuildClosed.has_value());
+    CHECK(rebuildClosed.error().code() == "presentation.renderer.closed");
+    const auto resizeClosed = renderer.resize(32, 32);
+    REQUIRE_FALSE(resizeClosed.has_value());
+    CHECK(resizeClosed.error().code() == "presentation.renderer.closed");
+    CHECK(renderer.identity().generation == closedGeneration);
+    CHECK(renderer.status().closed);
+
+    // A close with an outstanding candidate is still rejected on a renderer that is not closed.
+    cuexis::presentation_renderer::TestPresentationRenderer live;
+    auto pending = live.prepare(*reopened);
+    REQUIRE(pending.has_value());
+    const auto closeBlocked = live.close();
     REQUIRE_FALSE(closeBlocked.has_value());
     CHECK(closeBlocked.error().code() == "presentation.renderer.close.candidate_outstanding");
-    renderer.discard(std::move(*restored));
+    live.discard(std::move(*pending));
+    REQUIRE(live.close().has_value());
+}
+
+TEST_CASE("Candidate detach keeps owner-only pending state on its owner",
+          "[presentation][renderer][lifecycle]") {
+    cuexis::presentation_renderer::TestPresentationRenderer renderer;
+    cuexis::playback::PlaybackSession session;
+    auto prepared = prepareProject(session);
+    REQUIRE(prepared.has_value());
+
+    // Destroying one candidate on its owner detaches it and lets the next prepare succeed.
+    {
+        auto first = renderer.prepare(*prepared);
+        REQUIRE(first.has_value());
+        CHECK(renderer.status().candidateOutstanding);
+    }
+    CHECK_FALSE(renderer.status().candidateOutstanding);
+    auto second = renderer.prepare(*prepared);
+    REQUIRE(second.has_value());
+    cuexis::presentation_renderer::PreparedPresentation owned = std::move(*second);
+
+    // Move-assign into a populated candidate runs the same detach before taking the new owner.
+    cuexis::presentation_renderer::PreparedPresentation empty;
+    owned = std::move(empty);
+    CHECK_FALSE(renderer.status().candidateOutstanding);
+    CHECK_FALSE(owned.valid());
+
+    auto third = renderer.prepare(*prepared);
+    REQUIRE(third.has_value());
+    CHECK(renderer.status().candidateOutstanding);
+    renderer.discard(std::move(*third));
+    CHECK_FALSE(renderer.status().candidateOutstanding);
+
+    // The owner-only rule is the same one activate and discard enforce. The isolated child case
+    // below proves that the cross-thread branch terminates before it can mutate pending state.
     REQUIRE(renderer.close().has_value());
+}
+
+TEST_CASE("F427 candidate detach terminates off owner and permits owner control",
+          "[presentation][renderer][lifecycle][subprocess]") {
+    const std::filesystem::path probe{CUEXIS_PRESENTATION_RENDERER_TEST_BINARY};
+    constexpr std::string_view childArgument{"--presentation-lifecycle-probe-child"};
+
+    const auto destructForeign =
+        cuexis::test_support::runProbe(probe, "destruct-foreign", childArgument);
+    {
+        INFO("exit=" << destructForeign.exitCode << " marker:\n" << destructForeign.marker);
+        CHECK(destructForeign.exitCode == cuexis::test_support::probeTerminateExitCode);
+        CHECK(destructForeign.marker ==
+              "candidate-ready\nbefore destruct-foreign\nworker-start destruct\n");
+    }
+
+    const auto moveForeign =
+        cuexis::test_support::runProbe(probe, "move-assign-foreign", childArgument);
+    {
+        INFO("exit=" << moveForeign.exitCode << " marker:\n" << moveForeign.marker);
+        CHECK(moveForeign.exitCode == cuexis::test_support::probeTerminateExitCode);
+        CHECK(moveForeign.marker ==
+              "candidate-ready\nbefore move-assign-foreign\nworker-start move\n");
+    }
+
+    const auto ownerControl = cuexis::test_support::runProbe(probe, "owner-control", childArgument);
+    {
+        INFO("marker:\n" << ownerControl.marker);
+        CHECK(ownerControl.exitCode == 0);
+        CHECK(ownerControl.marker == "candidate-ready\nowner-complete\n");
+    }
 }

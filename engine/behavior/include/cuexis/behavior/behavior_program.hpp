@@ -5,6 +5,7 @@
 
 #include <entt/entity/entity.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -52,6 +53,10 @@ struct BehaviorStepEvent final {
 struct BehaviorStepTrack final {
     world::PropertyId property{};
     std::vector<BehaviorStepEvent> events;
+    // Compiled beat-us boundaries, parallel to events. Legacy tracks use beat sampling.
+    std::vector<std::int64_t> savedTicks{};
+    [[nodiscard]] auto indexAt(double beat, std::optional<std::int64_t> chartTick) const
+        -> core::Result<std::optional<std::size_t>>;
 };
 
 struct BehaviorDefinition final {
@@ -76,6 +81,7 @@ struct BehaviorSample final {
     double beat{};
     bool inStop{};
     double stopProgress{};
+    std::optional<std::int64_t> chartTick{};
 };
 
 struct BehaviorProgram final {

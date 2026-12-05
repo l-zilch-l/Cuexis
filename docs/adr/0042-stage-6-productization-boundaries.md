@@ -8,6 +8,8 @@ status: accepted
 authority: owns
 -->
 
+维护范围修订（2026-11-29）：本文部分条款已由 [ADR 0048](0048-latest-chart-gameplay-only.md) 取代。持续保留旧谱默认/回退路径及旧内容兼容的维护要求已被替代；原 Stage 6 实施记录、事务/资源边界与通用 SDK API 规则继续有效。
+
 日期：2026-09-20
 
 适用范围：[Stage 6](../stage_plans/completed/stage-06/plan.md) 的 S6-D01 至 S6-D08。

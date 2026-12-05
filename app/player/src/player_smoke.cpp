@@ -320,6 +320,14 @@ auto PlayerSmokeBinding::afterTimelineAdvance(PlayerClockContext& context) -> co
             !reloaded) {
             return core::unexpected(std::move(reloaded.error()));
         }
+        if (auto played =
+                controller_.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Play});
+            !played) {
+            return core::unexpected(
+                std::move(played.error()).withContext("operation", "resume_after_smoke_reload"));
+        }
+        // Reload publishes a paused bundle. Resume it so the next deterministic smoke frame
+        // advances to its sampled chart time instead of repeating the zero-time reload frame.
         context.logger.info("player.smoke_test",
                             "Successful reload activated a complete OpenGL presentation cache");
     }

@@ -11,6 +11,10 @@
 #include <thread>
 #include <variant>
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#endif
+
 namespace cuexis::playback::detail {
 struct SessionPrepareSource final {
     PlaybackSource source;
@@ -137,6 +141,7 @@ struct ObservationInfo final {
     bool exactLossCount{}, attemptsEvicted{}, feedbackEvicted{}, receiptLoss{}, historyMisses{};
 };
 struct SessionDeliveryMetrics final {};
+struct SessionPreparedFramings final {};
 struct SessionArchive final {};
 struct SessionSnapshot final {};
 struct SessionEvaluateReplay final {
@@ -195,7 +200,8 @@ using SessionCommand = std::variant<
     SessionRegisterConsumer, SessionConfirmConsumer, SessionRevokeConsumer, SessionRequestFrame,
     SessionRevokeRetained, SessionDeliveryMetrics, SessionFeedbackQuery, SessionObservationQuery,
     SessionArchive, SessionSnapshot, SessionEvaluateReplay, SessionLag, SessionArchiveCut,
-    SessionSeek, SessionSoftwareRetire, SessionSoftwareClose, SessionCancelStep, SessionQueryStep
+    SessionSeek, SessionSoftwareRetire, SessionSoftwareClose, SessionCancelStep, SessionQueryStep,
+    SessionPreparedFramings
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     ,
     SessionRpaObservation, SessionRpaSeekObservation
@@ -206,13 +212,44 @@ using SessionReply =
                  GameplayAdvanceDecision, FrameEnvelope, GameplayReplay, GameplayReplayCut,
                  SessionInspection, TailClockTransition, GameplayReplayEvaluation, GameplaySnapshot,
                  GameplayExecutionLag, GameplayResult, ConsumerRegistration, DeliveryInfo,
-                 FrameDeliveryLayout, StorageMetrics, FeedbackObservation, ObservationInfo
+                 FrameDeliveryLayout, StorageMetrics, FeedbackObservation, ObservationInfo,
+                 std::vector<experimental::FrameFraming>
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
                  ,
                  cuexis::internal::execution_diagnostics::rpa::OwnerCloseObservation,
                  cuexis::internal::execution_diagnostics::rpa::SeekLedger
 #endif
                  >;
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+// The owner-bound origin of a settlement carried back by an advance/capture/control reply. The
+// values are copied from the request that started the job; they never name a second run owner.
+struct RealtimeAdvanceOrigin final {
+    GameplayExecutionContext context;
+    std::uint64_t requestId{}, commandOrdinal{}, decisionOrdinal{};
+};
+// The first-read owning payload of a settlement reply. The worker moves the buffer out once; every
+// later poll projects only `SessionSettlementStatus`, so an ACK cannot see a second copy.
+struct SessionSettlementReply final {
+    GameplaySettlementBuffer buffer;
+    std::optional<GameplayAdvanceOutcome> outcome;
+    std::variant<std::monostate, RealtimeAdvanceOrigin, StepKey> origin;
+    core::Result<std::variant<std::monostate, GameplayAdvanceDecision, StepReceipt>> decision;
+};
+// The fixed-size re-read projection of a delivered settlement reply.
+struct SessionSettlementStatus final {
+    bool taken{}, ok{};
+    std::optional<GameplayAdvanceDisposition> advance;
+    std::optional<StepStatus> step;
+};
+// The private envelope the controller uses to carry the one owning P-slot buffer into an existing
+// session command. The worker moves it only after the channel lock admitted the job; a rejected
+// post leaves the caller's buffer in place.
+struct SessionSettlementCommand final {
+    GameplaySettlementBuffer buffer;
+    SessionCommand command;
+};
+#endif
 struct SessionWorkerConfiguration final {
     std::size_t capacity{}, controlReserve{}, stepCapacity{}, stepReserve{}, frameCapacity{},
         feedbackCapacity{};

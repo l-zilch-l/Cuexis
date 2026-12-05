@@ -111,6 +111,7 @@ authority: index
 | [adr/0042-stage-6-productization-boundaries.md](adr/0042-stage-6-productization-boundaries.md) | accepted | owns | ADR 0042：Stage 6 产品化的实施边界与长期维护决策 |
 | [adr/0046-realtime-playback-coordination.md](adr/0046-realtime-playback-coordination.md) | accepted | owns | ADR 0046: 实时播放的时间、执行与发布边界 |
 | [adr/0047-pd-feedback-lifetime-and-delivery-retirement.md](adr/0047-pd-feedback-lifetime-and-delivery-retirement.md) | accepted | owns | ADR 0047: PD 反馈寿命、交付许可与回收边界 |
+| [adr/0048-latest-chart-gameplay-only.md](adr/0048-latest-chart-gameplay-only.md) | accepted | owns | ADR 0048：只维护当前 Chart 与 Gameplay 目标 |
 | [formats/ANIMATION_MIXING.md](formats/ANIMATION_MIXING.md) | accepted | owns | Cuexis Animation Mixing 规范 |
 | [formats/CHART_V4_FORMAT.md](formats/CHART_V4_FORMAT.md) | accepted | owns | Cuexis Chart Format v4 |
 | [formats/CXC_FORMAT.md](formats/CXC_FORMAT.md) | accepted | owns | Cuexis CXC v1 |
@@ -158,6 +159,7 @@ authority: index
 | [stage_plans/active/stage-07-rr/README.md](stage_plans/active/stage-07-rr/README.md) | active | index | Stage 7-RR：Review and Refactoring After Stage-7 |
 | [stage_plans/active/stage-07-rr/acceptance.md](stage_plans/active/stage-07-rr/acceptance.md) | active | owns | Stage 7-RR 阶段验收 |
 | [stage_plans/active/stage-07-rr/architecture-design.md](stage_plans/active/stage-07-rr/architecture-design.md) | active | none | Stage 7-RR 架构设计附页：Player 实时执行与普通播放收敛 |
+| [stage_plans/active/stage-07-rr/design-readiness.md](stage_plans/active/stage-07-rr/design-readiness.md) | active | index | Stage 7-RR 可实施性索引 |
 | [stage_plans/active/stage-07-rr/findings.md](stage_plans/active/stage-07-rr/findings.md) | active | owns | Stage 7-RR 发现登记册 |
 | [stage_plans/active/stage-07-rr/plan.md](stage_plans/active/stage-07-rr/plan.md) | active | owns | Stage 7-RR Plan: Review and Refactoring After Stage-7 |
 | [stage_plans/active/stage-07-rr/schedule.md](stage_plans/active/stage-07-rr/schedule.md) | active | owns | Stage 7-RR 调度 |
@@ -172,11 +174,9 @@ authority: index
 | [stage_plans/active/stage-07-rr/tasks/T-09.md](stage_plans/active/stage-07-rr/tasks/T-09.md) | active | owns | T-09 RR-6 退出与交接 |
 | [stage_plans/active/stage-07-rr/tasks/T-10.md](stage_plans/active/stage-07-rr/tasks/T-10.md) | active | owns | T-10 候选运行内核与当次输出 |
 | [stage_plans/active/stage-07-rr/tasks/T-11.md](stage_plans/active/stage-07-rr/tasks/T-11.md) | active | owns | T-11 候选格式、诊断与作者比例 |
-| [stage_plans/active/stage-07-rr/tasks/T-12.md](stage_plans/active/stage-07-rr/tasks/T-12.md) | active | owns | T-12 候选时间映射与作者编译 |
 | [stage_plans/active/stage-07-rr/tasks/T-13.md](stage_plans/active/stage-07-rr/tasks/T-13.md) | active | owns | T-13 候选成品装载 |
 | [stage_plans/active/stage-07-rr/tasks/T-14.md](stage_plans/active/stage-07-rr/tasks/T-14.md) | active | owns | T-14 候选会话控制与时钟 |
 | [stage_plans/active/stage-07-rr/tasks/T-15.md](stage_plans/active/stage-07-rr/tasks/T-15.md) | active | owns | T-15 候选 Player 启动与交互 |
-| [stage_plans/active/stage-07-rr/tasks/T-16.md](stage_plans/active/stage-07-rr/tasks/T-16.md) | active | owns | T-16 候选 Writer 与损失报告 |
 | [stage_plans/active/stage-07-rr/tasks/T-17.md](stage_plans/active/stage-07-rr/tasks/T-17.md) | active | owns | T-17 会话层 P1 正确性修复 |
 | [stage_plans/completed/stage-07/04-pd/pd-5/pd5-read-candidate-and-memory-domains-plan.md](stage_plans/completed/stage-07/04-pd/pd-5/pd5-read-candidate-and-memory-domains-plan.md) | accepted | owns | PD-5 读取候选与分域内存观测实施方案 |
 | [stage_plans/completed/stage-07/05-rpa-new/r4/caps-proposal.md](stage_plans/completed/stage-07/05-rpa-new/r4/caps-proposal.md) | accepted | owns | R4 O1 预算与生产参数裁定包 |
@@ -185,7 +185,6 @@ authority: index
 | [stage_plans/active/stage-07-rr/contracts/prepared-artifact.md](stage_plans/active/stage-07-rr/contracts/prepared-artifact.md) | candidate | owns | P3：后继准备内容、成品与 CXC 源包 |
 | [stage_plans/active/stage-07-rr/contracts/render-player-writer.md](stage_plans/active/stage-07-rr/contracts/render-player-writer.md) | candidate | owns | Stage 7-RR 候选合同：渲染、Player 与写回 |
 | [stage_plans/active/stage-07-rr/contracts/runtime-timing.md](stage_plans/active/stage-07-rr/contracts/runtime-timing.md) | candidate | references | P1 / P3：运行内核、谱面时间与成品合同 |
-| [stage_plans/active/stage-07-rr/design-readiness.md](stage_plans/active/stage-07-rr/design-readiness.md) | candidate | index | Stage 7-RR 可实施性索引 |
 | [stage_plans/active/stage-07-rr/simplification-proposal.md](stage_plans/active/stage-07-rr/simplification-proposal.md) | candidate | summarizes | Stage 7-RR 架构精简方案基线索引 |
 | [stage_plans/completed/stage-07/04-pd/pd-5/pd5-read-result-candidate.md](stage_plans/completed/stage-07/04-pd/pd-5/pd5-read-result-candidate.md) | candidate | owns | PD-5 C2: caller-owned neutral read result candidate |
 | [stage_plans/completed/stage-07/05-rpa-new/r3/trusted-restore-candidate.md](stage_plans/completed/stage-07/05-rpa-new/r3/trusted-restore-candidate.md) | candidate | owns | R3b explicit trusted restore candidate |
@@ -193,11 +192,13 @@ authority: index
 | [stage_plans/future/stage-08/plan.md](stage_plans/future/stage-08/plan.md) | future | none | Stage 8 计划（提纲）：Chart v5 正式发行与语义收敛 |
 | [stage_plans/future/stage-09/plan.md](stage_plans/future/stage-09/plan.md) | future | none | Stage 9 计划（提纲）：Presentation Foundation 与 Chart v6 |
 | [stage_plans/future/stage-10/plan.md](stage_plans/future/stage-10/plan.md) | future | none | Stage 10 计划（提纲）：Studio 与创作/发行工作流 |
-| [stage_plans/future/stage-11/plan.md](stage_plans/future/stage-11/plan.md) | future | none | Stage 11 计划（提纲）：Chart v7 几何表现 |
+| [stage_plans/future/stage-11/plan.md](stage_plans/future/stage-11/plan.md) | future | none | Stage 11 计划（提纲）：Chart v7 几何表现与二维判定遮罩 |
 | [stage_plans/future/stage-12/plan.md](stage_plans/future/stage-12/plan.md) | future | none | Stage 12 计划（提纲）：规模化、桌面性能与目标平台 |
 | [stage_plans/future/stage-13/plan.md](stage_plans/future/stage-13/plan.md) | future | none | Stage 13 计划（提纲）：高级表现与 Chart v8 |
 | [stage_plans/future/stage-14/plan.md](stage_plans/future/stage-14/plan.md) | future | none | Stage 14 计划（提纲）：稳定 ABI 与 Playback SDK v1 |
 | [stage_plans/active/stage-07-rr/documentation-governance.md](stage_plans/active/stage-07-rr/documentation-governance.md) | completed | owns | RR 文档管理与整理方案 |
+| [stage_plans/active/stage-07-rr/tasks/T-12.md](stage_plans/active/stage-07-rr/tasks/T-12.md) | completed | owns | T-12 候选时间映射与作者编译 |
+| [stage_plans/active/stage-07-rr/tasks/T-16.md](stage_plans/active/stage-07-rr/tasks/T-16.md) | completed | owns | T-16 候选 Writer 与损失报告 |
 | [stage_plans/active/stage-07-rr/tasks/T-18.md](stage_plans/active/stage-07-rr/tasks/T-18.md) | completed | owns | T-18 文档管理与整理 |
 | [stage_plans/completed/260830-followup/plan.md](stage_plans/completed/260830-followup/plan.md) | completed | owns | 260830-followup 维护计划 |
 | [stage_plans/completed/260830-followup/task-2-chart-cxc-parse-once.md](stage_plans/completed/260830-followup/task-2-chart-cxc-parse-once.md) | completed | owns | 任务 2：Chart/CXC parse-once 实施计划 |

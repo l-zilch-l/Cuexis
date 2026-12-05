@@ -1,0 +1,36 @@
+T-08 / T-10 / T-11 / T-12 文档冻结　2026-12-03
+base a39604ee54fea09bd8afcac37ea43cb76bc5158e
+payload_tree 9f447f54021f44100d76ae4418c9cab0279d4baa
+
+17 个交付输入。逐行按 Git blob 的规范字节计算 SHA-256，可跨 checkout 换行设置复算。下列输入组成 payload_tree，此回执另列入交付。
+sha256  git_blob  path
+aec50a05dc88373650cf99791df2a3e6ef90d87128f62ddf40c919b36ec6fef1  9e5d84d135c237e73ecb64e99b5ec407ae7e417d  docs/CURRENT_STATUS.md
+75d739d1ef790b5d339c7d814a4532f071b7f651c3d493045a28e5efb44f3803  28e8f1fba2c90621d6b7159607e5d058dafa5b19  docs/HANDOFF.md
+1b6aa5f072c39a8fdba96534d7d27ca146d557ba6c65726ba320517694f9d327  2ea49abde8fac6214ad9b9fee0779f6e20b0c3dc  docs/MAP.md
+99d5df182f1138e3253e554d99a86c24d306a8ab9a3f4cbe04482aeacada38a7  142036a59099448f8ea31cdf39b1f21cd87830fb  docs/guides/BUILDING.md
+bb0a5cfea6d1f3564cb9081dd2aa76e16802a46745fbd2e43e116190c8a67413  1c8223c7a10b47a72c0c6307402f7fe609f1002f  docs/stage_plans/active/stage-07-rr/plan.md
+74b9cc88144fe6e57253e51c73082f9d0d7e17b2b0315e129f54180ca50eb83b  d9cf210d05b118a40564c7fa3639be8339258f00  docs/stage_plans/active/stage-07-rr/tasks/T-10.md
+66930b6317fe59c6b26b741fb8caec637f0493aa21a2804c40cbd339f39420cc  17871a92e0991d6cc6979f6acf59b16303f6a79d  docs/stage_plans/active/stage-07-rr/tasks/T-11.md
+1876af8de716b0061f8a216ad5160007fcf959e952705e2eb4eb2da952e1a838  614397d96e9071adfb635772b7ab1387a7a4b11c  docs/stage_plans/active/stage-07-rr/tasks/T-12.md
+976fffa24db47bbf56dc687d27b00d514a169478098e4caadfec2271b908df54  31c0b9f86e45247535846c09e879cb69ae025704  docs/stage_reports/stages/stage-07-rr/README.md
+638493a7dd3b99f209a0bfe5fadbb19d6314b7cadbf9f190e2de7db617f681fc  214ba9a5acc616f5131db7feaa607b6e81484f69  docs/stage_reports/stages/stage-07-rr/evidence/2026-12-03-docs-freeze/debug-targets.txt
+6d3f19c4abd49a5c57ef62e860b96f7a0214be6e914ade692b2819d324439669  d98483ae1833defe563db2c08e205c657b2d69eb  docs/stage_reports/stages/stage-07-rr/evidence/t-08/2026-12-03/r3-b3-overlay-summary.txt
+6c9229ddb7d93900e46ea2e69e2a629f96e3fd4a369c83588bea338ba58c3110  c9b67a99e6ab7c5be5804e4869e61b3317493520  docs/stage_reports/stages/stage-07-rr/evidence/t-10/2026-12-03/installed-facade-continuation.txt
+71bed8f199952cf6b2e5931e8c03947f3510adc2e70ab12e7eedc4e4ae3035c7  ae89346371ec141da791aab454e02dc733d487bb  docs/stage_reports/stages/stage-07-rr/evidence/t-11/2026-12-03/single-input-scope.txt
+85891f82051befa46e821ddb940fd0d1535684f721d025296c82dd5a2ddab187  4e710a35ba335ecdf1fe32b5a20391b90c122c51  docs/stage_reports/stages/stage-07-rr/evidence/t-12/2026-12-03/card-coverage.txt
+c84e2d598295e2dcfdad73cc1f960031d4cfb8fbd531d2dde28e0f579ca75025  647139e90a8c7d34a563bb2075d1277f18d2ae2f  docs/stage_reports/stages/stage-07-rr/evidence/t-12/2026-12-03/timing-current-red-summary.txt
+d501fa4123b351f057a414b6f42fb67cef89782f7fbb8523840cb9f65e5f01a9  1d1bc0e2f34f8c26872c41d8d4472e9e885a9af1  docs/stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md
+4a5e595b574dff4f635e30b64ae047f64283b823554c24d6757b3227fbdbc694  5b6c14adbd0180569b42c57c0db2d29ac616f395  docs/stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md
+
+本地门禁在独立工作树运行。严格文档 813 篇及 20 个候选输入，facts 版本漂移 0，MAP 794 项，schedule 17 active / 0 candidate / 1 completed，暂存差异空白检查均 exit 0。
+复现用仓内 debug-targets.txt 的 83 个条目作为生成检查输入。以下 PowerShell 从仓根执行。
+$env:CUEXIS_DOCS_BASE_REF='43eb0c94a015230afd336543058fda0f74c1d21b'
+$env:CUEXIS_DOCS_STRICT='1'
+$env:CUEXIS_TARGETS_FILE=(Resolve-Path 'docs/stage_reports/stages/stage-07-rr/evidence/2026-12-03-docs-freeze/debug-targets.txt').Path
+python -B tools/check_docs.py
+python -B tools/verification/check_docs_facts.py
+python -B tools/verification/gen_docs_map.py --check
+python -B tools/verification/check_plan_schedule.py --stage-dir docs/stage_plans/active/stage-07-rr
+git diff --check a39604ee54fea09bd8afcac37ea43cb76bc5158e 9f447f54021f44100d76ae4418c9cab0279d4baa
+逐文件执行 git rev-parse 9f447f54021f44100d76ae4418c9cab0279d4baa:<path> 可比对 17 项 blob。用 Python hashlib.sha256(subprocess.check_output(["git","cat-file","blob",blob])).hexdigest() 复算规范字节。含本清单的完整空白检查用 git diff --check <base> <送审树或最终提交>。
+第一版送审树 b797c5fa5e9182cf482f590a7ebea314e3d70768。Curie 确认冻结时点的事实与门禁，并指出复现命令对象。Gibbs 确认 17 项哈希及门禁，要求订正复现对象及 T-10 正例表述。本稿使用上列明确 payload 树，T-10 已按正例命题描述。两人的审查仅绑定第一版。

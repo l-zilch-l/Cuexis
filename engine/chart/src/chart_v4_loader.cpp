@@ -136,20 +136,23 @@ auto detail::loadV4Value(const json::Value& parsed, const ChartLimits& limits)
                                    "Animation clip count exceeds the configured limit",
                                    std::string{clipsReader->fieldPath()});
             }
-            for (std::size_t index = 0; index < items->size(); ++index) {
-                const auto item = clipsReader->element(index);
-                if (!item) {
-                    continue;
+            if (items->size() <= limits.maxAnimationClips) {
+                for (std::size_t index = 0; index < items->size(); ++index) {
+                    const auto item = clipsReader->element(index);
+                    if (!item) {
+                        continue;
+                    }
+                    auto clip = detail::readAnimationClip(*item, limits, diagnostics, true);
+                    if (!clip) {
+                        continue;
+                    }
+                    if (!clipIds.emplace(clip->id).second) {
+                        detail::addV4Error(diagnostics, "chart.animation.clip_invalid",
+                                           "Animation clip ID is duplicated",
+                                           clip->fieldPath + "/id");
+                    }
+                    clips.push_back(std::move(*clip));
                 }
-                auto clip = detail::readAnimationClip(*item, limits, diagnostics, true);
-                if (!clip) {
-                    continue;
-                }
-                if (!clipIds.emplace(clip->id).second) {
-                    detail::addV4Error(diagnostics, "chart.animation.clip_invalid",
-                                       "Animation clip ID is duplicated", clip->fieldPath + "/id");
-                }
-                clips.push_back(std::move(*clip));
             }
         }
     }

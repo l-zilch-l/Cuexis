@@ -1,0 +1,84 @@
+T-06 F207 controlled dynamic evidence and hash manifest
+
+Receipt run date: 2026-12-02
+Documentation archive date: 2026-12-03
+Final independent validator: Kuhn (owner relayed the result)
+Task disposition: F207 已核实 / 已修; T-06 overall remains partial.
+
+Final dedicated target: cuexis_assets_scope_injected_tests
+Fresh debug target facts: out/review/stage-07-rr/T-06/20261202-f207/fresh-debug/generated/cuexis-targets.txt
+Fresh debug target count: 82
+Dedicated target position: line 49
+
+Test-domain wiring:
+- tests/assets/CMakeLists.txt keeps cuexis_assets_tests linked to cuexis::assets and Catch2.
+- The dedicated target compiles a generated input copy of engine/assets/src/resource_scope.cpp.
+- tests/assets/f207_scope_faults.hpp provides scoped input replacement and side-channel error observation.
+- tests/assets/generate_f207_scope.cmake requires exactly one fallback point and two record lookup points; an extra fallback marker fails generation.
+- Production asset sources, public/install headers, contracts, product scope, and existing gates were not changed for this test-domain supplement.
+- Root CMake active-target and dependency allowlists both include the final dedicated target name.
+
+Final validation:
+- ordinary library suite: 28 test cases, 357 assertions passed
+- injected full-public-request suite: 2 test cases, 110 assertions passed
+  - five fallback kinds and recovery: 65 assertions
+  - three dependency_failed layers to dependency_cycle and recovery: 45 assertions
+- ResourceScope/ResourceManager CTest selection: 21/21 passed
+- owner guard: 14 assertions passed
+- real AssetDatabase create cycle rejection: 6 assertions passed
+- manager expiration: 9 assertions passed
+- manager fallback failure: 46 assertions passed
+- Runtime/Portable: 4/4 passed
+- architecture gate: 1/1 passed
+- format gate: exit 0
+- header self-containment: 27 headers, 0 failures
+- whitespace: git diff --check exit 0
+
+Cycle chain:
+mesh.cycle-root -> texture.partial -> mesh.cycle-a -> material.cycle-b -> mesh.cycle-a
+The observed owning error chain is three assets.resource.dependency_failed layers followed by
+assets.resource.dependency_cycle, with exact message/context ordering. Rollback preserves the
+pre-existing handle and all active manager metrics; subsequent good requests recover.
+
+Generated-source delta:
+- exactly one fallback replacement
+- exactly two record lookup replacements
+- no other generated-source change in the comparison receipt
+
+Final worktree code hashes
+----------------------------
+F2977B0E03A2CCCAD0662FCCEB1C39D61BD26646426B131F2CDC75EECE745DF4  CMakeLists.txt
+B9FA82EB4ED1F16CFFB477669CB9D3E074E82DA7C586420B74E83F31CE54CCD1  engine/assets/include/cuexis/assets/asset_database.hpp
+44A40C33AA93A01A68BBDAE4281A807BC724F29F1DBC32F9BF4DD624B68EC9C5  engine/assets/include/cuexis/assets/asset_id.hpp
+8A5B4703EC5291728F75B4ED9B3911E1DC9BFA9CC9BD7EEFD6A39B507350A295  engine/assets/include/cuexis/assets/resource_handle.hpp
+A1804F2C285D9D9233604CED7E50D2FCDDD1CC190A4BFF5466C6E8498451D055  engine/assets/include/cuexis/assets/resource_manager.hpp
+D45C314A6329D8D173D8357EBA9B7FFE1E72265CDDD905E453043B5E0728736B  engine/assets/src/asset_database.cpp
+75F9EABEB92FD2C910EA2DDA969C648083D3355172A3771570402189312568F0  engine/assets/src/resource_manager.cpp
+69A7B7F1040937174563CB30748F98626CF483B3B51A84CB69DE04D4E24FC23E  engine/assets/src/resource_manager_resource_detail.hpp
+AA1F4555D881B476D909957AF4E149F40FDB7BA18AFC4B3F3FF24A3962D7510D  engine/assets/src/resource_manager_state_internal.hpp
+60DE8CDD3451E04F01792A5FF08064781B003B43A2C39DB66EAD156BF8D89F08  engine/assets/src/resource_scope.cpp
+B5E777F6E975DA8EC2A1F508BBF02D69AEE7D125A29C3CE81D92665A7256410B  tests/assets/CMakeLists.txt
+B892A3CE3503619A1F8711AD765EC88AB82267920C6BD06A1BB0334694DA58A6  tests/assets/resource_manager_tests.cpp
+1DE8E8A25D78F8E50AE5F60D316EC1952D3AD6D4FB390A9B4780A9E8D28A3601  tests/assets/f207_scope_faults.hpp
+5F1A6EFA58F422EBA1004CCCF04DB0489FF4B2EE9884D1E1A5E9325799118BD7  tests/assets/f207_scope_transaction_tests.cpp
+290B64E1554144DA6348D5B72DF2631AB050D6CF4F0564D771E9153A07577C01  tests/assets/generate_f207_scope.cmake
+
+Final code evidence set SHA-256:
+673B9CC2C95DD77FB5408A29BC02D7E890ACD20462705AA776DDA6D14AE7D44F
+
+Source receipt paths (relative to repository root):
+- out/review/stage-07-rr/T-06/20261202-f207/commands.txt
+- out/review/stage-07-rr/T-06/20261202-f207/ctest-f207.log
+- out/review/stage-07-rr/T-06/20261202-f207/cuexis-assets-tests-all.log
+- out/review/stage-07-rr/T-06/20261202-f207/cuexis-assets-injected-tests-all.log
+- out/review/stage-07-rr/T-06/20261202-f207/test-scope-fallback-failed.log
+- out/review/stage-07-rr/T-06/20261202-f207/test-dependency-cycle.log
+- out/review/stage-07-rr/T-06/20261202-f207/test-scope-owner-guard.log
+- out/review/stage-07-rr/T-06/20261202-f207/test-scope-manager-expired.log
+- out/review/stage-07-rr/T-06/20261202-f207/test-real-asset-database-cycle.log
+- out/review/stage-07-rr/T-06/20261202-f207/generated-resource-scope.diff
+- out/review/stage-07-rr/T-06/20261202-f207/generator-negative-control.log
+- out/review/stage-07-rr/T-06/20261202-f207/fresh-debug/generated/cuexis-targets.txt
+- out/review/stage-07-rr/T-06/20261202-f207/fresh-debug-configure.log
+- out/review/stage-07-rr/T-06/20261202-f207/format-check.log
+- out/review/stage-07-rr/T-06/20261202-f207/ctest-architecture.log

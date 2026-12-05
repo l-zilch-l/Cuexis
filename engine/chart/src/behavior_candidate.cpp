@@ -1,5 +1,8 @@
+#include "chart_writer_internal.hpp"
+#include <algorithm>
 #include <cuexis/chart/behavior_candidate.hpp>
 #include <cuexis/chart/chart_v4_loader.hpp>
+#include <cuexis/chart/chart_v5_timing.hpp>
 #include <cuexis/chart/chart_writer.hpp>
 #include <cuexis/json/parse.hpp>
 #include <map>
@@ -47,6 +50,29 @@ void diagnostics(const core::Diagnostics& errors) {
             throw Rejected{
                 core::Error{std::string{item.code()}, std::string{item.message()}}.withContext(
                     "field.path", std::string{item.fieldPath()})};
+}
+// Use the resolved rational beats before the legacy runtime tracks convert them to doubles.
+void bindStepTicks(const ChartDocument& document, std::vector<RuntimeBehavior>& behaviors) {
+    std::vector<timing::RationalBeat> anchors;
+    for (const auto& behavior : document.behaviors) {
+        for (const auto& event : behavior.stepEvents) {
+            anchors.push_back(take(
+                timing::RationalBeat::create(event.beat.numerator(), event.beat.denominator())));
+        }
+    }
+    if (anchors.empty())
+        return;
+    const auto timing = take(compileChartTiming(document.timing, anchors));
+    for (const auto& behavior : document.behaviors) {
+        if (behavior.stepEvents.empty())
+            continue;
+        // ChartCompiler publishes runtime behaviors in BehaviorId order.
+        const auto runtime =
+            std::ranges::lower_bound(behaviors, behavior.id, {}, &RuntimeBehavior::id);
+        require(runtime != behaviors.end() && runtime->id == behavior.id, "$/behaviors",
+                "Compiled Behavior identity is missing");
+        runtime->stepTracks = take(compileChartStepTracks(behavior.stepEvents, timing));
+    }
 }
 } // namespace
 auto compileBehaviorCandidate(std::string_view source, const ChartLimits& limits)
@@ -109,7 +135,13 @@ auto compileBehaviorCandidate(std::string_view source, const ChartLimits& limits
     auto loaded = ChartV4Loader::load(loweredText, limits);
     diagnostics(loaded.diagnostics);
     require(loaded.hasValue(), "$", "Behavior source lowering failed");
-    const auto canonical = take(ChartWriter::writeV4(*loaded.document, limits));
+    const auto written = take(ChartWriter::write(*loaded.document, 4, limits));
+    if (!written.losses.empty()) {
+        // The semantic identity is the hash of these exact bytes; a known loss must fail here
+        // rather than letting discarded authoring data define an identity.
+        throw Rejected{detail::identityLossError(written.losses.front())};
+    }
+    const auto& canonical = written.text;
     auto resolved = ChartV4Resolver::resolve(*loaded.document, {}, {}, {}, limits);
     diagnostics(resolved.diagnostics);
     require(resolved.hasValue(), "$", "Behavior source resolution failed");
@@ -117,6 +149,7 @@ auto compileBehaviorCandidate(std::string_view source, const ChartLimits& limits
     diagnostics(compiled.diagnostics);
     require(compiled.hasValue(), "$", "Behavior source compilation failed");
     CandidateRuntimeArtifact result{std::move(*compiled.runtime), {}};
+    bindStepTicks(resolved.artifact->document.chart, result.runtime.behaviors);
     result.runtime.version = 5;
     for (auto& behavior : result.runtime.behaviors)
         behavior.version = 2;
@@ -149,6 +182,7 @@ auto compileBehaviorCandidate(std::string_view source, const ChartLimits& limits
         }
         result.metadata.objects.push_back(std::move(metadata));
     }
+
     return result;
 } catch (const Rejected& rejected) {
     return core::unexpected(rejected.error);

@@ -1,0 +1,48 @@
+T-08 R3/B3 overlay targeted summary
+date=2026-12-03
+scope=post-full overlay targeted verification; not a replacement for the four-config full matrix
+
+[old-full-result-preserved]
+head=ef9793d78f293b95f7ee0a681e3adcce898d5f22
+source=old full final-freeze with r3-close-gibbs overlay
+total=5106
+passed=5092
+skipped=14
+failed=0
+raw_logs_exit=0
+status=unchanged historical result; not rerun by this overlay
+
+[new-overlay]
+commit=b0a0c7d81583f57cfcb5785c8510055be885a1eb
+commit_title=test(rpa): stabilize R3 close pending and checkpoint guards
+clean_snapshot_base=cb833dee
+overlay_files=tests/rpa/r3_seek_matrix_tests.hpp,tests/rpa/rpa_b3_checkpoint_tests.cpp
+r3_file_sha256=2883CA8DF13AB3817BED056BC78E756281DCFABFCAC0FF7EA5AF286BDDA22C29
+b3_file_sha256=23042B9BF94B2839B9FFDEBF55731325DD52C4EB510BC5D2E65A2C9F15468370
+
+[r3-targeted]
+direct=1 test case, 12459 assertions, exit=0
+ctest_repeat_until_fail=one registered R3 case repeated three times, all passed
+same_hash_runs=3, each 12459 assertions
+lifecycle=one Close lifecycle: closeAccepts=1, closeRetires=1, closeConfirms=1, owners exited, control sequence advanced once
+forced_row=records=33, cutKind=1, external=true, hintKind=2
+retry_observation=retries=6, final_state=6 (closed)
+
+[b3-targeted]
+direct=108 assertions, exit=0
+ctest=1/1 passed
+checkpoint_guards=fallback snapshot and nested DTO optionals guarded before comparison
+
+[independent-review]
+reviewer=Kuhn
+result=2/2 independent targeted review
+source_status=owner relayed Kuhn review to Kant in out/review/stage-07-rr/T-08/20261203/ledger/kant-r3-receipt-split.md
+original_request= out/review/stage-07-rr/T-08/20261203/ledger/kuhn-r3-dynamic-review-request.md
+scope=does not upgrade T-08 card to completed and does not create a new full-matrix result
+
+[portable-evidence]
+raw_archive=out/review/stage-07-rr/T-08/20261203/ledger/kant-r3-receipt-split.md (Gibbs run paths and review provenance)
+original_red=REQUIRE(host->close()) failed, no error code recorded
+clock_scope=old full used sleep; new targeted run used a logical clock
+raw_runs=external run directory recorded by the reviewer; not relocatable from this repository
+summary=this file

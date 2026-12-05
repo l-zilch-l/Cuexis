@@ -293,11 +293,16 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
         }
     }
 
+    // The startup load resolved this exact source. The locator keeps the first actually resolved
+    // carrier and entry, so every later Reload reopens the same source instead of re-resolving the
+    // configured path or the bootstrap.
+    auto startupSourceLocator = lockedPlaybackSourceLocator(options, *content);
     auto startupLoad = preparePlayerLoadBundle(std::move(*content), startupMode,
                                                appConfig->profile.outputCorrectionUs);
     if (!startupLoad) {
         return core::unexpected(std::move(startupLoad.error()).withContext("command", "load"));
     }
+    startupLoad->sourceLocator = std::move(startupSourceLocator);
     startup.mark("content_prepared");
 
     if (!deviceFirst) {
@@ -313,6 +318,9 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
     audio::AudioClipStore audioStore;
     auto& window = *windowHolder;
     auto& backend = *backendHolder;
+    // The backend has completed its last move, so the private laid-out bridge can bind this exact
+    // instance for the ordinary frame loop.
+    const auto layoutBinding = makePlayerFrameLayoutBinding(backend);
     auto surface = std::move(surfaceHolder);
 
     // The control layer owns the active bundle and drives every transaction. The assembly layer
@@ -322,6 +330,12 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
     ports.gameplay = std::move(gameplayProfile);
 #endif
     ports.makeSource = [&options]() { return openConfiguredPlaybackSource(options); };
+    ports.sourceLocator = [&options](const playback::PlaybackSource& source) {
+        return lockedPlaybackSourceLocator(options, source);
+    };
+    ports.openLockedSource = [&options](std::string_view locator) {
+        return openConfiguredPlaybackSourceAt(options, locator);
+    };
     ports.prepareClip = [](playback::PreparedPlayback& prepared, audio::AudioClipStore& store) {
         return preparePlayerAudioClip(prepared, store);
     };
@@ -429,6 +443,7 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
                          .debugAxes = options.debugAxes,
                          .showFps = options.showFps,
                          .diagnostics = frameDiagnostics ? &*frameDiagnostics : nullptr,
+                         .layoutBinding = &layoutBinding,
                          .hooks = std::move(hooks),
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
                          .measurementTrace = &measurementTrace,

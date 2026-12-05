@@ -377,18 +377,18 @@ void addScopedError(core::Diagnostics& diagnostics, std::string code, std::strin
 }
 
 [[nodiscard]] auto
-buildProgram(const ChartV4SourceDocument& source,
+buildProgram(std::span<const AnimationClip> clips,
              const std::map<std::string, AnimatorComponent, std::less<>>& animators,
-             const std::map<std::string, ImportedTemplate, std::less<>>& imports,
+             const ProgramImports& imports,
              const std::map<std::string, ChartParameterValue, std::less<>>& parameters,
              const ChartLimits& limits, core::Diagnostics& diagnostics) -> ProgramBuild {
     ProgramBuild result;
-    if (source.animationClips.size() > limits.maxAnimationClips) {
+    if (clips.size() > limits.maxAnimationClips) {
         addResolverError(diagnostics, "chart.animation.generated_limit",
                          "Animation clip count exceeds the configured limit", "$/animationClips");
     }
-    result.program.clips.reserve(source.animationClips.size());
-    for (const auto& clip : source.animationClips) {
+    result.program.clips.reserve(clips.size());
+    for (const auto& clip : clips) {
         result.program.clips.push_back(AnimationProgramClip{clip.id, clip});
         result.paths.clips.emplace(AnimationRecordIdentity{clip.id},
                                    ProgramDiagnosticScope{clip.fieldPath, std::nullopt});

@@ -2,7 +2,7 @@
 
 状态：candidate；2026-11-22 技术设计基线，未实施、未发布
 
-更新日期：2026-11-23
+更新日期：2026-11-29
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.simplification-proposal
@@ -20,11 +20,11 @@ authority: summarizes
 
 ### P2 渲染与兼容迁移
 
-同次提取交付布局、快照和资源身份，保留旧谱投影与旧入口兼容窗口。见[呈现合同](contracts/render-player-writer.md#p2同提交布局与呈现)、[几何](tasks/T-05.md)、[帧链路](tasks/T-06.md)与[后继作者比例](tasks/T-11.md)。
+同次提取交付布局、快照和资源身份，验证当前 Chart v5 呈现路径。现役旧谱投影及旧入口测试在代码仍编译或被调用时保留；ADR 0048 不要求继续新增旧谱兼容，通用 SDK API 窗口仍独立管理。
 
 ### P3 时间与会话时钟
 
-新作者编译共享离散边界，旧规则和旧成品继续兼容；设备校正在 Playback 的会话换算中处理。见[时间合同](contracts/runtime-timing.md#谱面时间-api)、[格式](tasks/T-11.md)、[编译](tasks/T-12.md)、[成品与源包合同](contracts/prepared-artifact.md)、[成品任务](tasks/T-13.md)和[会话](tasks/T-14.md)。
+新作者编译共享离散边界，验证当前 Chart v5＋Gameplay v3 的源/成品一致性、显式版本识别和不支持拒绝。现役旧规则与旧成品测试在代码仍服务时继续执行；未来不再新增旧兼容或通用迁移能力。
 
 ### P4 Player 与旧控制权
 
@@ -32,8 +32,8 @@ authority: summarizes
 
 ### P5 写回与诊断
 
-仓内 Writer 做显式同版写回和结构化损失报告，覆盖和交互归调用方。见[写回合同](contracts/render-player-writer.md)及 [T-16](tasks/T-16.md)；既有格式与诊断处置见 [T-03](tasks/T-03.md)。
+T-16 保留现役 Writer 的 round-trip、结构化损失、输出预算、失败原子性和恢复门禁，不新造完整最新 Writer 或通用迁移接口。旧实现实际退役并清理调用后，专属测试才可按证据不适用。
 
 ### P6 迁移与验收
 
-按[任务索引](plan.md#任务索引)、[调度](schedule.md)和[阶段验收](acceptance.md)交付；共享登记册与生成物的汇合按[§7 分批细化](plan.md#7-分批细化)执行。保存实际基线与消费者证据。旧 API 逐组兼容新增，每组至少有一个实际发布的过渡版本，替代稳定后才裁定该组退役，不绑定统一 SDK 版本。`NEXT` 已纳入本轮 T-01–T-17 的统一安排，随同一次基线采用分批实施；RR-3、独立 RR-4 的具名全面清理与相邻阶段边界按[计划](plan.md#唯一派单授权入口)。
+按[任务索引](plan.md#任务索引)、[调度](schedule.md)和[阶段验收](acceptance.md)交付；ADR 0048 只撤销未来旧兼容、旧 Writer 新接口和通用迁移开发义务，不放宽调度、构建配置、测试强度、安装消费者或当前目标正确性门禁。

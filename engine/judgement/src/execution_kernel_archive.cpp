@@ -289,7 +289,7 @@ auto ExecutionKernel::seekCandidate(const ReplayArchive& archive, Tick horizon,
             auto origin = seekCandidate(archive, chosen->horizon, controls, &chosen->cut);
             if (origin) {
                 auto full = (*origin)->snapshot();
-                verified = full && sameSnapshot((*full)->dto, *chosen->state);
+                verified = full && sameSnapshot((*full)->dto.value(), *chosen->state);
             }
         }
         if (verified) {
@@ -326,9 +326,11 @@ auto ExecutionKernel::seekCandidate(const ReplayArchive& archive, Tick horizon,
     const auto shareValidatedPages = [&](const KernelProjection& expected) {
         if (!rpa || !archive.internallySealed_ || controls)
             return;
-        // Called only AFTER full exact comparison. Rebind equal immutable pages to the
-        // source owner, so later unchanged records compare in O(page directory) or O(1).
-        // Do not mutate an already published state or any source/checkpoint owner.
+        // Called only AFTER full exact comparison. It copies the active RuntimeState once
+        // (projection page directory plus matcher/coverage vectors, not O(1)) and rebinds the
+        // validated equal immutable pages to the source owner, so later unchanged records
+        // compare in O(page directory) or O(1). Do not mutate an already published state or
+        // any source/checkpoint owner.
         auto state = std::make_shared<RuntimeState>(*k.impl_->active);
         state->projection.phases = expected.phases;
         state->projection.facts = expected.facts;

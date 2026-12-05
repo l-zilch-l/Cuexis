@@ -1,7 +1,8 @@
 #include "execution_host.hpp"
 
-#include "../../../engine/playback/src/replay_identity.hpp"
 #include "execution_host_units_internal.hpp"
+#include "session_control_policy.hpp"
+#include <cuexis/playback/replay_identity.hpp>
 
 #include <algorithm>
 #include <cuexis_internal/execution_diagnostics.hpp>
@@ -37,6 +38,13 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
     candidate_ = value<PresentationCandidateInput>(session(std::move(request)));
     context_ = candidate_->context;
     context_.controlSequence = 0;
+    frameTarget_ = playback::experimental::FrameTarget{
+        options_.viewport,
+        {0, 0, options_.viewport.width, options_.viewport.height},
+        playback::experimental::FrameRotation::Deg0};
+    if (options_.frameLayout && options_.frameLayout->valid())
+        preparedFramings_ = value<std::vector<playback::experimental::FrameFraming>>(
+            session(playback::detail::SessionPreparedFramings{}));
     softwareGeneration_ = candidate_->mutationGeneration;
     host_.emplace(take(HostCoordinator::create(context_, options_.hostCapacity)));
     rendererOwner_.emplace(take(RendererOwner<presentation_renderer::IPresentationRenderer>::create(
@@ -62,7 +70,11 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
     softwarePrepared();
     gpuTouched_ = true;
     observed(take(
-        rendererOwner_->prepare(step(Participant::renderer, StepPhase::prepare), *candidate_)));
+        options_.frameLayout && options_.frameLayout->valid()
+            ? rendererOwner_->prepareLaidOut(step(Participant::renderer, StepPhase::prepare),
+                                             *candidate_, preparedFramings_, *options_.frameLayout)
+            : rendererOwner_->prepare(step(Participant::renderer, StepPhase::prepare),
+                                      *candidate_)));
     audioStep(AudioWorkerCommandKind::prepare, StepPhase::prepare);
     observed(value<StepReceipt>(
         session(SessionSoftwareFence{step(Participant::software, StepPhase::fence), proof()})));
@@ -129,12 +141,33 @@ void ExecutionHost::flush(const ClockObservation& clock, bool normalPrefix) {
     }
     auto deliveries = take(capture_->pending());
     for (const auto& delivery : deliveries) {
-        if (closePhase_ != ExecutionClosePhase::idle)
-            static_cast<void>(closeSession(SessionCaptureDelivery{delivery, clock}));
-        else
-            static_cast<void>(session(SessionCaptureDelivery{delivery, clock}, false));
+        auto reply = closePhase_ != ExecutionClosePhase::idle
+                         ? closeSession(SessionCaptureDelivery{delivery, clock})
+                         : session(SessionCaptureDelivery{delivery, clock}, false);
+        // Consume the reply before acknowledging the capture delivery: a completed decision for
+        // the waiting advance is retained for the next advance call, never dropped.
+        consumeCaptureReply(std::move(reply));
         take(capture_->acknowledge(delivery.context, delivery.deliverySequence));
     }
+}
+void ExecutionHost::consumeCaptureReply(SessionReply&& reply) {
+    auto* decision = std::get_if<GameplayAdvanceDecision>(&reply);
+    if (decision == nullptr)
+        return;
+    // Waiting means the admitted prefix is still below the requested horizon; the advance stays
+    // waiting and the next capture delivery may settle it.
+    if (!session_control::isCompletedDecision(decision->disposition))
+        return;
+    if (!waitingRequest_ ||
+        !session_control::matchesWaitingAdvance(*decision, context_, *waitingRequest_)) {
+        // A foreign or already-retired terminal cannot settle this run. Strict rejection belongs
+        // to the settlement slice, which owns the owning reply and its refusal path.
+        return;
+    }
+    if (!capturedSealedAdvance_)
+        capturedSealedAdvance_ = std::move(*decision);
+    waitingAdvance_.reset();
+    waitingRequest_.reset();
 }
 auto ExecutionHost::inputTicks(const ClockObservation& observation) -> core::Result<ClockTicks> {
     if (!owner_.isCurrent() || !clock_)
@@ -202,12 +235,20 @@ auto ExecutionHost::advance(const ClockObservation& observation)
     lastObservation_ = observation;
     lastObservedTick_ = ticks.observationTick;
     flush(observation, true);
+    // A capture-triggered reply already settled the waiting advance; hand that exact terminal over
+    // once instead of querying the decision a second time.
+    if (capturedSealedAdvance_) {
+        auto sealed = std::move(*capturedSealedAdvance_);
+        capturedSealedAdvance_.reset();
+        return sealed;
+    }
     if (waitingAdvance_) {
         auto old =
             value<GameplayAdvanceDecision>(session(SessionQueryAdvance{*waitingAdvance_}, false));
         if (old.disposition != GameplayAdvanceDisposition::Waiting) {
             static_cast<void>(session(SessionRetireAdvance{*waitingAdvance_}, false));
             waitingAdvance_.reset();
+            waitingRequest_.reset();
         }
         return old;
     }
@@ -220,10 +261,12 @@ auto ExecutionHost::advance(const ClockObservation& observation)
                                observation},
         false));
     if (result.disposition != GameplayAdvanceDisposition::BusyNotAccepted) {
-        if (result.disposition == GameplayAdvanceDisposition::Waiting)
+        if (result.disposition == GameplayAdvanceDisposition::Waiting) {
             waitingAdvance_ = advanceId_;
-        else
+            waitingRequest_ = result.request;
+        } else {
             static_cast<void>(session(SessionRetireAdvance{advanceId_}, false));
+        }
         ++advanceId_;
         ++command_;
     }
@@ -329,7 +372,11 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> try 
         tailFrozen_ = false;
     }
     auto observation = tail_ ? tail_->eof : take(source(*control_.target.nextContext));
-    const auto deadline = std::chrono::steady_clock::now() + options_.replyDeadline;
+    // Resume waits for the device clock to pass the cut. That wait is Player policy too: an
+    // unbounded owner waits without a deadline, a bounded one uses its own reply deadline.
+    const auto deadline = options_.deviceWaitUnbounded
+                              ? std::chrono::steady_clock::time_point::max()
+                              : closeNow() + options_.replyDeadline;
     for (;;) {
         auto mapped = RealtimeClock::create(options_.realtime->profile, options_.realtime->mapping,
                                             options_.realtime->monotonicDomain,
@@ -339,7 +386,7 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> try 
                               : core::Result<ClockTicks>{core::unexpected(mapped.error())};
         if (ticks && ticks->observationTick > *cut_)
             break;
-        if (std::chrono::steady_clock::now() >= deadline)
+        if (closeNow() >= deadline)
             throw Failure{error("clock_invalid")};
         pump();
         observation = tail_ ? tail_->eof : take(source(*control_.target.nextContext));
@@ -379,16 +426,17 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> try 
     failed();
     return core::unexpected(error("capacity_exceeded"));
 }
-auto ExecutionHost::sample(std::int64_t tick, RuntimeFrame runtime, bool frozen)
-    -> core::Result<FrameEnvelope> {
-    auto result = trySample(tick, runtime, frozen);
+auto ExecutionHost::sample(std::int64_t tick, RuntimeFrame runtime, bool frozen,
+                           FrameSampleShape shape) -> core::Result<FrameEnvelope> {
+    auto result = trySample(tick, runtime, frozen, shape);
     if (!result)
         return core::unexpected(result.error());
     if (!*result)
         return core::unexpected(error("context_stale"));
     return std::move(**result);
 }
-auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool frozen)
+auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool frozen,
+                              FrameSampleShape shape)
     -> core::Result<std::optional<FrameEnvelope>> try {
     checkOwner();
     Busy operation{busy_};
@@ -415,14 +463,23 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
     request.consumerId = consumer_->consumerId;
     request.requestId = frameId_++;
     request.viewport = options_.viewport;
+    if (shape.target)
+        request.target = *shape.target;
+    else if (options_.frameLayout && options_.frameLayout->valid() && !shape.legacyRequest)
+        request.target = frameTarget_;
+    request.framing = shape.framing;
     request.frozen = frozen;
     request.retained = retainedPresentation_;
     const auto now = options_.session.monotonicNow ? options_.session.monotonicNow() : nowUs();
-    const auto duration =
-        std::chrono::duration_cast<std::chrono::microseconds>(options_.replyDeadline).count();
-    if (now > INT64_MAX - duration)
-        throw Failure{error("capacity_exceeded")};
-    request.deadlineMonotonicUs = now + duration;
+    if (options_.deviceWaitUnbounded) {
+        request.deadlineMonotonicUs = std::numeric_limits<std::int64_t>::max();
+    } else {
+        const auto duration =
+            std::chrono::duration_cast<std::chrono::microseconds>(options_.replyDeadline).count();
+        if (now > INT64_MAX - duration)
+            throw Failure{error("capacity_exceeded")};
+        request.deadlineMonotonicUs = now + duration;
+    }
     auto info = value<DeliveryInfo>(session(SessionRequestFrame{request}, false));
     deliveryStatus_ = info.status;
     auto frame = take(session_->takeDelivery(request.consumerId, request.requestId));
@@ -467,9 +524,19 @@ auto ExecutionHost::present(const FrameEnvelope& frame) -> core::Result<PresentR
     // Consume before invoking the device. Reentry/retry cannot execute this attempt twice.
     auto attempt = std::move(pendingFrame_);
     take(rendererGate_.begin(*attempt, context_, projectionScope_, candidate_->rendererInstance));
+    // The debug/FPS scene is built before the final gate check and borrowed only for the submit
+    // call. The window target is re-read here, after any overlay or hook ran.
+    render::RenderScene scene;
+    std::optional<core::Error> overlayError;
+    if (options_.showFps) {
+        if (auto appended = appendFpsOverlay(attempt->snapshotView(), fps_.reading(), scene);
+            !appended)
+            overlayError = std::move(appended.error());
+    }
     struct OverlayRenderer {
         presentation_renderer::IPresentationRenderer& renderer;
-        PlayerFpsMeter& fps;
+        const FrameLayoutRendererBinding* binding;
+        render::RenderScene* scene;
         bool enabled;
         auto identity() const noexcept {
             return renderer.identity();
@@ -479,19 +546,55 @@ auto ExecutionHost::present(const FrameEnvelope& frame) -> core::Result<PresentR
             internal::pd::Timer measurement{internal::pd::Stage::renderer};
             if (!enabled)
                 return renderer.submit(snapshot);
-            render::RenderScene scene;
-            auto appended = appendFpsOverlay(snapshot, fps.reading(), scene);
-            if (!appended)
-                return core::unexpected(appended.error());
-            return renderer.submit(snapshot, &scene);
+            return renderer.submit(snapshot, scene);
+        }
+        auto submitLaidOut(const playback::experimental::LaidOutFrame& frame,
+                           const playback::experimental::FrameTarget& target)
+            -> core::Result<presentation_renderer::DrawSummary> {
+            internal::pd::Timer measurement{internal::pd::Stage::renderer};
+            if (binding == nullptr || binding->submit == nullptr)
+                return core::unexpected(layoutUnsupported("no_bridge"));
+            return binding->submit(binding->object, frame, target, enabled ? scene : nullptr);
         }
         auto present() -> core::Result<void> {
             internal::pd::Timer measurement{internal::pd::Stage::renderer};
             return renderer.present();
         }
-    } overlay{renderer_, fps_, options_.showFps};
-    auto receipt = take(presentOwnedFrame(*attempt, context_, projectionScope_,
-                                          candidate_->rendererInstance, overlay, nowUs));
+    } overlay{renderer_,
+              options_.frameLayout && options_.frameLayout->valid() ? &*options_.frameLayout
+                                                                    : nullptr,
+              &scene, options_.showFps};
+    if (overlayError) {
+        PresentReceipt receipt{
+            context_, attempt->frameId,       projectionScope_, PresentStatus::failed,
+            0,        std::move(overlayError)};
+        rendererGate_.dropAttempt();
+        session_->postReceipt(receipt);
+        invalidateRetained();
+        failed();
+        return receipt;
+    }
+    const auto currentTarget =
+        attempt->laidOutView() != nullptr
+            ? std::optional<playback::experimental::FrameTarget>{frameTarget_}
+            : std::optional<playback::experimental::FrameTarget>{};
+    auto receipt = take(presentOwnedFrame(
+        *attempt, context_, projectionScope_, candidate_->rendererInstance, overlay,
+        [this]() -> std::int64_t {
+            return options_.session.monotonicNow ? options_.session.monotonicNow() : nowUs();
+        },
+        currentTarget));
+    if (receipt.status == PresentStatus::dropped) {
+        // Non-fault stale attempt: the consumed attempt ends, the previous retained presentation
+        // and its serial stay valid, and nothing was cleared, submitted, presented or receipted.
+        rendererGate_.dropAttempt();
+        pendingFrame_.reset();
+        if (receipt.cause && receipt.cause->code() == "host.rpa.context_stale")
+            for (const auto& context : receipt.cause->context())
+                if (context.key == "reason" && context.value == "frame_deadline")
+                    deliveryStatus_ = DeliveryStatus::expiredRequest;
+        return receipt;
+    }
     if (receipt.status == PresentStatus::succeeded) {
         retainedPresentation_.serial_ = take(rendererGate_.succeeded(*attempt));
         retainedPresentation_.frame_ = attempt;

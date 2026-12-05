@@ -1,0 +1,42 @@
+T-11 单输入作者画幅切片｜独立核对摘要｜2026-12-03
+冻结提交：5ec7712405280cbe1a44085d036a743f7be2b42b（stage-7-rr）
+状态：仅此受验切片成立；T-11 全卡与 T-06/T-13 非空作者画幅端到端仍开放。
+
+实现边界：AuthorSourceAccess::loadAndAttachFramings(PlaybackSource&) 只读取该 source 的 entry，
+调用一次 ChartV5Loader::load，从同一返回结果得到作者文档和规范化画幅；source 仅保留紧凑画幅表。
+PlaybackSession::prepare 把同源画幅移交到 PrepareArtifact::framings。入口仅在候选 build-only
+内部可用，未进入安装头或公共导出。定向覆盖包括带空白原文、两来源画幅隔离、transferFramings 写入同型 vector（生产 PrepareArtifact 字段接线由读码确认）、默认 v5 拒绝、坏 aspect 拒绝及失败重载保留 A。
+
+原实测：Windows MSVC Debug。候选 static/shared focused 各 1 case / 60 assertions，exit 0；相关
+CTest static 3/3、shared 1/1，exit 0。Playback 全套同一回执记录 static 197 cases / 36,956
+assertions；shared 186 passed、2 个私有 parse-probe 显式 skip，30,293 assertions、0 failure。
+此为旧回执实测，本轮未重跑构建/测试。
+
+可重跑入口（同源候选 build）：
+  cmake --build <build> --target cuexis_playback_tests
+  ctest --test-dir <build> --no-tests=error --output-on-failure -R '^rr_author_prepared_framing$'
+
+原始回执与日志（out/review 不随 repo checkout）：
+out/review/stage-07-rr/T-11/20261203-author-framing/t11-compact-provenance-receipt.md
+out/review/stage-07-rr/T-11/20261203-author-framing/t11-scope-independent-check.md
+run-static-author-single-input-3.log; run-shared-author-single-input-3.log
+ctest-static-single-input-2.log; ctest-shared-single-input-2.log
+run-static-playback-single-input-2.log; run-shared-playback-single-input-2.log
+
+5ec77124 时点的 12/12 源 SHA-256（Windows 工作树字节）：
+0442e9cc7daa0efea527a0ad466dd5ce4225bc821de38f297397b267c668d0bb  engine/playback/CMakeLists.txt
+4703d988687280916b67c5b3fd4bd6d4a5dde1785c0d73f0cd6b4ddb404ba8d5  engine/playback/include/cuexis/playback/playback_source.hpp
+278994fa71a7ceef593a3b533853c55e1037420411713762f1c6b1a7d91649da  engine/playback/internal/cuexis/playback/author_source_access.hpp
+9dd072571843739f3744a5c0c9d90cb069d5bece20abdda8c4fd1e0069c76888  engine/playback/src/frame_layout_attach.cpp
+4455c675f1a8814529ed4db0122d43b34ee9f44368d66ff2feb3c6e2ff4c8768  engine/playback/src/frame_layout_internal.hpp
+73b880186d17dbf90ff531e9fb7250aa44c2ddc5b56d3df621be4e48c029742f  engine/playback/src/playback_session_prepare.cpp
+5be863eb1760ed11148e3240f94d3d3726d6f1f1cd07656bad446b170d888a04  engine/playback/src/playback_session_prepare_internal.hpp
+a3941694a9d9696279e3526b26508cef8c91d5c9553587b7356d63c325736186  engine/playback/src/playback_source.cpp
+7396adb06f6f070a46abb3aed8fcbf7c2fb29950610edb954e176fe2fb37275a  engine/playback/src/playback_source_author.cpp
+406bda441997545c1b37d2a2729b28d7d7fa9de91268af19d64356d68361013b  engine/playback/src/playback_source_state.hpp
+420c1e2a71eab717ef945918d627f1071f0e15eb11a141915f0b82bd3624224e  tests/playback/CMakeLists.txt
+800da413ea75447727b3c08fe7e5b2401d164cdcb430aed413315c41fb0a04e8  tests/playback/rr_author_prepared_framing_tests.cpp
+
+5df19223 删除 frame_layout_attach.cpp 的两个未使用常量。第二核复算原清单匹配 11/12，该文件现为 7DC8BE376131E2BBE4618926AEE6BD9ACDFC0D4BDF82EFCE1021C08FDF5AD6A9。
+T-12 可消费 typed framing。完整 v5 Reader、实际 v5 prepare/commit 与真实帧链属 T-13；
+不得以删去 gameplay/extensions 的 v3 回退、schema 通过或旧 A 回归替代。

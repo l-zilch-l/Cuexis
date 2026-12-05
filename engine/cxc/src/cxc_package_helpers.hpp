@@ -10,7 +10,6 @@
 #include <cuexis/chart/chart_v4_loader.hpp>
 #include <cuexis/chart/detail/chart_dispatch_internal.hpp>
 #include <cuexis/core/error.hpp>
-#include <cuexis/filesystem/secure_file.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis/json/reader.hpp>
 #include <cuexis/project/project_loader.hpp>

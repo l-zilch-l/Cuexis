@@ -6,6 +6,11 @@
 #include <cuexis/judgement/publication.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis_internal/presentation_revision.hpp>
+#include <variant>
+
+namespace cuexis::gameplay_packed {
+struct CompiledCapsule;
+}
 
 namespace cuexis::playback::detail {
 // Reads only the dispatch field. The selected Reader still validates the full Header.
@@ -83,12 +88,22 @@ gameplayContentFromPacked(std::span<const std::byte>, const GameplayConfiguratio
                           std::optional<std::string_view> expectedCompiledSemanticIdentity = {})
     -> core::Result<GameplayContent>;
 
-struct GameplayContentStorage final {
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+[[nodiscard]] auto readPlaybackCapsule(std::span<const std::byte>, const GameplayConfiguration&,
+                                       std::optional<std::string_view>)
+    -> core::Result<gameplay_packed::CompiledCapsule>;
+#endif
+struct LegacyGameplayContent final {
     gameplay_packed::PreparedCapsule capsule;
     judgement::SessionConfiguration configuration;
     std::vector<GameplayFactBinding> bindings;
     std::vector<std::string> enabledCapabilities;
     std::string publicConfiguration;
+};
+// Legacy publication owns Fold state. A compiled handle witnesses the exact v3 prepared
+// identity; the PlaybackSource and its candidate carry the actual single runtime owner.
+struct GameplayContentStorage final {
+    std::variant<LegacyGameplayContent, std::string> value;
 };
 struct GameplayResultStorage final {
     judgement::KernelProjection kernel;
@@ -113,8 +128,8 @@ struct GameplayAccess final {
         -> GameplayContent {
         GameplayContent result;
         result.storage_ = std::make_shared<GameplayContentStorage>(
-            std::move(capsule), std::move(configuration), std::move(bindings),
-            std::move(capabilities), std::move(configurationJson));
+            LegacyGameplayContent{std::move(capsule), std::move(configuration), std::move(bindings),
+                                  std::move(capabilities), std::move(configurationJson)});
         return result;
     }
     static auto checkpoint(const GameplayCheckpoint& c) -> const GameplayCheckpointStorage* {
@@ -128,8 +143,16 @@ struct GameplayAccess final {
     static auto result(const GameplayResult& r) -> const GameplayResultStorage* {
         return r.storage_.get();
     }
-    static auto content(const GameplayContent& c) -> const GameplayContentStorage* {
-        return c.storage_.get();
+    static auto content(const GameplayContent& c) -> const LegacyGameplayContent* {
+        return c.storage_ ? std::get_if<LegacyGameplayContent>(&c.storage_->value) : nullptr;
+    }
+    static auto compiledContent(std::string identity) -> GameplayContent {
+        GameplayContent result;
+        result.storage_ = std::make_shared<GameplayContentStorage>(std::move(identity));
+        return result;
+    }
+    static auto compiledIdentity(const GameplayContent& c) -> const std::string* {
+        return c.storage_ ? std::get_if<std::string>(&c.storage_->value) : nullptr;
     }
     static auto replay(const GameplayReplay& r) -> const GameplayReplayStorage* {
         return r.storage_.get();

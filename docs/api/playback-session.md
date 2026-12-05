@@ -4,7 +4,7 @@
 
 更新日期：2026-11-24
 
-适用版本：SDK API `0.9.1`
+适用版本：SDK API `0.10.0`
 
 文档角色：公共 API 参考
 
@@ -78,8 +78,8 @@ FrameSnapshot、semantic identity、active diagnostics 和 presentation 必须�
 
 ## S7A-7/8 candidate 组合事务 revision 1（2026-10-07）
 
-2026-10-09实时架构重审的[宿主边界草案](realtime-host-boundary.md)尚未冻结/实施，不改变下面的
-owner-thread和组合提交语义。未来若分开判定推进、表现采样或renderer准备，须先完成对应typed
+实时解耦与宿主时钟的合同见[实时宿主边界](realtime-host-boundary.md)：该边界是 candidate contract 并有 candidate
+实施，发行与设备验收未完成；它不改变下面的 owner-thread和组合提交语义。未来若分开判定推进、表现采样或renderer准备，须先完成对应typed
 合同与兼容证明；不能把本页的同步Prepared事务直接解释为多线程事务。
 
 本节按本轮 owner 实施授权落定 C78-01–04/08/09、R78-01–05/10b 的消费合同；
@@ -319,7 +319,7 @@ Replay/Snapshot Writer输出revision2；Reader拒绝revision1健康及故障原�
 拒绝不兼容旧诊断值，不能以SDK patch号声称旧归档兼容。
 直接evaluateGameplayReplay/restoreGameplay/checkpointGameplay/seekGameplay执行各自校验，
 fromBytes成功只证明结构校验，不代替evidenceValid或完整结果比较；Checkpoint保留fallback。
-候选安装consumer最低请求Cuexis 0.7.5并重建，matching-toolchain shared不承诺旧二进制可替换。
+候选安装consumer最低请求Cuexis 0.10.0并重建，matching-toolchain shared不承诺旧二进制可替换。
 production candidate-OFF无新API；新码可能随原content错误路径进入已有Result，category/context规则不变。
 失败原子性、generation、sealed前缀、GameplayAdvanceReceipt与公开Result承载均保持既有合同。
 
@@ -337,3 +337,11 @@ restore/seek/checkpoint/replay cut）。每个自由函数把第一个参数作�
 `cuexis/playback/replay_identity.hpp` 和 `cuexis/playback/frame_layout_access.hpp`，只向具名的
 仓内 host/测试目标提供私有 include 根，不安装、不导出公共头，也不改变公共类布局。
 默认库不导出 `detail` 的这组符号；实验共享库只导出该表列出的成员。
+
+文件 Project 与文件 CXC 的重开凭据同样走构建期入口 `cuexis/playback/source_credential_access.hpp`：
+文件载体工厂在首次实际解析时记录实际 carrier、原始载体路径与首次实际 entry，具名消费者
+（`app/player/src/player_control.cpp`）据此在 Reload 时按同一 entry 重读字节；该头不安装、不提供
+公共类型或函数。默认共享库对这一处 `detail` 做具名例外，只导出
+`detail::SourceCredentialAccess::credential` 与 `reopen` 两个成员，`detail` 命名空间整体仍封闭。
+安装公共头只增加 build-only friend 声明与两个 private static 重开接缝声明，类型、布局与已装函数
+集合不变。chart text、typed project、CXC memory 与 candidate gameplay 载体没有文件重开凭据。

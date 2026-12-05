@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cuexis/judgement/execution_scheduler.hpp>
+#include <vector>
 
 namespace cuexis::judgement {
 namespace {
@@ -55,7 +56,20 @@ auto ExecutionScheduler::admissions() const noexcept -> const std::vector<Admiss
 auto ExecutionScheduler::suspended() const noexcept -> bool {
     return suspended_;
 }
-auto ExecutionScheduler::deliver(const CaptureMessage& message) -> core::Result<void> try {
+auto ExecutionScheduler::deliver(const CaptureMessage& message) -> core::Result<void> {
+    return deliverImpl(message, {}, nullptr);
+}
+auto ExecutionScheduler::deliver(const CaptureMessage& message, std::span<SettlementEvent> slots,
+                                 std::optional<ScheduledSettlement>& settlement)
+    -> core::Result<void> {
+    return deliverImpl(message, slots, &settlement);
+}
+auto ExecutionScheduler::deliverImpl(const CaptureMessage& message,
+                                     std::span<SettlementEvent> slots,
+                                     std::optional<ScheduledSettlement>* settlement)
+    -> core::Result<void> try {
+    if (!slots.empty())
+        pendingSlots_ = slots;
     if (message.context != context_)
         return core::unexpected(hostError("context_stale", "capture context mismatch"));
     if (confirmed_ && message.deliverySequence <= *confirmed_)
@@ -178,12 +192,13 @@ auto ExecutionScheduler::deliver(const CaptureMessage& message) -> core::Result<
             delivery_.erase(delivery_.begin(), delivery_.upper_bound(*confirmed_));
         }
     }
-    return tryStart();
+    return tryStart(settlement);
 } catch (...) {
     suspended_ = true;
     return core::unexpected(hostError("capacity_exceeded", "capture allocation failed"));
 }
-auto ExecutionScheduler::tryStart() -> core::Result<void> {
+auto ExecutionScheduler::tryStart(std::optional<ScheduledSettlement>* settlement)
+    -> core::Result<void> {
     if (!waiting_ || suspended_ || paused_ || controlPreparing_)
         return {};
     auto& request = requests_.at(*waiting_);
@@ -198,6 +213,27 @@ auto ExecutionScheduler::tryStart() -> core::Result<void> {
     request.decisionOrdinal = *ordinal;
     request.verifiedExclusive = exclusive_;
     waiting_.reset();
+    // The v3 runtime owner seals through its own kernel; the legacy Fold owner keeps the original
+    // path. The replay read distinguishes the two without adding a second mode flag to the value
+    // context. A Waiting request receives its seal when the capture delivery that unblocks this
+    // call passes the owning slots into `deliver`.
+    auto runtimeState = detail::SessionAccess::replay(session_);
+    if (runtimeState && runtimeState->state == runtime::AdvanceSessionState::prepared) {
+        auto outcome = session_.advance(request.request.horizon, runtimeState->run, pendingSlots_);
+        if (outcome) {
+            request.disposition = AdvanceDisposition::executed;
+            if (settlement != nullptr) {
+                settlement->emplace(
+                    ScheduledSettlement{request.request, request.decisionOrdinal, *outcome});
+            }
+        } else {
+            request.disposition = AdvanceDisposition::failed;
+            request.error = outcome.error();
+        }
+        if (!waiting_)
+            pendingSlots_ = {};
+        return {};
+    }
     auto result = session_.advance(request.request.horizon);
     request.disposition = result ? AdvanceDisposition::executed : AdvanceDisposition::failed;
     if (result)
@@ -208,9 +244,21 @@ auto ExecutionScheduler::tryStart() -> core::Result<void> {
         if (prefix)
             request.result = prefix->kernelView();
     }
+    if (!waiting_)
+        pendingSlots_ = {};
     return {};
 }
-auto ExecutionScheduler::request(AdvanceRequest r) -> core::Result<AdvanceDecision> try {
+auto ExecutionScheduler::request(AdvanceRequest r) -> core::Result<AdvanceDecision> {
+    return requestImpl(r, {}, nullptr);
+}
+auto ExecutionScheduler::request(AdvanceRequest r, std::span<SettlementEvent> slots,
+                                 std::optional<ScheduledSettlement>& settlement)
+    -> core::Result<AdvanceDecision> {
+    return requestImpl(r, slots, &settlement);
+}
+auto ExecutionScheduler::requestImpl(AdvanceRequest r, std::span<SettlementEvent> slots,
+                                     std::optional<ScheduledSettlement>* settlement)
+    -> core::Result<AdvanceDecision> try {
     if (r.context != context_)
         return core::unexpected(hostError("context_stale", "request context mismatch"));
     if (retiredThrough_ && r.requestId <= *retiredThrough_)
@@ -254,7 +302,9 @@ auto ExecutionScheduler::request(AdvanceRequest r) -> core::Result<AdvanceDecisi
         r.requestId, AdvanceDecision{r, AdvanceDisposition::waiting, *ordinal, exclusive_, {}, {}});
     lastRequestId_ = r.requestId;
     waiting_ = r.requestId;
-    auto started = tryStart();
+    if (!slots.empty())
+        pendingSlots_ = slots;
+    auto started = tryStart(settlement);
     if (!started)
         return core::unexpected(started.error());
     return requests_.at(r.requestId);
@@ -304,8 +354,34 @@ auto ExecutionScheduler::acceptControl(RpaContext c, std::uint64_t command) -> c
     return {};
 }
 auto ExecutionScheduler::pause() -> core::Result<void> {
+    return pauseImpl({}, nullptr);
+}
+auto ExecutionScheduler::pause(std::span<SettlementEvent> slots,
+                               std::optional<AdvanceOutcome>& settlement) -> core::Result<void> {
+    return pauseImpl(slots, &settlement);
+}
+auto ExecutionScheduler::pauseImpl(std::span<SettlementEvent> slots,
+                                   std::optional<AdvanceOutcome>* settlement)
+    -> core::Result<void> {
     if (!end_ || waiting_ || paused_ || suspended_ || !directResume_)
         return core::unexpected(hostError("control_pending", "cut not complete"));
+    auto runtimeState = detail::SessionAccess::replay(session_);
+    //  The no-argument wrapper passes an empty span: it keeps the original path (legacy advance,
+    //  or the runtime session's stable legacy-entry rejection) and never enters the v3 drain.
+    if (!slots.empty() && runtimeState &&
+        runtimeState->state == runtime::AdvanceSessionState::prepared) {
+        // v3 Pause drain seals exactly through the cut; the ordinary horizon-W offset does not
+        // apply, receive stays open and the scheduler (not the kernel) owns the paused flag.
+        auto drained = session_.advanceToFrontier(end_->inclusiveTick, slots);
+        if (!drained) {
+            suspended_ = true;
+            return core::unexpected(drained.error());
+        }
+        if (settlement != nullptr)
+            *settlement = *drained;
+        paused_ = true;
+        return {};
+    }
     auto horizon = offsetTicks(end_->inclusiveTick, closeThreshold_);
     if (!horizon) {
         suspended_ = true;
@@ -332,6 +408,17 @@ auto ExecutionScheduler::pause() -> core::Result<void> {
 }
 auto ExecutionScheduler::resume(const RpaControlRecord& r, RpaContext c, bool switched, bool failed)
     -> core::Result<void> {
+    return resumeImpl(r, c, switched, failed, {}, nullptr);
+}
+auto ExecutionScheduler::resume(const RpaControlRecord& r, RpaContext c, bool switched, bool failed,
+                                std::span<SettlementEvent> slots,
+                                std::optional<AdvanceOutcome>& settlement) -> core::Result<void> {
+    return resumeImpl(r, c, switched, failed, slots, &settlement);
+}
+auto ExecutionScheduler::resumeImpl(const RpaControlRecord& r, RpaContext c, bool switched,
+                                    bool failed, std::span<SettlementEvent> slots,
+                                    std::optional<AdvanceOutcome>* settlement)
+    -> core::Result<void> {
     if (lastResume_ && lastResume_->controlOrdinal == r.controlOrdinal) {
         if (*lastResume_ != r || *lastResumeContext_ != c) {
             suspended_ = true;
@@ -344,16 +431,50 @@ auto ExecutionScheduler::resume(const RpaControlRecord& r, RpaContext c, bool sw
     }
     if (!directResume_)
         return core::unexpected(hostError("resume_aborted", "direct continuation terminated"));
-    if (!paused_ || c.sessionScope != context_.sessionScope || c.runEpoch <= context_.runEpoch ||
-        c.clockSegment <= context_.clockSegment)
+    auto runtimeState = detail::SessionAccess::replay(session_);
+    //  Empty slots means the caller used the old no-argument overload: preserve its original
+    //  legacy path and do not consume trace/seal through the v3 control entries.
+    const bool runtime = !slots.empty() && runtimeState &&
+                         runtimeState->state == runtime::AdvanceSessionState::prepared;
+    //  A v3 Resume keeps the same RunKey; only the clock segment advances. Legacy keeps its
+    //  runEpoch increment.
+    if (runtime) {
+        if (!paused_ || c.sessionScope != context_.sessionScope ||
+            c.runEpoch != context_.runEpoch || c.clockSegment <= context_.clockSegment)
+            return core::unexpected(hostError("context_stale", "resume context invalid"));
+    } else if (!paused_ || c.sessionScope != context_.sessionScope ||
+               c.runEpoch <= context_.runEpoch || c.clockSegment <= context_.clockSegment) {
         return core::unexpected(hostError("context_stale", "resume context invalid"));
+    }
     if (!switched)
         return core::unexpected(hostError("control_pending", "final route outcome not applied"));
     if (!failed && r.trace.size() < r.finalTraceCut)
         return core::unexpected(hostError("control_pending", "final trace prefix incomplete"));
-    auto applied = failed ? core::Result<void>{core::unexpected(
-                                hostError("resume_aborted", "final preparation failed"))}
-                          : session_.controlRpa(r);
+    core::Result<void> applied{};
+    if (failed) {
+        applied = core::unexpected(hostError("resume_aborted", "final preparation failed"));
+    } else if (runtime) {
+        //  The control proof is complete before this call. Submit the trace once so the owner
+        //  producer assigns the real ingress sequence, then seal at the same cut. A failed seal
+        //  does not roll back those received sequences; the scheduler stays suspended/frozen.
+        std::vector<CanonicalInput> trace;
+        trace.reserve(r.trace.size());
+        for (const auto& transition : r.trace)
+            trace.push_back(CanonicalInput{transition.observation, IngressSequence{}});
+        auto submitted = session_.submitCanonical(std::move(trace));
+        if (!submitted) {
+            applied = core::unexpected(std::move(submitted.error()));
+        } else {
+            auto sealed = session_.resumeSeal(RunKey{context_.sessionScope, context_.runEpoch},
+                                              r.cutTick, slots);
+            if (!sealed)
+                applied = core::unexpected(std::move(sealed.error()));
+            else if (settlement != nullptr)
+                *settlement = *sealed;
+        }
+    } else {
+        applied = session_.controlRpa(r);
+    }
     lastResume_ = r;
     lastResumeContext_ = c;
     if (!applied) {
