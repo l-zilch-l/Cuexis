@@ -25,6 +25,17 @@ target_include_directories(cuexis_json_support PRIVATE "${CMAKE_CURRENT_BINARY_D
 
 set_target_properties(cuexis_json_support PROPERTIES EXPORT_NAME InternalJsonSupport)
 
+#  In the experimental flavor the shared Playback DLL pulls this static library and therefore
+#  carries the nlohmann_json_schema_validator runtime dependency. The SDK install prefix must
+#  carry that DLL: the staging reference-host gate only puts prefix/bin/*.dll on the sanitized
+#  PATH, and the Player distribution collects its own closure through GET_RUNTIME_DEPENDENCIES
+#  (cmake/PackagePlayer.cmake). The imported target is visible only in this directory scope.
+if(CUEXIS_BUILD_FLAVOR STREQUAL "experimental"
+   AND CUEXIS_LIBRARY_TYPE STREQUAL "SHARED" AND WIN32)
+    install(IMPORTED_RUNTIME_ARTIFACTS nlohmann_json_schema_validator::validator
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+endif()
+
 target_sources(cuexis_json_support
     PRIVATE
         src/bounded_parse.cpp
