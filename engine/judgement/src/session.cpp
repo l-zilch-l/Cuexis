@@ -542,6 +542,36 @@ auto JudgementSession::advanceStopCut(const runtime::StopCut& cut, std::span<Set
     return runtime::toAdvanceOutcome(*summary, cut.run);
 }
 
+auto JudgementSession::advanceToFrontier(Tick frontier, std::span<SettlementEvent> slots)
+    -> core::Result<AdvanceOutcome> {
+    auto mutation = detail::beginPublicationMutation(impl_->publication);
+    if (!mutation)
+        return core::unexpected(std::move(mutation.error()));
+    assertUsable();
+    if (impl_->mode != Impl::ExecutionMode::runtime || !impl_->advanceKernel) {
+        return core::unexpected(runtimeModeError(kAdvancePath));
+    }
+    auto summary = impl_->advanceKernel->advanceToFrontier(frontier, slots);
+    if (!summary)
+        return core::unexpected(summary.error());
+    return runtime::toAdvanceOutcome(*summary, impl_->advanceKernel->run());
+}
+
+auto JudgementSession::resumeSeal(RunKey run, Tick cut, std::span<SettlementEvent> slots)
+    -> core::Result<AdvanceOutcome> {
+    auto mutation = detail::beginPublicationMutation(impl_->publication);
+    if (!mutation)
+        return core::unexpected(std::move(mutation.error()));
+    assertUsable();
+    if (impl_->mode != Impl::ExecutionMode::runtime || !impl_->advanceKernel) {
+        return core::unexpected(runtimeModeError(kAdvancePath));
+    }
+    auto summary = impl_->advanceKernel->resumeSeal(run, cut, slots);
+    if (!summary)
+        return core::unexpected(summary.error());
+    return runtime::toAdvanceOutcome(*summary, run);
+}
+
 auto JudgementProjection::kernelView() const noexcept -> const KernelProjection& {
     assert(storage_);
     return storage_->projection;

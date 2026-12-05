@@ -346,6 +346,50 @@ TEST_CASE("v3 StopCut uses the kernel cursor and closes recovery") {
     CHECK_FALSE(session.submitCanonical({canonicalInput()}));
 }
 
+TEST_CASE("v3 Pause drain and Resume seal keep the same owner cursor") {
+    auto preparedValue = prepared();
+    auto created = JudgementSession::create();
+    REQUIRE(created);
+    auto session = std::move(*created);
+    REQUIRE(session.configure(configuration(preparedValue)));
+    REQUIRE(session.prepare(preparedValue, RunKey{16, 1}));
+
+    // Pause drain seals exactly through the requested frontier without the ordinary W offset.
+    std::vector<SettlementEvent> slots(1);
+    auto drain = session.advanceToFrontier(Tick{1001}, slots);
+    REQUIRE(drain);
+    CHECK(drain->status == AdvanceStatus::ongoing);
+    CHECK(drain->processedThrough == Tick{1001});
+    CHECK(drain->written == 0);
+    auto afterDrain = detail::SessionAccess::replay(session);
+    REQUIRE(afterDrain);
+    CHECK(afterDrain->frontier == Tick{1001});
+    CHECK_FALSE(afterDrain->receiveClosed);
+    CHECK(afterDrain->events.empty());
+
+    // Receive remains open for the Resume trace; the trace is numbered by the same producer.
+    REQUIRE(session.submitCanonical({canonicalInput(99, Tick{1001})}));
+    auto wrongRun = session.resumeSeal(RunKey{16, 2}, Tick{1001}, slots);
+    REQUIRE_FALSE(wrongRun);
+    CHECK(wrongRun.error().code() == "session.mutation_rejected");
+    CHECK(runtimeContextValue(wrongRun.error(), "reason") == "run_mismatch");
+    CHECK(runtimeContextValue(wrongRun.error(), "fieldPath") == "/run");
+
+    auto resumed = session.resumeSeal(RunKey{16, 1}, Tick{1001}, slots);
+    REQUIRE(resumed);
+    CHECK(resumed->written == 1);
+    CHECK(resumed->processedThrough == Tick{1001});
+    CHECK(resumed->status == AdvanceStatus::ongoing);
+    REQUIRE(slots.front().tick == Tick{1001});
+    CHECK(slots.front().outcome == Outcome::hit);
+    auto afterResume = detail::SessionAccess::replay(session);
+    REQUIRE(afterResume);
+    CHECK(afterResume->frontier == Tick{1001});
+    CHECK_FALSE(afterResume->receiveClosed);
+    CHECK(afterResume->events.size() == 1);
+    CHECK(afterResume->nextSequence.value() == 1);
+}
+
 TEST_CASE("restore replaces a prepared v3 session with the snapshot owner") {
     auto preparedValue = prepared();
     auto sourceCreated = JudgementSession::create();

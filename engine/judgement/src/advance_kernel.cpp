@@ -627,7 +627,8 @@ auto AdvanceKernel::summaryOf(std::optional<Tick> processedThrough, std::size_t 
 
 auto AdvanceKernel::runTransaction(Tick horizon, const RunKey* run,
                                    std::span<SettlementEvent> slots, bool enforceSlots,
-                                   bool closeReceive) -> core::Result<AdvanceSummary> {
+                                   bool closeReceive, bool sealThroughHorizon)
+    -> core::Result<AdvanceSummary> {
     if (!owner_.isCurrent()) {
         return core::unexpected(rejectWrongThread());
     }
@@ -670,9 +671,11 @@ auto AdvanceKernel::runTransaction(Tick horizon, const RunKey* run,
     }
 
     //  Ordinary advance finalizes timers only through `horizon - windowCloseThreshold`; the StopCut
-    //  already carries the stopped frontier and seals through its cutoff without the offset.
+    //  and Pause/Resume control entries carry their exact frontier and seal through it without the
+    //  offset. `closeReceive` and `sealThroughHorizon` are separate because Pause drain seals a
+    //  direct frontier while keeping capture/kernel receive open for Resume.
     auto sealLimit = horizon;
-    if (!closeReceive) {
+    if (!sealThroughHorizon) {
         auto limit =
             offsetTicks(horizon, TickSpan{-late_.windowCloseThreshold.measuredValue()->value()});
         if (!limit) {
@@ -878,7 +881,7 @@ auto AdvanceKernel::runTransaction(Tick horizon, const RunKey* run,
 auto AdvanceKernel::advanceInternal(Tick horizon, const RunKey* run,
                                     std::span<SettlementEvent> slots, bool enforceSlots)
     -> core::Result<AdvanceSummary> {
-    return runTransaction(horizon, run, slots, enforceSlots, false);
+    return runTransaction(horizon, run, slots, enforceSlots, false, false);
 }
 
 auto AdvanceKernel::advance(Tick horizon) -> core::Result<AdvanceSummary> {
@@ -934,12 +937,34 @@ auto AdvanceKernel::stopCutInternal(const StopCut& cut, std::span<SettlementEven
     if (slots.size() < settlementCapacity_) {
         return core::unexpected(capacityError(settlementCapacity_, slots.size()));
     }
-    return runTransaction(cut.cutoff, &run_, slots, true, true);
+    return runTransaction(cut.cutoff, &run_, slots, true, true, true);
 }
 
 auto AdvanceKernel::advanceStopCut(const StopCut& cut, std::span<SettlementEvent> slots)
     -> core::Result<AdvanceSummary> {
     return stopCutInternal(cut, slots);
+}
+
+auto AdvanceKernel::frontierInternal(const RunKey* run, Tick frontier,
+                                     std::span<SettlementEvent> slots)
+    -> core::Result<AdvanceSummary> {
+    return runTransaction(frontier, run, slots, true, false, true);
+}
+
+auto AdvanceKernel::advanceToFrontier(Tick frontier, std::span<SettlementEvent> slots)
+    -> core::Result<AdvanceSummary> {
+    return frontierInternal(nullptr, frontier, slots);
+}
+
+auto AdvanceKernel::resumeSeal(RunKey run, Tick cut, std::span<SettlementEvent> slots)
+    -> core::Result<AdvanceSummary> {
+    if (!owner_.isCurrent()) {
+        return core::unexpected(rejectWrongThread());
+    }
+    if (run != run_) {
+        return core::unexpected(rejectRun("run_mismatch", "the Resume seal names another run"));
+    }
+    return frontierInternal(&run, cut, slots);
 }
 
 namespace {

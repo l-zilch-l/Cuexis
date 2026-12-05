@@ -171,6 +171,16 @@ class JudgementSession final {
         -> core::Result<AdvanceOutcome>;
     [[nodiscard]] auto advanceStopCut(const runtime::StopCut& cut, std::span<SettlementEvent> slots)
         -> core::Result<AdvanceOutcome>;
+    //  Pause drain: seal exactly through the caller's frontier (no window-close offset) without
+    //  closing receive. The bound run and prepared state stay unchanged; returned events are the
+    //  newly sealed prefix and subsequent Resume/ordinary advance remain possible.
+    [[nodiscard]] auto advanceToFrontier(Tick frontier, std::span<SettlementEvent> slots)
+        -> core::Result<AdvanceOutcome>;
+    //  Resume seal: seal the already-received Resume trace at the same cut. It does not allocate an
+    //  ingress sequence or reopen/close receive; the caller owns trace submission and control
+    //  proof.
+    [[nodiscard]] auto resumeSeal(RunKey run, Tick cut, std::span<SettlementEvent> slots)
+        -> core::Result<AdvanceOutcome>;
 
     //  query / snapshot - reads. Const-qualified, so no read path can modify the session. Both
     //  require a prepared session; the returned carriers are self-owning value types that never

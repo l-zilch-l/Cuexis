@@ -220,6 +220,17 @@ class AdvanceKernel final {
     //  cutoff and folds them. The upper bound must equal the current cursor exactly.
     [[nodiscard]] auto advanceStopCut(const StopCut& cut, std::span<SettlementEvent> slots)
         -> core::Result<AdvanceSummary>;
+    //  Pause drain: seals exactly through a caller-supplied frontier without applying the ordinary
+    //  window-close offset and without closing receive. The bound run, prepare state and
+    //  non-reverse frontier are still checked; a successful call keeps the kernel open for the
+    //  Resume seal.
+    [[nodiscard]] auto advanceToFrontier(Tick frontier, std::span<SettlementEvent> slots)
+        -> core::Result<AdvanceSummary>;
+    //  Resume seal: same direct-frontier transaction with the caller's control run checked. The
+    //  caller must already have received the Resume trace in this kernel; this entry only seals the
+    //  same cut and never renumbers or reopens the ingress cursor.
+    [[nodiscard]] auto resumeSeal(RunKey run, Tick cut, std::span<SettlementEvent> slots)
+        -> core::Result<AdvanceSummary>;
 
     [[nodiscard]] auto run() const noexcept -> RunKey {
         return run_;
@@ -288,7 +299,10 @@ class AdvanceKernel final {
     auto stopCutInternal(const StopCut& cut, std::span<SettlementEvent> slots)
         -> core::Result<AdvanceSummary>;
     auto runTransaction(Tick horizon, const RunKey* run, std::span<SettlementEvent> slots,
-                        bool enforceSlots, bool closeReceive) -> core::Result<AdvanceSummary>;
+                        bool enforceSlots, bool closeReceive, bool sealThroughHorizon)
+        -> core::Result<AdvanceSummary>;
+    auto frontierInternal(const RunKey* run, Tick frontier, std::span<SettlementEvent> slots)
+        -> core::Result<AdvanceSummary>;
     auto summaryOf(std::optional<Tick> processedThrough, std::size_t processed,
                    std::size_t written) const -> AdvanceSummary;
     auto rejectWrongThread() const -> core::Error;
