@@ -24,6 +24,9 @@ enum class PlayerInputAction : std::uint8_t {
     Reload,
     Rebuild,
     Quit,
+    // Reopen from the cached prepared content without reading the source again. The production
+    // command kind is owned by T-14; this action only carries the window request to it.
+    Retry = 7,
 };
 
 // What the surface observed since the previous poll.

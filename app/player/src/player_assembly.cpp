@@ -44,13 +44,15 @@ prepareFrameLayoutOwned(void* object, const playback::PresentationCandidateInput
     case platform_sdl::WindowKey::Right:
         return PlayerInputAction::SeekForward;
     case platform_sdl::WindowKey::R:
-        return PlayerInputAction::Reload;
+        return PlayerInputAction::Retry;
     case platform_sdl::WindowKey::S:
         return PlayerInputAction::Stop;
     case platform_sdl::WindowKey::B:
         return PlayerInputAction::Rebuild;
     case platform_sdl::WindowKey::Escape:
         return PlayerInputAction::Quit;
+    case platform_sdl::WindowKey::F5:
+        return PlayerInputAction::Reload;
     case platform_sdl::WindowKey::Unknown:
         return std::nullopt;
     }

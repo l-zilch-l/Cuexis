@@ -1590,6 +1590,7 @@ if(CUEXIS_BUILD_TESTS)
             ALLOWED
                 cuexis::platform_sdl
                 Catch2::Catch2WithMain
+                SDL3::SDL3
         )
     endif()
     if(TARGET cuexis_audio_sdl_tests)

@@ -299,6 +299,8 @@ auto playerInputActionName(PlayerInputAction action) -> std::string_view {
         return "rebuild";
     case PlayerInputAction::Quit:
         return "quit";
+    case PlayerInputAction::Retry:
+        return "retry";
     }
     return "unknown";
 }
@@ -337,6 +339,11 @@ auto playerCommandForInput(PlayerInputAction action, player_support::PlayerAppSt
         // Quit is not a content command. The frame loop consumes it and never calls this function
         // with it; the fallback keeps the function total.
         command.kind = player_support::PlayerCommandKind::Stop;
+        return command;
+    case PlayerInputAction::Retry:
+        // Retry reuses the cached prepared content; the command table and the owner decide the
+        // terminal state. The input path does not duplicate that transaction.
+        command.kind = player_support::PlayerCommandKind::Retry;
         return command;
     }
     return command;

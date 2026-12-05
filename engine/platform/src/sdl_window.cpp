@@ -34,22 +34,31 @@ void assertOwner(const std::shared_ptr<detail::WindowState>& state) noexcept {
     }
 }
 
-WindowKey namedKey(SDL_Keycode key) noexcept {
-    switch (key) {
-    case SDLK_SPACE:
+// Control keys are identified by physical SDL scancode, never by the layout-dependent keycode.
+// A press carrying Shift/Ctrl/Alt/GUI is not a named command (the event still carries its
+// scancode, pressed state, and timestamp for the gameplay conversion); Caps/Num lock state is not a
+// modifier.
+WindowKey namedKey(SDL_Scancode scancode, bool modified) noexcept {
+    if (modified) {
+        return WindowKey::Unknown;
+    }
+    switch (scancode) {
+    case SDL_SCANCODE_SPACE:
         return WindowKey::Space;
-    case SDLK_LEFT:
+    case SDL_SCANCODE_LEFT:
         return WindowKey::Left;
-    case SDLK_RIGHT:
+    case SDL_SCANCODE_RIGHT:
         return WindowKey::Right;
-    case SDLK_R:
+    case SDL_SCANCODE_R:
         return WindowKey::R;
-    case SDLK_S:
+    case SDL_SCANCODE_S:
         return WindowKey::S;
-    case SDLK_B:
+    case SDL_SCANCODE_B:
         return WindowKey::B;
-    case SDLK_ESCAPE:
+    case SDL_SCANCODE_ESCAPE:
         return WindowKey::Escape;
+    case SDL_SCANCODE_F5:
+        return WindowKey::F5;
     default:
         return WindowKey::Unknown;
     }
@@ -165,7 +174,10 @@ WindowEvents SdlWindow::pollEvents() {
         if (event.type == SDL_EVENT_KEY_DOWN && event.key.repeat) {
             continue;
         }
-        const auto key = namedKey(event.key.key);
+        const bool modified =
+            event.type == SDL_EVENT_KEY_DOWN &&
+            (event.key.mod & (SDL_KMOD_SHIFT | SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) != 0;
+        const auto key = namedKey(event.key.scancode, modified);
         result.keys.push_back(
             WindowKeyEvent{.key = key,
                            .pressed = event.type == SDL_EVENT_KEY_DOWN,
