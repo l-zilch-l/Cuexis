@@ -150,8 +150,8 @@ auto PlaybackSession::update(const RuntimeFrame& frame) -> core::Result<void> tr
             core::Error{"playback.session.empty", "PlaybackSession has no committed World"});
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     std::optional<detail::ProjectionCandidate> projection;
-    std::vector<runtime::PropertyOverrideWrite> gameplayWrites;
     std::optional<std::int64_t> projectionTick;
+    state_->gameplayWrites.clear();
     if (state_->compiledProjectionHistory) {
         const auto& history = *state_->compiledProjectionHistory;
         auto tick = timing::roundMicroseconds(frame.chartTimeMs * 1000.0);
@@ -196,9 +196,9 @@ auto PlaybackSession::update(const RuntimeFrame& frame) -> core::Result<void> tr
             return core::unexpected(std::move(candidate.error()));
         if (!candidate->state.sourceScope)
             candidate->state.sourceScope = allocatePlaybackSessionToken();
-        gameplayWrites.reserve(candidate->writes.size());
+        state_->gameplayWrites.reserve(candidate->writes.size());
         for (const auto& [id, visible] : candidate->writes)
-            gameplayWrites.push_back(
+            state_->gameplayWrites.push_back(
                 {chart::ChartObjectId{id}, world::PropertyId::RenderVisible, visible});
         projection = std::move(*candidate);
     }
@@ -209,9 +209,11 @@ auto PlaybackSession::update(const RuntimeFrame& frame) -> core::Result<void> tr
         return core::unexpected(std::move(mutation.error()));
     auto updated =
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-        projection ? state_->runtimeSession->updateGameplay(runtimeFrame(frame), gameplayWrites) :
+        projection
+            ? state_->runtimeSession->updateGameplay(runtimeFrame(frame), state_->gameplayWrites)
+            :
 #endif
-                   state_->runtimeSession->update(runtimeFrame(frame));
+            state_->runtimeSession->update(runtimeFrame(frame));
     if (!updated) {
         return core::unexpected(std::move(updated.error()));
     }
@@ -407,6 +409,7 @@ auto PlaybackSession::State::unloadContent() -> core::Result<void> {
     gameplayReceipt.reset();
     gameplayProjection = {};
     compiledProjectionHistory.reset();
+    gameplayWrites.clear();
     executionMapping.reset();
     tailTransition.reset();
 #endif

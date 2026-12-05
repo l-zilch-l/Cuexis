@@ -313,6 +313,11 @@ struct PlaybackSession::State final {
     detail::PreparedProjection gameplayProjectionIndex;
     detail::ProjectionState gameplayProjection;
     std::optional<detail::SettlementProjectionHistory> compiledProjectionHistory;
+    // Reused buffer for the per-update Gameplay override writes. Kept on the session so the hot
+    // path does not construct a fresh vector on every update; an empty vector still allocates a
+    // container proxy under MSVC Debug iterator level 2. Cleared before each rebuild, and only
+    // the compiled projection path fills it.
+    std::vector<runtime::PropertyOverrideWrite> gameplayWrites;
 #endif
 };
 
