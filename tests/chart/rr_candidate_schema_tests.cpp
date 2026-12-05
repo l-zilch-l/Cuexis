@@ -227,6 +227,36 @@ template <class Mutator>
     return replaceOnce(std::move(payload), "@WINDOW_ORDINAL@", std::to_string(windowOrdinal));
 }
 
+//  Shape-valid four-phase source shared by the G1 source-window and G3 full-reader matrices.
+//  Window ordinals 6/7 deliberately differ from the declared phase ordinals 3/4: the source
+//  shape keeps the author ordinal; the `(kind, ordinal)` relation is T-12's compile-time check.
+[[nodiscard]] auto fourPhasePayload() -> std::string {
+    auto payload = gameplayPayload();
+    payload = replaceOnce(
+        payload, R"("phases": [{"kind": "tap", "declarationOrdinal": 1}],)",
+        R"("phases": [{"kind": "tap", "declarationOrdinal": 1}, {"kind": "head", "declarationOrdinal": 2}, {"kind": "body", "declarationOrdinal": 3}, {"kind": "tail", "declarationOrdinal": 4}],)");
+    payload = replaceOnce(
+        payload,
+        R"("phaseTargets": [{"phase": "tap", "beat": {"numerator": 2, "denominator": 1}}],)",
+        R"("phaseTargets": [{"phase": "tap", "beat": {"numerator": 2, "denominator": 1}}, {"phase": "head", "beat": {"numerator": 3, "denominator": 1}}, {"phase": "body", "beat": {"numerator": 4, "denominator": 1}}, {"phase": "tail", "beat": {"numerator": 5, "denominator": 1}}],)");
+    payload = replaceOnce(
+        payload,
+        "          {\"phase\": {\"kind\": \"tap\", \"declarationOrdinal\": 1},\n"
+        "           \"startMs\": -50, \"endMs\": 50}",
+        "          {\"phase\": {\"kind\": \"tap\", \"declarationOrdinal\": 1}, \"startMs\": "
+        "-50, "
+        "\"endMs\": 50},\n"
+        "          {\"phase\": {\"kind\": \"head\", \"declarationOrdinal\": 2}, \"startMs\": "
+        "-40, \"endMs\": 40},\n"
+        "          {\"phase\": {\"kind\": \"body\", \"declarationOrdinal\": 6}, \"startMs\": "
+        "-30, \"endMs\": 30},\n"
+        "          {\"phase\": {\"kind\": \"tail\", \"declarationOrdinal\": 7}, \"startMs\": "
+        "-20, \"endMs\": 20}");
+    payload = replaceOnce(
+        payload, R"("components": [{"phase": "tap", "categoryToken": "tap", "gradeTokens": []}],)",
+        R"("components": [{"phase": "tap", "categoryToken": "tap", "gradeTokens": []}, {"phase": "head", "categoryToken": "head", "gradeTokens": []}, {"phase": "body", "categoryToken": "body", "gradeTokens": []}, {"phase": "tail", "categoryToken": "tail", "gradeTokens": []}],)");
+    return payload;
+}
 [[nodiscard]] auto chartText(
     std::string_view payload, std::string_view objects = "[]", std::string_view templates = "[]",
     std::string_view behaviors = "[]", std::string_view imports = "[]",
@@ -561,31 +591,7 @@ TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
         //  The v3 Timing shape keys successWindows by a declared Phase (kind + declarationOrdinal)
         //  and does not restrict the array to tap/head/tail. Body coverage/deadline semantics are
         //  validated by the T-12 prepare-consistency pass, not by this source-shape parser.
-        auto payload = gameplayPayload();
-        payload = replaceOnce(
-            payload, R"("phases": [{"kind": "tap", "declarationOrdinal": 1}],)",
-            R"("phases": [{"kind": "tap", "declarationOrdinal": 1}, {"kind": "head", "declarationOrdinal": 2}, {"kind": "body", "declarationOrdinal": 3}, {"kind": "tail", "declarationOrdinal": 4}],)");
-        payload = replaceOnce(
-            payload,
-            R"("phaseTargets": [{"phase": "tap", "beat": {"numerator": 2, "denominator": 1}}],)",
-            R"("phaseTargets": [{"phase": "tap", "beat": {"numerator": 2, "denominator": 1}}, {"phase": "head", "beat": {"numerator": 3, "denominator": 1}}, {"phase": "body", "beat": {"numerator": 4, "denominator": 1}}, {"phase": "tail", "beat": {"numerator": 5, "denominator": 1}}],)");
-        payload = replaceOnce(
-            payload,
-            "          {\"phase\": {\"kind\": \"tap\", \"declarationOrdinal\": 1},\n"
-            "           \"startMs\": -50, \"endMs\": 50}",
-            "          {\"phase\": {\"kind\": \"tap\", \"declarationOrdinal\": 1}, \"startMs\": "
-            "-50, "
-            "\"endMs\": 50},\n"
-            "          {\"phase\": {\"kind\": \"head\", \"declarationOrdinal\": 2}, \"startMs\": "
-            "-40, \"endMs\": 40},\n"
-            "          {\"phase\": {\"kind\": \"body\", \"declarationOrdinal\": 6}, \"startMs\": "
-            "-30, \"endMs\": 30},\n"
-            "          {\"phase\": {\"kind\": \"tail\", \"declarationOrdinal\": 7}, \"startMs\": "
-            "-20, \"endMs\": 20}");
-        payload = replaceOnce(
-            payload,
-            R"("components": [{"phase": "tap", "categoryToken": "tap", "gradeTokens": []}],)",
-            R"("components": [{"phase": "tap", "categoryToken": "tap", "gradeTokens": []}, {"phase": "head", "categoryToken": "head", "gradeTokens": []}, {"phase": "body", "categoryToken": "body", "gradeTokens": []}, {"phase": "tail", "categoryToken": "tail", "gradeTokens": []}],)");
+        const auto payload = fourPhasePayload();
         const auto document = accepted(chartText(payload));
         const auto& timing = document.gameplay.requirements.front().timing;
         REQUIRE(timing.successWindows.size() == 4);
@@ -679,6 +685,90 @@ TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
                     "old keyframe behavior");
     }
 
+    SECTION("full v5 Reader and source compiler share the accepted and rejected matrix") {
+        //  G3: the local source shape and the project-bound Source reader must agree on the same
+        //  matrix. The accepted document carries four phase/window ordinals, local Clip2/Event2,
+        //  alpha/mask, an explicit CXT2 animation import, and non-empty framings; the rejected
+        //  variants only mutate one source dimension at a time.
+        const std::vector<cuexis::chart::ProjectDocument> documents{
+            {"templates/move-y.cxt", std::string{kCxtAnimation}}};
+        const auto limits = ChartLimits{};
+        const auto source =
+            chartText(fourPhasePayload(), kObjects, kTemplatesAnimator, kBehaviorEvent2, kImports,
+                      kClipTransformOnly, R"([{"width":16,"height":9},{"width":4,"height":3}])");
+        const auto report = [](const auto& diagnostics) {
+            std::string text;
+            for (const auto& item : diagnostics.items())
+                text += std::string{item.code()} + " at " + std::string{item.fieldPath()} + "\n";
+            return text;
+        };
+        const auto loaded = ChartV5Loader::load(source, limits);
+        INFO(report(loaded.diagnostics));
+        REQUIRE(loaded.hasValue());
+        const auto compiled = cuexis::chart::compileChartV5Source(source, documents, limits);
+        INFO(report(compiled.diagnostics));
+        REQUIRE(compiled.value.has_value());
+        const auto& document = *loaded.document;
+        REQUIRE(compiled.value->source.gameplay.requirements.size() == 1);
+        CHECK(compiled.value->source.gameplay.requirements.front().timing.successWindows.size() ==
+              4);
+        CHECK(compiled.value->source.framings.size() == 2);
+        REQUIRE(document.gameplay.requirements.size() == 1);
+        const auto& timing = document.gameplay.requirements.front().timing;
+        REQUIRE(timing.successWindows.size() == 4);
+        CHECK(timing.successWindows[0].phase.kind == BeatPhaseKind::tap);
+        CHECK(timing.successWindows[0].phase.declarationOrdinal == 1);
+        CHECK(timing.successWindows[1].phase.kind == BeatPhaseKind::head);
+        CHECK(timing.successWindows[1].phase.declarationOrdinal == 2);
+        CHECK(timing.successWindows[2].phase.kind == BeatPhaseKind::body);
+        CHECK(timing.successWindows[2].phase.declarationOrdinal == 6);
+        CHECK(timing.successWindows[3].phase.kind == BeatPhaseKind::tail);
+        CHECK(timing.successWindows[3].phase.declarationOrdinal == 7);
+        REQUIRE(document.animationClips.size() == 1);
+        CHECK(document.animationClips.front().id == "clip.move");
+        REQUIRE(document.behaviors.size() == 1);
+        CHECK(document.behaviors.front().version == 2);
+        REQUIRE(document.behaviors.front().events.size() == 1);
+        CHECK(std::get<double>(document.behaviors.front().events.front().startValue) ==
+              128.0 / 255.0);
+        REQUIRE(document.animators.size() == 1);
+        CHECK(document.animators.front().component.templateBindings.front().templateId ==
+              "import.one");
+        CHECK(document.framings.size() == 2);
+        const auto checkBothReject = [&](const std::string& text, std::string_view what) {
+            INFO(what);
+            const auto loader = ChartV5Loader::load(text, limits);
+            CHECK_FALSE(loader.hasValue());
+            const auto compiler = cuexis::chart::compileChartV5Source(text, documents, limits);
+            CHECK_FALSE(compiler.value.has_value());
+        };
+        checkBothReject(replaceOnce(source, R"("version": 2, "durationBeats")",
+                                    R"("version": 1, "durationBeats")"),
+                        "local Clip1");
+        checkBothReject(replaceOnce(source, R"("type": "behavior.event", "version": 2)",
+                                    R"("type": "behavior.event", "version": 1)"),
+                        "local Behavior Event1");
+        checkBothReject(replaceOnce(source, R"("type": "behavior.event")",
+                                    R"("type": "behavior.transform.keyframe")"),
+                        "old keyframe behavior");
+        checkBothReject(replaceOnce(source, R"("property": "render.alpha")",
+                                    R"("property": "material.opacity")"),
+                        "material.opacity");
+        checkBothReject(replaceOnce(source, R"("startValue": 128, "endValue": 255)",
+                                    R"("startValue": 128.0, "endValue": 255)"),
+                        "non-integer alpha");
+        checkBothReject(replaceOnce(source, R"("properties": ["render.alpha"])",
+                                    R"("properties": ["material.opacity"])"),
+                        "mask conflict");
+        checkBothReject(replaceOnce(source, R"("id": "import.one")", R"("id": "missing.one")"),
+                        "missing template import");
+        checkBothReject(replaceOnce(source, R"("phase": {"kind": "head", "declarationOrdinal": 2})",
+                                    R"("phase": {"kind": "head"})"),
+                        "missing window ordinal");
+        checkBothReject(replaceOnce(source, R"({"kind": "head", "declarationOrdinal": 2})",
+                                    R"({"kind": "hold", "declarationOrdinal": 2})"),
+                        "unknown phase kind");
+    }
     SECTION("table source values reject the geometry and key negatives") {
         const auto text = chartText(gameplayPayload());
         for (const auto& mutation :
