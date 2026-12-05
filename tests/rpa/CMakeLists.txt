@@ -62,6 +62,8 @@ add_executable(cuexis_execution_host_tests
     f135_owner_channel_error_tests.cpp
     ../support/f135_allocation_probe.cpp
     rr_host_frame_chain_tests.cpp
+    rr_session_control_tests.cpp
+    rr_completed_run_tests.cpp
     rr_sdk_execution_host_shared_tests.cpp
     ../pd/retained_control_tests.cpp
     ${CUEXIS_EXECUTION_HOST_SOURCES}
