@@ -3604,20 +3604,6 @@ auto detail::writeCanonicalValue(json::Value value, const ChartLimits& limits)
     return serializeCanonical(std::move(value));
 }
 
-auto ChartWriter::write(const ChartDocument& document) -> core::Result<std::string> {
-    auto checked = writeCheckedV3(document, 3, {}, nullptr);
-    if (!checked) {
-        return core::unexpected(std::move(checked.error()));
-    }
-    if (!checked->losses.empty()) {
-        return core::unexpected(
-            core::Error{"chart.writer.fidelity_unknown",
-                        "Chart document has a known loss and the unchecked entry cannot report it"}
-                .withContext("path", lossLocator(checked->losses.front())));
-    }
-    return std::move(checked->text);
-}
-
 auto ChartWriter::write(const ChartDocument& document, std::uint32_t targetVersion,
                         const ChartLimits& limits) -> core::Result<ChartWriteResult> {
     return writeCheckedV3(document, targetVersion, limits, nullptr);
@@ -3638,19 +3624,6 @@ auto ChartWriter::writeCanonicalJson(std::string_view jsonText, const ChartLimit
                 std::move(parsed.error())));
     }
     return detail::writeCanonicalValue(std::move(*parsed), limits);
-}
-
-auto ChartWriter::writeV4(const ChartV4SourceDocument& document, const ChartLimits& limits)
-    -> core::Result<std::string> {
-    auto parsed =
-        json::parse(document.canonicalSource.canonicalText,
-                    {limits.maxInputBytes, limits.maxNestingDepth, limits.maxStringBytes});
-    if (!parsed) {
-        return core::unexpected(
-            core::Error{"chart.writer.source_invalid", "Chart v4 source JSON is invalid"}.withCause(
-                std::move(parsed.error())));
-    }
-    return detail::writeV4Value(std::move(*parsed), limits);
 }
 
 auto ChartWriter::writeAnimationTemplate(const AnimationTemplateDocument& document,

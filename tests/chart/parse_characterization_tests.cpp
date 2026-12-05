@@ -131,9 +131,10 @@ TEST_CASE("Chart v4 and CXC preparation use the shared parse layering",
     CHECK(concreteBody.find("json::serialize(source)") == std::string_view::npos);
 
     const auto writerSource = readSource("engine/chart/src/chart_writer.cpp");
-    const auto writerBody = functionBody(writerSource, "ChartWriter::writeV4");
+    const auto writerBody = functionBody(writerSource, "writeV4Checked");
     REQUIRE_FALSE(writerBody.empty());
     CHECK(countOccurrences(writerBody, "json::parse(") == 1U);
+    CHECK(writerSource.find("ChartWriter::writeV4") == std::string::npos);
 
     const auto cxcSource = readSource("engine/cxc/src/cxc_package.cpp");
     CHECK(cxcSource.find("isV4Chart") == std::string::npos);

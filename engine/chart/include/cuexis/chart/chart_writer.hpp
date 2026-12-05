@@ -33,16 +33,9 @@ struct ChartWriteResult final {
 
 class ChartWriter final {
   public:
-    // Transitional unchecked entry. It is kept only for the remaining internal callers that the
-    // chart migration work has not migrated yet; it fails rather than dropping a known loss.
-    [[nodiscard]] static auto write(const ChartDocument& document) -> core::Result<std::string>;
-
     [[nodiscard]] static auto writeCanonicalJson(std::string_view jsonText,
                                                  const ChartLimits& limits = {})
         -> core::Result<std::string>;
-
-    [[nodiscard]] static auto writeV4(const ChartV4SourceDocument& document,
-                                      const ChartLimits& limits = {}) -> core::Result<std::string>;
 
     [[nodiscard]] static auto writeAnimationTemplate(const AnimationTemplateDocument& document,
                                                      const ChartLimits& limits = {})

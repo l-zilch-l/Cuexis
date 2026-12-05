@@ -892,15 +892,18 @@ TEST_CASE("rr_chart_write", "[chart][writer][rr]") {
         CHECK(ChartLoader::load(reported->text).hasValue());
     }
 
-    SECTION("P5-02 v4 typed edits preserve authoring data and match legacy bytes when unedited") {
+    SECTION("P5-02 v4 typed edits preserve authoring data and match unedited canonical bytes") {
         const auto sourceText = readFile(fixture("valid/chart_v4_cxt_template_binding.json"));
         const auto unedited = loadV4Document(sourceText);
         const auto checkedIdentity = ChartWriter::write(unedited, 4);
         REQUIRE(checkedIdentity.has_value());
         CHECK(checkedIdentity->losses.empty());
-        const auto legacyBytes = ChartWriter::writeV4(unedited);
-        REQUIRE(legacyBytes.has_value());
-        CHECK(checkedIdentity->text == *legacyBytes);
+        // The transitional public writeV4 entry is gone; its normal form is retained as the
+        // private detail::writeV4Value helper that the v4 Resolver also consumes.
+        const auto legacyNormalForm =
+            cuexis::chart::detail::writeV4Value(parseJson(unedited.canonicalSource.canonicalText));
+        REQUIRE(legacyNormalForm.has_value());
+        CHECK(checkedIdentity->text == *legacyNormalForm);
 
         auto edited = loadV4Document(sourceText);
         edited.legacyProjection.timing.defaultBpm = 150.0;
