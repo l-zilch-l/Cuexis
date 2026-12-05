@@ -599,3 +599,181 @@ TEST_CASE("gameplay static chart rejects a non-empty REQ0 table",
     CHECK(rejected.error().code() == "packed.header.invalid");
     CHECK(rejected.error().code() != "packed.identity.mismatch");
 }
+
+TEST_CASE("TT-06 TIM1 offset mutation is rejected by both carriers", "[compiled-artifact][tt06]") {
+    Fixture f;
+    auto product = f.decode();
+    SECTION("TIM1 offset mutation") {
+        auto sections = payloads(product, f);
+        auto timingSection =
+            std::ranges::find(sections, std::string_view{"TIM1"}, &gp::detail::EncodedSection::tag);
+        REQUIRE(timingSection != sections.end());
+        auto timing = take(gp::detail::decodeTimingPayload(timingSection->bytes, f.limits));
+        timing.offsetUs = 20000;
+        auto carriers = replacePayload(product, f, "TIM1",
+                                       take(gp::detail::encodeTimingPayload(timing, f.limits)));
+        const auto check = [](const auto& rejected) {
+            REQUIRE_FALSE(rejected);
+            CHECK(rejected.error().code() == "judgement.execution.relation_invalid");
+            CHECK(contextValue(rejected.error(), "reason") == "timing_source_mismatch");
+            CHECK(contextValue(rejected.error(), "fieldPath") == "/TIM1/offsetUs");
+            CHECK(contextValue(rejected.error(), "relatedFieldPath") == "/TIME/offsetMs");
+        };
+        check(reader::decodeCompiledCapsule(carriers.capsule, f.context, f.limits));
+        check(reader::decodeCompiledGraph(carriers.graph, f.context, f.graphReader, f.limits));
+    }
+}
+
+TEST_CASE("PA-04 an unexpected TIM1 key and a deleted BHV key are rejected",
+          "[compiled-artifact][pa04]") {
+    Fixture f;
+    const auto product = f.decode();
+    const auto expect = [&](const Carriers& carriers, std::string_view reason) {
+        auto capsule = reader::decodeCompiledCapsule(carriers.capsule, f.context, f.limits);
+        REQUIRE_FALSE(capsule);
+        CHECK(capsule.error().code() == "judgement.execution.relation_invalid");
+        CHECK(contextValue(capsule.error(), "reason") == reason);
+        CHECK(contextValue(capsule.error(), "fieldPath") == "/TIM1/anchors");
+        auto graph =
+            reader::decodeCompiledGraph(carriers.graph, f.context, f.graphReader, f.limits);
+        REQUIRE_FALSE(graph);
+        CHECK(graph.error().code() == "judgement.execution.relation_invalid");
+        CHECK(contextValue(graph.error(), "reason") == reason);
+        CHECK(contextValue(graph.error(), "fieldPath") == "/TIM1/anchors");
+    };
+    SECTION("adding the authored 9/4 key to saved TIM1 is anchor_unexpected") {
+        auto sections = payloads(product, f);
+        auto timingSection =
+            std::ranges::find(sections, std::string_view{"TIM1"}, &gp::detail::EncodedSection::tag);
+        REQUIRE(timingSection != sections.end());
+        auto timing = take(gp::detail::decodeTimingPayload(timingSection->bytes, f.limits));
+        auto extra = timing::RationalBeat::create(9, 4);
+        REQUIRE(extra);
+        timing.anchors.push_back({*extra, 1000000});
+        std::ranges::sort(timing.anchors,
+                          [](const auto& a, const auto& b) { return a.beat < b.beat; });
+        auto carriers = replacePayload(product, f, "TIM1",
+                                       take(gp::detail::encodeTimingPayload(timing, f.limits)));
+        expect(carriers, "anchor_unexpected");
+    }
+    SECTION("deleting the BHV-only step key keeps the saved TIM1 anchor") {
+        auto sections = payloads(product, f);
+        auto behaviorSection =
+            std::ranges::find(sections, std::string_view{"BHV1"}, &gp::detail::EncodedSection::tag);
+        REQUIRE(behaviorSection != sections.end());
+        auto behavior = take(gp::detail::decodeBehaviorPayload(behaviorSection->bytes, f.limits));
+        bool removed = false;
+        for (auto& definition : behavior.definitions) {
+            for (auto& track : definition.stepTracks) {
+                if (!track.steps.empty()) {
+                    if (track.steps.size() == 1)
+                        definition.stepTracks.clear();
+                    else
+                        track.steps.erase(track.steps.begin());
+                    removed = true;
+                }
+            }
+        }
+        REQUIRE(removed);
+        auto carriers = replacePayload(product, f, "BHV1",
+                                       take(gp::detail::encodeBehaviorPayload(behavior, f.limits)));
+        expect(carriers, "anchor_unexpected");
+    }
+}
+
+TEST_CASE("TT-06 GPH0 initialTempo presence mutation is rejected", "[compiled-artifact][tt06]") {
+    // The contract fixes the legacy GPH0 timebase frame to initialTempo absent; a true presence
+    // plus a legal rational must be rejected on both carriers.
+    Fixture f;
+    auto product = f.decode();
+    auto& row = product.rows.gph0;
+    const auto presence = std::ranges::find_if(row, [](const auto& atom) {
+        const auto* value = std::get_if<bool>(&atom);
+        return value != nullptr && !*value;
+    });
+    REQUIRE(presence != row.end());
+    *std::get_if<bool>(&*presence) = true;
+    row.insert(presence + 1, judgement::GraphAtom{std::int64_t{1}});
+    row.insert(presence + 2, judgement::GraphAtom{std::int64_t{1}});
+    product.compiledDigest = digestFor(product, f, payloads(product, f));
+    auto capsule = gp::encodeCompiledCapsule(product, f.limits);
+    REQUIRE(capsule);
+    auto graph = gp::encodeCompiledGraph(product, f.graphWriter, f.limits);
+    REQUIRE(graph);
+    const auto check = [](const auto& rejected) {
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "packed.requirements.invalid");
+        CHECK(contextValue(rejected.error(), "fieldPath") == "/GPH0/timebase/initialTempo");
+    };
+    check(reader::decodeCompiledCapsule(*capsule, f.context, f.limits));
+    check(reader::decodeCompiledGraph(*graph, f.context, f.graphReader, f.limits));
+}
+
+TEST_CASE("TT-06 GPH0 non-empty legacy tempo and stop sections are rejected",
+          "[compiled-artifact][tt06]") {
+    const auto check = [](const auto& rejected, std::string_view path) {
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "packed.requirements.invalid");
+        if (path.empty())
+            return;
+        CHECK(contextValue(rejected.error(), "fieldPath") == path);
+    };
+    const auto run = [&](bool tempoSection, bool stopSection) {
+        Fixture f;
+        auto product = f.decode();
+        auto& row = product.rows.gph0;
+        const auto presence = std::ranges::find_if(row, [](const auto& atom) {
+            const auto* value = std::get_if<bool>(&atom);
+            return value != nullptr && !*value;
+        });
+        REQUIRE(presence != row.end());
+        const auto presenceIndex = static_cast<std::size_t>(std::distance(row.begin(), presence));
+        auto& tempoCount = *std::get_if<std::uint64_t>(&row.at(presenceIndex + 1));
+        auto& stopCount = *std::get_if<std::uint64_t>(&row.at(presenceIndex + 2));
+        REQUIRE(tempoCount == 0);
+        REQUIRE(stopCount == 0);
+        if (tempoSection) {
+            tempoCount = 1;
+            // TempoSection: startBeat 0/1, durationPerBeat 1/1.
+            row.insert(
+                row.begin() + static_cast<std::ptrdiff_t>(presenceIndex + 2),
+                {judgement::GraphAtom{std::int64_t{0}}, judgement::GraphAtom{std::int64_t{1}},
+                 judgement::GraphAtom{std::int64_t{1}}, judgement::GraphAtom{std::int64_t{1}}});
+        }
+        if (stopSection) {
+            const auto stopIndex =
+                presenceIndex + 2 + (tempoSection ? std::size_t{4} : std::size_t{0});
+            auto& count = *std::get_if<std::uint64_t>(&row.at(stopIndex));
+            count = 1;
+            // StopSection: startBeat 0/1, endBeat 1/1, duration 1/1.
+            row.insert(
+                row.begin() + static_cast<std::ptrdiff_t>(stopIndex + 1),
+                {judgement::GraphAtom{std::int64_t{0}}, judgement::GraphAtom{std::int64_t{1}},
+                 judgement::GraphAtom{std::int64_t{1}}, judgement::GraphAtom{std::int64_t{1}},
+                 judgement::GraphAtom{std::int64_t{1}}, judgement::GraphAtom{std::int64_t{1}}});
+        }
+        product.compiledDigest = digestFor(product, f, payloads(product, f));
+        auto capsule = gp::encodeCompiledCapsule(product, f.limits);
+        REQUIRE(capsule);
+        auto graph = gp::encodeCompiledGraph(product, f.graphWriter, f.limits);
+        REQUIRE(graph);
+        if (tempoSection)
+            check(reader::decodeCompiledCapsule(*capsule, f.context, f.limits),
+                  "/GPH0/timebase/tempoSections");
+        else
+            check(reader::decodeCompiledCapsule(*capsule, f.context, f.limits),
+                  "/GPH0/timebase/stopSections");
+        if (tempoSection)
+            check(reader::decodeCompiledGraph(*graph, f.context, f.graphReader, f.limits),
+                  "/GPH0/timebase/tempoSections");
+        else
+            check(reader::decodeCompiledGraph(*graph, f.context, f.graphReader, f.limits),
+                  "/GPH0/timebase/stopSections");
+    };
+    SECTION("non-empty tempoSections") {
+        run(true, false);
+    }
+    SECTION("non-empty stopSections") {
+        run(false, true);
+    }
+}

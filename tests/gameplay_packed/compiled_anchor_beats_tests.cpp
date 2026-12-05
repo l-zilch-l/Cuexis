@@ -124,6 +124,77 @@ struct TwinBytes final {
     std::string expectedPath;
 };
 
+auto currentLimits() -> gp::CompiledArtifactLimits {
+    gp::CompiledArtifactLimits limits{};
+    limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
+    limits.maxPropertyWritesPerFrame = 10000;
+    return limits;
+}
+
+auto currentContext() -> gp::CompiledDecodeContext {
+    gp::CompiledDecodeContext ctx{};
+    ctx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    return ctx;
+}
+
+auto currentGraphText() -> std::string {
+    const auto tests = Path{__FILE__}.parent_path().parent_path();
+    return readFile(tests / "consumers/gameplay-compiled-reader/source.graph");
+}
+
+auto decodeCurrentGraph() -> gp::CompiledCapsule {
+    const auto limits = currentLimits();
+    auto decoded = reader::decodeCompiledGraph(
+        currentGraphText(), currentContext(),
+        {1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true}, limits);
+    if (!decoded)
+        throw std::runtime_error(std::string{decoded.error().code()});
+    return std::move(*decoded);
+}
+
+auto encodeDecoded(gp::CompiledCapsule decoded) -> TwinBytes {
+    const auto limits = currentLimits();
+    const gp::GraphWriterLimits writerLimits{1 << 22, 1 << 20, 1 << 18, true};
+    const auto score = decoded.gameplay.records().normalizedScore;
+    if (score == nullptr)
+        throw std::runtime_error("missing normalized score");
+    auto sections = gp::detail::encodeArtifactPayloads(
+        decoded.presentation, decoded.resources, decoded.timing, decoded.gameplay.requirements(),
+        decoded.beatKeys, *score, limits, {});
+    if (!sections)
+        throw std::runtime_error(std::string{sections.error().code()});
+    std::vector<chart::CanonicalEntityIdentity> owners;
+    for (const auto& owner : decoded.owners)
+        owners.push_back(owner.entity);
+    auto digest = gp::compiled_detail::compiledArtifactDigest(decoded.chart, decoded.rows, owners,
+                                                              *sections, limits.packed);
+    if (!digest)
+        throw std::runtime_error(std::string{digest.error().code()});
+    decoded.compiledDigest = *digest;
+    auto capsule = gp::encodeCompiledCapsule(decoded, limits);
+    if (!capsule)
+        throw std::runtime_error(std::string{capsule.error().code()});
+    auto graph = gp::encodeCompiledGraph(decoded, writerLimits, limits);
+    if (!graph)
+        throw std::runtime_error(std::string{graph.error().code()});
+    return {std::move(*capsule), std::move(*graph), {}};
+}
+
+void collectPresentationAnchors(const gp::CompiledCapsule& decoded,
+                                std::vector<timing::RationalBeat>& anchors) {
+    if (auto added = appendPresentationAnchorBeats(decoded.presentation, anchors); !added)
+        throw std::runtime_error(std::string{added.error().code()});
+    for (const auto& keys : decoded.beatKeys) {
+        anchors.push_back(keys.end);
+        if (keys.body) {
+            anchors.push_back(keys.body->first);
+            anchors.push_back(keys.body->second);
+        }
+        for (const auto& target : keys.phaseTargets)
+            anchors.push_back(target.second);
+    }
+}
+
 // Rebuild the current settlement twins with the pre-S4 anchor set: scene note beats, BHV1 step
 // beats and JPR1 requirement boundaries only. The new Reader must reject this artifact with
 // anchor_missing; the Writer does not re-run anchor derivation, so this is a stable in-repo
@@ -393,4 +464,139 @@ TEST_CASE("Reader rejects unrepresentable ANI first-round arithmetic") {
     };
     check(reader::decodeCompiledCapsule(twins.capsule, ctx, limits));
     check(reader::decodeCompiledGraph(twins.graph, ctx, readerLimits, limits));
+}
+
+TEST_CASE("PA-02 compiled carriers expose BHV event and ANI first-round keys") {
+    const auto twins = encodeDecoded(decodeCurrentGraph());
+    const auto limits = currentLimits();
+    const auto ctx = currentContext();
+    auto capsule = reader::decodeCompiledCapsule(twins.capsule, ctx, limits);
+    REQUIRE(capsule);
+    auto graph = reader::decodeCompiledGraph(
+        twins.graph, ctx, {1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true},
+        limits);
+    REQUIRE(graph);
+    const auto has = [](const auto& artifact, timing::RationalBeat key) {
+        return std::ranges::any_of(artifact.timing.map.boundaries().anchors,
+                                   [&](const auto& anchor) { return anchor.beat == key; });
+    };
+    for (const auto* artifact : {&*capsule, &*graph}) {
+        CHECK(has(*artifact, beat(1, 1)));  // BHV event end
+        CHECK(has(*artifact, beat(3, 2)));  // ANI instance/segment start
+        CHECK(has(*artifact, beat(7, 2)));  // ANI segment/first-round end
+        CHECK(has(*artifact, beat(11, 2))); // ANI finite total end
+    }
+}
+
+TEST_CASE("PA-02 a BHV-only compiled artifact keeps the 1/8 anchor") {
+    auto decoded = decodeCurrentGraph();
+    decoded.presentation.animation.objects.clear();
+    for (auto& entity : decoded.presentation.scene.entities)
+        entity.noteBeat.reset();
+    bool mutated = false;
+    for (auto& definition : decoded.presentation.behavior.definitions) {
+        for (auto& track : definition.stepTracks) {
+            if (!track.steps.empty()) {
+                track.steps.front().beat = beat(1, 8);
+                mutated = true;
+            }
+        }
+    }
+    REQUIRE(mutated);
+    std::vector<timing::RationalBeat> anchors;
+    collectPresentationAnchors(decoded, anchors);
+    auto timing = chart::compileChartTiming(decoded.chart.timing, anchors);
+    REQUIRE(timing);
+    decoded.timing = std::move(*timing);
+    const auto saved =
+        std::ranges::find_if(decoded.timing.map.boundaries().anchors,
+                             [](const auto& anchor) { return anchor.beat == beat(1, 8); });
+    REQUIRE(saved != decoded.timing.map.boundaries().anchors.end());
+    CHECK(saved->at.value == decoded.timing.map.beatToTime(beat(1, 8))->value);
+    auto twins = encodeDecoded(std::move(decoded));
+    const auto limits = currentLimits();
+    const auto ctx = currentContext();
+    const auto has = [](const auto& artifact, timing::RationalBeat key) {
+        return std::ranges::any_of(artifact.timing.map.boundaries().anchors,
+                                   [&](const auto& anchor) { return anchor.beat == key; });
+    };
+    auto capsule = reader::decodeCompiledCapsule(twins.capsule, ctx, limits);
+    if (!capsule)
+        INFO("capsule decode " << capsule.error().code() << " " << capsule.error().message());
+    REQUIRE(capsule);
+    auto graph = reader::decodeCompiledGraph(
+        twins.graph, ctx, {1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true},
+        limits);
+    if (!graph)
+        INFO("graph decode " << graph.error().code() << " " << graph.error().message());
+    REQUIRE(graph);
+    for (const auto* artifact : {&*capsule, &*graph}) {
+        CHECK(has(*artifact, beat(1, 8)));
+        CHECK(artifact->presentation.animation.objects.empty());
+        CHECK_FALSE(has(*artifact, beat(3, 2)));
+        CHECK_FALSE(has(*artifact, beat(7, 2)));
+        CHECK_FALSE(has(*artifact, beat(11, 2)));
+    }
+}
+
+TEST_CASE("PA-04 each missing anchor class and an unexpected key are rejected per carrier") {
+    const auto limits = currentLimits();
+    const auto ctx = currentContext();
+    const auto graphReader =
+        gp::GraphReaderLimits{1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true};
+    const auto build = [&](bool mutateEvents, std::optional<timing::RationalBeat> remove,
+                           std::optional<timing::RationalBeat> add) {
+        auto decoded = decodeCurrentGraph();
+        if (mutateEvents) {
+            for (auto& definition : decoded.presentation.behavior.definitions) {
+                for (auto& track : definition.eventTracks) {
+                    if (!track.events.empty()) {
+                        track.events.front().start = beat(1, 4);
+                        track.events.front().end = beat(5, 4);
+                    }
+                }
+            }
+        }
+        std::vector<timing::RationalBeat> anchors;
+        collectPresentationAnchors(decoded, anchors);
+        if (remove) {
+            std::erase(anchors, *remove);
+        }
+        if (add) {
+            anchors.push_back(*add);
+        }
+        auto timing = chart::compileChartTiming(decoded.chart.timing, anchors);
+        if (!timing)
+            throw std::runtime_error(std::string{timing.error().code()});
+        decoded.timing = std::move(*timing);
+        return encodeDecoded(std::move(decoded));
+    };
+    const auto expectRejected = [&](const TwinBytes& twins, std::string_view reason) {
+        auto capsule = reader::decodeCompiledCapsule(twins.capsule, ctx, limits);
+        REQUIRE_FALSE(capsule);
+        CHECK(capsule.error().code() == "judgement.execution.relation_invalid");
+        INFO("capsule beat=" << contextValue(capsule.error(), "beat"));
+        CHECK(contextValue(capsule.error(), "reason") == reason);
+        CHECK(contextValue(capsule.error(), "fieldPath") == "/TIM1/anchors");
+        auto graph = reader::decodeCompiledGraph(twins.graph, ctx, graphReader, limits);
+        REQUIRE_FALSE(graph);
+        CHECK(graph.error().code() == "judgement.execution.relation_invalid");
+        CHECK(contextValue(graph.error(), "reason") == reason);
+        CHECK(contextValue(graph.error(), "fieldPath") == "/TIM1/anchors");
+    };
+    // Five missing classes: BHV event start/end, ANI segment start, first-round end, finite end.
+    for (const auto key : {beat(1, 4), beat(5, 4), beat(3, 2), beat(7, 2), beat(11, 2)}) {
+        CAPTURE(key.numerator(), key.denominator());
+        expectRejected(build(true, key, std::nullopt), "anchor_missing");
+    }
+    // Deleting a BHV-only step key is still a missing anchor.
+    const auto step = [] {
+        auto decoded = decodeCurrentGraph();
+        for (const auto& definition : decoded.presentation.behavior.definitions)
+            for (const auto& track : definition.stepTracks)
+                if (!track.steps.empty())
+                    return track.steps.front().beat;
+        throw std::runtime_error("no BHV step");
+    }();
+    expectRejected(build(true, step, std::nullopt), "anchor_missing");
 }

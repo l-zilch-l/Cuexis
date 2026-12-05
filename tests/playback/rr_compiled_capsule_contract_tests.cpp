@@ -15,6 +15,7 @@
 #include <cuexis/playback/experimental/gameplay.hpp>
 #include <cuexis/playback/frame_digest.hpp>
 #include <cuexis/playback/playback_session.hpp>
+#include <cuexis/playback/runtime_timeline.hpp>
 #include <cuexis/presentation_renderer/draw_command.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
 #include <cuexis_internal/sha256.hpp>
@@ -954,6 +955,80 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             }
         }
     }
+    SECTION("TT-06 zero-duration tempo step and chart offset survive every carrier") {
+        auto document = dynamicSource(sourceText);
+        *document.find("timing") = jsonValue(R"({
+            "offsetMs":20.001,"defaultBpm":120,
+            "tempoEvents":[{"startBeat":{"numerator":1,"denominator":1},
+                            "durationBeats":{"numerator":0,"denominator":1},
+                            "startBpm":120,"endBpm":120,"startSlope":0,"endSlope":0}],
+            "stops":[{"beat":{"numerator":2,"denominator":1},"durationMs":20}]})");
+        const auto text = ok(json::serialize(document));
+        const auto rb = [](std::int64_t numerator, std::int64_t denominator) {
+            auto created = timing::RationalBeat::create(numerator, denominator);
+            REQUIRE(created);
+            return *created;
+        };
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            auto artifact = throughCarrier(compile(text, docs), carrier, ctx, limits);
+            CHECK(artifact.timing.chartOffsetUs == 20001);
+            // The authored offset is quantised once; it does not move any discrete anchor.
+            CHECK(artifact.timing.map.beatToTime(rb(1, 1))->value == 500000);
+            CHECK(artifact.timing.map.beatToTime(rb(3, 2))->value == 750000);
+            REQUIRE(artifact.timing.map.boundaries().stops.size() == 1);
+            CHECK(artifact.timing.map.boundaries().stops[0].start.value == 1000000);
+            CHECK(artifact.timing.map.boundaries().stops[0].end.value == 1020000);
+            CHECK(artifact.timing.map.beatToTime(rb(3, 1))->value == 1520000);
+            // An uncorrected source clock at position 0 enters chart time at -20001 us.
+            CHECK(0 - artifact.timing.chartOffsetUs == -20001);
+            auto timeline = pb::RuntimeTimeline::create(20.001);
+            REQUIRE(timeline);
+            const audio::SourceClockSample sourceSample{0.0, audio::PlaybackState::Playing, 0};
+            const auto runtimeFrame = timeline->advance(sourceSample);
+            REQUIRE(runtimeFrame);
+            CHECK(std::abs(runtimeFrame->chartTimeMs + 20.001) < 1e-9);
+            CHECK(std::llround(runtimeFrame->chartTimeMs * 1000.0) == -20001);
+        }
+    }
+    SECTION("GP-01 the same anchor keys resolve under BPM 120, 240 and 137") {
+        const auto rb = [](std::int64_t numerator, std::int64_t denominator) {
+            auto created = timing::RationalBeat::create(numerator, denominator);
+            REQUIRE(created);
+            return *created;
+        };
+        std::vector<std::vector<timing::RationalBeat>> keySets;
+        std::vector<std::int64_t> beatOneTicks;
+        std::vector<std::int64_t> beatThreeHalvesTicks;
+        const auto expectedTick = [](double bpm, double beats) {
+            return static_cast<std::int64_t>(std::llround(60000000.0 * beats / bpm));
+        };
+        for (const double bpm : {120.0, 240.0, 137.0}) {
+            CAPTURE(bpm);
+            auto document = dynamicSource(sourceText);
+            *document.find("timing")->find("defaultBpm") = json::Value{bpm};
+            const auto text = ok(json::serialize(document));
+            const auto artifact = compile(text, docs);
+            CHECK(artifact.timing.map.beatToTime(rb(1, 1))->value == expectedTick(bpm, 1.0));
+            CHECK(artifact.timing.map.beatToTime(rb(3, 2))->value == expectedTick(bpm, 1.5));
+            beatOneTicks.push_back(artifact.timing.map.beatToTime(rb(1, 1))->value);
+            beatThreeHalvesTicks.push_back(artifact.timing.map.beatToTime(rb(3, 2))->value);
+            std::vector<timing::RationalBeat> keys;
+            for (const auto& anchor : artifact.timing.map.boundaries().anchors)
+                keys.push_back(anchor.beat);
+            std::ranges::sort(keys);
+            keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+            keySets.push_back(std::move(keys));
+        }
+        REQUIRE(keySets.size() == 3);
+        CHECK(keySets[0] == keySets[1]);
+        CHECK(keySets[0] == keySets[2]);
+        // The saved anchor keys are BPM-independent; only their resolved ticks scale.
+        CHECK(beatOneTicks[1] * 2 == beatOneTicks[0]);
+        CHECK(beatOneTicks[2] ==
+              static_cast<std::int64_t>(std::llround(beatOneTicks[0] * 120.0 / 137.0)));
+        CHECK(beatThreeHalvesTicks[1] * 2 == beatThreeHalvesTicks[0]);
+    }
     SECTION("PA-03 authoritative RES1 uses full identity and explicit Exact direction") {
         auto document = dynamicSource(sourceText);
         const auto original = jsonValue(sourceText);
@@ -1166,6 +1241,10 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             pb::PlaybackSession session{caps};
             const auto resources =
                 loadArtifact(session, throughCarrier(compile(text, {}), carrier, ctx, limits));
+            REQUIRE(session.update({0.0, 0, 0}));
+            const auto firstFrame = ok(session.extractFrame({800, 600}));
+            CHECK(std::abs(findObject(firstFrame, dynamicObjectId).worldMatrix[12]) < 1e-6);
+            //  tick 1 is the second round: local 0.25/0.75 of the 0.75 us round, progress 1/3.
             REQUIRE(session.update({0.001, 0, 0}));
             const auto frame = ok(session.extractFrame({800, 600}));
             CHECK(std::abs(findObject(frame, dynamicObjectId).worldMatrix[12] - 1.0) < 1e-6);

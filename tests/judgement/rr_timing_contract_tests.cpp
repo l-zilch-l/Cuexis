@@ -2162,6 +2162,55 @@ TEST_CASE("cuexis_rr_timing_contract", "[timing][contract]") {
                        TimingDirection::exact, tick == 810929 ? -1 : 0);
         }
     }
+    SECTION("TT-06 zero-duration tempo step keeps independent anchors across a Stop") {
+        TimingFixture timing;
+        timing.defaultBpm = 120.0;
+        timing.tempos = {{beat(1, 1), beat(0, 1), 120, 120, 0, 0}};
+        timing.stops = {{beat(2, 1), 20.0}};
+        const std::vector<RationalBeat> anchors{beat(0, 1), beat(1, 1), beat(3, 2), beat(2, 1),
+                                                beat(3, 1)};
+        const auto map = TimingMap::compile(timing.view(), anchors);
+        REQUIRE(map);
+        const auto tempos = map->boundaries().tempos;
+        REQUIRE(tempos.size() == 1);
+        CHECK(tempos[0].beat == beat(1, 1));
+        CHECK(tempos[0].at.value == 500000);
+        REQUIRE(map->boundaries().stops.size() == 1);
+        CHECK(map->boundaries().stops[0].start.value == 1000000);
+        CHECK(map->boundaries().stops[0].end.value == 1020000);
+        const auto checkAnchor = [&](std::int64_t numerator, std::int64_t denominator,
+                                     std::int64_t at) {
+            const auto resolved = map->beatToTime(beat(numerator, denominator));
+            REQUIRE(resolved);
+            CHECK(resolved->value == at);
+        };
+        checkAnchor(0, 1, 0);
+        checkAnchor(1, 1, 500000);
+        checkAnchor(3, 2, 750000);
+        checkAnchor(2, 1, 1000000);
+        checkAnchor(3, 1, 1520000);
+        const auto inside = map->timeToBeat(cuexis::timing::TimeUs{1000000});
+        REQUIRE(inside);
+        CHECK(inside->inStop);
+        CHECK(inside->beat == 2.0);
+        const auto afterStop = map->timeToBeat(cuexis::timing::TimeUs{1020000});
+        REQUIRE(afterStop);
+        CHECK_FALSE(afterStop->inStop);
+
+        // The authored offset is quantised once and does not move a discrete anchor.
+        ChartTimingSource source;
+        source.offsetMs = 20.001;
+        source.defaultBpm = 120.0;
+        source.tempoEvents = {{chartBeat(1, 1), chartBeat(0, 1), 120, 120, 0, 0}};
+        source.stops = {{chartBeat(2, 1), 20.0}};
+        const auto compiled = cuexis::chart::compileChartTiming(source, anchors);
+        REQUIRE(compiled);
+        CHECK(compiled->chartOffsetUs == 20001);
+        CHECK(compiled->map.beatToTime(beat(1, 1))->value == 500000);
+        CHECK(compiled->map.beatToTime(beat(3, 2))->value == 750000);
+        CHECK(compiled->map.beatToTime(beat(3, 1))->value == 1520000);
+        CHECK(compiled->map.timeToBeat(cuexis::timing::TimeUs{1020000})->beat == 2.0);
+    }
     SECTION("TT-07 same zero anchor rejects both foreign source tempos") {
         CompileFixture f;
         f.authored.authored.beats.end = beat(0, 1);
