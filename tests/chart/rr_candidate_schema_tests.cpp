@@ -557,6 +557,128 @@ TEST_CASE("rr_candidate_schema", "[chart][candidate][v5]") {
         CHECK(mode.rules.back().grade.has_value());
     }
 
+    SECTION("source windows keep all four phase kinds and their author ordinals") {
+        //  The v3 Timing shape keys successWindows by a declared Phase (kind + declarationOrdinal)
+        //  and does not restrict the array to tap/head/tail. Body coverage/deadline semantics are
+        //  validated by the T-12 prepare-consistency pass, not by this source-shape parser.
+        auto payload = gameplayPayload();
+        payload = replaceOnce(
+            payload, R"("phases": [{"kind": "tap", "declarationOrdinal": 1}],)",
+            R"("phases": [{"kind": "tap", "declarationOrdinal": 1}, {"kind": "head", "declarationOrdinal": 2}, {"kind": "body", "declarationOrdinal": 3}, {"kind": "tail", "declarationOrdinal": 4}],)");
+        payload = replaceOnce(
+            payload,
+            R"("phaseTargets": [{"phase": "tap", "beat": {"numerator": 2, "denominator": 1}}],)",
+            R"("phaseTargets": [{"phase": "tap", "beat": {"numerator": 2, "denominator": 1}}, {"phase": "head", "beat": {"numerator": 3, "denominator": 1}}, {"phase": "body", "beat": {"numerator": 4, "denominator": 1}}, {"phase": "tail", "beat": {"numerator": 5, "denominator": 1}}],)");
+        payload = replaceOnce(
+            payload,
+            "          {\"phase\": {\"kind\": \"tap\", \"declarationOrdinal\": 1},\n"
+            "           \"startMs\": -50, \"endMs\": 50}",
+            "          {\"phase\": {\"kind\": \"tap\", \"declarationOrdinal\": 1}, \"startMs\": "
+            "-50, "
+            "\"endMs\": 50},\n"
+            "          {\"phase\": {\"kind\": \"head\", \"declarationOrdinal\": 2}, \"startMs\": "
+            "-40, \"endMs\": 40},\n"
+            "          {\"phase\": {\"kind\": \"body\", \"declarationOrdinal\": 6}, \"startMs\": "
+            "-30, \"endMs\": 30},\n"
+            "          {\"phase\": {\"kind\": \"tail\", \"declarationOrdinal\": 7}, \"startMs\": "
+            "-20, \"endMs\": 20}");
+        payload = replaceOnce(
+            payload,
+            R"("components": [{"phase": "tap", "categoryToken": "tap", "gradeTokens": []}],)",
+            R"("components": [{"phase": "tap", "categoryToken": "tap", "gradeTokens": []}, {"phase": "head", "categoryToken": "head", "gradeTokens": []}, {"phase": "body", "categoryToken": "body", "gradeTokens": []}, {"phase": "tail", "categoryToken": "tail", "gradeTokens": []}],)");
+        const auto document = accepted(chartText(payload));
+        const auto& timing = document.gameplay.requirements.front().timing;
+        REQUIRE(timing.successWindows.size() == 4);
+        //  The window keeps kind and ordinal together; the window ordinal does not have to equal
+        //  the declared phase ordinal at the source-shape stage (that relation belongs to T-12).
+        CHECK(timing.successWindows[0].phase.kind == BeatPhaseKind::tap);
+        CHECK(timing.successWindows[0].phase.declarationOrdinal == 1);
+        CHECK(timing.successWindows[1].phase.kind == BeatPhaseKind::head);
+        CHECK(timing.successWindows[1].phase.declarationOrdinal == 2);
+        CHECK(timing.successWindows[2].phase.kind == BeatPhaseKind::body);
+        CHECK(timing.successWindows[2].phase.declarationOrdinal == 6);
+        CHECK(timing.successWindows[3].phase.kind == BeatPhaseKind::tail);
+        CHECK(timing.successWindows[3].phase.declarationOrdinal == 7);
+        REQUIRE(timing.phaseTargets.size() == 4);
+        //  phaseTargets stays kind-only; the ordinal is never reconstructed from this array.
+        CHECK(timing.phaseTargets[0].phase == BeatPhaseKind::tap);
+        CHECK(timing.phaseTargets[1].phase == BeatPhaseKind::head);
+        CHECK(timing.phaseTargets[2].phase == BeatPhaseKind::body);
+        CHECK(timing.phaseTargets[3].phase == BeatPhaseKind::tail);
+
+        const auto rejectWindow = [&](std::string_view mutated, std::string_view what) {
+            INFO(what);
+            const auto diagnostics = rejected(chartText(mutated));
+            CHECK(isRejected(diagnostics));
+        };
+        rejectWindow(replaceOnce(payload, R"({"kind": "head", "declarationOrdinal": 2})",
+                                 R"({"kind": "hold", "declarationOrdinal": 2})"),
+                     "unknown phase kind");
+        rejectWindow(replaceOnce(payload, R"({"kind": "head", "declarationOrdinal": 2})",
+                                 R"({"kind": "head"})"),
+                     "missing window ordinal");
+        rejectWindow(
+            replaceOnce(payload, R"("declarationOrdinal": 7})", R"("declarationOrdinal": 7.0})"),
+            "non-integer window ordinal");
+        rejectWindow(
+            replaceOnce(payload, R"("startMs": -40, "endMs": 40)", R"("startMs": 40, "endMs": 40)"),
+            "empty window interval");
+        rejectWindow(replaceOnce(payload, R"("startMs": -40, "endMs": 40)",
+                                 R"("startMs": 40, "endMs": -40)"),
+                     "reversed window interval");
+    }
+
+    SECTION("Animation clip alpha endpoints accept exact bytes and reject non-integers") {
+        for (const auto& [start, end] :
+             {std::pair{0, 255}, std::pair{255, 0}, std::pair{128, 128}}) {
+            auto clip = std::string{kClipAlpha};
+            clip = replaceOnce(clip, R"("startValue": 0, "endValue": 255)",
+                               "\"startValue\": " + std::to_string(start) + R"(, "endValue": )" +
+                                   std::to_string(end));
+            const auto document =
+                accepted(chartText(gameplayPayload(), "[]", "[]", "[]", "[]", clip));
+            const auto& segment = document.animationClips.at(0).tracks.at(0).segments.at(0);
+            CHECK(std::get<double>(segment.startValue) == static_cast<double>(start) / 255.0);
+            CHECK(std::get<double>(segment.endValue) == static_cast<double>(end) / 255.0);
+        }
+        for (const auto* token : {"128.0", "-1", "256"}) {
+            auto clip = std::string{kClipAlpha};
+            clip = replaceOnce(clip, R"("startValue": 0, "endValue": 255)",
+                               std::string{R"("startValue": 128, "endValue": )"} + token);
+            INFO(token);
+            const auto diagnostics =
+                rejected(chartText(gameplayPayload(), "[]", "[]", "[]", "[]", clip));
+            CHECK((hasCode(diagnostics, "json.schema.validation_failed") ||
+                   hasCode(diagnostics, "chart.animation.clip_invalid")));
+        }
+    }
+
+    SECTION("the candidate full reader rejects legacy presentation syntax in every carrier") {
+        const auto compile = [](std::string_view text) {
+            return cuexis::chart::compileChartV5Source(text, {}, ChartLimits{});
+        };
+        const auto checkLegacy = [&](std::string_view clips, std::string_view behaviors,
+                                     std::string_view what) {
+            INFO(what);
+            const auto text = chartText(gameplayPayload(), "[]", "[]", behaviors, "[]", clips);
+            CHECK(isRejected(rejected(text)));
+            CHECK_FALSE(compile(text).value.has_value());
+        };
+        checkLegacy(replaceOnce(std::string{kClipAlpha}, R"("version": 2, "durationBeats")",
+                                R"("version": 1, "durationBeats")"),
+                    "[]", "Clip v1");
+        checkLegacy(replaceOnce(std::string{kClipAlpha}, R"("property": "render.alpha")",
+                                R"("property": "material.opacity")"),
+                    "[]", "material.opacity on a clip");
+        checkLegacy(
+            "[]", replaceOnce(std::string{kBehaviorEvent2}, R"("version": 2,)", R"("version": 1,)"),
+            "Behavior Event v1");
+        checkLegacy("[]",
+                    replaceOnce(std::string{kBehaviorEvent2}, R"("type": "behavior.event")",
+                                R"("type": "behavior.transform.keyframe")"),
+                    "old keyframe behavior");
+    }
+
     SECTION("table source values reject the geometry and key negatives") {
         const auto text = chartText(gameplayPayload());
         for (const auto& mutation :
