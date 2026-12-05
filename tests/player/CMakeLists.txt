@@ -1,13 +1,19 @@
 add_executable(cuexis_player_diagnostics_tests
     frame_diagnostics_tests.cpp
+    compiled_clock_mapping_tests.cpp
     "${PROJECT_SOURCE_DIR}/app/player/src/frame_diagnostics.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_state_name.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/snapshot_scene.cpp"
+    # The private compiled-clock helper has no installed or exported surface yet; the unit keeps
+    # its own translation unit until the Playback runtime transaction consumes it.
+    "${PROJECT_SOURCE_DIR}/engine/playback/src/compiled_clock_mapping.cpp"
 )
 
 target_compile_features(cuexis_player_diagnostics_tests PRIVATE cxx_std_20)
 target_include_directories(cuexis_player_diagnostics_tests
-    PRIVATE "${PROJECT_SOURCE_DIR}/app/player/src"
+    PRIVATE
+        "${PROJECT_SOURCE_DIR}/app/player/src"
+        "${PROJECT_SOURCE_DIR}/engine/playback/src"
 )
 target_link_libraries(cuexis_player_diagnostics_tests
     PRIVATE
