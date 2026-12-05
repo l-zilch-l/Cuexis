@@ -543,7 +543,10 @@ v1 的分段 `in_out_cubic` 在精确 Beat 中点拆成两个语义等价的 Eve
 
 v1 Track 在首 Key 之前已经输出首 Key 值，而 v3 Event 在首事件前保持对象基准。迁移器必须把每个已绑定对象或模板的对应初始属性改写为首 Key 值；单 Key Track 只需改写基准，不生成事件。共享 Behavior、模板实例和未绑定 Behavior 必须有确定性迁移报告，无法证明等价时失败。末 Key 之后由最后事件终值自然保持。对象初值改写或模板展开必须显式列入迁移报告，不得静默执行，也不得丢弃未绑定数据。
 
-仓库提供显式迁移和校验工具。默认目标仍是 v3；旧调用组合继续只走 `migrateToV3`：
+仓库提供显式迁移和校验工具。默认目标仍是 v3；旧调用组合继续只走 `migrateToV3`。内部保存
+入口 `ChartWriter::write` 的 checked 重载返回完整文本和结构化损失（`ChartWriteResult`），
+规则、损失分类与验收见[写回合同](../stage_plans/active/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)；
+迁移器消费该结果，库调用方依据 `losses` 决定拒交或交用户确认：
 
 ```powershell
 cuexis_chart_migrator --input <v1-or-v2.json> --output <v3.json> --report <report.json>
@@ -557,11 +560,23 @@ v4 或其他 version 稳定失败，不写 artifact。v3 → v4 只插入空 `pa
 `animationTemplateImports`、`animationClips` 并提升 `version`，不生成 CXT、参数、Animator、
 Clip、Binding 或脚本。
 
-迁移器不自动写回源文件。输入、输出和报告路径必须互不冲突；迁移先写同目录临时文件，
-只有 Chart 与报告都完成后才替换目标。失败时删除临时文件并恢复目标备份，因此不得留下半份
-Chart 或报告。v3 报告字段与既有 Stage 2 golden 保持一致：源/目标版本、基准改写、模板展开、
-生成事件数和未绑定 Behavior。v4 报告在这些计数之外增加 source/target canonical identity、
-`discardedFields`、生成的 Clip/Binding/参数计数、字段计数以及稳定 diagnostics/warnings。
+迁移工具进程行为（2026-12-05 T-16 已实现）：只有单独 `--help` 进入帮助分支，打开输入/输出
+前向 stdout 输出帮助、stderr 为空、退出 0，不产生文件副作用；`--help` 与其它选项混用或其它
+坏参数按参数错误处理，向 stderr 输出 usage 并退出 2。成功迁移退出 0；迁移无结果（含结构化
+损失拒交）退出 1；参数、读入、路径冲突或输出提交失败退出 2。迁移器不自动写回源文件，输入、
+输出和报告路径必须互不冲突且都会在提交前校验。
+
+迁移器不自动重写源文件。输入、输出和报告路径必须互不冲突；迁移先写同目录临时文件，
+只有 Chart 与报告都完成后才替换目标。提交失败时撤已发布的新文件、尝试从各自备份恢复原
+目标并清理本次临时文件，因此不得留下半份 Chart 或报告；恢复自身失败时保留未恢复的备份，
+并在 stderr 以 `chart.migration.output_commit_failed` 报告失败阶段、目标/备份路径及系统
+错误，仍退出 2，不声称文件已回到原状。迁移发现结构化损失时以 `chart.migration.data_loss`
+报告具体码、全定位与 `kind`/`detail`，拒绝交付且不写失败报告；成功报告与既有 golden
+字节保持。v3 报告字段与既有 Stage 2 golden 保持一致：源/目标版本、基准改写、模板展开、
+生成事件数和未绑定 Behavior，不携带 `discardedFields`。v4 报告在这些计数之外增加
+source/target canonical identity、`discardedFields`、生成的 Clip/Binding/参数计数、字段计数
+以及稳定 diagnostics/warnings；成功且无损时 `discardedFields` 为空数组。失败时
+`ChartMigrationResult` 只有 `diagnostics`，没有 `artifact`/report/chartJson/reportJson。
 v2 的 `audio` block 原样迁移到 v3 再 lift 到 v4；v1 没有该字段。
 FrameSnapshot / FrameDigest 等价属于 CFU-D3，已由 Playback 层测试关闭；v1 Quaternion 采样继续按
 迁移误差预算比较，不要求与源 v1 的 FrameDigest 位级相同。整包 CFU-D 已由项目所有者记录

@@ -4,7 +4,7 @@
 
 更新日期：2026-12-05
 
-实现状态：部分实施。应用目录与根配置迁移（F313/F316 的目录与构建方向）已实施；其余候选能力未实施。
+实现状态：部分实施。应用目录与根配置迁移（F313/F316 的目录与构建方向）已实施；P5 内部 Writer 与显式迁移（T-16 S1–S5）已实施并通过库/进程验收（两个 checked 写重载、v4 差分写、迁移 `chart.migration.data_loss`、`cuexis_chart_migrator` 帮助/退出/提交恢复行为、RR-F143 Windows worker 宽路径）。`ChartWriter::writeV4` 与旧 `write(ChartDocument)` 过渡入口在具名旧调用方在役时保留：前者由 `behavior_candidate.cpp` 与部分 characterization/closure 测试继续使用、不报告损失；后者对已知损失显式失败。其余候选能力未实施。
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.contract-render-player-writer
@@ -16,6 +16,10 @@ topics: player.wait-policy, chart-v5.render-alpha
 初始代码核对基线：`9623efa3`；当前设计包含后续已接受修订。本页给定 P2/P4/P5 的实施规则，相关任务已按[计划采用入口](../plan.md#唯一派单授权入口)纳入本轮统一安排，不再单列 P4/P5 范围审批。旧内容布局、桥接和替代探针归 R5，其余作者数据、会话、Player 与 Writer 按对应任务验收；生产启动、正式发布和保护符号退出各依原门禁执行。`candidate` 表示未实施、未发布，已定行为见[架构设计附页](../architecture-design.md)。
 
 维护范围（2026-11-29）：按 [ADR 0048](../../../../adr/0048-latest-chart-gameplay-only.md)只维护当前选定目标，不新增长期旧版本兼容义务。本文既有构建与验收向量完整保留；P5-01–07 等在对应代码仍在役时继续执行，只有旧实现从所有受支持构建路径退役、调用清理并完成原有适用检查后，才可调整其专属验收。当前目标仍使用的共享路径继续保持全部测试。
+
+**P5/T-16 实施快照（2026-12-05）。** S1–S5 已提交并推送。`ChartWriter::write` 的两个 checked 重载返回 `ChartWriteResult`（合法文本 + 完整损失列表）；v3 反向编码补全 typed 字段，v4 从 typed 差分编辑保留原 DOM 与未编辑参数引用，重读后按 Reader 值和引用比较。`ChartMigrator` 在转换与 Writer 两阶段收集损失，按全定位/`kind`/`detail` 排序去重并合并来源，任一损失发 `chart.migration.data_loss` 且 `artifact=nullopt`、不产生 report/chartJson/reportJson；成功报告与三组 golden 字节不变。`cuexis_chart_migrator` 单独 `--help` 为 stdout/退出 0、无文件副作用，迁移损失拒交退出 1，参数/读取/路径/提交失败退出 2；双文件临时/备份/rename 提交失败附阶段、路径与系统错误，恢复失败保留备份。RR-F143 Windows worker 使用 native 宽路径与显式 UTF-8 参数转换/Windows argv 引用。库与进程证据在本地 `out/review/stage-07-rr/t16-*`（不入库）。
+
+剩余（不由 S6 文档收尾关闭）：`behavior_candidate.cpp` 仍调用 `ChartWriter::writeV4`，`chart.writer.identity_loss` 尚未实现，旧 `write(ChartDocument)` 过渡入口尚在；对应切换与删除待后续批次。非 Windows 平台宽路径未单独实测（RR-F143 合同仅要求 Windows）。
 
 ## P2：同提交布局与呈现
 
@@ -418,7 +422,7 @@ struct ChartWriteResult final {
 
 ### 工具外部行为
 
-按 [D-16 已接受共识](../architecture-design.md#外部行为2026-11-21-owner-已接受拟实施)，离线迁移、编译、打包工具一次命令完成后退出，明确输入/输出，成功 0、失败非零；沿用各工具现有诊断码、路径及各自已有错误分类。迁移工具保留现有具体 1/2 分类，不将这些数字推广到编译/打包工具。本轮具名四个入口：T-13 的 `cuexis_gameplay_assemble`、`cuexis_chart_candidate`、`cuexis_cxc_pack`，T-16 的 `cuexis_chart_migrator`。只有单独传 `--help` 才走帮助分支：在打开输入/输出前向 stdout 输出帮助、stderr 为空、退出 0，无文件副作用；混用及其它坏参数沿每个工具既有分类。迁移工具现有单独 `--help` 被当作参数错误返回 2，后续须更新；主体参数保留单输入及显式 `--input`、`--output`、`--report`（各一次）与可选 `--target 3|4` 默认 3。迁移单独 `--help` 到 stdout、退出 0，无文件操作；混用 `--help` 与迁移选项仍是参数错误，输出 usage 到 stderr、返回 2。
+按 [D-16 已接受共识](../architecture-design.md#外部行为2026-11-21-owner-已接受拟实施)，离线迁移、编译、打包工具一次命令完成后退出，明确输入/输出，成功 0、失败非零；沿用各工具现有诊断码、路径及各自已有错误分类。迁移工具保留现有具体 1/2 分类，不将这些数字推广到编译/打包工具。本轮具名四个入口：T-13 的 `cuexis_gameplay_assemble`、`cuexis_chart_candidate`、`cuexis_cxc_pack`，T-16 的 `cuexis_chart_migrator`。只有单独传 `--help` 才走帮助分支：在打开输入/输出前向 stdout 输出帮助、stderr 为空、退出 0，无文件副作用；混用及其它坏参数沿每个工具既有分类。迁移工具单独 `--help` 已实现为 stdout 帮助、退出 0、无文件操作（2026-12-05 T-16）；主体参数保留单输入及显式 `--input`、`--output`、`--report`（各一次）与可选 `--target 3|4` 默认 3。混用 `--help` 与迁移选项仍是参数错误，输出 usage 到 stderr、返回 2。
 
 迁移发现损失即在 stderr 报具体码与路径并失败，不交付有损成品，也不写失败报告文件。进入提交前已有输出及报告字节不变；两个目标与输入须按现有 `samePath` 校验互异。进入写盘沿用现有同目录两个临时文件都写好、备份已存在目标、依次 rename 新输出及新报告的顺序。失败时撤已发布的新文件、尝试从各自备份恢复原目标、清本次临时件；回滚操作失败时保留未恢复的备份，沿 `chart.migration.output_commit_failed` 写 stderr，附失败阶段（`stage=write_temporary|backup_output|backup_report|publish_output|publish_report|restore_output|restore_report|remove_new_output`）、目标/备份路径及系统错误；仍返回 2。恢复失败时不宣称文件已回到原状。保留 [D-19 保存职责](../architecture-design.md#d-19-sdk-示例与宿主试用)：Writer 报告损失，Studio/编辑器决定确认覆盖、另存或取消。编译、打包由各自任务完成外部行为，本节不扩 T-16。
 
@@ -461,8 +465,8 @@ Animator patch 采用 Resolver 的存在性语义：先按编辑后的模板拓�
 
 | 基线入口/调用方 | 新去向 |
 | --- | --- |
-| `ChartWriter::write(ChartDocument)`，`chart_migrator.cpp::migrateToV3` | `write(migrated,3,limits)`。先检查转换，再检查 Writer；两旧纯文本入口同批删，无转发。 |
-| `ChartWriter::writeV4`：`chart_migrator.cpp::finishV4Migration`、`behavior_candidate.cpp`、`tests/chart/{chart_writer_tests,chart_v4_c2_closure_tests,parse_characterization_tests}.cpp` | `write(source,4,limits)`；迁移、identity、closure/golden 样本仅在成功且无损后用 `text`。身份路径有损发 `chart.writer.identity_loss`，带首损失全定位及原因，无 identity。 |
+| `ChartWriter::write(ChartDocument)`，`chart_migrator.cpp::migrateToV3` | `write(migrated,3,limits)`。先检查转换，再检查 Writer；旧 `write(ChartDocument)` 过渡入口仍存在（无生产调用方，对已知损失显式失败），待删除且不保留转发。 |
+| `ChartWriter::writeV4`：`chart_migrator.cpp::finishV4Migration`、`behavior_candidate.cpp`、`tests/chart/{chart_writer_tests,chart_v4_c2_closure_tests,parse_characterization_tests}.cpp` | `finishV4Migration` 已改用 `write(source,4,limits)`（T-16 S3）；`behavior_candidate.cpp` 与 closure/characterization 样本仍用 `writeV4`，`identity` 有损路径 `chart.writer.identity_loss` 尚未实现，以上切换与删除待后续批次。 |
 | `chart_writer.cpp::chartDocumentValue` | 完整 v3 反向编码器；输出 JSON DOM 继续只在 Chart 内部。 |
 | `detail::writeV4Value`（旧 Writer、`chart_v4_resolver.cpp`） | 改为 `detail::serializeV4CanonicalValue(json::Value,const ChartLimits&)`；Writer 传编辑且核对的文档树，Resolver 继续传已解析原树，normal form 不变。移除旧 helper 名。 |
 | `detail::writeCanonicalValue`（`writeCanonicalJson`、`chart_v4_loader.cpp`） | 保留，作为全量 JSON 正规化，无 typed 源损失语义；删 `chart_v4_resolver_patching.cpp` / `chart_v4_resolver_program.cpp` 无使用的 writer-internal include。 |

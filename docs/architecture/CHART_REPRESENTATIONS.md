@@ -35,7 +35,7 @@ authority: none
 
 | 类型 | 层次/输入族 | 定义 | 生产者 → 消费者 | 转换入口 | identity | 已知有损点 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ChartDocument` | 作者文档；族 A 主表示，族 B 复用为投影 | `chart_document.hpp:211` | v1–v3 Loader / v4 投影 → Compiler、CXC、迁移 | `canonical_chart_loader.cpp:225`、`chart_v4_loader_projection.cpp:189`、`chart_v4_resolver_patching.cpp:247` | v3 canonical JSON | 被 v4 流程复用 3 次；`ChartWriter::write` 有损（见 §7） |
+| `ChartDocument` | 作者文档；族 A 主表示，族 B 复用为投影 | `chart_document.hpp:211` | v1–v3 Loader / v4 投影 → Compiler、CXC、迁移 | `canonical_chart_loader.cpp:225`、`chart_v4_loader_projection.cpp:189`、`chart_v4_resolver_patching.cpp:247` | v3 canonical JSON | 被 v4 流程复用 3 次；checked `ChartWriter::write` 返回结构化损失（T-16），旧 unchecked 入口对已知损失显式失败（见 §7） |
 | `ChartV4SourceDocument` | v4 未解析源 | `chart_v4_document.hpp:194` | v4 Loader → Resolver | `chart_v4_loader.cpp:197` | v4 canonical JSON | 类型内部已是 typed + `canonicalSource` 原文双表示 |
 | `ResolvedChartDocument` | v4 解析结果的具体 chart + 参数 | `chart_v4_resolver.hpp:42` | Resolver → 编译/投影 | `chart_v4_resolver.cpp:405` | 随所属 artifact | 同层冗余包装，只含 `ChartDocument` + 参数数组 |
 | `ChartV4ResolvedArtifact` | v4 解析产物 | `chart_v4_resolver.hpp:65` | Resolver → Prepare/Playback | `chart_v4_resolver.cpp:342` | v4 canonical JSON | 捆绑图 + 动画程序 + 4 类 identity + 资源/能力闭包 |
@@ -99,8 +99,12 @@ candidate 才有独立 preimage，prepared 再包一层。因此“同一内容�
 
 - **v4→v3 投影逻辑写了两份**，必须同步改：`chart_v4_loader_projection.cpp:197-201` 与
   `chart_v4_resolver_patching.cpp:256-260`（erase 列表）；animator 过滤同样有两份。
-- **`ChartWriter::write` 有损**（RR-F401）：`templates`/`requiredExtensions` 恒空、`stops`/
-  `tempoEvents` 恒空、`version` 恒 3、behavior 不写 tracks（`chart_writer.cpp:676-685`、`:611-628`）。
+- **`ChartWriter::write` 损失已显式化（T-16，RR-F401/RR-F433）**：两个 checked 发布重载完整编码 typed v3
+  字段（templates/requiredExtensions、tempo/stop、behavior 事件与 stepEvents 等），v4 采用差分编辑并保留
+  未编辑参数引用；返回 `ChartWriteResult{targetVersion,text,losses}`，重读后逐字段比较并报告已知损失。
+  旧 `write(ChartDocument)` 过渡入口在已知损失时返回 `chart.writer.fidelity_unknown` 而非静默丢弃；
+  `writeV4` 仍是不经损失比较的过渡入口，由 `behavior_candidate.cpp` 等具名旧调用方使用，切换待做。
+  合同与验收见 [写回合同](../stage_plans/active/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)。
 - **`ChartDocument` 在 v4 流程出现 3 次**（源内 `legacyProjection`、解析产物、编译入参）；
   `PrepareArtifact` 在 `playback_session_prepare_stages.cpp:149` 深拷贝后又保留整个 artifact。
 - candidate 路径没有 `ChartDocument`，能力预检使用默认构造的空文档
