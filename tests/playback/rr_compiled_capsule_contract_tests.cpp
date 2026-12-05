@@ -1334,6 +1334,75 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             }
         }
     }
+    SECTION("T-13 CXT2 finished source keeps framings and source windows through a real frame") {
+        auto document = dynamicSource(sourceText);
+        const auto original = jsonValue(sourceText);
+        for (const auto* key : {"cxtImports", "cxtInstances"})
+            *document.find(key) = *original.find(key);
+        *document.find("timing")->find("stops") =
+            jsonValue(R"([{"beat":{"numerator":5,"denominator":4},"durationMs":100}])");
+        *document.find("animationTemplateImports") =
+            jsonValue(R"([{"id":"import.one","source":"templates/move-y.cxt"}])");
+        auto& components = *document.find("objects")->array()->front().find("components")->object();
+        components.emplace("cuexis.animator", jsonValue(R"({"version":1,"layers":[],
+            "templateBindings":[{"bindingId":"cxt2.y",
+            "template":{"domain":"animation-template","id":"import.one"},
+            "startBeat":{"numerator":8,"denominator":1},
+            "durationScale":{"numerator":2,"denominator":1},"weight":1,"priority":4}]})"));
+        const std::vector<chart::ProjectDocument> cxt2Docs{
+            {"templates/core.cxt", readFixture(twins / "core_twin_module.cxt.json")},
+            {"templates/move-y.cxt", R"({
+                "format":"cuexis.animation-template","version":2,"moduleId":"import.one",
+                "moduleKind":"animation","metadata":{},"parameters":[],"prototypes":[],
+                "patterns":[],"animations":[{"id":"different.export",
+                "application":{"coordinateSpace":"local","blendMode":"additive",
+                "iterations":1,"fillMode":"hold"},"clip":{"version":2,
+                "durationBeats":{"numerator":1,"denominator":1},"tracks":[{
+                "property":"transform.position.y","segments":[{
+                "startBeat":{"numerator":0,"denominator":1},
+                "durationBeats":{"numerator":1,"denominator":1},
+                "startValue":0,"endValue":1,"startSlope":1,"endSlope":1}]}],
+                "stepTracks":[]}}],"exports":[{"kind":"animation","id":"different.export"}],
+                "requiredExtensions":[],"extensions":{}})"}};
+        const auto text = ok(json::serialize(document));
+        const auto sourceArtifact = compile(text, cxt2Docs);
+        REQUIRE(sourceArtifact.presentation.scene.framings.size() == 2);
+        CHECK(sourceArtifact.presentation.scene.framings[0].width == 16);
+        CHECK(sourceArtifact.presentation.scene.framings[0].height == 9);
+        CHECK(sourceArtifact.presentation.scene.framings[1].width == 4);
+        CHECK(sourceArtifact.presentation.scene.framings[1].height == 3);
+        //  The authored source windows are carried through compilation; the runtime receives the
+        //  phase declaration ordinal rather than reconstructing it from the phase kind.
+        bool hasTapWindow = false;
+        for (const auto& requirement : sourceArtifact.gameplay.requirements()) {
+            for (const auto& window : requirement.timing.successWindows) {
+                hasTapWindow = hasTapWindow || (window.phase.kind == judgement::PhaseKind::tap &&
+                                                window.phase.declarationOrdinal == 1);
+            }
+        }
+        CHECK(hasTapWindow);
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            pb::PlaybackSession session{caps};
+            loadArtifact(session, throughCarrier(compile(text, cxt2Docs), carrier, ctx, limits));
+            for (const auto tick : {4100000, 4600000}) {
+                REQUIRE(session.update({tick / 1000.0, 0, 0}));
+                for (const auto aspect :
+                     {pb::experimental::AspectRatio{16, 9}, pb::experimental::AspectRatio{4, 3}}) {
+                    const auto laid = ok(pb::experimental::extractLaidOutFrame(
+                        session, {{800, 600}, {0, 0, 800, 600}}, {},
+                        {pb::experimental::FramingSelection::Exact, aspect}));
+                    REQUIRE(laid);
+                    REQUIRE(laid->framing());
+                    CHECK(laid->framing()->aspect.width == aspect.width);
+                    CHECK(laid->framing()->aspect.height == aspect.height);
+                    const auto& object = findObject(laid->snapshot(), dynamicObjectId);
+                    CHECK(std::abs(object.worldMatrix[13] -
+                                   std::min(1.0, (tick - 4100000) / 1000000.0)) < 1e-6);
+                }
+            }
+        }
+    }
     SECTION("RR-F547 CXT2 Animation rejects old syntax and bad references") {
         auto document = dynamicSource(sourceText);
         *document.find("animationTemplateImports") =
@@ -2021,6 +2090,84 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             CHECK(holdObservations[carrier].units == holdObservations[0].units);
             CHECK(holdObservations[carrier].dictionary == holdObservations[0].dictionary);
             CHECK(holdObservations[carrier].scorePayload == holdObservations[0].scorePayload);
+        }
+    }
+    SECTION("PA-06 pure Reader keeps the full score product bound to the compiled digest") {
+        const auto mutateScoreMode = [](json::Value& root) {
+            auto* gameplay = root.find("gameplay");
+            if (gameplay == nullptr)
+                gameplay = root.find("extensions")->find("cuexis.gameplay.v3");
+            REQUIRE(gameplay != nullptr);
+            auto* common = gameplay->find("common");
+            REQUIRE(common != nullptr);
+            auto* scoreMode = common->find("scoreMode");
+            REQUIRE(scoreMode != nullptr);
+            auto* rulesValue = scoreMode->find("rules");
+            REQUIRE(rulesValue != nullptr);
+            REQUIRE(rulesValue->array() != nullptr);
+            auto& rules = *rulesValue->array();
+            REQUIRE_FALSE(rules.empty());
+            auto* judgePoints = rules.front().find("judgePoints");
+            REQUIRE(judgePoints != nullptr);
+            *judgePoints = json::Value{std::uint64_t{2}};
+        };
+        auto document = ok(json::parse(sourceText, json::ParseLimits{1U << 22, 128, 1U << 20}));
+        mutateScoreMode(document);
+        const auto mutatedText = ok(json::serialize(document));
+        auto mutatedDocs = docs;
+        for (auto& module : mutatedDocs) {
+            if (module.path != "templates/core.cxt")
+                continue;
+            auto parsed =
+                ok(json::parse(module.utf8Text, json::ParseLimits{1U << 22, 128, 1U << 20}));
+            mutateScoreMode(parsed);
+            module.utf8Text = ok(json::serialize(parsed));
+        }
+        const auto compileArtifact = [&](std::string_view text,
+                                         std::span<const chart::ProjectDocument> documents) {
+            auto admission = ctx;
+            admission.expectedCompiledDigest.reset();
+            return ok(
+                gp::compilePreparedArtifact(text, {admission, documents, indexed, {}}, limits));
+        };
+        const auto baseline = compileArtifact(sourceText, docs);
+        const auto mutated = compileArtifact(mutatedText, mutatedDocs);
+        const auto baselineView = baseline.gameplay.records();
+        const auto mutatedView = mutated.gameplay.records();
+        REQUIRE(baselineView.normalizedScore != nullptr);
+        REQUIRE(mutatedView.normalizedScore != nullptr);
+        REQUIRE_FALSE(baselineView.normalizedScore->mode.rules.empty());
+        REQUIRE_FALSE(mutatedView.normalizedScore->mode.rules.empty());
+        CHECK(baselineView.normalizedScore->mode.rules.front().judgePoints == 1);
+        CHECK(mutatedView.normalizedScore->mode.rules.front().judgePoints == 2);
+        const auto baselinePayload =
+            ok(gp::detail::encodeScorePayload(*baselineView.normalizedScore, limits));
+        const auto mutatedPayload =
+            ok(gp::detail::encodeScorePayload(*mutatedView.normalizedScore, limits));
+        CHECK(baselinePayload != mutatedPayload);
+        CHECK(baseline.compiledDigest != mutated.compiledDigest);
+        //  The Reader exposes no writer-only scoreDigest literal. Each carrier must still deliver
+        //  the same complete score product and its own compiled digest; changing one rule changes
+        //  both together, which is the PA-06 relation the pure Reader can prove.
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            const auto readerBaseline =
+                throughCarrier(compileArtifact(sourceText, docs), carrier, ctx, limits);
+            const auto readerMutated =
+                throughCarrier(compileArtifact(mutatedText, mutatedDocs), carrier, ctx, limits);
+            const auto readerBaselineView = readerBaseline.gameplay.records();
+            const auto readerMutatedView = readerMutated.gameplay.records();
+            REQUIRE(readerBaselineView.normalizedScore != nullptr);
+            REQUIRE(readerMutatedView.normalizedScore != nullptr);
+            const auto readerBaselinePayload =
+                ok(gp::detail::encodeScorePayload(*readerBaselineView.normalizedScore, limits));
+            const auto readerMutatedPayload =
+                ok(gp::detail::encodeScorePayload(*readerMutatedView.normalizedScore, limits));
+            CHECK(readerBaselinePayload == baselinePayload);
+            CHECK(readerMutatedPayload == mutatedPayload);
+            CHECK(readerBaseline.compiledDigest == baseline.compiledDigest);
+            CHECK(readerMutated.compiledDigest == mutated.compiledDigest);
+            CHECK(readerBaseline.compiledDigest != readerMutated.compiledDigest);
         }
     }
     SECTION("PA-06 named scene animation behavior and old-static rejects keep the active output") {
