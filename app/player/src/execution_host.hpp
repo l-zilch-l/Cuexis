@@ -89,6 +89,9 @@ struct ExecutionHostPorts final {
     // Called on main while awaiting owner replies. It must keep polling events and may capture,
     // but must not recursively issue control or advance commands.
     std::function<core::Result<void>()> pumpMain;
+    // One owning completed-run port. The host delivers exactly once, after the Stop terminal reply
+    // has been acknowledged and before executor cleanup; a cleanup failure cannot retract it.
+    playback::detail::RunFinishedCallback onRunFinished;
     // Optional deterministic interruption gate for this explicitly test-only application assembly.
     std::function<core::Result<void>(ExecutionClosePhase)> beforeClosePhase;
     // Optional owner-thread Close clock; defaults to steady_clock. Must not throw or rewind.
@@ -124,6 +127,10 @@ class ExecutionHost final {
     [[nodiscard]] auto pause(const playback::ClockObservation&) -> core::Result<void>;
     [[nodiscard]] auto pause(const ClockSource&) -> core::Result<void>;
     [[nodiscard]] auto resume(const ClockSource&) -> core::Result<void>;
+    // Serial Stop: query the kernel cursor, build HostStopReceipt from the scheduler StopCut
+    // result, deliver the one CompletedRun through the rail, then let executor cleanup/Close
+    // proceed. Repeated or post-fault calls stay refused.
+    [[nodiscard]] auto stop(playback::GameplayTick cutoff) -> core::Result<void>;
     [[nodiscard]] auto seek(const playback::GameplayReplay&, const playback::GameplayReplayCut&,
                             playback::GameplayTick, const ClockSource&,
                             std::span<const playback::GameplayCheckpoint> checkpoints = {})
@@ -308,6 +315,7 @@ class ExecutionHost final {
     std::vector<playback::GameplayCaptureDelivery> retained_;
     std::optional<playback::detail::CaptureCloseEvidence> closeEvidence_;
     std::optional<core::Error> closeDeliveryError_;
+    std::optional<playback::detail::CompletedRunRail> runRail_;
     std::optional<playback::GameplayReplay> retainedArchive_;
     std::optional<playback::ClockObservation> lastObservation_;
     std::optional<playback::TailClockTransition> tail_;
@@ -333,7 +341,8 @@ class ExecutionHost final {
         pumpCount_{};
     std::optional<audio::AudioClipHandle> clip_;
     std::optional<std::int64_t> cut_;
-    bool busy_{}, closed_{}, suspended_{}, routePaused_{}, gpuTouched_{}, pendingControlAccept_{};
+    bool busy_{}, closed_{}, suspended_{}, routePaused_{}, gpuTouched_{}, pendingControlAccept_{},
+        resultDelivered_{};
 };
 
 // Declare after all objects captured by the host callbacks. It drains on the original owner
