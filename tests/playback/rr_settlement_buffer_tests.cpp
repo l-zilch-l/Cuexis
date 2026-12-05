@@ -1529,3 +1529,86 @@ TEST_CASE("rr_settlement_buffer", "[playback][judgement][rr][settlement]") {
     }
 #endif
 }
+
+//  T-14 S4-3 first-batch facade coverage. The fixture above binds the real runtime prepared run;
+//  these cases drive only the public Stop/advance settlement entries, never the private seam.
+TEST_CASE("rr_s4_3_stop_facade", "[playback][judgement][rr][settlement][s4-3]") {
+    PlaybackSession session;
+    const auto run = GameplayRunKey{33, 1};
+    auto bufferValue = bindAndPrepare(session, gp02Prepared(), RunKey{33, 1});
+    REQUIRE(bufferValue.has_value());
+    auto& buffer = *bufferValue;
+    auto* owner = settlement::GameplaySettlementAccess::sessionForTest(session);
+    REQUIRE(owner != nullptr);
+
+    //  A session without a bound v3 run cannot answer the Stop pre-check.
+    PlaybackSession unprepared;
+    auto missing = experimental::queryGameplayStopCut(unprepared);
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(contextValue(missing.error(), "reason") == "not_prepared");
+
+    //  The query reads the kernel cursor; a cut naming another run is refused before any seal.
+    auto fresh = experimental::queryGameplayStopCut(session);
+    REQUIRE(fresh.has_value());
+    CHECK(fresh->run == run);
+    CHECK_FALSE(fresh->acceptedThrough.has_value());
+    auto wrongRun = experimental::advanceGameplayStopCut(
+        session,
+        cuexis::playback::GameplayStopCut{GameplayRunKey{33, 2}, std::nullopt, GameplayTick{1050}},
+        buffer);
+    REQUIRE_FALSE(wrongRun.has_value());
+    CHECK(contextValue(wrongRun.error(), "reason") == "run_mismatch");
+
+    //  A moved-from buffer is refused instead of starting a second settlement path.
+    PlaybackSession movedSession;
+    auto movedValue = bindAndPrepare(movedSession, gp02Prepared(), RunKey{34, 1});
+    REQUIRE(movedValue.has_value());
+    auto movedBuffer = std::move(*movedValue);
+    (void)movedBuffer;
+    auto empty = experimental::advanceGameplayStopCut(
+        movedSession,
+        cuexis::playback::GameplayStopCut{GameplayRunKey{34, 1}, std::nullopt, GameplayTick{1050}},
+        *movedValue);
+    REQUIRE_FALSE(empty.has_value());
+    CHECK(contextValue(empty.error(), "reason") == "empty_buffer");
+
+    //  Real ingress plus an ordinary advance gives the Stop query its true accepted cursor.
+    auto batch = canonicalBatch({tickRecord(900)});
+    auto receipts = cuexis::judgement::detail::receiveCanonicalBatch(*owner, batch);
+    REQUIRE(receipts.has_value());
+    auto advanced = advanceBound(session, 900, run, buffer);
+    REQUIRE(advanced.has_value());
+    auto query = experimental::queryGameplayStopCut(session);
+    REQUIRE(query.has_value());
+    CHECK(query->run == run);
+    REQUIRE(query->acceptedThrough.has_value());
+    CHECK(*query->acceptedThrough == 0);
+
+    //  The public cut projects the same sealed prefix as the ordinary advance owner.
+    auto stopped = experimental::advanceGameplayStopCut(
+        session,
+        cuexis::playback::GameplayStopCut{query->run, query->acceptedThrough, GameplayTick{1050}},
+        buffer);
+    REQUIRE(stopped.has_value());
+    CHECK(stopped->status == GameplayAdvanceStatus::Completed);
+    //  Press@900 opened the hold; Stop@1050 finalizes the body/tail phases it still owns, so the
+    //  sealed prefix written by this call carries two facts while the earlier advance kept one.
+    CHECK(stopped->written == 2);
+    CHECK(stopped->processedThrough == GameplayTick{1050});
+    CHECK(stopped->score.has_value());
+    REQUIRE(buffer.at(0).has_value());
+    REQUIRE(buffer.at(1).has_value());
+    CHECK_FALSE(buffer.at(2).has_value());
+}
+
+TEST_CASE("rr_s4_3_advance_settlement_skeleton", "[playback][judgement][rr][settlement][s4-3]") {
+    //  TODO(T-14): this case must run through a real realtime scheduler fixture
+    //  (`beginRealtimeGameplay` + retained capacity) once the T-13/T-10 control entry exists:
+    //  an immediate executed request returns a GameplaySealedSettlement, a Waiting request leaves
+    //  `settlement` empty, and a wrong run/capacity/empty buffer is refused before any slot write.
+    //  The type shape is frozen now so the skeleton cannot drift from the facade.
+    static_assert(std::is_move_constructible_v<GameplaySettlementBuffer>);
+    static_assert(std::is_move_constructible_v<cuexis::playback::GameplaySealedSettlement>);
+    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayAdvanceSettlementReply>);
+    SUCCEED("skeleton: realtime scheduler settlement fixture pending");
+}

@@ -18,11 +18,13 @@
 #include <cuexis/judgement/advance_kernel.hpp>
 #include <cuexis/judgement/judgement_session_runtime.hpp>
 #include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -333,6 +335,32 @@ struct GameplaySettlementAccess final {
     [[nodiscard]] static auto advance(PlaybackSession& session, GameplayTick horizon,
                                       GameplayRunKey run, GameplaySettlementBuffer& buffer)
         -> core::Result<GameplayAdvanceOutcome>;
+
+    // The Stop pre-check behind the facade: reads the bound run and the kernel's accepted ingress
+    // cursor with the same owner/state checks as `advance` and changes nothing.
+    [[nodiscard]] static auto queryStopCut(const PlaybackSession& session)
+        -> core::Result<GameplayStopCutQuery>;
+
+    // The production Stop entry behind the facade: validates the same binding, performs the
+    // kernel Stop transaction with the caller's real upper bound and projects only the sealed
+    // prefix. A stale upper bound is reported by the kernel before it closes receive.
+    [[nodiscard]] static auto advanceStopCut(PlaybackSession& session, const GameplayStopCut& cut,
+                                             GameplaySettlementBuffer& buffer)
+        -> core::Result<GameplayAdvanceOutcome>;
+
+    // The scheduler bridge used by the realtime settlement entries: the owning buffer's slots are
+    // borrowed for one owner-thread scheduler call, and the sealed ScheduledSettlement is projected
+    // through the same post-seal path as ordinary advance.
+    [[nodiscard]] static auto schedulerSlots(GameplaySettlementBuffer& buffer) noexcept
+        -> std::span<judgement::SettlementEvent>;
+    [[nodiscard]] static auto sealedSettlement(GameplaySettlementBuffer& buffer,
+                                               const judgement::ScheduledSettlement& scheduled)
+        -> GameplaySealedSettlement;
+    [[nodiscard]] static auto
+    requestAdvanceSettlement(PlaybackSession& session, GameplayAdvanceRequest request,
+                             const ClockObservation& observation, std::int64_t now,
+                             GameplaySettlementBuffer& buffer)
+        -> core::Result<GameplayAdvanceSettlementReply>;
 
     // The only post-seal projection entry: `noexcept`, allocation-free, no dictionary copy. The
     // `written` clamp is defensive; the kernel never reports more slots than the capacity. This is

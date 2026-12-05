@@ -1,7 +1,10 @@
 #pragma once
 
+#include <cuexis/judgement/advance.hpp>
 #include <cuexis/judgement/judgement_session.hpp>
 #include <map>
+#include <optional>
+#include <span>
 #include <variant>
 
 namespace cuexis::judgement {
@@ -55,6 +58,14 @@ struct AdvanceDecision final {
     std::optional<KernelProjection> result;
     std::optional<core::Error> error;
 };
+// The v3 settlement of one scheduler seal. `request` and `decisionOrdinal` are the original
+// advance identity; `outcome` is the kernel's sealed prefix. The value is produced only by
+// `tryStart` and is handed back once through the request or capture reply that triggered the seal.
+struct ScheduledSettlement final {
+    AdvanceRequest request;
+    std::uint64_t decisionOrdinal{0};
+    AdvanceOutcome outcome;
+};
 struct AdmissionDecision final {
     Tick originalTick;
     std::vector<CanonicalInput> members;
@@ -76,7 +87,16 @@ class ExecutionScheduler final {
     ExecutionScheduler(ExecutionScheduler&&) noexcept = default;
     ExecutionScheduler(const ExecutionScheduler&) = delete;
     [[nodiscard]] auto deliver(const CaptureMessage&) -> core::Result<void>;
+    // The v3 overloads: the caller passes the owning settlement slot span and receives the seal
+    // that this call actually executed. A waiting request receives its seal only from the capture
+    // delivery that triggered it; query/retry/retire never produce a second settlement.
+    [[nodiscard]] auto deliver(const CaptureMessage&, std::span<SettlementEvent> slots,
+                               std::optional<ScheduledSettlement>& settlement)
+        -> core::Result<void>;
     [[nodiscard]] auto request(AdvanceRequest) -> core::Result<AdvanceDecision>;
+    [[nodiscard]] auto request(AdvanceRequest, std::span<SettlementEvent> slots,
+                               std::optional<ScheduledSettlement>& settlement)
+        -> core::Result<AdvanceDecision>;
     [[nodiscard]] auto poll(std::uint64_t requestId) const -> core::Result<AdvanceDecision>;
     [[nodiscard]] auto retire(std::uint64_t requestId) -> core::Result<void>;
     [[nodiscard]] auto retentionProgress() const noexcept -> AdvanceRetentionProgress {
@@ -107,8 +127,15 @@ class ExecutionScheduler final {
   private:
     ExecutionScheduler(JudgementSession&, RpaContext, TickSpan closeThreshold,
                        std::size_t capacity) noexcept;
-    [[nodiscard]] auto tryStart() -> core::Result<void>;
+    [[nodiscard]] auto tryStart(std::optional<ScheduledSettlement>* settlement = nullptr)
+        -> core::Result<void>;
     [[nodiscard]] auto decision() -> core::Result<std::uint64_t>;
+    [[nodiscard]] auto deliverImpl(const CaptureMessage&, std::span<SettlementEvent> slots,
+                                   std::optional<ScheduledSettlement>* settlement)
+        -> core::Result<void>;
+    [[nodiscard]] auto requestImpl(AdvanceRequest, std::span<SettlementEvent> slots,
+                                   std::optional<ScheduledSettlement>* settlement)
+        -> core::Result<AdvanceDecision>;
     JudgementSession& session_;
     RpaContext context_;
     RpaContext identityContext_;
@@ -117,6 +144,9 @@ class ExecutionScheduler final {
     std::map<std::uint64_t, CaptureMessage> delivery_;
     std::map<std::uint64_t, std::vector<ClosedCaptureBatch>> fragments_;
     std::map<std::uint64_t, AdvanceDecision> requests_;
+    // Borrowed for the duration of one owner-thread request/deliver pair: the waiting request's
+    // settlement slots. It is reset when the seal completes.
+    std::span<SettlementEvent> pendingSlots_;
     // IDs are monotonic within this scheduler, including across clock/Resume transitions.
     // Retired holes retain their identity until all earlier accepted requests are retired.
     std::optional<std::uint64_t> lastRequestId_, retiredThrough_;

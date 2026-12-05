@@ -196,6 +196,81 @@ auto GameplaySettlementAccess::advance(PlaybackSession& session, GameplayTick ho
     return project(buffer, *outcome);
 }
 
+auto GameplaySettlementAccess::queryStopCut(const PlaybackSession& session)
+    -> core::Result<GameplayStopCutQuery> {
+    if (!session.state_) {
+        return core::unexpected(
+            stateRejection("not_prepared", "the session has no bound v3 advance run"));
+    }
+    const auto& state = *session.state_;
+    if (!state.ownerThread.isCurrent()) {
+        return core::unexpected(ownerError("query_gameplay_stop_cut"));
+    }
+    if (state.operationActive) {
+        return core::unexpected(reentryError("query_gameplay_stop_cut"));
+    }
+    if (!state.gameplay || state.gameplayContent.valid()) {
+        return core::unexpected(
+            stateRejection("not_prepared", "the session has no bound v3 advance run"));
+    }
+    try {
+        auto snapshot = judgement::detail::SessionAccess::replay(*state.gameplay);
+        if (!snapshot) {
+            return core::unexpected(std::move(snapshot.error()));
+        }
+        if (snapshot->state != judgement::runtime::AdvanceSessionState::prepared) {
+            return core::unexpected(
+                stateRejection(snapshot->state == judgement::runtime::AdvanceSessionState::faulted
+                                   ? "faulted"
+                                   : "not_prepared",
+                               "the bound v3 advance run is not prepared"));
+        }
+        auto accepted = judgement::detail::SessionAccess::acceptedIngressThrough(*state.gameplay);
+        if (!accepted) {
+            return core::unexpected(std::move(accepted.error()));
+        }
+        GameplayStopCutQuery query;
+        query.run = GameplayRunKey{snapshot->run.sessionScope, snapshot->run.runEpoch};
+        if (*accepted) {
+            query.acceptedThrough = (*accepted)->value();
+        }
+        return query;
+    } catch (...) {
+        return core::unexpected(gameplayError("Stop pre-check query failed"));
+    }
+}
+
+auto GameplaySettlementAccess::advanceStopCut(PlaybackSession& session, const GameplayStopCut& cut,
+                                              GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayAdvanceOutcome> {
+    auto binding = validateBinding(session, cut.run, buffer);
+    if (!binding) {
+        return core::unexpected(std::move(binding.error()));
+    }
+    auto& state = *session.state_;
+    judgement::runtime::StopCut kernelCut;
+    kernelCut.run = binding->run;
+    if (cut.acceptedThrough) {
+        kernelCut.acceptedThrough = judgement::runtime::IngressSequence{*cut.acceptedThrough};
+    }
+    kernelCut.cutoff = judgement::Tick{cut.cutoff.value};
+    // From here the call is one session transaction, exactly like the ordinary advance path.
+    SessionOperation operation{state.operationActive};
+    auto outcome = binding->session->advanceStopCut(
+        kernelCut, std::span<judgement::SettlementEvent>{binding->buffer->slots});
+    if (!outcome) {
+        // A pre-check or stale-bound rejection leaves the buffer's `written` range unchanged.
+        return core::unexpected(std::move(outcome.error()));
+    }
+    if (state.compiledProjectionHistory) {
+        const auto count = std::min(outcome->written, binding->buffer->slots.size());
+        state.compiledProjectionHistory->append(std::span{binding->buffer->slots}.first(count),
+                                                outcome->status);
+    }
+    state.bumpGeneration();
+    return project(buffer, *outcome);
+}
+
 } // namespace cuexis::playback::detail
 
 namespace cuexis::playback {
@@ -247,6 +322,16 @@ auto prepareGameplaySettlementBuffer(const PlaybackSession& session)
 auto advanceGameplay(PlaybackSession& session, GameplayTick advancementTick, GameplayRunKey run,
                      GameplaySettlementBuffer& buffer) -> core::Result<GameplayAdvanceOutcome> {
     return detail::GameplaySettlementAccess::advance(session, advancementTick, run, buffer);
+}
+
+auto queryGameplayStopCut(const PlaybackSession& session) -> core::Result<GameplayStopCutQuery> {
+    return detail::GameplaySettlementAccess::queryStopCut(session);
+}
+
+auto advanceGameplayStopCut(PlaybackSession& session, const GameplayStopCut& cut,
+                            GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayAdvanceOutcome> {
+    return detail::GameplaySettlementAccess::advanceStopCut(session, cut, buffer);
 }
 
 } // namespace experimental

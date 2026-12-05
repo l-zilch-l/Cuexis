@@ -55,7 +55,20 @@ auto ExecutionScheduler::admissions() const noexcept -> const std::vector<Admiss
 auto ExecutionScheduler::suspended() const noexcept -> bool {
     return suspended_;
 }
-auto ExecutionScheduler::deliver(const CaptureMessage& message) -> core::Result<void> try {
+auto ExecutionScheduler::deliver(const CaptureMessage& message) -> core::Result<void> {
+    return deliverImpl(message, {}, nullptr);
+}
+auto ExecutionScheduler::deliver(const CaptureMessage& message, std::span<SettlementEvent> slots,
+                                 std::optional<ScheduledSettlement>& settlement)
+    -> core::Result<void> {
+    return deliverImpl(message, slots, &settlement);
+}
+auto ExecutionScheduler::deliverImpl(const CaptureMessage& message,
+                                     std::span<SettlementEvent> slots,
+                                     std::optional<ScheduledSettlement>* settlement)
+    -> core::Result<void> try {
+    if (!slots.empty())
+        pendingSlots_ = slots;
     if (message.context != context_)
         return core::unexpected(hostError("context_stale", "capture context mismatch"));
     if (confirmed_ && message.deliverySequence <= *confirmed_)
@@ -178,12 +191,13 @@ auto ExecutionScheduler::deliver(const CaptureMessage& message) -> core::Result<
             delivery_.erase(delivery_.begin(), delivery_.upper_bound(*confirmed_));
         }
     }
-    return tryStart();
+    return tryStart(settlement);
 } catch (...) {
     suspended_ = true;
     return core::unexpected(hostError("capacity_exceeded", "capture allocation failed"));
 }
-auto ExecutionScheduler::tryStart() -> core::Result<void> {
+auto ExecutionScheduler::tryStart(std::optional<ScheduledSettlement>* settlement)
+    -> core::Result<void> {
     if (!waiting_ || suspended_ || paused_ || controlPreparing_)
         return {};
     auto& request = requests_.at(*waiting_);
@@ -198,6 +212,27 @@ auto ExecutionScheduler::tryStart() -> core::Result<void> {
     request.decisionOrdinal = *ordinal;
     request.verifiedExclusive = exclusive_;
     waiting_.reset();
+    // The v3 runtime owner seals through its own kernel; the legacy Fold owner keeps the original
+    // path. The replay read distinguishes the two without adding a second mode flag to the value
+    // context. A Waiting request receives its seal when the capture delivery that unblocks this
+    // call passes the owning slots into `deliver`.
+    auto runtimeState = detail::SessionAccess::replay(session_);
+    if (runtimeState && runtimeState->state == runtime::AdvanceSessionState::prepared) {
+        auto outcome = session_.advance(request.request.horizon, runtimeState->run, pendingSlots_);
+        if (outcome) {
+            request.disposition = AdvanceDisposition::executed;
+            if (settlement != nullptr) {
+                settlement->emplace(
+                    ScheduledSettlement{request.request, request.decisionOrdinal, *outcome});
+            }
+        } else {
+            request.disposition = AdvanceDisposition::failed;
+            request.error = outcome.error();
+        }
+        if (!waiting_)
+            pendingSlots_ = {};
+        return {};
+    }
     auto result = session_.advance(request.request.horizon);
     request.disposition = result ? AdvanceDisposition::executed : AdvanceDisposition::failed;
     if (result)
@@ -208,9 +243,21 @@ auto ExecutionScheduler::tryStart() -> core::Result<void> {
         if (prefix)
             request.result = prefix->kernelView();
     }
+    if (!waiting_)
+        pendingSlots_ = {};
     return {};
 }
-auto ExecutionScheduler::request(AdvanceRequest r) -> core::Result<AdvanceDecision> try {
+auto ExecutionScheduler::request(AdvanceRequest r) -> core::Result<AdvanceDecision> {
+    return requestImpl(r, {}, nullptr);
+}
+auto ExecutionScheduler::request(AdvanceRequest r, std::span<SettlementEvent> slots,
+                                 std::optional<ScheduledSettlement>& settlement)
+    -> core::Result<AdvanceDecision> {
+    return requestImpl(r, slots, &settlement);
+}
+auto ExecutionScheduler::requestImpl(AdvanceRequest r, std::span<SettlementEvent> slots,
+                                     std::optional<ScheduledSettlement>* settlement)
+    -> core::Result<AdvanceDecision> try {
     if (r.context != context_)
         return core::unexpected(hostError("context_stale", "request context mismatch"));
     if (retiredThrough_ && r.requestId <= *retiredThrough_)
@@ -254,7 +301,9 @@ auto ExecutionScheduler::request(AdvanceRequest r) -> core::Result<AdvanceDecisi
         r.requestId, AdvanceDecision{r, AdvanceDisposition::waiting, *ordinal, exclusive_, {}, {}});
     lastRequestId_ = r.requestId;
     waiting_ = r.requestId;
-    auto started = tryStart();
+    if (!slots.empty())
+        pendingSlots_ = slots;
+    auto started = tryStart(settlement);
     if (!started)
         return core::unexpected(started.error());
     return requests_.at(r.requestId);

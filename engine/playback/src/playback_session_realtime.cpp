@@ -2,6 +2,7 @@
 
 #include "playback_session_gameplay_hooks.hpp"
 #include "playback_session_internal.hpp"
+#include "playback_settlement_internal.hpp"
 
 #include <cuexis/playback/experimental/gameplay.hpp>
 #include <cuexis/playback/experimental/gameplay_realtime.hpp>
@@ -533,6 +534,90 @@ auto PlaybackSession::controlGameplay(GameplayControl control) -> core::Result<v
     return core::unexpected(gameplayError("Gameplay control allocation failed"));
 }
 
+namespace detail {
+
+auto GameplaySettlementAccess::schedulerSlots(GameplaySettlementBuffer& buffer) noexcept
+    -> std::span<judgement::SettlementEvent> {
+    if (buffer.state_ == nullptr)
+        return {};
+    return buffer.state_->slots;
+}
+
+auto GameplaySettlementAccess::sealedSettlement(GameplaySettlementBuffer& buffer,
+                                                const judgement::ScheduledSettlement& scheduled)
+    -> GameplaySealedSettlement {
+    GameplaySealedSettlement sealed;
+    sealed.run =
+        GameplayRunKey{scheduled.request.context.sessionScope, scheduled.request.context.runEpoch};
+    sealed.requestId = scheduled.request.requestId;
+    sealed.commandOrdinal = scheduled.request.commandOrdinal;
+    sealed.decisionOrdinal = scheduled.decisionOrdinal;
+    sealed.outcome = project(buffer, scheduled.outcome);
+    return sealed;
+}
+
+auto GameplaySettlementAccess::requestAdvanceSettlement(PlaybackSession& session,
+                                                        GameplayAdvanceRequest r,
+                                                        const ClockObservation& observation,
+                                                        std::int64_t now,
+                                                        GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayAdvanceSettlementReply> try {
+    if (auto guard = session.gameplayWriteGuard(); !guard)
+        return core::unexpected(guard.error());
+    SessionOperation operation{session.state_->operationActive};
+    auto& state = *session.state_;
+    if (!state.executionScheduler || !state.realtimeClock)
+        return core::unexpected(gameplayError("Realtime session not started"));
+    if (!state.executionContext ||
+        internalContext(r.context) != internalContext(*state.executionContext))
+        return core::unexpected(core::Error{"host.rpa.context_stale", "Advance context mismatch"});
+    auto old = state.executionScheduler->poll(r.requestId);
+    if (!old && old.error().code() == "host.rpa.request_retired")
+        return core::unexpected(old.error());
+    if (!old) {
+        auto mapped = state.tailTransition && observation == state.tailTransition->eof
+                          ? state.realtimeClock->sampleTail(now)
+                          : state.realtimeClock->sample(observation, now);
+        if (!mapped) {
+            auto invalid = state.executionScheduler->clockValid(false);
+            if (!invalid)
+                return core::unexpected(invalid.error());
+            auto synced = state.syncExecutionState();
+            if (!synced)
+                return core::unexpected(synced.error());
+            return core::unexpected(mapped.error());
+        }
+        if (r.horizon.value != mapped->horizon || r.context.clockSegment != mapped->segment)
+            return core::unexpected(
+                gameplayError("Advance H must be derived from the coherent clock observation"));
+    }
+    std::optional<judgement::ScheduledSettlement> scheduled;
+    auto result =
+        state.executionScheduler->request({internalContext(r.context), r.requestId,
+                                           r.commandOrdinal, judgement::Tick{r.horizon.value}},
+                                          schedulerSlots(buffer), scheduled);
+    auto synced = state.syncExecutionState();
+    if (!synced)
+        return core::unexpected(synced.error());
+    if (!result)
+        return core::unexpected(detail::projectGameplayError(result.error()));
+    if (!old && result->disposition == judgement::AdvanceDisposition::executed) {
+        state.gameplayState = GameplayState::Running;
+        state.bumpGeneration();
+    }
+    if (result->result && result->result->state == judgement::KernelSessionState::Faulted)
+        state.gameplayState = GameplayState::Faulted;
+    GameplayAdvanceSettlementReply reply;
+    reply.decision = publicDecision(*result);
+    if (scheduled)
+        reply.settlement = sealedSettlement(buffer, *scheduled);
+    return reply;
+} catch (...) {
+    return core::unexpected(gameplayError("Advance settlement publication failed"));
+}
+
+} // namespace detail
+
 // Experimental facade entries. Each one forwards the same-version session member; the old members
 // above keep their declarations, symbols and behavior during the compatibility window.
 namespace experimental {
@@ -555,6 +640,13 @@ auto requestGameplayAdvance(PlaybackSession& session, GameplayAdvanceRequest req
                             const ClockObservation& clock, std::int64_t nowMonotonicUs)
     -> core::Result<GameplayAdvanceDecision> {
     return session.requestGameplayAdvance(std::move(request), clock, nowMonotonicUs);
+}
+auto requestGameplayAdvanceSettlement(PlaybackSession& session, GameplayAdvanceRequest request,
+                                      const ClockObservation& clock, std::int64_t nowMonotonicUs,
+                                      GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayAdvanceSettlementReply> {
+    return detail::GameplaySettlementAccess::requestAdvanceSettlement(
+        session, std::move(request), clock, nowMonotonicUs, buffer);
 }
 auto queryGameplayAdvance(const PlaybackSession& session, std::uint64_t requestId)
     -> core::Result<GameplayAdvanceDecision> {

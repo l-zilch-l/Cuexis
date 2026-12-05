@@ -116,6 +116,22 @@ struct GameplayAdvanceOutcome final {
     std::optional<GameplayNormalizedScoreResult> score;
 };
 
+// The same-run Stop boundary a host may use after it has read the real ingress upper bound.
+// `acceptedThrough` is the inclusive sequence the owner reports, never a delivery count or a
+// host-side reconstruction; `cutoff` is the logical tick the owner closes at.
+struct GameplayStopCut final {
+    GameplayRunKey run{};
+    std::optional<std::uint64_t> acceptedThrough;
+    GameplayTick cutoff{};
+};
+
+// The owning answer to the Stop pre-check. The caller passes `run` and `acceptedThrough` back to
+// `advanceGameplayStopCut`; the value cannot be derived from capture counts or produced facts.
+struct GameplayStopCutQuery final {
+    GameplayRunKey run{};
+    std::optional<std::uint64_t> acceptedThrough;
+};
+
 // One owning settlement buffer of one bound v3 run. The dictionary and the kernel slots are
 // allocated before the run starts; `at`/`dictionary` read them after the seal without allocating.
 // The class exports only its destructor, its moves and its two readers: the private construction
@@ -221,6 +237,16 @@ prepareGameplaySettlementBuffer(const PlaybackSession& session)
 [[nodiscard]] CUEXIS_PLAYBACK_API auto
 advanceGameplay(PlaybackSession& session, GameplayTick advancementTick, GameplayRunKey run,
                 GameplaySettlementBuffer& buffer) -> core::Result<GameplayAdvanceOutcome>;
+// The Stop pre-check and the atomic Stop seal of the same bound run. The query reads the kernel's
+// own accepted ingress cursor through the library boundary; it must run before the cut, after the
+// owner has stopped ordinary admission. The cut is accepted only when its upper bound still equals
+// the kernel cursor, and it projects the sealed prefix through the same settlement buffer.
+[[nodiscard]] CUEXIS_PLAYBACK_API auto queryGameplayStopCut(const PlaybackSession& session)
+    -> core::Result<GameplayStopCutQuery>;
+[[nodiscard]] CUEXIS_PLAYBACK_API auto advanceGameplayStopCut(PlaybackSession& session,
+                                                              const GameplayStopCut& cut,
+                                                              GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayAdvanceOutcome>;
 [[nodiscard]] CUEXIS_PLAYBACK_API auto gameplayState(const PlaybackSession& session)
     -> core::Result<GameplayState>;
 [[nodiscard]] CUEXIS_PLAYBACK_API auto

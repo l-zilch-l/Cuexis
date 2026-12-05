@@ -7,6 +7,7 @@
 #include <cuexis/core/abi_warnings.hpp>
 #include <cuexis/core/result.hpp>
 #include <cuexis/playback/execution_coordination.hpp>
+#include <cuexis/playback/experimental/gameplay.hpp>
 #include <cuexis/playback/gameplay_candidate.hpp>
 #include <cuexis/playback/playback_export.hpp>
 #include <cuexis/playback/playback_session.hpp>
@@ -20,6 +21,30 @@
 #if !defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #error The experimental Playback realtime surface requires the candidate SDK flavor.
 #endif
+
+namespace cuexis::playback {
+
+// The sealed v3 settlement of one scheduler seal, by value. These types live on the realtime
+// surface because the owning settlement buffer and the advance decision are both candidate values.
+struct GameplaySealedSettlement final {
+    GameplayRunKey run{};
+    std::uint64_t requestId{}, commandOrdinal{}, decisionOrdinal{};
+    GameplayAdvanceOutcome outcome;
+};
+// An advance reply: the original decision plus the seal that this call actually executed. A
+// Waiting immediate request leaves `settlement` empty; the capture reply that triggers the seal
+// carries it instead.
+struct GameplayAdvanceSettlementReply final {
+    GameplayAdvanceDecision decision;
+    std::optional<GameplaySealedSettlement> settlement;
+};
+// A capture delivery reply. A complete batch or prefix only produces a settlement when it made a
+// Waiting advance progress past the seal; otherwise `settlement` is empty.
+struct GameplayCaptureSettlementReply final {
+    std::optional<GameplaySealedSettlement> settlement;
+};
+
+} // namespace cuexis::playback
 
 namespace cuexis::playback::experimental {
 
@@ -52,6 +77,11 @@ deliverGameplayCapture(PlaybackSession& session, const GameplayCaptureDelivery& 
 requestGameplayAdvance(PlaybackSession& session, GameplayAdvanceRequest request,
                        const ClockObservation& clock, std::int64_t nowMonotonicUs)
     -> core::Result<GameplayAdvanceDecision>;
+[[nodiscard]] CUEXIS_PLAYBACK_API auto
+requestGameplayAdvanceSettlement(PlaybackSession& session, GameplayAdvanceRequest request,
+                                 const ClockObservation& clock, std::int64_t nowMonotonicUs,
+                                 GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayAdvanceSettlementReply>;
 [[nodiscard]] CUEXIS_PLAYBACK_API auto queryGameplayAdvance(const PlaybackSession& session,
                                                             std::uint64_t requestId)
     -> core::Result<GameplayAdvanceDecision>;
