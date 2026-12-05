@@ -423,12 +423,28 @@ TEST_CASE("Compiled GameplayOnly binds the verified RES1 identity without a pres
         descriptors.push_back({id, type, "test.root", id, {}});
         entries.push_back({"test.root", id, read(id)});
     }
+    const auto capabilities = PlaybackCapabilitySet{
+        1,
+        {"cuexis.chart.v5", "cuexis.behavior.event.v2", "cuexis.animation.clip.v2",
+         "cuexis.animation.layers.v1", "cuexis.material.snapshot.v1"}};
     const auto source = [&] {
-        auto provider = content::MemoryContentProvider::create(std::move(entries));
+        // Keep the test's provider reusable: Catch re-enters the test case for every SECTION.
+        auto localEntries = entries;
+        auto localDescriptors = descriptors;
+        auto provider = content::MemoryContentProvider::create(std::move(localEntries));
         REQUIRE(provider);
         return playback::experimental::fromGameplayPacked(
-            "identity-test", "compiled/main.packed", bytes, configuration, std::move(descriptors),
-            *provider, GameplayPrepareIntent::GameplayOnly);
+            "identity-test", "compiled/main.packed", bytes, configuration,
+            std::move(localDescriptors), *provider, GameplayPrepareIntent::GameplayOnly);
+    };
+    const auto contextValue = [](const core::Error& error,
+                                 std::string_view key) -> std::string_view {
+        for (const auto& context : error.context()) {
+            if (context.key == key) {
+                return context.value;
+            }
+        }
+        return {};
     };
     SECTION("same-size substitution of a non-rendered material is rejected") {
         entries[2].bytes.front() ^= std::byte{1};
@@ -447,10 +463,7 @@ TEST_CASE("Compiled GameplayOnly binds the verified RES1 identity without a pres
         REQUIRE(input);
         auto contentValue = GameplayContent::fromPacked(bytes, configuration);
         REQUIRE(contentValue);
-        PlaybackSession session{
-            PlaybackCapabilitySet{1,
-                                  {"cuexis.chart.v5", "cuexis.behavior.event.v2",
-                                   "cuexis.animation.clip.v2", "cuexis.animation.layers.v1"}}};
+        PlaybackSession session{capabilities};
         auto prepared = playback::experimental::prepareGameplayLoad(
             session, std::move(*input), PlaybackMode::ChartClock, *contentValue);
         REQUIRE(prepared);
@@ -471,5 +484,56 @@ TEST_CASE("Compiled GameplayOnly binds the verified RES1 identity without a pres
         auto buffer = playback::experimental::prepareGameplaySettlementBuffer(session);
         REQUIRE(buffer);
         CHECK_FALSE(buffer->dictionary().phases.empty());
+    }
+    SECTION("public settlement validator rejects a wrong run") {
+        auto input = source();
+        REQUIRE(input);
+        auto contentValue = GameplayContent::fromPacked(bytes, configuration);
+        REQUIRE(contentValue);
+        PlaybackSession session{capabilities};
+        auto prepared = playback::experimental::prepareGameplayLoad(
+            session, std::move(*input), PlaybackMode::ChartClock, *contentValue);
+        REQUIRE(prepared);
+        REQUIRE(session.commit(std::move(*prepared)));
+        auto buffer = playback::experimental::prepareGameplaySettlementBuffer(session);
+        REQUIRE(buffer);
+        const auto rejected = playback::experimental::advanceGameplay(
+            session, GameplayTick{10000000}, GameplayRunKey{2, 99}, *buffer);
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "session.mutation_rejected");
+        CHECK(contextValue(rejected.error(), "reason") == "run_mismatch");
+        CHECK(contextValue(rejected.error(), "fieldPath") == "/run");
+        CHECK_FALSE(buffer->at(0));
+    }
+    SECTION("public settlement validator rejects an old buffer after unload") {
+        auto input = source();
+        REQUIRE(input);
+        auto contentValue = GameplayContent::fromPacked(bytes, configuration);
+        REQUIRE(contentValue);
+        PlaybackSession session{capabilities};
+        auto prepared = playback::experimental::prepareGameplayLoad(
+            session, std::move(*input), PlaybackMode::ChartClock, *contentValue);
+        REQUIRE(prepared);
+        REQUIRE(session.commit(std::move(*prepared)));
+        auto buffer = playback::experimental::prepareGameplaySettlementBuffer(session);
+        REQUIRE(buffer);
+        CHECK_FALSE(buffer->dictionary().phases.empty());
+        REQUIRE(session.unload());
+        const auto rejected = playback::experimental::advanceGameplay(
+            session, GameplayTick{10000000}, GameplayRunKey{2, 1}, *buffer);
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "session.mutation_rejected");
+        CHECK(contextValue(rejected.error(), "reason") == "not_prepared");
+        CHECK(contextValue(rejected.error(), "fieldPath") == "/session/state");
+        CHECK_FALSE(buffer->at(0));
+        CHECK_FALSE(buffer->dictionary().phases.empty());
+    }
+    SECTION("public settlement validator rejects an unprepared session") {
+        PlaybackSession session{capabilities};
+        const auto buffer = playback::experimental::prepareGameplaySettlementBuffer(session);
+        REQUIRE_FALSE(buffer);
+        CHECK(buffer.error().code() == "session.mutation_rejected");
+        CHECK(contextValue(buffer.error(), "reason") == "not_prepared");
+        CHECK(contextValue(buffer.error(), "fieldPath") == "/session/state");
     }
 }
