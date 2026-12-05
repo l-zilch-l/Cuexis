@@ -16,11 +16,32 @@ namespace runtime = judgement::runtime;
 auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeContext& ctx,
                 CompiledArtifactLimits limits) -> CompiledCapsule {
     auto get = [&](const char* key) { return std::span<const std::byte>{wire.payloads.at(key)}; };
+    // The contract fixes the legacy GPH0 timebase frame to initialTempo absent with empty
+    // tempo/stop sections. This decoder has no future-profile marker to distinguish another
+    // timebase shape, so the check is unconditional for every decoded artifact. The field
+    // visitors decode whatever the wire carries; reject any non-canonical frame here so both
+    // carriers share one check.
+    require(!m.timebase.initialTempo.has_value(), "/GPH0/timebase/initialTempo",
+            "legacy timebase initialTempo presence must be false");
+    require(m.timebase.tempoSections.empty(), "/GPH0/timebase/tempoSections",
+            "legacy timebase tempo sections must be empty");
+    require(m.timebase.stopSections.empty(), "/GPH0/timebase/stopSections",
+            "legacy timebase stop sections must be empty");
     PresentationRows presentation{
         checked(detail::decodeScenePayload(get("scenePayload"), limits)),
         checked(detail::decodeBehaviorPayload(get("behaviorPayload"), limits)),
         checked(detail::decodeAnimationPayload(get("animationPayload"), limits))};
     auto timingData = checked(detail::decodeTimingPayload(get("timingPayload"), limits));
+    // TIM1.offsetUs must equal the once-quantised TIME.offsetMs. The two payloads are independent
+    // wire values, so the Reader verifies the cross-carrier relation instead of trusting either.
+    const auto expectedOffset =
+        checked(timing::roundMicroseconds(wire.chart.timing.offsetMs * 1000.0));
+    if (timingData.offsetUs != expectedOffset.value) {
+        auto error = relationError("timing_source_mismatch", "/TIM1/offsetUs",
+                                   "saved chart offset differs from TIME.offsetMs");
+        error.withContext("relatedFieldPath", "/TIME/offsetMs");
+        throw Failure{std::move(error)};
+    }
     auto resources = checked(detail::decodeResourcePayload(get("resourcePayload"), limits));
     size_t phases = 0;
     for (auto& r : m.graph.requirements)
