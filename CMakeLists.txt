@@ -436,6 +436,19 @@ if(CUEXIS_BUILD_TESTS)
             "$<TARGET_FILE:cuexis_cxc_pack>")
         set_tests_properties(rr_compile_pack_cli PROPERTIES LABELS "candidate;cxc;cli" TIMEOUT 180)
     endif()
+    if(TARGET cuexis_chart_migrator)
+        add_test(
+            NAME rr_chart_migrator_cli
+            COMMAND "${CMAKE_COMMAND}"
+                "-DCUEXIS_CHART_MIGRATOR=$<TARGET_FILE:cuexis_chart_migrator>"
+                "-DCUEXIS_CHART_MIGRATOR_WORK=${CMAKE_BINARY_DIR}/rr_chart_migrator_cli_work"
+                "-DCUEXIS_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
+                "-DCUEXIS_CHART_MIGRATOR_TEST_ACCESS=${CUEXIS_BUILD_TESTS}"
+                -P "${PROJECT_SOURCE_DIR}/cmake/VerifyChartMigratorCli.cmake"
+        )
+        set_tests_properties(rr_chart_migrator_cli PROPERTIES
+            LABELS "chart;migration;cli" TIMEOUT 180)
+    endif()
     if(TARGET cuexis_player)
         set(cuexis_rr_player_target ON)
     else()
@@ -1441,6 +1454,8 @@ if(TARGET cuexis_player)
             cuexis::audio_sdl
             cuexis::playback
             cuexis::core
+            # Reference Player source-only CXC projection reads candidate metadata.
+            cuexis::cxc_candidate
             cuexis::filesystem
             cuexis::platform_sdl
             cuexis::render
@@ -1760,6 +1775,8 @@ if(CUEXIS_BUILD_TESTS)
             ALLOWED
                 cuexis::audio
                 cuexis::core
+                # The Player control tests compile the production source projection unit.
+                cuexis::cxc_candidate
                 cuexis::filesystem
                 cuexis::playback
                 cuexis::player_support

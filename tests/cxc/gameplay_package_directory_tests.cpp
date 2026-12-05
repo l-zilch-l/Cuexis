@@ -351,6 +351,45 @@ TEST_CASE("rr_cxc_gameplay_directory_matrix", "[cxc][gameplay]") {
     }
 }
 
+TEST_CASE("rr_cxc_gameplay_unreachable_entry_reports_reason", "[cxc][gameplay]") {
+    DirectoryFixture fixture;
+    fixture.request.entries.push_back(support::textEntry("b/unreachable.json", "{}"));
+    auto written = writeGameplayPackage(fixture.prepared());
+    REQUIRE_FALSE(written.hasValue());
+    const auto found = std::ranges::find(written.diagnostics.items(), "cxc.entry.unlisted",
+                                         &cuexis::core::Diagnostic::code);
+    REQUIRE(found != written.diagnostics.items().end());
+    CHECK(context(*found, "reason") == "unreachable_entry");
+
+    auto loaded = loadGameplayPackage(uncheckedArchive(fixture.prepared()));
+    REQUIRE_FALSE(loaded.package);
+    const auto loadedFound = std::ranges::find(loaded.diagnostics.items(), "cxc.entry.unlisted",
+                                               &cuexis::core::Diagnostic::code);
+    REQUIRE(loadedFound != loaded.diagnostics.items().end());
+    CHECK(context(*loadedFound, "reason") == "unreachable_entry");
+}
+
+TEST_CASE("rr_cxc_gameplay_declared_unselected_source_only_is_accepted", "[cxc][gameplay]") {
+    DirectoryFixture fixture{false};
+    const std::vector<std::byte> bytes = findRequestEntry(fixture.request, path).bytes;
+    const std::string secondPath{"b/second.json"};
+    fixture.rows.push_back(sourceRow(secondPath, bytes));
+    fixture.request.entries.push_back({secondPath, bytes});
+
+    auto written = writeGameplayPackage(fixture.prepared());
+    INFO(support::diagnosticsText(written.diagnostics));
+    REQUIRE(written.hasValue());
+    auto loaded = loadGameplayPackage(*written.bytes);
+    REQUIRE(loaded.package);
+    auto selected = loaded.package->select(path);
+    REQUIRE(selected);
+    CHECK(selected->encoding == GameplayEncoding::sourceJson);
+    auto unselected = loaded.package->select(secondPath);
+    REQUIRE(unselected);
+    CHECK(unselected->encoding == GameplayEncoding::sourceJson);
+    CHECK(loaded.package->package.entryBytes(secondPath).has_value());
+}
+
 TEST_CASE("rr_cxc_gameplay_directory_metadata", "[cxc][gameplay]") {
     const std::vector<std::pair<std::string, Value>> mutations{
         {"rulesetBinding/modeId", Value{}},

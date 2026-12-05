@@ -1,3 +1,4 @@
+#include "player_control.hpp"
 #include "player_options.hpp"
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -45,3 +46,21 @@ TEST_CASE("Separate Gameplay content requires explicit execution mode", "[player
         pointers[i] = arguments[i].data();
     REQUIRE_FALSE(cuexis::player::parsePlayerOptions(7, pointers.data()));
 }
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+TEST_CASE("Player projects a pure-source successor CXC entry as encoding unsupported",
+          "[player][candidate]") {
+    const auto error = cuexis::player::unsupportedSourceEncodingError(
+        "assets/charts/main.cuexis.chart.json", "source-json", "reference-player");
+    CHECK(error.code() == "player.source.encoding_unsupported");
+    const auto context = [&error](std::string_view key) -> std::string_view {
+        for (const auto& item : error.context())
+            if (item.key == key)
+                return item.value;
+        return {};
+    };
+    CHECK(context("entryPath") == "assets/charts/main.cuexis.chart.json");
+    CHECK(context("encoding") == "source-json");
+    CHECK(context("releaseId") == "reference-player");
+}
+#endif

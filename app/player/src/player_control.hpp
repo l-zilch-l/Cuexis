@@ -321,6 +321,13 @@ struct PlayerFrameLoop final {
 [[nodiscard]] auto openConfiguredPlaybackSource(const PlayerOptions& options)
     -> core::Result<playback::PlaybackSource>;
 
+//  Stable reference-Player projection for a validated pure-source successor CXC entry. The
+//  Playback SDK still compiles the source in a candidate build; the reference Player has no
+//  release support row for it, so startup reports this code without decoding or falling back.
+[[nodiscard]] auto unsupportedSourceEncodingError(std::string_view entryPath,
+                                                  std::string_view encoding,
+                                                  std::string_view releaseId) -> core::Error;
+
 // Stable identity of the source the current options resolve to. The controller stores this value
 // after the first successful resolution and later reopens only that locked source.
 [[nodiscard]] auto configuredPlaybackSourceLocator(const PlayerOptions& options) -> std::string;

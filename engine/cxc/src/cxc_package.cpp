@@ -476,9 +476,12 @@ using namespace package_internal;
 
     for (const auto& declared : data->manifest.entries) {
         if (!reachable.contains(declared.path)) {
-            addError(diagnostics, "cxc.entry.unlisted",
-                     "CXC entry is outside the project-declared closure", declared.fieldPath,
-                     declared.path);
+            auto diagnostic = core::Diagnostic{
+                core::DiagnosticSeverity::Error, "cxc.entry.unlisted",
+                "CXC entry is outside the project-declared closure", declared.fieldPath};
+            diagnostic.withContext("path", declared.path)
+                .withContext("reason", "unreachable_entry");
+            static_cast<void>(diagnostics.add(std::move(diagnostic)));
         }
     }
     diagnostics.sortDeterministically();

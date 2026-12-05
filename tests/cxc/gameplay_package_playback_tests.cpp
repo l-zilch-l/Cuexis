@@ -4,6 +4,7 @@
 
 #include <cuexis/gameplay_packed/compiled_source.hpp>
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
+#include <cuexis/gameplay_packed/detail/compiled_payload_wire.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
@@ -378,6 +379,28 @@ TEST_CASE("rr_cxc_gameplay_normal_entry_no_retry", "[cxc][gameplay][playback][ca
                                  << " " << rejected.error().message());
                 CHECK(rejected.error().code() == expectedError.code());
             }
+}
+
+TEST_CASE("rr_cxc_gameplay_metadata_score_digest_is_score_payload_sha256",
+          "[cxc][gameplay][playback][candidate]") {
+    Fixture fixture;
+    const auto source =
+        support::readText(support::sourceRoot() /
+                          "tests/gameplay_packed/fixtures/presentation_source_twin.chart.json");
+    const auto compiled = take(fixture.compile(source));
+    const auto* score = compiled.gameplay.records().normalizedScore;
+    REQUIRE(score != nullptr);
+    const auto payload = take(gp::detail::encodeScorePayload(*score, limits()));
+    const auto expected = cxc::detail::sha256Hex(payload);
+
+    CHECK(*field(fixture.first[1].metadata, "rulesetBinding/scoreDigest").string() == expected);
+    CHECK(*field(fixture.first[2].metadata, "rulesetBinding/scoreDigest").string() == expected);
+
+    auto changed = *score;
+    changed.mode.total += 1;
+    changed.mode.mj += 1;
+    const auto changedPayload = take(gp::detail::encodeScorePayload(changed, limits()));
+    CHECK(cxc::detail::sha256Hex(changedPayload) != expected);
 }
 
 TEST_CASE("rr_cxc_gameplay_normal_entry_metadata", "[cxc][gameplay][playback][candidate]") {

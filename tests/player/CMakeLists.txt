@@ -75,6 +75,7 @@ target_link_libraries(cuexis_player_control_tests
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     target_sources(cuexis_player_control_tests PRIVATE player_gameplay_tests.cpp)
+    target_link_libraries(cuexis_player_control_tests PRIVATE cuexis::cxc_candidate)
     add_test(NAME cuexis_gameplay_player_fixture COMMAND cuexis_playback_tests "[.candidate-gameplay-fixture]")
     set_tests_properties(cuexis_gameplay_player_fixture PROPERTIES
         FIXTURES_SETUP cuexis_gameplay_player_fixture LABELS "candidate;gameplay;player;headless"

@@ -5,6 +5,9 @@
 
 #include <cuexis/filesystem/secure_file.hpp>
 #include <cuexis/playback/source_credential_access.hpp>
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/cxc/cxc_gameplay_package.hpp>
+#endif
 
 #include <algorithm>
 #include <array>
@@ -58,6 +61,15 @@ constexpr std::size_t chartInputMaxBytes = 16U * 1024U * 1024U;
 }
 } // namespace
 
+auto unsupportedSourceEncodingError(std::string_view entryPath, std::string_view encoding,
+                                    std::string_view releaseId) -> core::Error {
+    return core::Error{"player.source.encoding_unsupported",
+                       "Reference Player does not admit a pure-source successor CXC entry"}
+        .withContext("entryPath", std::string{entryPath})
+        .withContext("encoding", std::string{encoding})
+        .withContext("releaseId", std::string{releaseId});
+}
+
 auto openConfiguredPlaybackSource(const PlayerOptions& options)
     -> core::Result<playback::PlaybackSource> {
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -73,6 +85,18 @@ auto openConfiguredPlaybackSource(const PlayerOptions& options)
                                                         b.maxContainerElements,
                                                         b.maxContainerElements,
                                                         b.maxStringBytes};
+        if (options.cxcPath && options.candidateEntry) {
+            //  The reference Player has no release support row for source-only successor CXC
+            //  entries. Validate the package and selection first, then report the stable
+            //  encoding projection without compiling or trying another entry.
+            const auto package = cxc::loadGameplayPackageFile(*options.cxcPath);
+            if (package.package) {
+                const auto entry = package.package->select(*options.candidateEntry);
+                if (entry && entry->encoding == cxc::GameplayEncoding::sourceJson)
+                    return core::unexpected(unsupportedSourceEncodingError(
+                        entry->path, "source-json", "reference-player"));
+            }
+        }
         return options.cxcPath
                    ? playback::PlaybackSource::fromCxcFileGameplayEntry(
                          *options.cxcPath, *options.candidateEntry, profile->configuration, b,
