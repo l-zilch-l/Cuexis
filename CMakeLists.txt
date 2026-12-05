@@ -171,8 +171,18 @@ set(CUEXIS_EXECUTION_HOST_SOURCES
 )
 
 add_subdirectory(engine)
+
+# Application support libraries are created from the root so the engine tree only ever creates
+# engine targets. A Player OFF headless configuration still builds and tests the support library;
+# the candidate execution host is created before the window application because the candidate
+# Player links it. Only the window application directory is entered for a Player build.
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE AND (CUEXIS_BUILD_PLAYER OR (BUILD_TESTING AND CUEXIS_BUILD_TESTS)))
+    add_subdirectory("${PROJECT_SOURCE_DIR}/app/execution_host" "${PROJECT_BINARY_DIR}/app/execution_host")
+endif()
 if(CUEXIS_BUILD_PLAYER)
     add_subdirectory(app)
+elseif(CUEXIS_BUILD_TESTS)
+    add_subdirectory("${PROJECT_SOURCE_DIR}/app/player_support" "${PROJECT_BINARY_DIR}/app/player_support")
 endif()
 
 if(CUEXIS_BUILD_DEVELOPER_TOOLS OR CUEXIS_BUILD_MEDIA_TOOLS OR CUEXIS_BUILD_SHADER_TOOLS)
@@ -249,8 +259,13 @@ set(CUEXIS_ACTIVE_TARGETS
     cuexis_playback
     cuexis_playback_frame_layout_attach_object
     cuexis_presentation_renderer
-    cuexis_player_support
 )
+
+# Application support targets are registered only when the root created them, so an application-free
+# SDK configure keeps an exact active-target list instead of an expected one.
+if(TARGET cuexis_player_support)
+    list(APPEND CUEXIS_ACTIVE_TARGETS cuexis_player_support)
+endif()
 
 if(TARGET cuexis_judgement_compile)
     list(APPEND CUEXIS_ACTIVE_TARGETS cuexis_judgement_compile)
@@ -1412,11 +1427,13 @@ cuexis_verify_target_dependencies(cuexis_presentation_renderer
         cuexis::playback
         cuexis::render
 )
-cuexis_verify_target_dependencies(cuexis_player_support
-    ALLOWED
-        cuexis::core
-        cuexis::json_support
-)
+if(TARGET cuexis_player_support)
+    cuexis_verify_target_dependencies(cuexis_player_support
+        ALLOWED
+            cuexis::core
+            cuexis::json_support
+    )
+endif()
 if(TARGET cuexis_player)
     cuexis_verify_target_dependencies(cuexis_player
         ALLOWED cuexis::execution_host_support
@@ -1835,6 +1852,8 @@ if(CUEXIS_BUILD_TESTS)
             Psapi
     )
 endif()
+
+cuexis_verify_application_boundaries()
 
 cuexis_verify_active_targets(
     SOURCE_DIR "${PROJECT_SOURCE_DIR}"

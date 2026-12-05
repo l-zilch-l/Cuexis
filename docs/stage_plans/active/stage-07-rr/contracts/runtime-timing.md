@@ -2,7 +2,7 @@
 
 状态：candidate
 
-更新日期：2026-11-29
+更新日期：2026-12-05
 
 实现状态：未实施。
 
@@ -510,7 +510,7 @@ struct GameplayCompileContext final {
 
 ## Playback 时钟与实时准入
 
-Player 负责适配器观测和设备 profile 的取得；Playback 负责查询时刻的 extrapolation、校正、offset、输入和显示分支。基线 [Player correction](../../../../../engine/player_support/src/audio_device_profile.cpp) 已做 `max(0,raw−correction)`，基线 [`RealtimeClock`](../../../../../engine/playback/src/realtime_clock.cpp) 使用已有 presented 锚点并减 offset；本段只给后继路径，不改变两个旧入口。`engine/playback/src/compiled_clock_mapping.hpp/.cpp` 私有、仅后继构建；在 Playback prepare/启用实时事务中把同一 Prepared 内容的 `CompiledChartTiming::chartOffsetUs` 直接复制到 `PreparedClockMapping::chartOffsetUs`，禁止从源或 TIME 的 `offsetMs` 重新换算，并绑定 prepared/timebase/calibration 与 `RunKey`；提交后不可原地换设备校准。公开实验操作仍借用 Playback session。
+Player 负责适配器观测和设备 profile 的取得；Playback 负责查询时刻的 extrapolation、校正、offset、输入和显示分支。基线 [Player correction](../../../../../app/player_support/src/audio_device_profile.cpp) 已做 `max(0,raw−correction)`，基线 [`RealtimeClock`](../../../../../engine/playback/src/realtime_clock.cpp) 使用已有 presented 锚点并减 offset；本段只给后继路径，不改变两个旧入口。`engine/playback/src/compiled_clock_mapping.hpp/.cpp` 私有、仅后继构建；在 Playback prepare/启用实时事务中把同一 Prepared 内容的 `CompiledChartTiming::chartOffsetUs` 直接复制到 `PreparedClockMapping::chartOffsetUs`，禁止从源或 TIME 的 `offsetMs` 重新换算，并绑定 prepared/timebase/calibration 与 `RunKey`；提交后不可原地换设备校准。公开实验操作仍借用 Playback session。
 
 ```cpp
 enum class PositionBasis : std::uint8_t { raw, alreadyCorrected };

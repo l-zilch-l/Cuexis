@@ -233,8 +233,8 @@ function(cuexis_verify_source_architecture source_dir)
     endforeach()
 
     file(GLOB_RECURSE player_support_sources
-        "${source_dir}/engine/player_support/*.cpp"
-        "${source_dir}/engine/player_support/*.hpp"
+        "${source_dir}/app/player_support/*.cpp"
+        "${source_dir}/app/player_support/*.hpp"
     )
     foreach(source IN LISTS player_support_sources)
         file(READ "${source}" contents)
@@ -633,6 +633,7 @@ function(cuexis_verify_source_architecture source_dir)
         "replay_identity.hpp|app/execution_host/host_candidate.cpp,app/player/src/execution_host.cpp,app/player/src/execution_host_close.cpp,app/player/src/execution_host_frame.cpp,app/player/src/execution_host_replay.cpp,app/player/src/execution_host_rpa.cpp"
         "execution_host_access.hpp|app/execution_host/host_candidate.cpp"
         "frame_layout_access.hpp|app/execution_host/session_worker_owner.cpp"
+        "source_credential_access.hpp|app/player/src/player_control.cpp"
     )
     set(app_cuexis_internal_headers
         sha256.hpp
@@ -707,9 +708,58 @@ function(cuexis_verify_source_architecture source_dir)
         if(NOT install_block)
             message(FATAL_ERROR "Missing install target list ${install_list}")
         endif()
-        if(install_block MATCHES "cuexis_presentation_renderer|cuexis_player_support")
+        if(install_block MATCHES "cuexis_presentation_renderer|cuexis_player_support|cuexis_execution_host_support|cuexis_player")
             message(FATAL_ERROR
-                "An internal Stage 6 target must not be installed: ${install_list}")
+                "An application or internal Stage 6 target must not be installed: ${install_list}")
+        endif()
+    endforeach()
+
+    # F313/F316: the engine tree owns engine targets only. Engine build-system files must not enter
+    # the application tree or name its support targets; the root creates those targets.
+    file(GLOB_RECURSE engine_cmake_lists "${source_dir}/engine/*/CMakeLists.txt")
+    list(APPEND engine_cmake_lists "${source_dir}/engine/CMakeLists.txt")
+    foreach(cmake_list IN LISTS engine_cmake_lists)
+        file(READ "${cmake_list}" cmake_contents)
+        string(REPLACE "\\" "/" normalized_cmake "${cmake_contents}")
+        if(normalized_cmake MATCHES "app/[A-Za-z0-9_/]+" OR
+           normalized_cmake MATCHES "cuexis_player_support|cuexis_execution_host_support")
+            message(FATAL_ERROR
+                "Engine build-system file enters the application tree or names an application "
+                "target: ${cmake_list}")
+        endif()
+    endforeach()
+
+    # F313/F316: no install rule may pick up an application target or application path. The closed
+    # internal target lists above are checked separately; this covers an explicit install() entry.
+    file(GLOB_RECURSE install_cmake_lists
+        "${source_dir}/CMakeLists.txt"
+        "${source_dir}/engine/*/CMakeLists.txt"
+        "${source_dir}/app/*/CMakeLists.txt"
+        "${source_dir}/tools/*/CMakeLists.txt"
+    )
+    foreach(cmake_list IN LISTS install_cmake_lists)
+        file(READ "${cmake_list}" cmake_contents)
+        string(REPLACE "\\" "/" normalized_cmake "${cmake_contents}")
+        string(REGEX MATCHALL "install\\([^)]*\\)" install_blocks "${normalized_cmake}")
+        foreach(install_rule IN LISTS install_blocks)
+            if(install_rule MATCHES "app/|cuexis_player_support|cuexis_execution_host_support|cuexis_player")
+                message(FATAL_ERROR
+                    "Application target or path appears in an install rule: ${cmake_list} -> "
+                    "${install_rule}")
+            endif()
+        endforeach()
+    endforeach()
+
+    # Application support headers cross target boundaries without being installed, so they keep the
+    # same pure-ASCII surface as the installed headers.
+    file(GLOB_RECURSE app_support_headers
+        "${source_dir}/app/player_support/include/*.hpp"
+        "${source_dir}/app/execution_host/*.hpp"
+    )
+    foreach(source IN LISTS app_support_headers)
+        file(READ "${source}" contents)
+        if(contents MATCHES "[^ -~\t\r\n]")
+            message(FATAL_ERROR "Non-ASCII text in an application support header: ${source}")
         endif()
     endforeach()
 endfunction()
@@ -806,6 +856,145 @@ function(cuexis_verify_target_dependencies target)
             )
         endif()
     endforeach()
+endfunction()
+
+# F313/F316: application targets are created from the root under app/, only when the window
+# application or the support tests need them, and the engine link graph never reaches them. The
+# target classification uses the build directory of the directory that created the target, which
+# mirrors the source tree layout: <binary>/engine/* is engine, <binary>/app/* is application and
+# <binary>/tests/* or <binary>/tools/* are consumers.
+function(cuexis_verify_application_boundaries)
+    set(application_targets
+        cuexis_player_support
+        cuexis_execution_host_support
+        cuexis_player
+        cuexis_player_dist
+    )
+    set(application_aliases
+        cuexis::player_support
+        cuexis::execution_host_support
+    )
+
+    if(CUEXIS_BUILD_PLAYER OR CUEXIS_BUILD_TESTS)
+        if(NOT TARGET cuexis_player_support)
+            message(FATAL_ERROR
+                "cuexis_player_support is missing while the Player or its support tests are enabled")
+        endif()
+    elseif(TARGET cuexis_player_support)
+        message(FATAL_ERROR
+            "cuexis_player_support exists while both the Player and the support tests are disabled")
+    endif()
+    if(CUEXIS_ENABLE_CHART_V5_CANDIDATE AND
+       (CUEXIS_BUILD_PLAYER OR (BUILD_TESTING AND CUEXIS_BUILD_TESTS)))
+        if(NOT TARGET cuexis_execution_host_support)
+            message(FATAL_ERROR
+                "cuexis_execution_host_support is missing while the candidate Player or its tests "
+                "are enabled")
+        endif()
+    elseif(TARGET cuexis_execution_host_support)
+        message(FATAL_ERROR
+            "cuexis_execution_host_support exists without the candidate Player or its tests")
+    endif()
+    if(CUEXIS_BUILD_TESTS)
+        if(NOT TARGET cuexis_player_support_tests)
+            message(FATAL_ERROR
+                "cuexis_player_support_tests is missing while the test suite is enabled")
+        endif()
+    elseif(TARGET cuexis_player_support_tests)
+        message(FATAL_ERROR
+            "cuexis_player_support_tests exists while the test suite is disabled")
+    endif()
+
+    foreach(target IN LISTS application_targets)
+        if(NOT TARGET ${target})
+            continue()
+        endif()
+        get_target_property(target_binary_dir ${target} BINARY_DIR)
+        if(NOT target_binary_dir MATCHES "/app/")
+            message(FATAL_ERROR
+                "Application target ${target} is not created under the application build tree: "
+                "${target_binary_dir}")
+        endif()
+    endforeach()
+
+    foreach(target IN LISTS CUEXIS_ACTIVE_TARGETS)
+        if(NOT TARGET ${target})
+            continue()
+        endif()
+        get_target_property(target_binary_dir ${target} BINARY_DIR)
+        if(NOT target_binary_dir OR NOT target_binary_dir MATCHES "/engine/")
+            continue()
+        endif()
+
+        foreach(property LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
+            get_target_property(property_value ${target} ${property})
+            if(NOT property_value OR property_value MATCHES "-NOTFOUND$")
+                continue()
+            endif()
+            foreach(item IN LISTS property_value)
+                _cuexis_normalize_link_item("${item}" normalized_item)
+                if(normalized_item IN_LIST application_targets OR
+                   normalized_item IN_LIST application_aliases)
+                    message(FATAL_ERROR
+                        "Engine target ${target} links the application target "
+                        "${normalized_item}")
+                endif()
+            endforeach()
+        endforeach()
+
+        get_target_property(target_sources ${target} SOURCES)
+        if(target_sources)
+            foreach(source_file IN LISTS target_sources)
+                if(source_file MATCHES "/app/")
+                    message(FATAL_ERROR
+                        "Engine target ${target} compiles an application source: ${source_file}")
+                endif()
+            endforeach()
+        endif()
+
+        foreach(property INCLUDE_DIRECTORIES INTERFACE_INCLUDE_DIRECTORIES)
+            get_target_property(property_value ${target} ${property})
+            if(NOT property_value OR property_value MATCHES "-NOTFOUND$")
+                continue()
+            endif()
+            foreach(include_dir IN LISTS property_value)
+                if(include_dir MATCHES "/app/")
+                    message(FATAL_ERROR
+                        "Engine target ${target} includes an application include directory: "
+                        "${include_dir}")
+                endif()
+            endforeach()
+        endforeach()
+    endforeach()
+
+    # Internal engine include roots stay PRIVATE on the application support targets. Their public
+    # interface may only carry the normal module include roots.
+    foreach(target IN LISTS application_targets)
+        if(NOT TARGET ${target})
+            continue()
+        endif()
+        get_target_property(interface_dirs ${target} INTERFACE_INCLUDE_DIRECTORIES)
+        if(NOT interface_dirs OR interface_dirs MATCHES "-NOTFOUND$")
+            continue()
+        endif()
+        foreach(include_dir IN LISTS interface_dirs)
+            if(include_dir MATCHES "/engine/[^;]*/(internal|src|experimental_include)/")
+                message(FATAL_ERROR
+                    "Application target ${target} exposes a private include directory: "
+                    "${include_dir}")
+            endif()
+        endforeach()
+    endforeach()
+
+    if(TARGET cuexis_player_support)
+        get_target_property(player_support_interface_dirs
+            cuexis_player_support INTERFACE_INCLUDE_DIRECTORIES)
+        if(NOT player_support_interface_dirs OR
+           NOT player_support_interface_dirs MATCHES "player_support/include")
+            message(FATAL_ERROR
+                "cuexis_player_support does not publish its own include directory")
+        endif()
+    endif()
 endfunction()
 
 if(CMAKE_SCRIPT_MODE_FILE)

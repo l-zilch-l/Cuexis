@@ -46,7 +46,11 @@ add_subdirectory(render)
 add_subdirectory(runtime)
 add_subdirectory(world)
 add_subdirectory(playback)
-add_subdirectory(player_support)
+# The root creates the application support library whenever the test suite is enabled, including
+# Player OFF headless configurations; the support tests follow that creation condition.
+if(TARGET cuexis_player_support)
+    add_subdirectory(player_support)
+endif()
 add_subdirectory(presentation)
 add_subdirectory(presentation_renderer)
 add_subdirectory(cfu_f)
