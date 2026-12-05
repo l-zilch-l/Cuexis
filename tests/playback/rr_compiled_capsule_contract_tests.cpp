@@ -136,6 +136,33 @@ auto baselineSource() -> pb::PlaybackSource {
                                   "rotation":[0,0,0,1],"scale":[1,1,1]}},"extensions":{}}],
         "requiredExtensions":[],"extensions":{}})"));
 }
+auto requirementKey(const pb::GameplayRequirementRef& requirement) -> std::string {
+    std::string key = requirement.chartEntryId + "\x1f" + requirement.invocationId + "\x1f" +
+                      requirement.moduleId + "\x1f" + requirement.exportId + "\x1f" +
+                      requirement.requirementLocalId;
+    for (const auto& step : requirement.emissionPath)
+        key += "\x1f" + step.nodeId + ":" + std::to_string(step.repeatIndex);
+    return key;
+}
+
+auto requirementKey(const judgement::RequirementIdentity& requirement) -> std::string {
+    std::string key = requirement.chartEntryId + "\x1f" + requirement.invocationId + "\x1f" +
+                      requirement.moduleId + "\x1f" + requirement.exportId + "\x1f" +
+                      requirement.requirementLocalId;
+    for (const auto& step : requirement.emissionPath)
+        key += "\x1f" + step.nodeId + ":" + std::to_string(step.repeatIndex);
+    return key;
+}
+
+auto phaseKey(const pb::GameplaySettlementPhase& phase) -> std::string {
+    return requirementKey(phase.requirement) + "\x1f" +
+           std::to_string(static_cast<unsigned int>(phase.phase));
+}
+
+auto phaseKey(const judgement::SettlementPhase& phase) -> std::string {
+    return requirementKey(phase.requirement) + "\x1f" +
+           std::to_string(static_cast<unsigned int>(phase.phase));
+}
 auto frameDigest(const pb::PlaybackSession& session) -> std::uint64_t {
     const auto frame =
         ok(pb::experimental::extractLaidOutFrame(session, {{800, 600}, {0, 0, 800, 600}}));
@@ -1756,7 +1783,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             std::vector<gp::RequirementOwner> owners;
             std::vector<std::string> grades;
             std::vector<EventRow> events;
-            std::size_t dictionaryPhases{};
+            std::vector<std::string> dictionaryPhases;
             std::size_t written{};
             std::optional<std::uint64_t> processedThrough;
             std::uint8_t status{};
@@ -1779,7 +1806,8 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
                 ok(gp::detail::encodeScorePayload(*view.normalizedScore, limits));
             observation.owners = artifact.owners;
             const auto dictionary = artifact.gameplay.settlementDictionary();
-            observation.dictionaryPhases = dictionary.phases.size();
+            for (const auto& phase : dictionary.phases)
+                observation.dictionaryPhases.push_back(phaseKey(phase));
             observation.grades = dictionary.grades;
 
             pb::PlaybackSession session{caps};
@@ -1891,7 +1919,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             const auto compiled = compileResult(text);
             REQUIRE_FALSE(compiled);
             CHECK(compiled.error().code() == code);
-            const auto fieldPath = [&compiled] -> std::string_view {
+            const auto fieldPath = [&compiled]() -> std::string_view {
                 for (const auto& context : compiled.error().context())
                     if (context.key == "fieldPath")
                         return context.value;

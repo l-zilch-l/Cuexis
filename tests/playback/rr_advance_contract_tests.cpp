@@ -17,6 +17,7 @@
 #include <cuexis/judgement/prepared_identity.hpp>
 
 #include "advance_testing.hpp"
+#include "rr_gameplay_vector_scenarios.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -1145,18 +1146,9 @@ TEST_CASE("cuexis_rr_advance_contract", "[playback][judgement][rr][advance]") {
 
     SECTION("the GP-02 Hold vectors settle their phase units") {
         auto settle = [](std::optional<Tick> release) {
-            auto prepared = gp02Prepared(false);
-            auto kernel = runtime::AdvanceKernel::prepare(std::move(prepared), RunKey{9, 1});
-            REQUIRE(kernel);
-            std::vector<runtime::TickRecord> batch{tickRecord(900)};
-            if (release) {
-                batch.push_back(tickRecord(release->value(), runtime::InputAction::release));
-            }
-            REQUIRE(kernel->receiveCanonicalBatch(batch));
-            std::vector<SettlementEvent> slots(3);
-            auto advanced = kernel->advance(Tick{1103}, slots);
-            REQUIRE(advanced);
-            return *advanced;
+            auto result = cuexis::playback_test::runGp02Hold(gp02Prepared(false), release);
+            REQUIRE(result);
+            return result->outcome;
         };
         const auto first = settle(Tick{950});
         CHECK(first.j == 3);
@@ -1178,18 +1170,12 @@ TEST_CASE("cuexis_rr_advance_contract", "[playback][judgement][rr][advance]") {
 
     SECTION("the GP-04 single-A units scale to 200 and 1000") {
         auto run = [](std::size_t count) {
-            auto kernel =
-                runtime::AdvanceKernel::prepare(gp04Prepared(count, false), RunKey{10, 1});
-            REQUIRE(kernel);
-            std::vector<runtime::TickRecord> batch;
-            for (std::size_t index = 0; index < count; ++index) {
-                batch.push_back(gp04Record(index));
-            }
-            REQUIRE(kernel->receiveCanonicalBatch(batch));
-            std::vector<SettlementEvent> slots(count);
-            auto advanced = kernel->advance(Tick{1000}, slots);
-            REQUIRE(advanced);
-            return *advanced;
+            std::vector<std::size_t> order(count);
+            for (std::size_t index = 0; index < count; ++index)
+                order[index] = index;
+            auto result = cuexis::playback_test::runGp04Units(gp04Prepared(count, false), order);
+            REQUIRE(result);
+            return result->outcome;
         };
         const auto small = run(200);
         CHECK(small.j == 400);
@@ -1212,17 +1198,9 @@ TEST_CASE("cuexis_rr_advance_contract", "[playback][judgement][rr][advance]") {
 
     SECTION("the GP-04 explicit unit shares one award") {
         auto settle = [](std::vector<std::size_t> order) {
-            auto kernel = runtime::AdvanceKernel::prepare(gp04Prepared(3, true), RunKey{11, 1});
-            REQUIRE(kernel);
-            std::vector<runtime::TickRecord> batch;
-            for (const auto index : order) {
-                batch.push_back(gp04Record(index));
-            }
-            REQUIRE(kernel->receiveCanonicalBatch(batch));
-            std::vector<SettlementEvent> slots(3);
-            auto advanced = kernel->advance(Tick{1000}, slots);
-            REQUIRE(advanced);
-            return *advanced;
+            auto result = cuexis::playback_test::runGp04Units(gp04Prepared(3, true), order);
+            REQUIRE(result);
+            return result->outcome;
         };
         const auto aFirst = settle({0, 1, 2});
         CHECK(aFirst.j == 5);
