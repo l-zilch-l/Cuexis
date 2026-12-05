@@ -36,6 +36,9 @@ struct WriterTestAccess final {
     [[nodiscard]] static auto write(const ChartDocument& document, std::uint32_t targetVersion,
                                     const ChartLimits& limits, const WriterTestHooks& hooks)
         -> core::Result<ChartWriteResult>;
+    [[nodiscard]] static auto write(const ChartV4SourceDocument& document,
+                                    std::uint32_t targetVersion, const ChartLimits& limits,
+                                    const WriterTestHooks& hooks) -> core::Result<ChartWriteResult>;
 };
 #endif
 

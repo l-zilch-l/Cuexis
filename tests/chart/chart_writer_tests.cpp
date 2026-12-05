@@ -1,8 +1,11 @@
 #include <cuexis/chart/animation_template_loader.hpp>
 #include <cuexis/chart/chart_loader.hpp>
 #include <cuexis/chart/chart_v4_loader.hpp>
+#include <cuexis/chart/chart_v4_resolver.hpp>
 #include <cuexis/chart/chart_writer.hpp>
+#include <cuexis/core/diagnostic.hpp>
 #include <cuexis/core/error.hpp>
+#include <cuexis/json/parse.hpp>
 
 #include "chart_writer_internal.hpp"
 
@@ -14,10 +17,14 @@
 #include <filesystem>
 #include <fstream>
 #include <new>
+#include <optional>
+#include <span>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -140,6 +147,371 @@ using cuexis::chart::ChartWriteLossKind;
 using cuexis::chart::detail::WriterCheckpoint;
 using cuexis::chart::detail::WriterTestAccess;
 using cuexis::chart::detail::WriterTestHooks;
+
+using cuexis::chart::AnimatorComponent;
+using cuexis::chart::AnimatorOwnerKind;
+using cuexis::chart::AnimatorSource;
+using cuexis::chart::ChartParameterInput;
+using cuexis::chart::ChartParameterType;
+using cuexis::chart::ChartTemplate;
+using cuexis::chart::ChartTemplateId;
+using cuexis::chart::ChartV4Loader;
+using cuexis::chart::ChartV4Resolver;
+using cuexis::chart::ChartV4SourceDocument;
+
+[[nodiscard]] auto diagnosticsSummary(const cuexis::core::Diagnostics& diagnostics) -> std::string {
+    std::string result;
+    for (const auto& item : diagnostics.items()) {
+        result += std::string{item.code()} + " @ " + std::string{item.fieldPath()} + "; ";
+    }
+    return result;
+}
+
+[[nodiscard]] auto loadV4Document(std::string_view text) -> ChartV4SourceDocument {
+    const auto loaded = ChartV4Loader::load(text);
+    if (!loaded.hasValue()) {
+        throw std::runtime_error("v4 load failed: " + diagnosticsSummary(loaded.diagnostics));
+    }
+    return *loaded.document;
+}
+
+[[nodiscard]] auto loadV4Fixture(std::string_view relative) -> ChartV4SourceDocument {
+    return loadV4Document(readFile(fixture(relative)));
+}
+
+[[nodiscard]] auto parseJson(const std::string& text) -> cuexis::json::Value {
+    const auto parsed = cuexis::json::parse(
+        text, cuexis::json::ParseLimits{text.size() + 1U, 128U, 8U * 1024U * 1024U});
+    REQUIRE(parsed.has_value());
+    return *parsed;
+}
+
+[[nodiscard]] auto domOwner(const cuexis::json::Value& root, std::string_view arrayName,
+                            std::string_view id) -> const cuexis::json::Value* {
+    const auto* ownersValue = root.find(arrayName);
+    const auto* owners = ownersValue != nullptr ? ownersValue->array() : nullptr;
+    if (owners == nullptr) {
+        return nullptr;
+    }
+    for (const auto& item : *owners) {
+        const auto* idValue = item.find("id");
+        const auto* value = idValue != nullptr ? idValue->string() : nullptr;
+        if (value != nullptr && *value == id) {
+            return &item;
+        }
+    }
+    return nullptr;
+}
+
+[[nodiscard]] auto stringField(const cuexis::json::Value& value, std::string_view key)
+    -> std::string {
+    const auto* field = value.find(key);
+    const auto* text = field != nullptr ? field->string() : nullptr;
+    return text != nullptr ? *text : std::string{};
+}
+
+[[nodiscard]] auto valueNumber(const cuexis::json::Value& value) -> double {
+    if (const auto* number = value.number(); number != nullptr) {
+        return *number;
+    }
+    if (const auto* integer = value.signedInteger(); integer != nullptr) {
+        return static_cast<double>(*integer);
+    }
+    if (const auto* integer = value.unsignedInteger(); integer != nullptr) {
+        return static_cast<double>(*integer);
+    }
+    throw std::runtime_error("JSON value is not numeric");
+}
+
+[[nodiscard]] auto arrayNumber(const cuexis::json::Value& array, std::size_t index) -> double {
+    const auto* items = array.array();
+    REQUIRE(items != nullptr);
+    REQUIRE(index < items->size());
+    return valueNumber((*items)[index]);
+}
+
+[[nodiscard]] auto firstLayerId(const cuexis::json::Value& animatorComponent) -> std::string {
+    const auto* layers = animatorComponent.find("layers");
+    const auto* array = layers != nullptr ? layers->array() : nullptr;
+    if (array == nullptr || array->empty()) {
+        return {};
+    }
+    return stringField((*array)[0], "layerId");
+}
+
+[[nodiscard]] auto hasDiagnosticCode(const cuexis::core::Diagnostics& diagnostics,
+                                     std::string_view code) -> bool {
+    for (const auto& item : diagnostics.items()) {
+        if (item.code() == code) {
+            return true;
+        }
+    }
+    return false;
+}
+
+[[nodiscard]] auto resolveLayerIds(const ChartV4SourceDocument& document, std::string_view objectId)
+    -> std::vector<std::string> {
+    const auto resolved = ChartV4Resolver::resolve(document);
+    REQUIRE(resolved.hasValue());
+    for (const auto& object : resolved.artifact->animationProgram.objects) {
+        if (object.objectId.value != objectId) {
+            continue;
+        }
+        std::vector<std::string> ids;
+        for (const auto& layer : object.layers) {
+            if (const auto* id = std::get_if<std::string>(&layer.identity); id != nullptr) {
+                ids.push_back(*id);
+            }
+        }
+        return ids;
+    }
+    return {};
+}
+
+[[nodiscard]] auto resolveLayerIdsText(const std::string& text, std::string_view objectId)
+    -> std::vector<std::string> {
+    return resolveLayerIds(loadV4Document(text), objectId);
+}
+[[nodiscard]] auto resolvedObjectPosition(const ChartV4SourceDocument& document,
+                                          std::string_view objectId,
+                                          std::span<const ChartParameterInput> parameters = {})
+    -> cuexis::core::Vec3 {
+    const auto resolved = ChartV4Resolver::resolve(document, parameters);
+    REQUIRE(resolved.hasValue());
+    for (const auto& object : resolved.artifact->document.chart.objects) {
+        if (object.id.value == objectId) {
+            REQUIRE(object.components.transform.has_value());
+            return object.components.transform->position;
+        }
+    }
+    throw std::runtime_error("Resolved chart does not contain the requested object");
+}
+
+[[nodiscard]] auto animatorWithLayer(const AnimatorComponent& component, std::string layerId)
+    -> AnimatorComponent {
+    auto copy = component;
+    REQUIRE(!copy.layers.empty());
+    copy.layers[0].layerId = std::move(layerId);
+    return copy;
+}
+
+[[nodiscard]] auto resolvedObjectPositionText(const std::string& text, std::string_view objectId,
+                                              std::span<const ChartParameterInput> parameters = {})
+    -> cuexis::core::Vec3 {
+    return resolvedObjectPosition(loadV4Document(text), objectId, parameters);
+}
+struct ParentChildAnimatorSetup final {
+    ChartV4SourceDocument document;
+    std::string parentId;
+    std::string childId{"019f0000-0000-7abc-8def-000000000483"};
+    std::string objectId;
+    AnimatorComponent baseAnimator;
+};
+
+[[nodiscard]] auto makeParentChildAnimatorSetup() -> ParentChildAnimatorSetup {
+    ParentChildAnimatorSetup setup;
+    setup.document = loadV4Fixture("valid/chart_v4_template_animator.json");
+    REQUIRE(setup.document.legacyProjection.templates.size() == 1);
+    REQUIRE(setup.document.legacyProjection.objects.size() == 1);
+    REQUIRE(setup.document.animators.size() == 1);
+    setup.parentId = setup.document.legacyProjection.templates[0].id.value;
+    setup.objectId = setup.document.legacyProjection.objects[0].id.value;
+    setup.baseAnimator = setup.document.animators[0].component;
+    setup.document.animators.clear();
+    ChartTemplate child;
+    child.id = ChartTemplateId{setup.childId};
+    child.name = "child";
+    child.extends = ChartTemplateId{setup.parentId};
+    child.prototype = setup.document.legacyProjection.templates[0].prototype;
+    setup.document.legacyProjection.templates.push_back(child);
+    setup.document.legacyProjection.objects[0].sourceTemplate = ChartTemplateId{setup.childId};
+    return setup;
+}
+
+constexpr std::string_view kP5AnimatorSequenceSource = R"json({
+  "format": "cuexis.chart", "version": 4,
+  "chartId": "019f0000-0000-7abc-8def-000000000490",
+  "metadata": {},
+  "timing": {"offsetMs": 0, "defaultBpm": 120, "tempoEvents": [], "stops": []},
+  "camera": {"type": "perspective", "fovY": 60, "near": 0.1, "far": 1000},
+  "parameters": [],
+  "templates": [
+    {"id": "019f0000-0000-7abc-8def-000000000491", "name": "parent", "extends": null,
+     "prototype": {"components": {"cuexis.transform": {"version": 1,
+       "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}}},
+     "extensions": {}},
+    {"id": "019f0000-0000-7abc-8def-000000000492", "name": "child",
+     "extends": {"domain": "template", "id": "019f0000-0000-7abc-8def-000000000491"},
+     "patch": [
+       {"op": "add", "path": "/components/cuexis.animator",
+        "value": {"version": 1, "templateBindings": [], "layers": [
+          {"layerId": "layer.child", "priority": 20, "weight": 1,
+           "propertyMask": {"properties": ["transform.scale"], "prefixes": []},
+           "blendGroups": [{"groupId": "group.template-pulse", "mode": "override",
+             "weight": 1, "instances": [{"instanceId": "instance.template-pulse",
+               "clip": {"domain": "animation", "id": "animation.template-pulse"},
+               "startBeat": {"numerator": 0, "denominator": 1}, "iterations": "infinite",
+               "fillMode": "none", "weight": 1,
+               "propertyMask": {"properties": ["transform.scale"], "prefixes": []}}]}]}]}},
+       {"op": "replace", "path": "/components/cuexis.animator",
+        "value": {"version": 1, "templateBindings": [], "layers": [
+          {"layerId": "layer.parent", "priority": 20, "weight": 1,
+           "propertyMask": {"properties": ["transform.scale"], "prefixes": []},
+           "blendGroups": [{"groupId": "group.template-pulse", "mode": "override",
+             "weight": 1, "instances": [{"instanceId": "instance.template-pulse",
+               "clip": {"domain": "animation", "id": "animation.template-pulse"},
+               "startBeat": {"numerator": 0, "denominator": 1}, "iterations": "infinite",
+               "fillMode": "none", "weight": 1,
+               "propertyMask": {"properties": ["transform.scale"], "prefixes": []}}]}]}]}}
+     ], "extensions": {}}
+  ],
+  "behaviors": [], "animationTemplateImports": [],
+  "animationClips": [{"id": "animation.template-pulse", "version": 1,
+    "durationBeats": {"numerator": 2, "denominator": 1},
+    "tracks": [{"property": "transform.scale", "segments": [
+      {"startBeat": {"numerator": 0, "denominator": 1},
+       "durationBeats": {"numerator": 2, "denominator": 1},
+       "startValue": [1, 1, 1], "endValue": [1.2, 1.2, 1.2],
+       "startSlope": 0, "endSlope": 0}]}], "stepTracks": []}],
+  "objects": [{"id": "019f0000-0000-7abc-8def-000000000493", "name": "instance",
+    "parent": null,
+    "template": {"domain": "template", "id": "019f0000-0000-7abc-8def-000000000492"},
+    "overrides": [], "extensions": {}}],
+  "requiredExtensions": [], "extensions": {}
+})json";
+
+constexpr std::string_view kP5AnimatorDanglingSource = R"json({
+  "format": "cuexis.chart", "version": 4,
+  "chartId": "019f0000-0000-7abc-8def-0000000004d0",
+  "metadata": {},
+  "timing": {"offsetMs": 0, "defaultBpm": 120, "tempoEvents": [], "stops": []},
+  "camera": {"type": "perspective", "fovY": 60, "near": 0.1, "far": 1000},
+  "parameters": [],
+  "templates": [
+    {"id": "019f0000-0000-7abc-8def-0000000004d1", "name": "parent", "extends": null,
+     "prototype": {"components": {"cuexis.transform": {"version": 1,
+       "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}}},
+     "extensions": {}},
+    {"id": "019f0000-0000-7abc-8def-0000000004d2", "name": "child",
+     "extends": {"domain": "template", "id": "019f0000-0000-7abc-8def-0000000004d1"},
+     "patch": [
+       {"op": "replace", "path": "/components/cuexis.animator",
+        "value": {"version": 1, "templateBindings": [], "layers": [
+          {"layerId": "layer.parent", "priority": 20, "weight": 1,
+           "propertyMask": {"properties": ["transform.scale"], "prefixes": []},
+           "blendGroups": [{"groupId": "group.template-pulse", "mode": "override",
+             "weight": 1, "instances": [{"instanceId": "instance.template-pulse",
+               "clip": {"domain": "animation", "id": "animation.template-pulse"},
+               "startBeat": {"numerator": 0, "denominator": 1}, "iterations": "infinite",
+               "fillMode": "none", "weight": 1,
+               "propertyMask": {"properties": ["transform.scale"], "prefixes": []}}]}]}]}}
+     ], "extensions": {}}
+  ],
+  "behaviors": [], "animationTemplateImports": [],
+  "animationClips": [{"id": "animation.template-pulse", "version": 1,
+    "durationBeats": {"numerator": 2, "denominator": 1},
+    "tracks": [{"property": "transform.scale", "segments": [
+      {"startBeat": {"numerator": 0, "denominator": 1},
+       "durationBeats": {"numerator": 2, "denominator": 1},
+       "startValue": [1, 1, 1], "endValue": [1.2, 1.2, 1.2],
+       "startSlope": 0, "endSlope": 0}]}], "stepTracks": []}],
+  "objects": [{"id": "019f0000-0000-7abc-8def-0000000004d3", "name": "instance",
+    "parent": null,
+    "template": {"domain": "template", "id": "019f0000-0000-7abc-8def-0000000004d2"},
+    "overrides": [], "extensions": {}}],
+  "requiredExtensions": [], "extensions": {}
+})json";
+
+constexpr std::string_view kParameterizedParentSource = R"json({
+  "format": "cuexis.chart", "version": 4,
+  "chartId": "019f0000-0000-7abc-8def-0000000004b0",
+  "metadata": {},
+  "timing": {"offsetMs": 0, "defaultBpm": 120, "tempoEvents": [], "stops": []},
+  "camera": {"type": "perspective", "fovY": 60, "near": 0.1, "far": 1000},
+  "parameters": [{"id": "y", "type": "number", "default": 0, "constraints": {}}],
+  "templates": [
+    {"id": "019f0000-0000-7abc-8def-0000000004b2", "name": "parent", "extends": null,
+     "prototype": {"components": {"cuexis.transform": {"version": 1,
+       "position": [0, {"parameter": {"domain": "chart-parameter", "id": "y"}}, 0],
+       "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}}},
+     "extensions": {}}
+  ],
+  "behaviors": [], "animationTemplateImports": [], "animationClips": [],
+  "objects": [{"id": "019f0000-0000-7abc-8def-0000000004b3", "name": "instance",
+    "parent": null,
+    "template": {"domain": "template", "id": "019f0000-0000-7abc-8def-0000000004b2"},
+    "overrides": [], "extensions": {}}],
+  "requiredExtensions": [], "extensions": {}
+})json";
+
+constexpr std::string_view kParameterizedOverrideSource = R"json({
+  "format": "cuexis.chart", "version": 4,
+  "chartId": "019f0000-0000-7abc-8def-0000000004b4",
+  "metadata": {},
+  "timing": {"offsetMs": 0, "defaultBpm": 120, "tempoEvents": [], "stops": []},
+  "camera": {"type": "perspective", "fovY": 60, "near": 0.1, "far": 1000},
+  "parameters": [{"id": "y", "type": "number", "default": 0, "constraints": {}}],
+  "templates": [
+    {"id": "019f0000-0000-7abc-8def-0000000004b6", "name": "parent", "extends": null,
+     "prototype": {"components": {"cuexis.transform": {"version": 1,
+       "position": [0, {"parameter": {"domain": "chart-parameter", "id": "y"}}, 0],
+       "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}}},
+     "extensions": {}}
+  ],
+  "behaviors": [], "animationTemplateImports": [], "animationClips": [],
+  "objects": [{"id": "019f0000-0000-7abc-8def-0000000004b7", "name": "instance",
+    "parent": null,
+    "template": {"domain": "template", "id": "019f0000-0000-7abc-8def-0000000004b6"},
+    "overrides": [{"op": "replace", "path": "/components/cuexis.transform/position",
+      "value": [0, {"parameter": {"domain": "chart-parameter", "id": "y"}}, 3]}],
+    "extensions": {}}],
+  "requiredExtensions": [], "extensions": {}
+})json";
+
+constexpr std::string_view kParameterizedInvalidPathSource = R"json({
+  "format": "cuexis.chart", "version": 4,
+  "chartId": "019f0000-0000-7abc-8def-0000000004b8",
+  "metadata": {},
+  "timing": {"offsetMs": 0, "defaultBpm": 120, "tempoEvents": [], "stops": []},
+  "camera": {"type": "perspective", "fovY": 60, "near": 0.1, "far": 1000},
+  "parameters": [{"id": "y", "type": "number", "default": 0, "constraints": {}}],
+  "templates": [
+    {"id": "019f0000-0000-7abc-8def-0000000004ba", "name": "parent", "extends": null,
+     "prototype": {"components": {"cuexis.transform": {"version": 1,
+       "position": [0, {"parameter": {"domain": "chart-parameter", "id": "y"}}, 0],
+       "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}}},
+     "extensions": {}}
+  ],
+  "behaviors": [], "animationTemplateImports": [], "animationClips": [],
+  "objects": [{"id": "019f0000-0000-7abc-8def-0000000004bb", "name": "instance",
+    "parent": null,
+    "template": {"domain": "template", "id": "019f0000-0000-7abc-8def-0000000004ba"},
+    "overrides": [{"op": "replace", "path": "/components/cuexis.transform/position/0",
+      "value": 5}],
+    "extensions": {}}],
+  "requiredExtensions": [], "extensions": {}
+})json";
+
+constexpr std::string_view kParameterizedLiteralSource = R"json({
+  "format": "cuexis.chart", "version": 4,
+  "chartId": "019f0000-0000-7abc-8def-0000000004bc",
+  "metadata": {},
+  "timing": {"offsetMs": 0, "defaultBpm": 120, "tempoEvents": [], "stops": []},
+  "camera": {"type": "perspective", "fovY": 60, "near": 0.1, "far": 1000},
+  "parameters": [{"id": "y", "type": "number", "default": 0, "constraints": {}}],
+  "templates": [
+    {"id": "019f0000-0000-7abc-8def-0000000004be", "name": "parent", "extends": null,
+     "prototype": {"components": {"cuexis.transform": {"version": 1,
+       "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}}},
+     "extensions": {}}
+  ],
+  "behaviors": [], "animationTemplateImports": [], "animationClips": [],
+  "objects": [{"id": "019f0000-0000-7abc-8def-0000000004bf", "name": "instance",
+    "parent": null,
+    "template": {"domain": "template", "id": "019f0000-0000-7abc-8def-0000000004be"},
+    "overrides": [], "extensions": {}}],
+  "requiredExtensions": [], "extensions": {}
+})json";
 
 constexpr std::string_view kCheckedWriterSource = R"json({
   "format": "cuexis.chart",
@@ -493,5 +865,360 @@ TEST_CASE("rr_chart_write", "[chart][writer][rr]") {
         REQUIRE(reported.has_value());
         CHECK(reported->losses.size() == 2);
         CHECK(ChartLoader::load(reported->text).hasValue());
+    }
+
+    SECTION("P5-02 v4 typed edits preserve authoring data and match legacy bytes when unedited") {
+        const auto sourceText = readFile(fixture("valid/chart_v4_cxt_template_binding.json"));
+        const auto unedited = loadV4Document(sourceText);
+        const auto checkedIdentity = ChartWriter::write(unedited, 4);
+        REQUIRE(checkedIdentity.has_value());
+        CHECK(checkedIdentity->losses.empty());
+        const auto legacyBytes = ChartWriter::writeV4(unedited);
+        REQUIRE(legacyBytes.has_value());
+        CHECK(checkedIdentity->text == *legacyBytes);
+
+        auto edited = loadV4Document(sourceText);
+        edited.legacyProjection.timing.defaultBpm = 150.0;
+        REQUIRE(edited.animationTemplateImports.size() == 1);
+        edited.animationTemplateImports[0].source = "templates/alternate.cxt";
+        const auto written = ChartWriter::write(edited, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto reloaded = ChartV4Loader::load(written->text);
+        REQUIRE(reloaded.hasValue());
+        CHECK(reloaded.document->legacyProjection.timing.defaultBpm == 150.0);
+        REQUIRE(reloaded.document->animationTemplateImports.size() == 1);
+        CHECK(reloaded.document->animationTemplateImports[0].source == "templates/alternate.cxt");
+        const auto dom = parseJson(written->text);
+        const auto* imports = dom.find("animationTemplateImports");
+        REQUIRE((imports != nullptr && imports->array() != nullptr));
+        REQUIRE(imports->array()->size() == 1);
+        CHECK(stringField((*imports->array())[0], "source") == "templates/alternate.cxt");
+    }
+
+    SECTION("P5-02 opaque rationalLike extension bytes survive a v4 typed edit") {
+        constexpr std::string_view opaqueSource = R"json({
+          "format": "cuexis.chart", "version": 4,
+          "chartId": "019f0000-0000-7abc-8def-0000000004c0",
+          "metadata": {},
+          "timing": {"offsetMs": 0, "defaultBpm": 120, "tempoEvents": [], "stops": []},
+          "camera": {"type": "perspective", "fovY": 60, "near": 0.1, "far": 1000},
+          "parameters": [], "templates": [], "behaviors": [],
+          "animationTemplateImports": [], "animationClips": [], "objects": [],
+          "requiredExtensions": [],
+          "extensions": {"org.example": {"rationalLike": {"numerator": 2, "denominator": 4}}}
+        })json";
+        auto document = loadV4Document(opaqueSource);
+        document.legacyProjection.timing.defaultBpm = 150.0;
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto reloaded = ChartV4Loader::load(written->text);
+        REQUIRE(reloaded.hasValue());
+        CHECK(reloaded.document->extensions.canonicalText.find("\"numerator\":2") !=
+              std::string::npos);
+        CHECK(reloaded.document->extensions.canonicalText.find("\"denominator\":4") !=
+              std::string::npos);
+        CHECK(reloaded.document->extensions.canonicalText.find("\"denominator\":2") ==
+              std::string::npos);
+        const auto dom = parseJson(written->text);
+        const auto* extensions = dom.find("extensions");
+        REQUIRE(extensions != nullptr);
+        const auto* example = extensions->find("org.example");
+        REQUIRE(example != nullptr);
+        const auto* rationalLike = example->find("rationalLike");
+        REQUIRE(rationalLike != nullptr);
+        const auto* numeratorValue = rationalLike->find("numerator");
+        REQUIRE(numeratorValue != nullptr);
+        CHECK(valueNumber(*numeratorValue) == 2.0);
+    }
+
+    SECTION("P5-05 child Animator add emits an add patch and resolves one child layer") {
+        auto setup = makeParentChildAnimatorSetup();
+        setup.document.animators.push_back(
+            AnimatorSource{AnimatorOwnerKind::Template, setup.childId,
+                           animatorWithLayer(setup.baseAnimator, "layer.child"), ""});
+        const auto written = ChartWriter::write(setup.document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* child = domOwner(dom, "templates", setup.childId);
+        REQUIRE(child != nullptr);
+        const auto* patches = child->find("patch");
+        REQUIRE((patches != nullptr && patches->array() != nullptr));
+        REQUIRE(patches->array()->size() == 1);
+        const auto& patch = (*patches->array())[0];
+        CHECK(stringField(patch, "op") == "add");
+        CHECK(stringField(patch, "path") == "/components/cuexis.animator");
+        const auto* value = patch.find("value");
+        REQUIRE(value != nullptr);
+        CHECK(firstLayerId(*value) == "layer.child");
+        CHECK(resolveLayerIdsText(written->text, setup.objectId) ==
+              std::vector<std::string>{"layer.child"});
+    }
+
+    SECTION("P5-05 object Animator add emits an add override and resolves one instance layer") {
+        auto setup = makeParentChildAnimatorSetup();
+        setup.document.animators.push_back(
+            AnimatorSource{AnimatorOwnerKind::Object, setup.objectId,
+                           animatorWithLayer(setup.baseAnimator, "layer.instance"), ""});
+        const auto written = ChartWriter::write(setup.document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* object = domOwner(dom, "objects", setup.objectId);
+        REQUIRE(object != nullptr);
+        const auto* overrides = object->find("overrides");
+        REQUIRE((overrides != nullptr && overrides->array() != nullptr));
+        REQUIRE(overrides->array()->size() == 1);
+        const auto& patch = (*overrides->array())[0];
+        CHECK(stringField(patch, "op") == "add");
+        const auto* value = patch.find("value");
+        REQUIRE(value != nullptr);
+        CHECK(firstLayerId(*value) == "layer.instance");
+        CHECK(resolveLayerIdsText(written->text, setup.objectId) ==
+              std::vector<std::string>{"layer.instance"});
+    }
+
+    SECTION("P5-05 parent plus child plus object adds become replace patches") {
+        auto setup = makeParentChildAnimatorSetup();
+        setup.document.animators.push_back(
+            AnimatorSource{AnimatorOwnerKind::Template, setup.parentId,
+                           animatorWithLayer(setup.baseAnimator, "layer.parent"), ""});
+        setup.document.animators.push_back(
+            AnimatorSource{AnimatorOwnerKind::Template, setup.childId,
+                           animatorWithLayer(setup.baseAnimator, "layer.child"), ""});
+        setup.document.animators.push_back(
+            AnimatorSource{AnimatorOwnerKind::Object, setup.objectId,
+                           animatorWithLayer(setup.baseAnimator, "layer.instance"), ""});
+        const auto written = ChartWriter::write(setup.document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* parent = domOwner(dom, "templates", setup.parentId);
+        REQUIRE(parent != nullptr);
+        const auto* parentPrototype = parent->find("prototype");
+        REQUIRE(parentPrototype != nullptr);
+        const auto* parentComponents = parentPrototype->find("components");
+        REQUIRE(parentComponents != nullptr);
+        const auto* parentAnimator = parentComponents->find("cuexis.animator");
+        REQUIRE(parentAnimator != nullptr);
+        CHECK(firstLayerId(*parentAnimator) == "layer.parent");
+        const auto* child = domOwner(dom, "templates", setup.childId);
+        REQUIRE(child != nullptr);
+        const auto* childPatches = child->find("patch");
+        REQUIRE((childPatches != nullptr && childPatches->array() != nullptr));
+        REQUIRE(childPatches->array()->size() == 1);
+        CHECK(stringField((*childPatches->array())[0], "op") == "replace");
+        const auto* object = domOwner(dom, "objects", setup.objectId);
+        REQUIRE(object != nullptr);
+        const auto* overrides = object->find("overrides");
+        REQUIRE((overrides != nullptr && overrides->array() != nullptr));
+        REQUIRE(overrides->array()->size() == 1);
+        CHECK(stringField((*overrides->array())[0], "op") == "replace");
+        CHECK(resolveLayerIdsText(written->text, setup.objectId) ==
+              std::vector<std::string>{"layer.instance"});
+    }
+
+    SECTION("P5-05 deleting an early Animator add rewrites the retained replace in place") {
+        auto document = loadV4Document(kP5AnimatorSequenceSource);
+        REQUIRE(document.animators.size() == 2);
+        std::erase_if(document.animators, [](const AnimatorSource& record) {
+            return !record.component.layers.empty() &&
+                   record.component.layers[0].layerId == "layer.child";
+        });
+        REQUIRE(document.animators.size() == 1);
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* child = domOwner(dom, "templates", "019f0000-0000-7abc-8def-000000000492");
+        REQUIRE(child != nullptr);
+        const auto* patches = child->find("patch");
+        REQUIRE((patches != nullptr && patches->array() != nullptr));
+        REQUIRE(patches->array()->size() == 1);
+        const auto& patch = (*patches->array())[0];
+        CHECK(stringField(patch, "op") == "add");
+        const auto* value = patch.find("value");
+        REQUIRE(value != nullptr);
+        CHECK(firstLayerId(*value) == "layer.parent");
+        CHECK(resolveLayerIds(document, "019f0000-0000-7abc-8def-000000000493") ==
+              std::vector<std::string>{"layer.parent"});
+    }
+
+    SECTION("P5-05 a baseline dangling Animator replace is a resource-defect Writer rejection") {
+        const auto loaded = ChartV4Loader::load(kP5AnimatorDanglingSource);
+        if (!loaded.hasValue()) {
+            throw std::runtime_error("v4 load failed: " + diagnosticsSummary(loaded.diagnostics));
+        }
+        const auto resolved = ChartV4Resolver::resolve(*loaded.document);
+        CHECK_FALSE(resolved.hasValue());
+        CHECK(hasDiagnosticCode(resolved.diagnostics, "chart.patch.target_missing"));
+        const auto written = ChartWriter::write(*loaded.document, 4);
+        REQUIRE_FALSE(written.has_value());
+        CHECK(written.error().code() == "chart.writer.source_invalid");
+        REQUIRE(written.error().cause() != nullptr);
+        CHECK(written.error().cause()->code() == "chart.patch.target_missing");
+    }
+
+    SECTION("P5-07 instance X edit appends a parameter-preserving position replace") {
+        auto document = loadV4Document(kParameterizedParentSource);
+        REQUIRE(document.legacyProjection.objects.size() == 1);
+        REQUIRE(document.legacyProjection.objects[0].components.transform.has_value());
+        document.legacyProjection.objects[0].components.transform->position.x = 5.0F;
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* object = domOwner(dom, "objects", "019f0000-0000-7abc-8def-0000000004b3");
+        REQUIRE(object != nullptr);
+        const auto* overrides = object->find("overrides");
+        REQUIRE((overrides != nullptr && overrides->array() != nullptr));
+        REQUIRE(overrides->array()->size() == 1);
+        const auto& patch = (*overrides->array())[0];
+        CHECK(stringField(patch, "path") == "/components/cuexis.transform/position");
+        const auto* value = patch.find("value");
+        REQUIRE((value != nullptr && value->array() != nullptr));
+        REQUIRE(value->array()->size() == 3);
+        CHECK(arrayNumber(*value, 0U) == 5.0);
+        CHECK(arrayNumber(*value, 2U) == 0.0);
+        const auto* yReference = (*value->array())[1].find("parameter");
+        REQUIRE(yReference != nullptr);
+        CHECK(stringField(*yReference, "id") == "y");
+        const auto* parent = domOwner(dom, "templates", "019f0000-0000-7abc-8def-0000000004b2");
+        REQUIRE(parent != nullptr);
+        const auto* prototype = parent->find("prototype");
+        REQUIRE(prototype != nullptr);
+        const auto* components = prototype->find("components");
+        REQUIRE(components != nullptr);
+        const auto* transform = components->find("cuexis.transform");
+        REQUIRE(transform != nullptr);
+        const auto* parentPosition = transform->find("position");
+        REQUIRE((parentPosition != nullptr && parentPosition->array() != nullptr));
+        REQUIRE((*parentPosition->array())[1].find("parameter") != nullptr);
+        const std::array y2{ChartParameterInput{"y", ChartParameterType::Number, 2.0}};
+        const std::array y9{ChartParameterInput{"y", ChartParameterType::Number, 9.0}};
+        CHECK((resolvedObjectPositionText(written->text, "019f0000-0000-7abc-8def-0000000004b3",
+                                          y2) == cuexis::core::Vec3{5.0F, 2.0F, 0.0F}));
+        CHECK((resolvedObjectPositionText(written->text, "019f0000-0000-7abc-8def-0000000004b3",
+                                          y9) == cuexis::core::Vec3{5.0F, 9.0F, 0.0F}));
+    }
+
+    SECTION("P5-07 a parent Z edit is inherited while the instance X patch keeps param(y)") {
+        auto document = loadV4Document(kParameterizedParentSource);
+        REQUIRE(document.legacyProjection.templates.size() == 1);
+        REQUIRE(document.legacyProjection.templates[0].prototype.transform.has_value());
+        document.legacyProjection.templates[0].prototype.transform->position.z = 4.0F;
+        REQUIRE(document.legacyProjection.objects.size() == 1);
+        REQUIRE(document.legacyProjection.objects[0].components.transform.has_value());
+        document.legacyProjection.objects[0].components.transform->position.x = 5.0F;
+        document.legacyProjection.objects[0].components.transform->position.z = 4.0F;
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* parent = domOwner(dom, "templates", "019f0000-0000-7abc-8def-0000000004b2");
+        REQUIRE(parent != nullptr);
+        const auto* prototype = parent->find("prototype");
+        REQUIRE(prototype != nullptr);
+        const auto* components = prototype->find("components");
+        REQUIRE(components != nullptr);
+        const auto* transform = components->find("cuexis.transform");
+        REQUIRE(transform != nullptr);
+        const auto* position = transform->find("position");
+        REQUIRE(position != nullptr);
+        CHECK(arrayNumber(*position, 2U) == 4.0);
+        const auto* object = domOwner(dom, "objects", "019f0000-0000-7abc-8def-0000000004b3");
+        REQUIRE(object != nullptr);
+        const auto* overrides = object->find("overrides");
+        REQUIRE((overrides != nullptr && overrides->array() != nullptr));
+        REQUIRE(overrides->array()->size() == 1);
+        const auto& patch = (*overrides->array())[0];
+        const auto* value = patch.find("value");
+        REQUIRE((value != nullptr && value->array() != nullptr));
+        REQUIRE(value->array()->size() == 3);
+        CHECK(arrayNumber(*value, 0U) == 5.0);
+        CHECK(arrayNumber(*value, 2U) == 4.0);
+        REQUIRE((*value->array())[1].find("parameter") != nullptr);
+        const std::array y2{ChartParameterInput{"y", ChartParameterType::Number, 2.0}};
+        CHECK((resolvedObjectPositionText(written->text, "019f0000-0000-7abc-8def-0000000004b3",
+                                          y2) == cuexis::core::Vec3{5.0F, 2.0F, 4.0F}));
+    }
+
+    SECTION("P5-07 a retained Z override is preserved and the new X patch keeps param(y)") {
+        auto document = loadV4Document(kParameterizedOverrideSource);
+        REQUIRE(document.legacyProjection.objects.size() == 1);
+        REQUIRE(document.legacyProjection.objects[0].components.transform.has_value());
+        document.legacyProjection.objects[0].components.transform->position.x = 5.0F;
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* object = domOwner(dom, "objects", "019f0000-0000-7abc-8def-0000000004b7");
+        REQUIRE(object != nullptr);
+        const auto* overrides = object->find("overrides");
+        REQUIRE((overrides != nullptr && overrides->array() != nullptr));
+        REQUIRE(overrides->array()->size() == 2);
+        const auto& patch = (*overrides->array()).back();
+        const auto* value = patch.find("value");
+        REQUIRE((value != nullptr && value->array() != nullptr));
+        REQUIRE(value->array()->size() == 3);
+        CHECK(arrayNumber(*value, 0U) == 5.0);
+        CHECK(arrayNumber(*value, 2U) == 3.0);
+        REQUIRE((*value->array())[1].find("parameter") != nullptr);
+        const std::array y2{ChartParameterInput{"y", ChartParameterType::Number, 2.0}};
+        CHECK((resolvedObjectPositionText(written->text, "019f0000-0000-7abc-8def-0000000004b7",
+                                          y2) == cuexis::core::Vec3{5.0F, 2.0F, 3.0F}));
+    }
+
+    SECTION("P5-07 retained Z override wins over an edited parent Z") {
+        auto document = loadV4Document(kParameterizedOverrideSource);
+        REQUIRE(document.legacyProjection.templates.size() == 1);
+        REQUIRE(document.legacyProjection.templates[0].prototype.transform.has_value());
+        document.legacyProjection.templates[0].prototype.transform->position.z = 4.0F;
+        REQUIRE(document.legacyProjection.objects.size() == 1);
+        REQUIRE(document.legacyProjection.objects[0].components.transform.has_value());
+        document.legacyProjection.objects[0].components.transform->position.x = 5.0F;
+        document.legacyProjection.objects[0].components.transform->position.z = 3.0F;
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* object = domOwner(dom, "objects", "019f0000-0000-7abc-8def-0000000004b7");
+        REQUIRE(object != nullptr);
+        const auto* overrides = object->find("overrides");
+        REQUIRE((overrides != nullptr && overrides->array() != nullptr));
+        REQUIRE(overrides->array()->size() == 2);
+        const auto& patch = (*overrides->array()).back();
+        const auto* value = patch.find("value");
+        REQUIRE((value != nullptr && value->array() != nullptr));
+        REQUIRE(value->array()->size() == 3);
+        CHECK(arrayNumber(*value, 0U) == 5.0);
+        CHECK(arrayNumber(*value, 2U) == 3.0);
+        const std::array y2{ChartParameterInput{"y", ChartParameterType::Number, 2.0}};
+        CHECK((resolvedObjectPositionText(written->text, "019f0000-0000-7abc-8def-0000000004b7",
+                                          y2) == cuexis::core::Vec3{5.0F, 2.0F, 3.0F}));
+    }
+
+    SECTION("P5-07 array-index patch paths stay outside the original patch Reader whitelist") {
+        const auto loaded = ChartV4Loader::load(kParameterizedInvalidPathSource);
+        REQUIRE_FALSE(loaded.hasValue());
+        CHECK(hasDiagnosticCode(loaded.diagnostics, "chart.patch.path_unsupported"));
+    }
+
+    SECTION("P5-07 a literal-Y control cannot demonstrate parameter preservation") {
+        auto document = loadV4Document(kParameterizedLiteralSource);
+        REQUIRE(document.legacyProjection.objects.size() == 1);
+        REQUIRE(document.legacyProjection.objects[0].components.transform.has_value());
+        document.legacyProjection.objects[0].components.transform->position.x = 5.0F;
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const std::array y2{ChartParameterInput{"y", ChartParameterType::Number, 2.0}};
+        const std::array y9{ChartParameterInput{"y", ChartParameterType::Number, 9.0}};
+        CHECK((resolvedObjectPositionText(written->text, "019f0000-0000-7abc-8def-0000000004bf",
+                                          y2) == cuexis::core::Vec3{5.0F, 0.0F, 0.0F}));
+        CHECK((resolvedObjectPositionText(written->text, "019f0000-0000-7abc-8def-0000000004bf",
+                                          y9) == cuexis::core::Vec3{5.0F, 0.0F, 0.0F}));
     }
 }

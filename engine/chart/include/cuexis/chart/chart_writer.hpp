@@ -54,6 +54,12 @@ class ChartWriter final {
     [[nodiscard]] static auto write(const ChartDocument& document, std::uint32_t targetVersion,
                                     const ChartLimits& limits = {})
         -> core::Result<ChartWriteResult>;
+
+    // Checked v4 write: edits the retained v4 source DOM from the typed document, then re-reads it
+    // with ChartV4Loader under the same limits. Only a v4 source targeting v4 is accepted.
+    [[nodiscard]] static auto write(const ChartV4SourceDocument& document,
+                                    std::uint32_t targetVersion, const ChartLimits& limits = {})
+        -> core::Result<ChartWriteResult>;
 };
 
 } // namespace cuexis::chart
