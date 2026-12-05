@@ -57,6 +57,7 @@ foreach(required_symbol IN ITEMS
         PlaybackSession
         PlaybackSource
         RuntimeTimeline
+        SourceCredentialAccess
         acquirePresentationResource
         computeContentRect
         computeFrameDigest
@@ -86,6 +87,18 @@ set(experimental_function_pattern
     "computeContentRect|computeFrameLayout|preparedFramings|extractLaidOutFrame|relayoutRetainedFrame")
 set(experimental_mangled_functions
     "18computeContentRect|18computeFrameLayout|16preparedFramings|19extractLaidOutFrame|21relayoutRetainedFrame")
+# T-14 build-only source reopen credential. The ordinary file Project and file CXC carriers need
+# this one detail entry in every build flavor, including the default shared build, so the default
+# gate allowlists the two static members by exact name and counts them below. The detail namespace
+# itself stays closed, and any other member of the class remains a fatal export.
+if(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "dumpbin")
+    set(source_credential_pattern
+        "^\\?(credential|reopen)@SourceCredentialAccess@detail@playback@cuexis@@SA")
+else()
+    set(source_credential_pattern
+        "^_ZN6cuexis8playback6detail22SourceCredentialAccess(10credential|6reopen)E")
+endif()
+set(source_credential_count 0)
 if(CUEXIS_GAMEPLAY_CANDIDATE)
     string(APPEND public_class_pattern "|GameplayContent|GameplayResult|GameplayCheckpoint|GameplayReplay|GameplaySnapshot|GameplaySettlementBuffer")
     string(APPEND public_mangled_classes "|15GameplayContent|14GameplayResult|18GameplayCheckpoint|14GameplayReplay|16GameplaySnapshot|24GameplaySettlementBuffer")
@@ -356,6 +369,10 @@ foreach(symbol_line IN LISTS symbol_lines)
             endif()
         endif()
         math(EXPR export_count "${export_count} + 1")
+        if(exported_symbol MATCHES "${source_credential_pattern}")
+            math(EXPR source_credential_count "${source_credential_count} + 1")
+            continue()
+        endif()
         foreach(forbidden_symbol IN LISTS forbidden_symbols)
             string(FIND "${exported_symbol}" "${forbidden_symbol}" forbidden_position)
             if(NOT forbidden_position EQUAL -1)
@@ -412,6 +429,10 @@ foreach(symbol_line IN LISTS symbol_lines)
             continue()
         endif()
         math(EXPR export_count "${export_count} + 1")
+        if(exported_symbol MATCHES "${source_credential_pattern}")
+            math(EXPR source_credential_count "${source_credential_count} + 1")
+            continue()
+        endif()
         foreach(forbidden_symbol IN LISTS forbidden_symbols)
             string(FIND "${exported_symbol}" "${forbidden_symbol}" forbidden_position)
             if(NOT forbidden_position EQUAL -1)
@@ -441,6 +462,12 @@ foreach(symbol_line IN LISTS symbol_lines)
 endforeach()
 if(export_count EQUAL 0)
     message(FATAL_ERROR "Playback shared export inspection did not parse any symbols")
+endif()
+if(NOT source_credential_count EQUAL 2)
+    message(FATAL_ERROR
+        "Playback shared library exported ${source_credential_count} symbols for "
+        "cuexis::playback::detail::SourceCredentialAccess; expected exactly 2 "
+        "(credential and reopen). Additional members of the class are not allowed.")
 endif()
 
 if(CUEXIS_GAMEPLAY_CANDIDATE)

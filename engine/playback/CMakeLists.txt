@@ -76,6 +76,7 @@ add_library(cuexis_playback ${CUEXIS_LIBRARY_TYPE}
     src/playback_session_prepare_stages.cpp
     src/presentation_materializer.cpp
     src/playback_source.cpp
+    src/playback_source_credential_access.cpp
     src/playback_source_internal.hpp
     src/playback_source_state.hpp
     src/playback_source_support.cpp

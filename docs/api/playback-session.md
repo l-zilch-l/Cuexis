@@ -337,3 +337,11 @@ restore/seek/checkpoint/replay cut）。每个自由函数把第一个参数作�
 `cuexis/playback/replay_identity.hpp` 和 `cuexis/playback/frame_layout_access.hpp`，只向具名的
 仓内 host/测试目标提供私有 include 根，不安装、不导出公共头，也不改变公共类布局。
 默认库不导出 `detail` 的这组符号；实验共享库只导出该表列出的成员。
+
+文件 Project 与文件 CXC 的重开凭据同样走构建期入口 `cuexis/playback/source_credential_access.hpp`：
+文件载体工厂在首次实际解析时记录实际 carrier、原始载体路径与首次实际 entry，具名消费者
+（`app/player/src/player_control.cpp`）据此在 Reload 时按同一 entry 重读字节；该头不安装、不提供
+公共类型或函数。默认共享库对这一处 `detail` 做具名例外，只导出
+`detail::SourceCredentialAccess::credential` 与 `reopen` 两个成员，`detail` 命名空间整体仍封闭。
+安装公共头只增加 build-only friend 声明与两个 private static 重开接缝声明，类型、布局与已装函数
+集合不变。chart text、typed project、CXC memory 与 candidate gameplay 载体没有文件重开凭据。

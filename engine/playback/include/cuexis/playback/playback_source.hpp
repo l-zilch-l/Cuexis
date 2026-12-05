@@ -26,12 +26,16 @@ namespace cuexis::playback {
 
 CUEXIS_ABI_WARNING_PUSH
 
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 namespace detail {
+// Build-only source credential and locked-entry reopen entry. The declaration is unconditional
+// because the ordinary file Project and file CXC carriers need the reopen seam in every build
+// flavor; the definition lives in the build-only source access translation unit.
+struct SourceCredentialAccess;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 struct AuthorSourceAccess;
 struct CompiledSourceAccess;
-} // namespace detail
 #endif
+} // namespace detail
 
 enum class PlaybackAssetType {
     Mesh,
@@ -142,11 +146,24 @@ class CUEXIS_PLAYBACK_API PlaybackSource final {
 
   private:
     friend class PlaybackSession;
+    friend struct detail::SourceCredentialAccess;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     friend struct detail::AuthorSourceAccess;
     friend struct detail::CompiledSourceAccess;
 #endif
     struct State;
+
+    // Build-only reopen seam for the file Project and file CXC carriers. A null locked entry keeps
+    // the normal first-resolution behaviour; a locked entry selects that exact portable entry path
+    // against the current carrier bytes. The public factories forward here and only the build-only
+    // credential entry passes a locked entry; neither member is exported and neither changes the
+    // class layout or the installed API surface.
+    [[nodiscard]] static auto createFilesystemProjectSource(const std::filesystem::path& locator,
+                                                            const std::string* lockedEntry)
+        -> core::Result<PlaybackSource>;
+    [[nodiscard]] static auto createCxcFileSource(const std::filesystem::path& locator,
+                                                  const std::string* lockedEntry)
+        -> core::Result<PlaybackSource>;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     [[nodiscard]] static auto fromGameplayEncoded(
         std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,

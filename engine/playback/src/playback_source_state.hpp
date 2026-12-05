@@ -3,6 +3,7 @@
 #include <cuexis/assets/asset_database.hpp>
 #include <cuexis/content/content_provider.hpp>
 #include <cuexis/playback/playback_source.hpp>
+#include <cuexis/playback/source_credential_access.hpp>
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
 #include <cuexis/cxc/cxc_candidate.hpp>
 #include <cuexis/playback/experimental/frame_layout.hpp>
@@ -44,6 +45,12 @@ struct PlaybackSource::State final {
 
     std::string sourceId;
     std::string entryChartPath;
+    // Internal reopen credential recorded by the file Project and file CXC factories at resolution
+    // time. Chart text, typed project and memory factories leave it None because they have no
+    // reopenable carrier; the build-only source credential entry reads it.
+    detail::SourceCarrierKind credentialCarrier{detail::SourceCarrierKind::None};
+    std::string credentialLocator;
+    std::string credentialEntryPath;
     std::vector<PlaybackProjectDocument> projectDocuments;
     std::optional<assets::AssetDatabase> database;
     std::shared_ptr<content::IContentProvider> provider;

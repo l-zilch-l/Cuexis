@@ -59,7 +59,7 @@ struct PlayerControlPorts final {
     // Identifies the source the factory just resolved. The controller stores this value on the
     // first successful resolution so every later Reload can reopen that exact source without
     // asking the factory again.
-    std::function<std::string()> sourceLocator;
+    std::function<std::string(const playback::PlaybackSource&)> sourceLocator;
     // Reopens the source named by a previously returned locator. The assembly must reopen that
     // locator exactly and must not fall back to the currently configured path.
     std::function<core::Result<playback::PlaybackSource>(std::string_view)> openLockedSource;
@@ -324,6 +324,15 @@ struct PlayerFrameLoop final {
 // Stable identity of the source the current options resolve to. The controller stores this value
 // after the first successful resolution and later reopens only that locked source.
 [[nodiscard]] auto configuredPlaybackSourceLocator(const PlayerOptions& options) -> std::string;
+
+// Canonical locked locator for a source the factory just resolved. The file Project and file CXC
+// source factories record the first actually resolved entry, so the locator keeps that entry and
+// every later Reload reopens the same carrier and entry instead of resolving the bootstrap again.
+// Sources without a recorded file credential and explicit command-line candidate/gameplay entries
+// keep the configured-path identity from configuredPlaybackSourceLocator.
+[[nodiscard]] auto lockedPlaybackSourceLocator(const PlayerOptions& options,
+                                               const playback::PlaybackSource& source)
+    -> std::string;
 
 // Reopens a source previously identified by configuredPlaybackSourceLocator. The function
 // rebuilds pinned options from the locator and ignores the currently configured path, so a later

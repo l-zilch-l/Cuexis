@@ -55,6 +55,9 @@ target_include_directories(cuexis_player_control_tests
     PRIVATE
         "${PROJECT_SOURCE_DIR}/app/player/src"
         "${PROJECT_SOURCE_DIR}/engine/playback/experimental_include"
+        # The test executable compiles the production control unit directly, so it needs the same
+        # build-only source credential root as the Player target.
+        "${PROJECT_SOURCE_DIR}/engine/playback/internal"
         "${PROJECT_SOURCE_DIR}/tests/audio"
 )
 target_link_libraries(cuexis_player_control_tests

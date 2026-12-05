@@ -4,7 +4,9 @@
 #include "player_log.hpp"
 
 #include <cuexis/filesystem/secure_file.hpp>
+#include <cuexis/playback/source_credential_access.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -115,6 +117,8 @@ struct PlaybackSourceLocator final {
     std::string path;
     // Explicit candidate/gameplay entry selected by the command line.
     std::optional<std::string> candidateEntry;
+    // First actually resolved entry recorded by the file Project or file CXC factory.
+    std::optional<std::string> resolvedEntry;
 };
 
 [[nodiscard]] auto parsePlaybackSourceLocator(std::string_view text) -> PlaybackSourceLocator {
@@ -126,12 +130,21 @@ struct PlaybackSourceLocator final {
     parsed.kind = std::string{text.substr(0, colon)};
     auto rest = text.substr(colon + 1);
     constexpr std::string_view candidateMarker = "|candidate:";
+    constexpr std::string_view resolvedMarker = "|entry:";
     const auto candidateAt = rest.find(candidateMarker);
-    parsed.path = std::string{rest.substr(0, candidateAt)};
-    if (candidateAt != std::string_view::npos) {
+    const auto resolvedAt = rest.find(resolvedMarker);
+    const auto pathEnd = std::min(candidateAt == std::string_view::npos ? rest.size() : candidateAt,
+                                  resolvedAt == std::string_view::npos ? rest.size() : resolvedAt);
+    parsed.path = std::string{rest.substr(0, pathEnd)};
+    if (candidateAt != std::string_view::npos && candidateAt == pathEnd) {
         auto value = rest.substr(candidateAt + candidateMarker.size());
         if (!value.empty()) {
             parsed.candidateEntry = std::string{value};
+        }
+    } else if (resolvedAt != std::string_view::npos) {
+        auto value = rest.substr(resolvedAt + resolvedMarker.size());
+        if (!value.empty()) {
+            parsed.resolvedEntry = std::string{value};
         }
     }
     return parsed;
@@ -168,6 +181,35 @@ auto configuredPlaybackSourceLocator(const PlayerOptions& options) -> std::strin
     return "chart:" + options.chartPath->generic_string();
 }
 
+auto lockedPlaybackSourceLocator(const PlayerOptions& options,
+                                 const playback::PlaybackSource& source) -> std::string {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // Candidate gameplay carriers carry their own entry selection and the recorded credential does
+    // not describe them; keep the configured identity for that experimental path.
+    if (options.gameplayConfiguration && !options.gameplayPacked) {
+        return configuredPlaybackSourceLocator(options);
+    }
+#endif
+    // An explicit command-line candidate entry keeps its own selection; the entry variant factory
+    // is not the ordinary file carrier this credential describes.
+    if (options.candidateEntry.has_value()) {
+        return configuredPlaybackSourceLocator(options);
+    }
+    const auto credential = playback::detail::SourceCredentialAccess::credential(source);
+    if (!credential || credential->carrier == playback::detail::SourceCarrierKind::None ||
+        credential->locator.empty() || credential->entryPath.empty()) {
+        return configuredPlaybackSourceLocator(options);
+    }
+    const std::string_view carrier =
+        credential->carrier == playback::detail::SourceCarrierKind::Project ? "project" : "cxc";
+    std::string text{carrier};
+    text += ':';
+    text += credential->locator;
+    text += "|entry:";
+    text += credential->entryPath;
+    return text;
+}
+
 auto openConfiguredPlaybackSourceAt(const PlayerOptions& options, std::string_view locator)
     -> core::Result<playback::PlaybackSource> {
     const auto parsed = parsePlaybackSourceLocator(locator);
@@ -179,6 +221,22 @@ auto openConfiguredPlaybackSourceAt(const PlayerOptions& options, std::string_vi
     if (parsed.path.empty() || (carrier != "project" && carrier != "cxc" && carrier != "chart")) {
         return core::unexpected(
             core::Error{"player.source.locator_invalid", "The locked source locator is malformed"});
+    }
+
+    if (parsed.resolvedEntry.has_value()) {
+        if (carrier != "project" && carrier != "cxc") {
+            return core::unexpected(
+                core::Error{"player.source.locator_invalid",
+                            "The locked source locator has no reopenable file carrier"});
+        }
+        playback::detail::SourceCredential credential;
+        credential.carrier = carrier == "project" ? playback::detail::SourceCarrierKind::Project
+                                                  : playback::detail::SourceCarrierKind::Cxc;
+        credential.locator = parsed.path;
+        credential.entryPath = *parsed.resolvedEntry;
+        // Reopen the recorded carrier and entry from the current bytes; a changed bootstrap cannot
+        // redirect the source. The factory owns the ordinary validation and diagnostics.
+        return playback::detail::SourceCredentialAccess::reopen(credential);
     }
 
     // Reopen from the locator, not from the currently configured paths. The pinned options keep

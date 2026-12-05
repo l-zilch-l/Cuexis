@@ -239,8 +239,9 @@ auto PlayerController::sourceFor(PlayerCommand& command) -> core::Result<playbac
     auto source = ports_.makeSource();
     if (source && ports_.sourceLocator) {
         // The first successful resolution names the exact source for every later Reload. The
-        // assembly factory owns the path; the locator is the controller's proof of identity.
-        auto locator = ports_.sourceLocator();
+        // assembly factory owns the carrier and the recorded entry; the locator is the controller's
+        // proof of identity.
+        auto locator = ports_.sourceLocator(*source);
         if (!locator.empty()) {
             lockedSourceLocator_ = std::move(locator);
         }

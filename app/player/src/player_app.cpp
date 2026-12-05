@@ -293,14 +293,16 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
         }
     }
 
+    // The startup load resolved this exact source. The locator keeps the first actually resolved
+    // carrier and entry, so every later Reload reopens the same source instead of re-resolving the
+    // configured path or the bootstrap.
+    auto startupSourceLocator = lockedPlaybackSourceLocator(options, *content);
     auto startupLoad = preparePlayerLoadBundle(std::move(*content), startupMode,
                                                appConfig->profile.outputCorrectionUs);
     if (!startupLoad) {
         return core::unexpected(std::move(startupLoad.error()).withContext("command", "load"));
     }
-    // The startup load resolved this exact source. Recording its locator lets every later Reload
-    // reopen the same source instead of re-resolving the configured path.
-    startupLoad->sourceLocator = configuredPlaybackSourceLocator(options);
+    startupLoad->sourceLocator = std::move(startupSourceLocator);
     startup.mark("content_prepared");
 
     if (!deviceFirst) {
@@ -328,7 +330,9 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
     ports.gameplay = std::move(gameplayProfile);
 #endif
     ports.makeSource = [&options]() { return openConfiguredPlaybackSource(options); };
-    ports.sourceLocator = [&options]() { return configuredPlaybackSourceLocator(options); };
+    ports.sourceLocator = [&options](const playback::PlaybackSource& source) {
+        return lockedPlaybackSourceLocator(options, source);
+    };
     ports.openLockedSource = [&options](std::string_view locator) {
         return openConfiguredPlaybackSourceAt(options, locator);
     };

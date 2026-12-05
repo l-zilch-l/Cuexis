@@ -255,7 +255,7 @@ class Fixture final {
             }
             return projectSource(sourceProject);
         };
-        ports.sourceLocator = [this]() -> std::string {
+        ports.sourceLocator = [this](const PlaybackSource&) -> std::string {
             // The locator is the exact content the factory just resolved. Project paths are
             // reopened from the same path; explicit chart text is reopened from the same text.
             if (!explicitChart.empty()) {

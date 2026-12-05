@@ -460,10 +460,19 @@ using cuexis::core::detail::isWindowsReservedSegment;
     return std::move(*path);
 }
 
-[[nodiscard]] auto convertCxcPackage(cxc::CxcPackage package) -> core::Result<CxcSourceData> {
-    auto entryPath = cxcEntryChartPath(package);
-    if (!entryPath) {
-        return core::unexpected(std::move(entryPath.error()));
+[[nodiscard]] auto convertCxcPackage(cxc::CxcPackage package, std::string_view lockedEntry)
+    -> core::Result<CxcSourceData> {
+    std::string entryPath;
+    if (lockedEntry.empty()) {
+        auto resolved = cxcEntryChartPath(package);
+        if (!resolved) {
+            return core::unexpected(std::move(resolved.error()));
+        }
+        entryPath = std::move(*resolved);
+    } else {
+        // A locked entry from a previous resolution replaces the package bootstrap selection. The
+        // document validation below still proves that the current package contains that entry.
+        entryPath = std::string{lockedEntry};
     }
 
     std::vector<PlaybackProjectDocument> documents;
@@ -471,7 +480,7 @@ using cuexis::core::detail::isWindowsReservedSegment;
     for (const auto& document : package.projectDocuments()) {
         documents.push_back({document.path, document.utf8Text});
     }
-    auto validatedDocuments = validateProjectDocuments(*entryPath, std::move(documents));
+    auto validatedDocuments = validateProjectDocuments(entryPath, std::move(documents));
     if (!validatedDocuments) {
         return core::unexpected(std::move(validatedDocuments.error()));
     }
@@ -493,7 +502,7 @@ using cuexis::core::detail::isWindowsReservedSegment;
 
     CxcSourceData result;
     result.sourceId = package.project().projectId;
-    result.entryChartPath = std::move(*entryPath);
+    result.entryChartPath = std::move(entryPath);
     result.projectDocuments = std::move(*validatedDocuments);
     result.database = std::move(database);
     result.provider = std::move(provider);

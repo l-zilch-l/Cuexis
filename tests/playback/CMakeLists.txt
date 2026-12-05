@@ -7,6 +7,7 @@ add_executable(cuexis_playback_tests
     playback_identity_tests.cpp
     playback_migration_equivalence_tests.cpp
     playback_session_tests.cpp
+    playback_source_credential_tests.cpp
     playback_source_tests.cpp
     preparation_characterization_tests.cpp
     playback_v4_animation_tests.cpp

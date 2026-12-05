@@ -51,6 +51,7 @@ foreach(internal_header IN ITEMS
         include/cuexis/playback/execution_host_access.hpp
         include/cuexis/playback/replay_identity.hpp
         include/cuexis/playback/frame_layout_access.hpp
+        include/cuexis/playback/source_credential_access.hpp
         include/cuexis/playback/internal)
     if(EXISTS "${prefix}/${internal_header}")
         message(FATAL_ERROR

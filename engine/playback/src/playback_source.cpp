@@ -1,6 +1,7 @@
 #include "playback_source_internal.hpp"
 
 #include <cuexis/playback/playback_source.hpp>
+#include <cuexis/playback/source_credential_access.hpp>
 
 #include "playback_source_state.hpp"
 
@@ -132,7 +133,8 @@ auto PlaybackSource::fromTypedProjectSource(TypedPlaybackProjectSource project,
     }
 }
 
-auto PlaybackSource::fromFilesystemProject(const std::filesystem::path& locator)
+auto PlaybackSource::createFilesystemProjectSource(const std::filesystem::path& locator,
+                                                   const std::string* lockedEntry)
     -> core::Result<PlaybackSource> {
     try {
         auto loaded = project::ProjectLoader::load(locator);
@@ -180,18 +182,58 @@ auto PlaybackSource::fromFilesystemProject(const std::filesystem::path& locator)
         if (!database) {
             return core::unexpected(translatePresentationAssetError(std::move(database.error())));
         }
-        const auto* chartRoot = project.findAssetRoot(project.config.entry.chart.root);
-        if (chartRoot == nullptr) {
-            return core::unexpected(core::Error{"playback.source.chart_root_missing",
-                                                "Project entry chart root is unavailable"});
+        const project::PreparedAssetRoot* chartRoot = nullptr;
+        std::size_t bestRootPathSize = 0;
+        std::string relativeChartPath;
+        if (lockedEntry == nullptr) {
+            chartRoot = project.findAssetRoot(project.config.entry.chart.root);
+            if (chartRoot == nullptr) {
+                return core::unexpected(core::Error{"playback.source.chart_root_missing",
+                                                    "Project entry chart root is unavailable"});
+            }
+            relativeChartPath = project.config.entry.chart.path;
+        } else {
+            if (!isPortableProjectPath(*lockedEntry)) {
+                return core::unexpected(core::Error{"playback.source.entry_path_invalid",
+                                                    "The locked project entry path is not portable"}
+                                            .withContext("entry", *lockedEntry));
+            }
+            // The locked entry is matched against the current roots by the longest portable prefix.
+            // A bootstrap change therefore cannot redirect Reload to a different entry.
+            for (const auto& root : project.assetRoots) {
+                const auto& rootPath = root.declaration.path;
+                if (lockedEntry->size() < rootPath.size() || !lockedEntry->starts_with(rootPath)) {
+                    continue;
+                }
+                if (lockedEntry->size() > rootPath.size() &&
+                    (*lockedEntry)[rootPath.size()] != '/') {
+                    continue;
+                }
+                if (chartRoot != nullptr && rootPath.size() <= bestRootPathSize) {
+                    continue;
+                }
+                chartRoot = &root;
+                bestRootPathSize = rootPath.size();
+            }
+            if (chartRoot == nullptr) {
+                return core::unexpected(
+                    core::Error{"playback.source.entry_path_invalid",
+                                "The locked project entry does not belong to a current asset root"}
+                        .withContext("entry", *lockedEntry));
+            }
+            relativeChartPath = lockedEntry->substr(
+                bestRootPathSize + (lockedEntry->size() > bestRootPathSize ? 1U : 0U));
         }
-        auto entryPath =
-            joinPortableProjectPath(chartRoot->declaration.path, project.config.entry.chart.path);
+        auto entryPath = joinPortableProjectPath(chartRoot->declaration.path, relativeChartPath);
         if (!entryPath) {
             return core::unexpected(core::Error{"playback.source.entry_path_invalid",
                                                 "Project entry Chart path is not portable"});
         }
-        auto chartText = readTextFile(project.chartFile, chartRoot->absolutePath,
+        std::filesystem::path chartFilePath = project.chartFile;
+        if (lockedEntry != nullptr) {
+            chartFilePath = chartRoot->absolutePath / std::filesystem::path{relativeChartPath};
+        }
+        auto chartText = readTextFile(chartFilePath, chartRoot->absolutePath,
                                       maxProjectDocumentBytes, "playback.chart", "chart");
         if (!chartText) {
             return core::unexpected(std::move(chartText.error()));
@@ -221,6 +263,9 @@ auto PlaybackSource::fromFilesystemProject(const std::filesystem::path& locator)
         auto state = std::make_unique<State>();
         state->sourceId = project.config.projectId;
         state->entryChartPath = std::move(*entryPath);
+        state->credentialCarrier = detail::SourceCarrierKind::Project;
+        state->credentialLocator = locator.generic_string();
+        state->credentialEntryPath = state->entryChartPath;
         state->projectDocuments = std::move(*validated);
         state->database.emplace(std::move(*database));
         state->provider = std::move(provider);
@@ -234,7 +279,13 @@ auto PlaybackSource::fromFilesystemProject(const std::filesystem::path& locator)
     }
 }
 
-auto PlaybackSource::fromCxcFile(const std::filesystem::path& locator)
+auto PlaybackSource::fromFilesystemProject(const std::filesystem::path& locator)
+    -> core::Result<PlaybackSource> {
+    return createFilesystemProjectSource(locator, nullptr);
+}
+
+auto PlaybackSource::createCxcFileSource(const std::filesystem::path& locator,
+                                         const std::string* lockedEntry)
     -> core::Result<PlaybackSource> {
     try {
         auto loaded = cxc::CxcPackageLoader::loadFile(locator);
@@ -243,13 +294,18 @@ auto PlaybackSource::fromCxcFile(const std::filesystem::path& locator)
                                                          "CXC package loading produced errors",
                                                          loaded.diagnostics));
         }
-        auto converted = convertCxcPackage(std::move(*loaded.package));
+        auto converted = convertCxcPackage(std::move(*loaded.package),
+                                           lockedEntry == nullptr ? std::string_view{}
+                                                                  : std::string_view{*lockedEntry});
         if (!converted) {
             return core::unexpected(std::move(converted.error()));
         }
         auto state = std::make_unique<State>();
         state->sourceId = std::move(converted->sourceId);
         state->entryChartPath = std::move(converted->entryChartPath);
+        state->credentialCarrier = detail::SourceCarrierKind::Cxc;
+        state->credentialLocator = locator.generic_string();
+        state->credentialEntryPath = state->entryChartPath;
         state->projectDocuments = std::move(converted->projectDocuments);
         state->database = std::move(converted->database);
         state->provider = std::move(converted->provider);
@@ -262,6 +318,11 @@ auto PlaybackSource::fromCxcFile(const std::filesystem::path& locator)
     } catch (...) {
         return core::unexpected(sourceFailure("cxc_file"));
     }
+}
+
+auto PlaybackSource::fromCxcFile(const std::filesystem::path& locator)
+    -> core::Result<PlaybackSource> {
+    return createCxcFileSource(locator, nullptr);
 }
 
 auto PlaybackSource::fromCxcMemory(std::vector<std::byte> packageBytes)
