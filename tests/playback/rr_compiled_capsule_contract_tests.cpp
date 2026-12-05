@@ -1896,6 +1896,48 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             CHECK(left.semanticIdentity == right.semanticIdentity);
         }
     }
+    SECTION("PA-03 Hold phase qualified units source fixture is carrier stable") {
+        const auto holdSource =
+            readFixture(tests / "playback/fixtures/compiled_hold_units.chart.json");
+        struct HoldObservation final {
+            std::vector<std::string> requirementPhases;
+            std::vector<std::vector<std::uint32_t>> units;
+            std::vector<std::string> dictionary;
+            std::vector<std::byte> scorePayload;
+        };
+        std::vector<HoldObservation> holdObservations;
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            auto artifact = throughCarrier(compile(holdSource, docs), carrier, ctx, limits);
+            const auto view = artifact.gameplay.records();
+            REQUIRE(view.normalizedScore != nullptr);
+            HoldObservation observation;
+            for (const auto& requirement : view.requirements)
+                for (const auto& phase : requirement.phases)
+                    observation.requirementPhases.push_back(
+                        std::to_string(static_cast<unsigned int>(phase.kind)) + ":" +
+                        std::to_string(phase.declarationOrdinal));
+            for (const auto& unit : view.normalizedScore->units)
+                observation.units.push_back(unit.phaseIndices);
+            const auto dictionary = artifact.gameplay.settlementDictionary();
+            for (const auto& phase : dictionary.phases)
+                observation.dictionary.push_back(phaseKey(phase));
+            observation.scorePayload =
+                ok(gp::detail::encodeScorePayload(*view.normalizedScore, limits));
+            holdObservations.push_back(std::move(observation));
+        }
+        REQUIRE(holdObservations.size() == carriers.size());
+        CHECK(holdObservations[0].requirementPhases.size() == 3);
+        CHECK(holdObservations[0].units.size() == 2);
+        for (std::size_t carrier = 1; carrier < holdObservations.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            CHECK(holdObservations[carrier].requirementPhases ==
+                  holdObservations[0].requirementPhases);
+            CHECK(holdObservations[carrier].units == holdObservations[0].units);
+            CHECK(holdObservations[carrier].dictionary == holdObservations[0].dictionary);
+            CHECK(holdObservations[carrier].scorePayload == holdObservations[0].scorePayload);
+        }
+    }
     SECTION("PA-06 named scene animation behavior and old-static rejects keep the active output") {
         pb::PlaybackSession session{caps};
         loadArtifact(session, compile(sourceText, docs));
