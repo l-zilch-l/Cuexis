@@ -52,6 +52,9 @@ struct GameplayStepSettlement final {
 struct GameplayPauseSettlementReply final {
     std::optional<GameplayStepSettlement> settlement;
 };
+struct GameplayResumeSettlementReply final {
+    std::optional<GameplayStepSettlement> settlement;
+};
 
 } // namespace cuexis::playback
 
@@ -91,6 +94,11 @@ captureGameplayDelivery(PlaybackSession& session, const GameplayCaptureDelivery&
 pauseRealtimeGameplaySettlement(PlaybackSession& session, std::int64_t nowMonotonicUs,
                                 GameplaySettlementBuffer& buffer)
     -> core::Result<GameplayPauseSettlementReply>;
+[[nodiscard]] CUEXIS_PLAYBACK_API auto resumeRealtimeGameplaySettlement(
+    PlaybackSession& session, const GameplayReconciliation& reconciliation,
+    GameplayExecutionContext context, const ClockObservation& clock, std::int64_t nowMonotonicUs,
+    bool finalRouteApplied, std::optional<std::int64_t> tailResumeAt,
+    GameplaySettlementBuffer& buffer) -> core::Result<GameplayResumeSettlementReply>;
 [[nodiscard]] CUEXIS_PLAYBACK_API auto
 requestGameplayAdvance(PlaybackSession& session, GameplayAdvanceRequest request,
                        const ClockObservation& clock, std::int64_t nowMonotonicUs)

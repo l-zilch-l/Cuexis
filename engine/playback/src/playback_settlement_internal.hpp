@@ -372,6 +372,14 @@ struct GameplaySettlementAccess final {
     [[nodiscard]] static auto pauseSettlement(PlaybackSession& session, std::int64_t now,
                                               GameplaySettlementBuffer& buffer)
         -> core::Result<GameplayPauseSettlementReply>;
+    //  Resume submits the already-proven trace, seals at the same cut and projects the sealed
+    //  prefix. Legacy keeps its old controlRpa path; only the v3 runtime branch consumes slots.
+    [[nodiscard]] static auto
+    resumeSettlement(PlaybackSession& session, const GameplayReconciliation& reconciliation,
+                     GameplayExecutionContext context, const ClockObservation& observation,
+                     std::int64_t now, bool finalRouteApplied,
+                     std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer)
+        -> core::Result<GameplayResumeSettlementReply>;
 
     // The only post-seal projection entry: `noexcept`, allocation-free, no dictionary copy. The
     // `written` clamp is defensive; the kernel never reports more slots than the capacity. This is
