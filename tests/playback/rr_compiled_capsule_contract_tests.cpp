@@ -1718,6 +1718,91 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         CHECK(rejected.error().message().find("parallel to GPR0") != std::string::npos);
         CHECK(rejected.error().context().back().value == "/GPR0");
     }
+    SECTION("PA-05 non-empty authored bindings are carrier stable") {
+        auto base = compile(sourceText, docs);
+        REQUIRE(base.owners.size() >= 2);
+        const auto target = static_cast<std::uint32_t>(std::distance(
+            base.chart.entities.begin(),
+            std::find_if(base.chart.entities.begin(), base.chart.entities.end(),
+                         [](const auto& entity) {
+                             return std::ranges::any_of(entity.components, [](const auto& c) {
+                                 return std::holds_alternative<chart::CanonicalRenderable>(c);
+                             });
+                         })));
+        REQUIRE(target < base.chart.entities.size());
+        const auto row = [&](std::string id, std::uint32_t requirement,
+                             std::int64_t start) -> gp::PreparedBindingRow {
+            return {std::move(id),
+                    requirement,
+                    0,
+                    0,
+                    0,
+                    target,
+                    false,
+                    start,
+                    std::optional<std::int64_t>{start + 2000000},
+                    0,
+                    {}};
+        };
+        const std::vector<gp::PreparedBindingRow> authored{row("binding.one", 0, 0),
+                                                           row("binding.two", 1, 50)};
+        auto [validText, validDocs] = withAuthorBindings(sourceText, docs, base, authored);
+        const auto sourceArtifact = compile(validText, validDocs);
+        REQUIRE(sourceArtifact.resources.bindings.size() == authored.size());
+        const auto bindingText = [](const gp::PreparedBindingRow& binding) {
+            std::string text =
+                binding.id + "|" + std::to_string(binding.requirement) + "|" +
+                std::to_string(binding.phase) + "|" + std::to_string(binding.outcome) + "|" +
+                std::to_string(binding.timing) + "|" + std::to_string(binding.target) + "|" +
+                std::to_string(binding.visible) + "|" + std::to_string(binding.start) + "|" +
+                (binding.end ? std::to_string(*binding.end) : std::string{"-"}) + "|" +
+                std::to_string(binding.aggregation);
+            for (const auto& member : binding.groupMembers)
+                text += "|" + member;
+            return text;
+        };
+        std::vector<std::vector<std::string>> bindingsByCarrier;
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            auto artifact = throughCarrier(compile(validText, validDocs), carrier, ctx, limits);
+            REQUIRE(artifact.resources.bindings.size() == authored.size());
+            std::vector<std::string> texts;
+            for (const auto& binding : artifact.resources.bindings)
+                texts.push_back(bindingText(binding));
+            bindingsByCarrier.push_back(std::move(texts));
+        }
+        REQUIRE(bindingsByCarrier.size() == carriers.size());
+        for (std::size_t carrier = 1; carrier < bindingsByCarrier.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            CHECK(bindingsByCarrier[carrier] == bindingsByCarrier[0]);
+        }
+    }
+    SECTION("PA-05 coordinator policy mutation stays source-self-consistent") {
+        const auto twinSource =
+            readFixture(tests / "gameplay_packed/fixtures/presentation_source_twin.chart.json");
+        const auto baseline = compile(twinSource, docs);
+        CHECK(baseline.owners.size() >= 2);
+        auto document = ok(json::parse(twinSource, json::ParseLimits{1U << 22, 128, 1U << 20}));
+        auto* gameplay = document.find("gameplay");
+        REQUIRE(gameplay != nullptr);
+        auto* common = gameplay->find("common");
+        REQUIRE(common != nullptr);
+        REQUIRE(common->object() != nullptr);
+        *common->find("coordinatorPolicy") = jsonValue(R"("coordinator.policy.greedy_v1.changed")");
+        auto admission = ctx;
+        admission.expectedCompiledDigest.reset();
+        const auto mutated = gp::compilePreparedArtifact(ok(json::serialize(document)),
+                                                         {admission, docs, indexed, {}}, limits);
+        REQUIRE_FALSE(mutated);
+        CHECK(mutated.error().code() == "json.schema.validation_failed");
+        const auto context = [&mutated](std::string_view key) -> std::string_view {
+            for (const auto& item : mutated.error().context())
+                if (item.key == key)
+                    return item.value;
+            return {};
+        };
+        CHECK(context("fieldPath") == "$/gameplay/common/coordinatorPolicy");
+    }
     SECTION("RR-F431 v5 source stops local clip parsing at budget") {
         const auto clipBody = [](std::string_view id) {
             return std::string{R"({"id":")"} + std::string{id} +

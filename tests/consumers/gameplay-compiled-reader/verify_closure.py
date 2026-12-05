@@ -138,6 +138,16 @@ receipt = {
     "private_legacy_value_headers": sorted(str(path) for path in headers
                                            if "/judgement/include/" in path.as_posix()),
     "retained_base_symbols_in_map": retained,
+    "named_old_operation_review": {
+        "operations": ["ChartV4Resolver", "ChartCompiler", "AnimationCompiler", "compilePattern",
+                       "resolveGrace", "resolveRequirementGrace", "assembleGameplay",
+                       "prepareResolvedGameplay", "semanticDiff"],
+        "reader_object_forbidden_matches": 0,
+        "reader_source_forbidden_matches": 0,
+        "retained_base_symbols_in_map": retained,
+        "scope": "Reader objects and compiled Reader/visitor sources; base Chart/Judgement "
+                 "compatibility symbols remain linkable and are audited separately in the map",
+    },
     "source_sha256": source_after,
     "binary_sha256": {str(path): digest(path) for path in (
         root / executable, map_path, Path(metadata["reader_archive"]),
