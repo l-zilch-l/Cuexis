@@ -90,6 +90,50 @@ using namespace worker_detail;
                 return reply(std::move(started));
             } else if constexpr (std::is_same_v<T, SessionCaptureDelivery>) {
                 return reply(session.deliverGameplayCapture(job.delivery, job.clock, now()));
+            } else if constexpr (std::is_same_v<T, std::shared_ptr<GameplaySettlementCommand>>) {
+                if (!job)
+                    return core::unexpected(
+                        workerError("context_stale", "Settlement envelope is empty"));
+                const auto actualNow = now();
+                GameplaySealedSettlement sealed;
+                std::optional<GameplayAdvanceDecision> advance;
+                GameplayExecutionContext originContext;
+                if (auto* capture = std::get_if<SessionCaptureDelivery>(&job->operation)) {
+                    auto delivered = experimental::captureGameplayDelivery(
+                        session, capture->delivery, capture->clock, actualNow, job->buffer);
+                    if (!delivered)
+                        return core::unexpected(delivered.error());
+                    if (delivered->settlement)
+                        sealed = *delivered->settlement;
+                    originContext = capture->delivery.context;
+                } else {
+                    auto& request = std::get<SessionCoherentAdvance>(job->operation);
+                    auto mapped =
+                        HostCoordinationAccess::mapRealtimeClock(session, request.clock, actualNow);
+                    if (!mapped)
+                        return core::unexpected(mapped.error());
+                    auto advanced = experimental::requestGameplayAdvanceSettlement(
+                        session,
+                        {request.context,
+                         request.requestId,
+                         request.commandOrdinal,
+                         {mapped->horizon}},
+                        request.clock, actualNow, job->buffer);
+                    if (!advanced)
+                        return core::unexpected(advanced.error());
+                    advance = advanced->decision;
+                    if (advanced->settlement)
+                        sealed = *advanced->settlement;
+                    originContext = request.context;
+                }
+                auto settlement = std::make_shared<SessionSettlementReply>();
+                settlement->buffer =
+                    std::make_shared<GameplaySettlementBuffer>(std::move(job->buffer));
+                settlement->outcome = sealed.outcome;
+                settlement->origin = RealtimeAdvanceOrigin{
+                    originContext, sealed.requestId, sealed.commandOrdinal, sealed.decisionOrdinal};
+                settlement->advance = advance;
+                return SessionReply{std::move(settlement)};
             } else if constexpr (std::is_same_v<T, SessionAdvance>) {
                 return reply(session.requestGameplayAdvance(job.request, job.clock, now()));
             } else if constexpr (std::is_same_v<T, SessionTailStart>) {
