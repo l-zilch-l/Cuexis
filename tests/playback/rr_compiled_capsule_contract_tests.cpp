@@ -1738,4 +1738,201 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         REQUIRE_FALSE(admitted);
         CHECK(admitted.error().code() == "chart.animation.clip_invalid");
     }
+
+    SECTION("PA-03 factory-direct three carriers keep records owners transition score and final "
+            "statistics") {
+        struct EventRow {
+            std::int64_t tick{};
+            std::uint32_t phaseIndex{}, gradeIndex{};
+            std::uint8_t outcome{};
+            std::optional<std::int64_t> error;
+            std::optional<std::uint8_t> direction;
+        };
+        struct Observation {
+            gp::Digest compiledDigest{};
+            std::string preparedIdentity, contentIdentity;
+            gp::Digest semanticIdentity{};
+            std::vector<std::byte> scorePayload;
+            std::vector<gp::RequirementOwner> owners;
+            std::vector<std::string> grades;
+            std::vector<EventRow> events;
+            std::size_t dictionaryPhases{};
+            std::size_t written{};
+            std::optional<std::uint64_t> processedThrough;
+            std::uint8_t status{};
+            std::uint8_t faultStage{};
+            std::uint8_t faultReason{};
+            std::optional<pb::GameplayNormalizedScoreResult> score;
+            std::uint64_t frameDigest{};
+        };
+        std::vector<Observation> observations;
+        for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            auto artifact = throughCarrier(compile(sourceText, docs), carrier, ctx, limits);
+            const auto view = artifact.gameplay.records();
+            REQUIRE(view.normalizedScore != nullptr);
+            Observation observation;
+            observation.compiledDigest = artifact.compiledDigest;
+            observation.preparedIdentity = std::string{view.preparedIdentity};
+            observation.contentIdentity = std::string{view.contentIdentity};
+            observation.scorePayload =
+                ok(gp::detail::encodeScorePayload(*view.normalizedScore, limits));
+            observation.owners = artifact.owners;
+            const auto dictionary = artifact.gameplay.settlementDictionary();
+            observation.dictionaryPhases = dictionary.phases.size();
+            observation.grades = dictionary.grades;
+
+            pb::PlaybackSession session{caps};
+            loadArtifact(session, std::move(artifact));
+            REQUIRE(session.update({0, 0, 0}));
+            auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
+            auto* owner = pb::detail::GameplaySettlementAccess::sessionForTest(session);
+            REQUIRE(owner != nullptr);
+            const auto run = ok(judgement::detail::SessionAccess::replay(*owner)).run;
+            const auto advanced = ok(pb::experimental::advanceGameplay(
+                session, {2000000}, {run.sessionScope, run.runEpoch}, buffer));
+            observation.written = advanced.written;
+            observation.processedThrough =
+                advanced.processedThrough
+                    ? std::optional<std::uint64_t>{advanced.processedThrough->value}
+                    : std::nullopt;
+            observation.status = static_cast<std::uint8_t>(advanced.status);
+            observation.faultStage = static_cast<std::uint8_t>(advanced.fault.stage);
+            observation.faultReason = static_cast<std::uint8_t>(advanced.fault.reason);
+            observation.score = advanced.score;
+            for (std::size_t i = 0; i < advanced.written; ++i) {
+                const auto event = buffer.at(i);
+                REQUIRE(event);
+                observation.events.push_back(
+                    {event->tick.value, event->phaseIndex, event->gradeIndex,
+                     static_cast<std::uint8_t>(event->outcome), event->error,
+                     event->direction
+                         ? std::optional<std::uint8_t>{static_cast<std::uint8_t>(*event->direction)}
+                         : std::nullopt});
+            }
+            REQUIRE(session.update({2000.0, 0, 0}));
+            observation.frameDigest = frameDigest(session);
+            observation.semanticIdentity = ok(session.semanticIdentity()).sha256;
+            observations.push_back(std::move(observation));
+        }
+        REQUIRE(observations.size() == carriers.size());
+        const auto sameEvents = [](const auto& left, const auto& right) {
+            if (left.size() != right.size())
+                return false;
+            for (std::size_t i = 0; i < left.size(); ++i) {
+                const auto& a = left[i];
+                const auto& b = right[i];
+                if (a.tick != b.tick || a.phaseIndex != b.phaseIndex ||
+                    a.gradeIndex != b.gradeIndex || a.outcome != b.outcome || a.error != b.error ||
+                    a.direction != b.direction)
+                    return false;
+            }
+            return true;
+        };
+        const auto sameOwners = [](const auto& left, const auto& right) {
+            return std::ranges::equal(left, right, [](const auto& a, const auto& b) {
+                return a.requirement == b.requirement && chart::candidateExecutionId(a.entity) ==
+                                                             chart::candidateExecutionId(b.entity);
+            });
+        };
+        for (std::size_t carrier = 1; carrier < observations.size(); ++carrier) {
+            CAPTURE(carriers[carrier]);
+            const auto& left = observations[carrier];
+            const auto& right = observations[0];
+            CHECK(left.compiledDigest == right.compiledDigest);
+            CHECK(left.preparedIdentity == right.preparedIdentity);
+            CHECK(left.contentIdentity == right.contentIdentity);
+            CHECK(left.scorePayload == right.scorePayload);
+            CHECK(sameOwners(left.owners, right.owners));
+            CHECK(left.grades == right.grades);
+            CHECK(left.dictionaryPhases == right.dictionaryPhases);
+            CHECK(sameEvents(left.events, right.events));
+            CHECK(left.written == right.written);
+            CHECK(left.processedThrough == right.processedThrough);
+            CHECK(left.status == right.status);
+            CHECK(left.faultStage == right.faultStage);
+            CHECK(left.faultReason == right.faultReason);
+            REQUIRE(static_cast<bool>(left.score) == static_cast<bool>(right.score));
+            if (left.score && right.score) {
+                CHECK(left.score->j == right.score->j);
+                CHECK(left.score->jMax == right.score->jMax);
+                CHECK(left.score->c == right.score->c);
+                CHECK(left.score->cMax == right.score->cMax);
+                CHECK(left.score->mj == right.score->mj);
+                CHECK(left.score->mc == right.score->mc);
+                CHECK(left.score->score == right.score->score);
+                CHECK(left.score->combo == right.score->combo);
+                CHECK(left.score->maxCombo == right.score->maxCombo);
+            }
+            CHECK(left.frameDigest == right.frameDigest);
+            CHECK(left.semanticIdentity == right.semanticIdentity);
+        }
+    }
+    SECTION("PA-06 named scene animation behavior and old-static rejects keep the active output") {
+        pb::PlaybackSession session{caps};
+        loadArtifact(session, compile(sourceText, docs));
+        REQUIRE(session.update({17, 0, 0}));
+        const auto active = ok(session.presentationSource());
+        const auto activeDigest = frameDigest(session);
+        const auto checkActive = [&] {
+            const auto current = ok(session.presentationSource());
+            CHECK(current.resultVersion == active.resultVersion);
+            CHECK(current.contentRevision == active.contentRevision);
+            CHECK(frameDigest(session) == activeDigest);
+        };
+        const auto compileResult = [&](std::string_view text) {
+            auto admission = ctx;
+            admission.expectedCompiledDigest.reset();
+            return gp::compilePreparedArtifact(text, {admission, docs, indexed, {}}, limits);
+        };
+        const auto reject = [&](std::string_view text, std::string_view name, std::string_view code,
+                                std::string_view path) {
+            CAPTURE(name, code, path);
+            const auto compiled = compileResult(text);
+            REQUIRE_FALSE(compiled);
+            CHECK(compiled.error().code() == code);
+            const auto fieldPath = [&compiled] -> std::string_view {
+                for (const auto& context : compiled.error().context())
+                    if (context.key == "fieldPath")
+                        return context.value;
+                return {};
+            };
+            CHECK(fieldPath() == path);
+            checkActive();
+        };
+
+        {
+            auto document = dynamicSource(sourceText);
+            auto& components =
+                *document.find("objects")->array()->front().find("components")->object();
+            *components.at("cuexis.transform").find("rotation") = jsonValue("[0,0,0,2]");
+            reject(ok(json::serialize(document)), "scene-transform-rotation-out-of-profile",
+                   "chart.transform.rotation_not_normalized",
+                   "$/objects/0/components/cuexis.transform/rotation");
+        }
+        {
+            auto document = dynamicSource(sourceText);
+            *document.find("animationClips") = jsonValue(R"([{
+                "id":"clip.old","version":1,
+                "durationBeats":{"numerator":1,"denominator":1},
+                "tracks":[],"stepTracks":[]}])");
+            reject(ok(json::serialize(document)), "animation-clip-version-out-of-profile",
+                   "json.schema.validation_failed", "$/animationClips/0");
+        }
+        {
+            auto document = dynamicSource(sourceText);
+            *document.find("behaviors") = jsonValue(R"([{
+                "id":"behavior.old","type":"behavior.event","version":1,
+                "events":[],"stepEvents":[]}])");
+            reject(ok(json::serialize(document)), "behavior-event-version-out-of-profile",
+                   "json.schema.validation_failed", "$/behaviors/0");
+        }
+        {
+            auto document = dynamicSource(sourceText);
+            *document.find("version") = json::Value{std::uint64_t{4}};
+            reject(ok(json::serialize(document)), "old-static-chart-output-request",
+                   "chart.version.unsupported", "$/version");
+        }
+        checkActive();
+    }
 }
