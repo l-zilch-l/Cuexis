@@ -3,7 +3,8 @@
 //  create: 创建 SDL GL Context，加载 glad，验证版本和 Core Profile
 //  createDebugPipeline: 编译内联 GLSL 330 Vertex/Fragment Shader，创建 VAO+VBO
 //  renderFrame: 清屏 → 上传 DebugVertex → glDrawArrays(GL_LINES) → SwapWindow
-//  release: 在 SDL 主线程释放 GPU 资源，非主线程泄漏日志警告
+//  release: 在 SDL 主线程释放 GPU 资源；非主线程或 context_ 为空时直接返回。上下文无法
+//  make current 时记录 warning 并调用 presentation_.release()，debug GPU 句柄不在此分支删除
 
 #include <cuexis/render_opengl/open_gl_backend.hpp>
 
@@ -666,6 +667,7 @@ void OpenGlBackend::release() noexcept {
     }
 
     if (!SDL_IsMainThread() || !ownerThread_.isCurrent()) {
+        // Wrong-thread release is refused before touching GPU state; this branch logs nothing.
         return;
     }
 
@@ -690,6 +692,8 @@ void OpenGlBackend::release() noexcept {
         }
     } else if (presentation_ || debugProgram_ != 0 || debugVertexArray_ != 0 ||
                debugVertexBuffer_ != 0) {
+        //  Context could not be made current: warn and release the presentation arena, but the
+        //  debug GPU handles are left untouched by this branch.
         logWarning(logSink_, "Could not make the context current to release OpenGL resources");
         presentation_.release();
     }

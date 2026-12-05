@@ -31,7 +31,10 @@ projection scope 绑定当前 Ledger；Seek/restore/分支重建全部临时 cur
 一次 swap；失败保持旧画面。纯表现变动不进入判定四分量，恢复重取当前有效 binding/resource。
 
 resolver 层域固定 Initial < Behavior < Animation < GameplayOverride < HostOverride <
-StudioPreviewOverride。priority 仅在同层比较；不使用 Host magic priority 模拟 Gameplay。
+StudioPreviewOverride。priority 仅在同层比较；不使用 Host magic priority 模拟 Gameplay。求值由
+`RuntimeSession` 帧求值中的显式 `PropertyResolver::applyLayer`/`applyOverrides` 调用序列决定
+（`engine/runtime/src/runtime_session.cpp`）；`PropertyResolver` 的 `seenLayers` 只检测同一层内重复写，
+`PropertyLayer` 的物理 enum 值只作位掩码索引，不表示求值顺序。
 Gameplay PresentationTick 使用显式 signed i64 绝对区间：有限 [start,end)，start<end；
 或显式 UntilReset。T 上先去除 end<=T，再激活 start<=T<end；越过整段不补发瞬时画面。
 同 Tick 不按 queue 插入顺序选赢家；同 Fact/target 等值折叠，异值且不能静态证明互斥的绑定

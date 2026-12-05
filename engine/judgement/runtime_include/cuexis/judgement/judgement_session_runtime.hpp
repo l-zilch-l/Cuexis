@@ -185,9 +185,10 @@ class JudgementSession final {
     [[nodiscard]] auto reset() -> core::Result<void>;
 
     //  Lifecycle read-back. Owner thread only, does not modify any state, and is never part of a
-    //  projection or a snapshot. S7A-1 has no path to a prepared session, so this is false in
-    //  every reachable state: it is the observable form of "a refused prepare leaves no
-    //  half-prepared session".
+    //  projection or a snapshot. The returned value is the session's prepared flag itself:
+    //  typed prepare/recover publishes it only after validation and owning storage succeed, and
+    //  reset clears it. A refused prepare leaves no half-prepared session. Observation obeys the
+    //  owner-thread precondition; Release builds do not add cross-thread safety.
     [[nodiscard]] auto hasPreparedState() const noexcept -> bool;
 
   private:

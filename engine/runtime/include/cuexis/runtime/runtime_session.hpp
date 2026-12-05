@@ -228,6 +228,9 @@ class RuntimeSession final {
                                          world::PropertyId property, world::PropertyValue value)
         -> core::Result<void>;
     [[nodiscard]] auto applyBaseProperty(const BasePropertyCommand& command) -> core::Result<void>;
+    //  The read-only observers below are owner-thread only: they call
+    //  ThreadChecker::assertCurrent(), which is a Debug assert. Release builds add no
+    //  cross-thread safety and must not be used from another thread.
     [[nodiscard]] auto baseRevision() const noexcept -> std::uint64_t;
 
     [[nodiscard]] auto kind() const noexcept -> RuntimeSessionKind {
