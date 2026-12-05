@@ -75,6 +75,13 @@ target_link_libraries(cuexis_chart
         cuexis::json_support
 )
 
+# The private Writer test access (checkpoint hooks and the in-process checked-write overload) is
+# compiled only for the repository test suite. It is not installed and it is not added to any
+# shared export list.
+if(CUEXIS_BUILD_TESTS)
+    target_compile_definitions(cuexis_chart PRIVATE CUEXIS_CHART_WRITER_TEST_ACCESS)
+endif()
+
 # The two optional libraries share one creation condition. Tests and developer tools may build
 # them as support libraries, but the ordinary Playback/Player link closure never consumes them.
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_BUILD_DEVELOPER_TOOLS OR

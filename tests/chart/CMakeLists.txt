@@ -43,6 +43,7 @@ target_compile_definitions(cuexis_chart_tests
     PRIVATE
         CUEXIS_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
         CUEXIS_BINARY_DIR="${CMAKE_BINARY_DIR}"
+        CUEXIS_CHART_WRITER_TEST_ACCESS
 )
 
 target_include_directories(cuexis_chart_tests
