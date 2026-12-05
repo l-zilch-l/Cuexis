@@ -422,6 +422,23 @@ constexpr std::string_view kP5AnimatorDanglingSource = R"json({
   "requiredExtensions": [], "extensions": {}
 })json";
 
+constexpr std::string_view kOwnerAnimatorSource = R"json({
+  "format": "cuexis.chart", "version": 4,
+  "chartId": "019f0000-0000-7abc-8def-0000000004c8",
+  "metadata": {},
+  "timing": {"offsetMs": 0, "defaultBpm": 120, "tempoEvents": [], "stops": []},
+  "camera": {"type": "perspective", "fovY": 60, "near": 0.1, "far": 1000},
+  "parameters": [], "templates": [], "behaviors": [],
+  "animationTemplateImports": [], "animationClips": [],
+  "objects": [{"id": "019f0000-0000-7abc-8def-0000000004c9", "name": "direct",
+    "parent": null,
+    "components": {"cuexis.transform": {"version": 1,
+      "position": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]},
+      "cuexis.animator": {"version": 1, "templateBindings": [], "layers": []}},
+    "extensions": {}}],
+  "requiredExtensions": [], "extensions": {}
+})json";
+
 constexpr std::string_view kParameterizedParentSource = R"json({
   "format": "cuexis.chart", "version": 4,
   "chartId": "019f0000-0000-7abc-8def-0000000004b0",
@@ -1059,6 +1076,31 @@ TEST_CASE("rr_chart_write", "[chart][writer][rr]") {
         CHECK(written.error().code() == "chart.writer.source_invalid");
         REQUIRE(written.error().cause() != nullptr);
         CHECK(written.error().cause()->code() == "chart.patch.target_missing");
+    }
+
+    SECTION("P5-05 deleting an owner together with its baseline Animator record is lossless") {
+        auto document = loadV4Document(kOwnerAnimatorSource);
+        REQUIRE(document.animators.size() == 1);
+        document.legacyProjection.objects.clear();
+        document.animators.clear();
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE(written.has_value());
+        CHECK(written->losses.empty());
+        const auto dom = parseJson(written->text);
+        const auto* objects = dom.find("objects");
+        REQUIRE((objects != nullptr && objects->array() != nullptr));
+        CHECK(objects->array()->empty());
+        const auto reloaded = ChartV4Loader::load(written->text);
+        REQUIRE(reloaded.hasValue());
+    }
+
+    SECTION("P5-05 deleting an owner while keeping its Animator record is rejected") {
+        auto document = loadV4Document(kOwnerAnimatorSource);
+        REQUIRE(document.animators.size() == 1);
+        document.legacyProjection.objects.clear();
+        const auto written = ChartWriter::write(document, 4);
+        REQUIRE_FALSE(written.has_value());
+        CHECK(written.error().code() == "chart.writer.source_invalid");
     }
 
     SECTION("P5-07 instance X edit appends a parameter-preserving position replace") {

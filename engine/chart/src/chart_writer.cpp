@@ -1258,6 +1258,43 @@ void compareStops(std::vector<ChartWriteLoss>& losses, const std::string& object
     }
 }
 
+// Behavior arrays are emitted in the canonical (property, tie-break serialization) order; the typed
+// input may keep a different authoring order. Sort both sides with the same canonical key before
+// comparing so an internal normalization is not misreported as data loss.
+[[nodiscard]] auto sortedEventOrder(std::size_t size, const std::vector<std::string>& keys)
+    -> std::vector<std::size_t> {
+    std::vector<std::size_t> order;
+    order.reserve(size);
+    for (std::size_t index = 0; index < size; ++index) {
+        order.push_back(index);
+    }
+    std::ranges::sort(order, [&keys](std::size_t left, std::size_t right) {
+        if (keys[left] != keys[right]) {
+            return keys[left] < keys[right];
+        }
+        return left < right;
+    });
+    return order;
+}
+
+[[nodiscard]] auto behaviorEventCanonicalKey(const BehaviorEvent& event) -> std::string {
+    std::string key{behaviorPropertyName(event.property)};
+    auto serialized = json::serialize(behaviorEventValue(event));
+    if (serialized) {
+        key += *serialized;
+    }
+    return key;
+}
+
+[[nodiscard]] auto behaviorStepEventCanonicalKey(const BehaviorStepEvent& event) -> std::string {
+    std::string key{behaviorStepPropertyName(event.property)};
+    auto serialized = json::serialize(behaviorStepEventValue(event));
+    if (serialized) {
+        key += *serialized;
+    }
+    return key;
+}
+
 void compareBehaviorEvents(std::vector<ChartWriteLoss>& losses, const std::string& behaviorPath,
                            const std::vector<BehaviorEvent>& source,
                            const std::vector<BehaviorEvent>& output) {
@@ -1269,11 +1306,25 @@ void compareBehaviorEvents(std::vector<ChartWriteLoss>& losses, const std::strin
             reportChanged(losses, behaviorPath, "events");
         }
     }
+    std::vector<std::string> sourceKeys;
+    sourceKeys.reserve(source.size());
+    for (const auto& event : source) {
+        sourceKeys.push_back(behaviorEventCanonicalKey(event));
+    }
+    std::vector<std::string> outputKeys;
+    outputKeys.reserve(output.size());
+    for (const auto& event : output) {
+        outputKeys.push_back(behaviorEventCanonicalKey(event));
+    }
+    const auto sourceOrder = sortedEventOrder(source.size(), sourceKeys);
+    const auto outputOrder = sortedEventOrder(output.size(), outputKeys);
     const auto count = std::min(source.size(), output.size());
-    for (std::size_t index = 0; index < count; ++index) {
-        const auto itemPath = eventsPath + "/" + std::to_string(index);
-        const auto& left = source[index];
-        const auto& right = output[index];
+    for (std::size_t position = 0; position < count; ++position) {
+        const auto sourceIndex = sourceOrder[position];
+        const auto outputIndex = outputOrder[position];
+        const auto itemPath = eventsPath + "/" + std::to_string(sourceIndex);
+        const auto& left = source[sourceIndex];
+        const auto& right = output[outputIndex];
         compareScalar(losses, itemPath, "property", static_cast<std::uint8_t>(left.property),
                       static_cast<std::uint8_t>(right.property));
         compareScalar(losses, itemPath, "startBeat", left.startBeat, right.startBeat);
@@ -1297,11 +1348,25 @@ void compareBehaviorStepEvents(std::vector<ChartWriteLoss>& losses, const std::s
             reportChanged(losses, behaviorPath, "stepEvents");
         }
     }
+    std::vector<std::string> sourceKeys;
+    sourceKeys.reserve(source.size());
+    for (const auto& event : source) {
+        sourceKeys.push_back(behaviorStepEventCanonicalKey(event));
+    }
+    std::vector<std::string> outputKeys;
+    outputKeys.reserve(output.size());
+    for (const auto& event : output) {
+        outputKeys.push_back(behaviorStepEventCanonicalKey(event));
+    }
+    const auto sourceOrder = sortedEventOrder(source.size(), sourceKeys);
+    const auto outputOrder = sortedEventOrder(output.size(), outputKeys);
     const auto count = std::min(source.size(), output.size());
-    for (std::size_t index = 0; index < count; ++index) {
-        const auto itemPath = eventsPath + "/" + std::to_string(index);
-        const auto& left = source[index];
-        const auto& right = output[index];
+    for (std::size_t position = 0; position < count; ++position) {
+        const auto sourceIndex = sourceOrder[position];
+        const auto outputIndex = outputOrder[position];
+        const auto itemPath = eventsPath + "/" + std::to_string(sourceIndex);
+        const auto& left = source[sourceIndex];
+        const auto& right = output[outputIndex];
         compareScalar(losses, itemPath, "property", static_cast<std::uint8_t>(left.property),
                       static_cast<std::uint8_t>(right.property));
         compareScalar(losses, itemPath, "beat", left.beat, right.beat);
@@ -3017,6 +3082,18 @@ class V4SourceEditor final {
             sourceGroups[ownerKey(record.ownerKind, record.ownerId)].push_back(&record);
         }
 
+        for (const auto& record : source_.animators) {
+            if (record.ownerKind == AnimatorOwnerKind::Template) {
+                if (templateById(source_.legacyProjection, record.ownerId) == nullptr) {
+                    return core::unexpected(v4SourceInvalidError(
+                        "Animator record refers to a removed template; remove the record with it"));
+                }
+            } else if (objectById(source_.legacyProjection, record.ownerId) == nullptr) {
+                return core::unexpected(v4SourceInvalidError(
+                    "Animator record refers to a removed object; remove the record with it"));
+            }
+        }
+
         struct AddedRecord final {
             AnimatorOwnerKind ownerKind{AnimatorOwnerKind::Object};
             std::string ownerId;
@@ -3090,6 +3167,9 @@ class V4SourceEditor final {
                 continue;
             }
             for (const auto* baselineRecord : records) {
+                if (ownerDomItem(baselineRecord->ownerKind, baselineRecord->ownerId) == nullptr) {
+                    continue;
+                }
                 if (auto erased = eraseAnimatorLocation(baselineRecord->fieldPath); !erased) {
                     return core::unexpected(std::move(erased.error()));
                 }
