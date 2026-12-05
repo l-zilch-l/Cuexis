@@ -1610,5 +1610,8 @@ TEST_CASE("rr_s4_3_advance_settlement_skeleton", "[playback][judgement][rr][sett
     static_assert(std::is_move_constructible_v<GameplaySettlementBuffer>);
     static_assert(std::is_move_constructible_v<cuexis::playback::GameplaySealedSettlement>);
     static_assert(std::is_move_constructible_v<cuexis::playback::GameplayAdvanceSettlementReply>);
+    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayCaptureSettlementReply>);
+    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayPauseSettlementReply>);
+    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayStepSettlement>);
     SUCCEED("skeleton: realtime scheduler settlement fixture pending");
 }

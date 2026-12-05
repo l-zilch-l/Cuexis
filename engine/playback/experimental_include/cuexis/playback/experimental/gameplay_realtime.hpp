@@ -43,6 +43,15 @@ struct GameplayAdvanceSettlementReply final {
 struct GameplayCaptureSettlementReply final {
     std::optional<GameplaySealedSettlement> settlement;
 };
+// One Pause/Resume seal, by value. Pause/Resume have no advance request identity; the owner binds
+// the StepKey on the host side.
+struct GameplayStepSettlement final {
+    GameplayRunKey run{};
+    GameplayAdvanceOutcome outcome;
+};
+struct GameplayPauseSettlementReply final {
+    std::optional<GameplayStepSettlement> settlement;
+};
 
 } // namespace cuexis::playback
 
@@ -73,6 +82,15 @@ beginRealtimeTail(PlaybackSession& session, const ClockObservation& eof, std::ui
 deliverGameplayCapture(PlaybackSession& session, const GameplayCaptureDelivery& delivery,
                        const ClockObservation& clock, std::int64_t monotonicNowUs)
     -> core::Result<void>;
+[[nodiscard]] CUEXIS_PLAYBACK_API auto
+captureGameplayDelivery(PlaybackSession& session, const GameplayCaptureDelivery& delivery,
+                        const ClockObservation& clock, std::int64_t monotonicNowUs,
+                        GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayCaptureSettlementReply>;
+[[nodiscard]] CUEXIS_PLAYBACK_API auto
+pauseRealtimeGameplaySettlement(PlaybackSession& session, std::int64_t nowMonotonicUs,
+                                GameplaySettlementBuffer& buffer)
+    -> core::Result<GameplayPauseSettlementReply>;
 [[nodiscard]] CUEXIS_PLAYBACK_API auto
 requestGameplayAdvance(PlaybackSession& session, GameplayAdvanceRequest request,
                        const ClockObservation& clock, std::int64_t nowMonotonicUs)

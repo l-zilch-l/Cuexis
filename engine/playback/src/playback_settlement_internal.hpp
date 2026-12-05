@@ -361,6 +361,17 @@ struct GameplaySettlementAccess final {
                              const ClockObservation& observation, std::int64_t now,
                              GameplaySettlementBuffer& buffer)
         -> core::Result<GameplayAdvanceSettlementReply>;
+    //  Capture delivery can unblock a Waiting request: the v3 deliver overload fills the sealed
+    //  settlement slot from the scheduler's own request identity.
+    [[nodiscard]] static auto captureSettlement(PlaybackSession& session,
+                                                const GameplayCaptureDelivery& message,
+                                                const ClockObservation& observation,
+                                                std::int64_t now, GameplaySettlementBuffer& buffer)
+        -> core::Result<GameplayCaptureSettlementReply>;
+    //  Pause seals exactly through the scheduler cut; the owner binds the StepKey.
+    [[nodiscard]] static auto pauseSettlement(PlaybackSession& session, std::int64_t now,
+                                              GameplaySettlementBuffer& buffer)
+        -> core::Result<GameplayPauseSettlementReply>;
 
     // The only post-seal projection entry: `noexcept`, allocation-free, no dictionary copy. The
     // `written` clamp is defensive; the kernel never reports more slots than the capacity. This is
