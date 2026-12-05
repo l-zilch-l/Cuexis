@@ -105,9 +105,15 @@ class ExecutionScheduler final {
     [[nodiscard]] auto acceptControl(RpaContext, std::uint64_t commandOrdinal)
         -> core::Result<void>;
     [[nodiscard]] auto pause() -> core::Result<void>;
+    [[nodiscard]] auto pause(std::span<SettlementEvent> slots,
+                             std::optional<AdvanceOutcome>& settlement) -> core::Result<void>;
     [[nodiscard]] auto resume(const RpaControlRecord&, RpaContext newContext,
                               bool finalRouteApplied, bool deterministicPreparationFailure = false)
         -> core::Result<void>;
+    [[nodiscard]] auto resume(const RpaControlRecord&, RpaContext newContext,
+                              bool finalRouteApplied, bool deterministicPreparationFailure,
+                              std::span<SettlementEvent> slots,
+                              std::optional<AdvanceOutcome>& settlement) -> core::Result<void>;
     [[nodiscard]] auto resumeStatus(const RpaControlRecord&, RpaContext) -> core::Result<bool>;
     void abortResume() noexcept;
     [[nodiscard]] auto clockValid(bool valid) -> core::Result<void>;
@@ -136,6 +142,12 @@ class ExecutionScheduler final {
     [[nodiscard]] auto requestImpl(AdvanceRequest, std::span<SettlementEvent> slots,
                                    std::optional<ScheduledSettlement>* settlement)
         -> core::Result<AdvanceDecision>;
+    [[nodiscard]] auto pauseImpl(std::span<SettlementEvent> slots,
+                                 std::optional<AdvanceOutcome>* settlement) -> core::Result<void>;
+    [[nodiscard]] auto resumeImpl(const RpaControlRecord&, RpaContext newContext,
+                                  bool finalRouteApplied, bool deterministicPreparationFailure,
+                                  std::span<SettlementEvent> slots,
+                                  std::optional<AdvanceOutcome>* settlement) -> core::Result<void>;
     JudgementSession& session_;
     RpaContext context_;
     RpaContext identityContext_;

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cuexis/judgement/execution_scheduler.hpp>
+#include <vector>
 
 namespace cuexis::judgement {
 namespace {
@@ -353,8 +354,34 @@ auto ExecutionScheduler::acceptControl(RpaContext c, std::uint64_t command) -> c
     return {};
 }
 auto ExecutionScheduler::pause() -> core::Result<void> {
+    return pauseImpl({}, nullptr);
+}
+auto ExecutionScheduler::pause(std::span<SettlementEvent> slots,
+                               std::optional<AdvanceOutcome>& settlement) -> core::Result<void> {
+    return pauseImpl(slots, &settlement);
+}
+auto ExecutionScheduler::pauseImpl(std::span<SettlementEvent> slots,
+                                   std::optional<AdvanceOutcome>* settlement)
+    -> core::Result<void> {
     if (!end_ || waiting_ || paused_ || suspended_ || !directResume_)
         return core::unexpected(hostError("control_pending", "cut not complete"));
+    auto runtimeState = detail::SessionAccess::replay(session_);
+    //  The no-argument wrapper passes an empty span: it keeps the original path (legacy advance,
+    //  or the runtime session's stable legacy-entry rejection) and never enters the v3 drain.
+    if (!slots.empty() && runtimeState &&
+        runtimeState->state == runtime::AdvanceSessionState::prepared) {
+        // v3 Pause drain seals exactly through the cut; the ordinary horizon-W offset does not
+        // apply, receive stays open and the scheduler (not the kernel) owns the paused flag.
+        auto drained = session_.advanceToFrontier(end_->inclusiveTick, slots);
+        if (!drained) {
+            suspended_ = true;
+            return core::unexpected(drained.error());
+        }
+        if (settlement != nullptr)
+            *settlement = *drained;
+        paused_ = true;
+        return {};
+    }
     auto horizon = offsetTicks(end_->inclusiveTick, closeThreshold_);
     if (!horizon) {
         suspended_ = true;
@@ -381,6 +408,17 @@ auto ExecutionScheduler::pause() -> core::Result<void> {
 }
 auto ExecutionScheduler::resume(const RpaControlRecord& r, RpaContext c, bool switched, bool failed)
     -> core::Result<void> {
+    return resumeImpl(r, c, switched, failed, {}, nullptr);
+}
+auto ExecutionScheduler::resume(const RpaControlRecord& r, RpaContext c, bool switched, bool failed,
+                                std::span<SettlementEvent> slots,
+                                std::optional<AdvanceOutcome>& settlement) -> core::Result<void> {
+    return resumeImpl(r, c, switched, failed, slots, &settlement);
+}
+auto ExecutionScheduler::resumeImpl(const RpaControlRecord& r, RpaContext c, bool switched,
+                                    bool failed, std::span<SettlementEvent> slots,
+                                    std::optional<AdvanceOutcome>* settlement)
+    -> core::Result<void> {
     if (lastResume_ && lastResume_->controlOrdinal == r.controlOrdinal) {
         if (*lastResume_ != r || *lastResumeContext_ != c) {
             suspended_ = true;
@@ -393,16 +431,50 @@ auto ExecutionScheduler::resume(const RpaControlRecord& r, RpaContext c, bool sw
     }
     if (!directResume_)
         return core::unexpected(hostError("resume_aborted", "direct continuation terminated"));
-    if (!paused_ || c.sessionScope != context_.sessionScope || c.runEpoch <= context_.runEpoch ||
-        c.clockSegment <= context_.clockSegment)
+    auto runtimeState = detail::SessionAccess::replay(session_);
+    //  Empty slots means the caller used the old no-argument overload: preserve its original
+    //  legacy path and do not consume trace/seal through the v3 control entries.
+    const bool runtime = !slots.empty() && runtimeState &&
+                         runtimeState->state == runtime::AdvanceSessionState::prepared;
+    //  A v3 Resume keeps the same RunKey; only the clock segment advances. Legacy keeps its
+    //  runEpoch increment.
+    if (runtime) {
+        if (!paused_ || c.sessionScope != context_.sessionScope ||
+            c.runEpoch != context_.runEpoch || c.clockSegment <= context_.clockSegment)
+            return core::unexpected(hostError("context_stale", "resume context invalid"));
+    } else if (!paused_ || c.sessionScope != context_.sessionScope ||
+               c.runEpoch <= context_.runEpoch || c.clockSegment <= context_.clockSegment) {
         return core::unexpected(hostError("context_stale", "resume context invalid"));
+    }
     if (!switched)
         return core::unexpected(hostError("control_pending", "final route outcome not applied"));
     if (!failed && r.trace.size() < r.finalTraceCut)
         return core::unexpected(hostError("control_pending", "final trace prefix incomplete"));
-    auto applied = failed ? core::Result<void>{core::unexpected(
-                                hostError("resume_aborted", "final preparation failed"))}
-                          : session_.controlRpa(r);
+    core::Result<void> applied{};
+    if (failed) {
+        applied = core::unexpected(hostError("resume_aborted", "final preparation failed"));
+    } else if (runtime) {
+        //  The control proof is complete before this call. Submit the trace once so the owner
+        //  producer assigns the real ingress sequence, then seal at the same cut. A failed seal
+        //  does not roll back those received sequences; the scheduler stays suspended/frozen.
+        std::vector<CanonicalInput> trace;
+        trace.reserve(r.trace.size());
+        for (const auto& transition : r.trace)
+            trace.push_back(CanonicalInput{transition.observation, IngressSequence{}});
+        auto submitted = session_.submitCanonical(std::move(trace));
+        if (!submitted) {
+            applied = core::unexpected(std::move(submitted.error()));
+        } else {
+            auto sealed = session_.resumeSeal(RunKey{context_.sessionScope, context_.runEpoch},
+                                              r.cutTick, slots);
+            if (!sealed)
+                applied = core::unexpected(std::move(sealed.error()));
+            else if (settlement != nullptr)
+                *settlement = *sealed;
+        }
+    } else {
+        applied = session_.controlRpa(r);
+    }
     lastResume_ = r;
     lastResumeContext_ = c;
     if (!applied) {
