@@ -1,3 +1,4 @@
+#include "compiled_anchor_beats.hpp"
 #include "compiled_sections.hpp"
 #include "compiled_wire_read_internal.hpp"
 #include <cuexis/chart/timing_source_adapter.hpp>
@@ -39,13 +40,10 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
         for (auto& t : r.beats.phaseTargets)
             anchors.push_back(t.second);
     }
-    for (const auto& e : presentation.scene.entities)
-        if (e.noteBeat)
-            anchors.push_back(*e.noteBeat);
-    for (const auto& b : presentation.behavior.definitions)
-        for (const auto& track : b.stepTracks)
-            for (const auto& step : track.steps)
-                anchors.push_back(step.beat);
+    if (auto added = compiled_detail::appendPresentationAnchorBeats(presentation, anchors);
+        !added) {
+        throw Failure{std::move(added.error())};
+    }
     auto source = checked(chart::makeTimingSource(wire.chart.timing));
     auto restored = timing::TimingMap::fromCompiled(
         source.view(), {timingData.tempos, timingData.stops, timingData.anchors}, anchors);

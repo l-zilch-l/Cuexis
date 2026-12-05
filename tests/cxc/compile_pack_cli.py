@@ -155,8 +155,8 @@ def main(assembler, candidate, pack):
         assert not out and b'budget' in err and selected_output.read_bytes() == sentinel
         out, _ = run(assembler, ['beat-us', *common, '--encoding', 'both', '--graph-budget', budget], work, 0)
         rows = json.loads(out)['entries']
-        expected = {'capsule.5': '56be9e8d9844eadeeff80833250dba30daf88380244c5c1d97327c52b5582504',
-                    'graph.2': 'd64786a9002cf74a6809c310d94150a168a35dfd6b308401f3c2e07696d34dcb'}
+        expected = {'capsule.5': '11785136f5ef64fbb685d27558694bca15a3af62567f247c414b547756b06283',
+                    'graph.2': '5a292fa00f8961f1ac6fe23dc22ef91d48dde7132e430b4b7ac8c7df46d56be9'}
         with zipfile.ZipFile(selected_output) as archive, zipfile.ZipFile(base_v2) as base:
             project = json.loads(archive.read('cuexis.project.json'))
             original = json.loads(base.read('cuexis.project.json'))
@@ -167,7 +167,7 @@ def main(assembler, candidate, pack):
             for row in rows:
                 assert row['path'] == source_path + '.' + row['encoding']
                 assert hashlib.sha256(archive.read(row['path'])).hexdigest() == row['artifactIdentity'] == expected[row['encoding']]
-                assert row['compiledSemanticIdentity'] == '26aedfad7f60df2c76b3e46c95e86999eec3df2aa486851467ed522e6862045c'
+                assert row['compiledSemanticIdentity'] == '0456acee22a8f403852a893f803bb5bbf16f88553a250358e8b6a7ad6d292ab4'
                 assert row['expandedEntityCount'] == 4 and row['expandedRequirementCount'] == 2
                 assert row['rulesetBinding']['modeId'] == 'standard'
                 assert row['resourcePresentationClosure']['assets'][-1]['id'] == 'texture.checker'

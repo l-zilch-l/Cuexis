@@ -32,7 +32,8 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         compiled_chart_graph_tests.cpp
         compiled_payload_literal_tests.cpp
         compiled_artifact_contract_tests.cpp
-        compiled_source_roundtrip_tests.cpp)
+        compiled_source_roundtrip_tests.cpp
+        compiled_anchor_beats_tests.cpp)
     target_include_directories(cuexis_gameplay_packed_source_tests PRIVATE
         "${PROJECT_SOURCE_DIR}/engine/gameplay_packed/src")
     target_link_libraries(cuexis_gameplay_packed_source_tests PRIVATE

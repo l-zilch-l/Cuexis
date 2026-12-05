@@ -141,6 +141,26 @@ TEST_CASE(
     gp::CompiledSourceContext inputs{ctx, docs, assets, {}};
     auto product = ok(gp::compilePreparedArtifact(chart, inputs, limits));
     checkTwins(product);
+    {
+        // TIM1 owns the full declared presentation key union: BHV1 event start/end and the ANI1
+        // first-round/finite-end keys. The twin template binds at start=3/2, scale=2 to the two
+        // CXT2 animations (iterations 1 and 2, duration 1), so the first-round end is 7/2 and the
+        // finite total end of the two-iteration export is 11/2.
+        INFO("TIM1 presentation anchor key union");
+        const auto anchors = product.timing.map.boundaries().anchors;
+        const auto has = [&](std::int64_t numerator, std::int64_t denominator) {
+            return std::ranges::any_of(anchors, [&](const auto& anchor) {
+                return anchor.beat.numerator() == numerator &&
+                       anchor.beat.denominator() == denominator;
+            });
+        };
+        CHECK(has(0, 1));  // zero, BHV event start
+        CHECK(has(1, 1));  // BHV event end (start 0 + duration 1)
+        CHECK(has(1, 3));  // BHV step
+        CHECK(has(3, 2));  // ANI instance start
+        CHECK(has(7, 2));  // ANI first-round end and iterations=1 total end
+        CHECK(has(11, 2)); // ANI iterations=2 finite total end
+    }
     auto incomplete = assets;
     std::erase_if(incomplete, [](auto& r) { return r.id == "texture.checker"; });
     auto noLeaf = gp::compilePreparedArtifact(chart, {ctx, docs, incomplete, {}}, limits);
@@ -163,11 +183,11 @@ TEST_CASE(
                  ok(gp::encodeCompiledCapsule(*decoded, limits)) == bytes));
     }
     REQUIRE(core::detail::sha256Hex(product.compiledDigest) ==
-            "26aedfad7f60df2c76b3e46c95e86999eec3df2aa486851467ed522e6862045c");
+            "0456acee22a8f403852a893f803bb5bbf16f88553a250358e8b6a7ad6d292ab4");
     REQUIRE(core::detail::sha256Hex(core::detail::sha256(bytes)) ==
-            "56be9e8d9844eadeeff80833250dba30daf88380244c5c1d97327c52b5582504");
+            "11785136f5ef64fbb685d27558694bca15a3af62567f247c414b547756b06283");
     REQUIRE(core::detail::sha256Hex(core::detail::sha256(std::as_bytes(std::span{text}))) ==
-            "d64786a9002cf74a6809c310d94150a168a35dfd6b308401f3c2e07696d34dcb");
+            "5a292fa00f8961f1ac6fe23dc22ef91d48dde7132e430b4b7ac8c7df46d56be9");
     auto writerBudget = gw;
     writerBudget.testOnly = false;
     auto noWriterBudget = gp::encodeCompiledGraph(product, writerBudget, limits);

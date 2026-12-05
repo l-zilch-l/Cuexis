@@ -1,4 +1,5 @@
 #include "author_graph_lowering_internal.hpp"
+#include "compiled_anchor_beats.hpp"
 #include <cuexis/gameplay_packed/compiled_chart_graph.hpp>
 #include <cuexis/judgement/gameplay_assembler.hpp>
 #include <limits>
@@ -90,13 +91,11 @@ auto sameScore(const chart::GameplayCommonSource& a, const chart::GameplayCommon
 auto bindChartGraph(const CompiledChartScene& scene) -> core::Result<BoundChartGraph> try {
     BoundChartGraph out{};
     out.timing = scene.source.timing;
-    for (const auto& entity : scene.presentation.scene.entities)
-        if (entity.noteBeat)
-            out.anchors.push_back(*entity.noteBeat);
-    for (const auto& definition : scene.presentation.behavior.definitions)
-        for (const auto& track : definition.stepTracks)
-            for (const auto& step : track.steps)
-                out.anchors.push_back(step.beat);
+    if (auto anchors =
+            compiled_detail::appendPresentationAnchorBeats(scene.presentation, out.anchors);
+        !anchors) {
+        throw g::Reject{std::move(anchors.error())};
+    }
     const auto& root = scene.source.gameplay;
     verify(root.graphFields != nullptr, "dangling_reference", "/gameplay");
     const auto& common = root.graphFields->common;
