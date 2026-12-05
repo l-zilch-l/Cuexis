@@ -177,7 +177,6 @@ authority: index
 | [stage_plans/active/stage-07-rr/tasks/T-13.md](stage_plans/active/stage-07-rr/tasks/T-13.md) | active | owns | T-13 候选成品装载 |
 | [stage_plans/active/stage-07-rr/tasks/T-14.md](stage_plans/active/stage-07-rr/tasks/T-14.md) | active | owns | T-14 候选会话控制与时钟 |
 | [stage_plans/active/stage-07-rr/tasks/T-15.md](stage_plans/active/stage-07-rr/tasks/T-15.md) | active | owns | T-15 候选 Player 启动与交互 |
-| [stage_plans/active/stage-07-rr/tasks/T-16.md](stage_plans/active/stage-07-rr/tasks/T-16.md) | active | owns | T-16 候选 Writer 与损失报告 |
 | [stage_plans/active/stage-07-rr/tasks/T-17.md](stage_plans/active/stage-07-rr/tasks/T-17.md) | active | owns | T-17 会话层 P1 正确性修复 |
 | [stage_plans/completed/stage-07/04-pd/pd-5/pd5-read-candidate-and-memory-domains-plan.md](stage_plans/completed/stage-07/04-pd/pd-5/pd5-read-candidate-and-memory-domains-plan.md) | accepted | owns | PD-5 读取候选与分域内存观测实施方案 |
 | [stage_plans/completed/stage-07/05-rpa-new/r4/caps-proposal.md](stage_plans/completed/stage-07/05-rpa-new/r4/caps-proposal.md) | accepted | owns | R4 O1 预算与生产参数裁定包 |
@@ -199,6 +198,7 @@ authority: index
 | [stage_plans/future/stage-14/plan.md](stage_plans/future/stage-14/plan.md) | future | none | Stage 14 计划（提纲）：稳定 ABI 与 Playback SDK v1 |
 | [stage_plans/active/stage-07-rr/documentation-governance.md](stage_plans/active/stage-07-rr/documentation-governance.md) | completed | owns | RR 文档管理与整理方案 |
 | [stage_plans/active/stage-07-rr/tasks/T-12.md](stage_plans/active/stage-07-rr/tasks/T-12.md) | completed | owns | T-12 候选时间映射与作者编译 |
+| [stage_plans/active/stage-07-rr/tasks/T-16.md](stage_plans/active/stage-07-rr/tasks/T-16.md) | completed | owns | T-16 候选 Writer 与损失报告 |
 | [stage_plans/active/stage-07-rr/tasks/T-18.md](stage_plans/active/stage-07-rr/tasks/T-18.md) | completed | owns | T-18 文档管理与整理 |
 | [stage_plans/completed/260830-followup/plan.md](stage_plans/completed/260830-followup/plan.md) | completed | owns | 260830-followup 维护计划 |
 | [stage_plans/completed/260830-followup/task-2-chart-cxc-parse-once.md](stage_plans/completed/260830-followup/task-2-chart-cxc-parse-once.md) | completed | owns | 任务 2：Chart/CXC parse-once 实施计划 |
