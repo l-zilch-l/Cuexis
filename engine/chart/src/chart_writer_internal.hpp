@@ -18,6 +18,36 @@ namespace cuexis::chart::detail {
 [[nodiscard]] auto writeCanonicalValue(json::Value value, const ChartLimits& limits = {})
     -> core::Result<std::string>;
 
+// Composes the contract-form full locator of a known write loss (`objectOrPath` + escaped field).
+[[nodiscard]] inline auto writerLossLocator(const ChartWriteLoss& loss) -> std::string {
+    std::string locator = loss.objectOrPath;
+    locator.push_back('/');
+    for (const char character : loss.field) {
+        if (character == '~') {
+            locator += "~0";
+        } else if (character == '/') {
+            locator += "~1";
+        } else {
+            locator.push_back(character);
+        }
+    }
+    return locator;
+}
+
+// Failure used by callers that hash Writer bytes into an identity: bytes with a known loss must
+// never become an identity. Reports the first loss locator, kind and detail; no identity bytes are
+// produced. Code: `chart.writer.identity_loss`.
+[[nodiscard]] inline auto identityLossError(const ChartWriteLoss& loss) -> core::Error {
+    const char* kind = loss.kind == ChartWriteLossKind::TargetUnrepresentable
+                           ? "target_unrepresentable"
+                           : "writer_not_faithful";
+    return core::Error{"chart.writer.identity_loss",
+                       "Chart identity path would discard authoring data"}
+        .withContext("path", writerLossLocator(loss))
+        .withContext("kind", kind)
+        .withContext("detail", loss.detail);
+}
+
 // Checkpoints of the checked-write pipeline, in execution order. They exist so tests can observe
 // and disturb the pipeline; production calls always pass no hooks.
 enum class WriterCheckpoint { BeforeEncode, BeforeSerialize, BeforeCompare };

@@ -621,7 +621,9 @@ JSON 做 lift；不得把 `ChartWriter::write` 的 v3 投影当作 v3 → v4 输
 `ChartDocument` 手填 `ChartV4SourceDocument`。v4 写出使用 checked
 `ChartWriter::write(source,4,limits)`：以 `ChartV4Loader` 建立 baseline typed 值并保留原 DOM，
 只把 typed 差分编辑回写，未编辑参数引用、继承 patch 与作者数据保留；输出须可由同一 Reader
-重读，未定位差异或预算超限直接失败。已是 v4 的输入报告
+重读，未定位差异或预算超限直接失败。把 Writer 字节当 identity 的调用方（behavior candidate）
+使用同一 checked 写；遇已知损失发 `chart.writer.identity_loss`（首损失全定位与原因），不产生
+identity。已是 v4 的输入报告
 `chart.migration.source_version_unsupported`。转换与 Writer 两阶段的结构化损失按全定位、
 `kind`、`detail` 合并去重后以 `chart.migration.data_loss` 诊断报告，任一损失
 `artifact=nullopt`、不写 chart/report、既有目标字节不变；CLI 退出码、损失拒交与提交恢复

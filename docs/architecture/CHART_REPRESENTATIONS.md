@@ -61,7 +61,7 @@ authority: none
 | 编码 | 写入 | 读取 | 说明 |
 | --- | --- | --- | --- |
 | v3 canonical JSON | `writeCanonicalJson` | v3 Reader | 族 A 的 wire |
-| v4 canonical JSON | `writeV4` | v4 Reader | 族 B 的 wire，v4 identity 的 preimage |
+| v4 canonical JSON | `ChartWriter::write(document,4,limits)` | v4 Reader | 族 B 的 wire，v4 identity 的 preimage；过渡 `writeV4` 仅 parity |
 | Packed 二进制 | `packed::encode` / `writeAtomic` | `packed::decode` / `PackedChartReader::read` | 族 C 的 wire，CXPk5 rev1 |
 
 ## 5. 主要转换点
@@ -102,8 +102,10 @@ candidate 才有独立 preimage，prepared 再包一层。因此“同一内容�
 - **`ChartWriter::write` 损失已显式化（T-16，RR-F401/RR-F433）**：两个 checked 发布重载完整编码 typed v3
   字段（templates/requiredExtensions、tempo/stop、behavior 事件与 stepEvents 等），v4 采用差分编辑并保留
   未编辑参数引用；返回 `ChartWriteResult{targetVersion,text,losses}`，重读后逐字段比较并报告已知损失。
-  旧 `write(ChartDocument)` 过渡入口在已知损失时返回 `chart.writer.fidelity_unknown` 而非静默丢弃；
-  `writeV4` 仍是不经损失比较的过渡入口，由 `behavior_candidate.cpp` 等具名旧调用方使用，切换待做。
+  旧 `write(ChartDocument)` 过渡入口无调用方，在已知损失时返回 `chart.writer.fidelity_unknown` 而非
+  静默丢弃；`ChartWriter::writeV4` 仅留给与 checked 写做字节 parity 的 characterization 测试。将 Writer 字节
+  当 identity 的 `behavior_candidate.cpp` 已改用 checked 写，遇损失发
+  `chart.writer.identity_loss`（带首损失全定位与原因）且不产生 identity。
   合同与验收见 [写回合同](../stage_plans/active/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)。
 - **`ChartDocument` 在 v4 流程出现 3 次**（源内 `legacyProjection`、解析产物、编译入参）；
   `PrepareArtifact` 在 `playback_session_prepare_stages.cpp:149` 深拷贝后又保留整个 artifact。

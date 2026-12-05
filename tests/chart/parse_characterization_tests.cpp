@@ -165,12 +165,14 @@ TEST_CASE("Chart v4 and CXT canonical source bytes remain writer-parity baseline
     const auto chart = cuexis::chart::ChartV4Loader::load(chartText);
     REQUIRE(chart.hasValue());
     REQUIRE(chart.document.has_value());
-    const auto chartBytes = cuexis::chart::ChartWriter::writeV4(*chart.document);
-    REQUIRE(chartBytes.has_value());
+    const auto chartWritten = cuexis::chart::ChartWriter::write(*chart.document, 4);
+    REQUIRE(chartWritten.has_value());
+    REQUIRE(chartWritten->losses.empty());
+    const auto& chartBytes = chartWritten->text;
     const auto chartCanonicalized = cuexis::chart::ChartWriter::writeCanonicalJson(
         chart.document->canonicalSource.canonicalText);
     REQUIRE(chartCanonicalized.has_value());
-    CHECK(*chartBytes == *chartCanonicalized);
+    CHECK(chartBytes == *chartCanonicalized);
 
     auto spacedChart = std::string{"\n  "} + chartText + "\n";
     const auto spaced = cuexis::chart::ChartV4Loader::load(spacedChart);
@@ -246,4 +248,16 @@ TEST_CASE("Chart parse probe records one parse per reused v4 prepare chain",
         cuexis::chart::detail::resolveV4Parsed(*dispatched.v4Document, *dispatched.v4Input);
     REQUIRE(resolved.hasValue());
     CHECK(counter.count() == 1U);
+}
+
+TEST_CASE("Behavior candidate identity path uses the checked v4 Writer",
+          "[chart][parse][characterization][identity]") {
+    const auto source = readSource("engine/chart/src/behavior_candidate.cpp");
+    const auto identityBody = functionBody(source, "compileBehaviorCandidate");
+    REQUIRE_FALSE(identityBody.empty());
+    CHECK(identityBody.find("ChartWriter::writeV4") == std::string_view::npos);
+    CHECK(identityBody.find("ChartWriter::write(*loaded.document, 4, limits)") !=
+          std::string_view::npos);
+    CHECK(identityBody.find("detail::identityLossError(written.losses.front())") !=
+          std::string_view::npos);
 }

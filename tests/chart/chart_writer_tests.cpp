@@ -44,6 +44,19 @@ namespace {
            relative;
 }
 
+[[nodiscard]] auto checkedV4Text(const cuexis::chart::ChartV4SourceDocument& document)
+    -> std::string {
+    const auto written = cuexis::chart::ChartWriter::write(document, 4);
+    if (!written) {
+        throw std::runtime_error{
+            std::string{"v4 checked write failed: "}.append(written.error().message())};
+    }
+    if (!written->losses.empty()) {
+        throw std::runtime_error{"v4 checked write reported a known loss"};
+    }
+    return written->text;
+}
+
 } // namespace
 
 TEST_CASE("Chart v4 canonical Writer round-trips and emits one LF", "[chart][v4][writer][cfu-c2]") {
@@ -51,18 +64,16 @@ TEST_CASE("Chart v4 canonical Writer round-trips and emits one LF", "[chart][v4]
         readFile(fixture("valid/chart_v4_cxt_template_binding.json")));
     REQUIRE(loaded.hasValue());
 
-    const auto first = cuexis::chart::ChartWriter::writeV4(*loaded.document);
-    REQUIRE(first.has_value());
-    REQUIRE_FALSE(first->empty());
-    CHECK(first->back() == '\n');
-    const bool hasSingleLfEnding = first->size() < 2 || (*first)[first->size() - 2] != '\r';
+    const auto first = checkedV4Text(*loaded.document);
+    REQUIRE_FALSE(first.empty());
+    CHECK(first.back() == '\n');
+    const bool hasSingleLfEnding = first.size() < 2 || first[first.size() - 2] != '\r';
     CHECK(hasSingleLfEnding);
 
-    const auto reloaded = cuexis::chart::ChartV4Loader::load(*first);
+    const auto reloaded = cuexis::chart::ChartV4Loader::load(first);
     REQUIRE(reloaded.hasValue());
-    const auto second = cuexis::chart::ChartWriter::writeV4(*reloaded.document);
-    REQUIRE(second.has_value());
-    CHECK(*second == *first);
+    const auto second = checkedV4Text(*reloaded.document);
+    CHECK(second == first);
 }
 
 TEST_CASE("Chart v4 canonical Writer sorts arrays and reduces Rational values",
@@ -79,11 +90,10 @@ TEST_CASE("Chart v4 canonical Writer sorts arrays and reduces Rational values",
       "version":4,"format":"cuexis.chart"})";
     const auto loaded = cuexis::chart::ChartV4Loader::load(source);
     REQUIRE(loaded.hasValue());
-    const auto written = cuexis::chart::ChartWriter::writeV4(*loaded.document);
-    REQUIRE(written.has_value());
-    CHECK(written->find("\"id\": \"a.value\"") < written->find("\"id\": \"z.value\""));
-    CHECK(written->find("\"denominator\": 1") != std::string::npos);
-    CHECK(written->find("-0.0") == std::string::npos);
+    const auto written = checkedV4Text(*loaded.document);
+    CHECK(written.find("\"id\": \"a.value\"") < written.find("\"id\": \"z.value\""));
+    CHECK(written.find("\"denominator\": 1") != std::string::npos);
+    CHECK(written.find("-0.0") == std::string::npos);
 }
 
 TEST_CASE("CXT canonical Writer round-trips deterministically", "[chart][cxt][writer][cfu-c2]") {
@@ -106,9 +116,8 @@ TEST_CASE("Chart and CXT canonical Writers match committed byte goldens",
     const auto chart = cuexis::chart::ChartV4Loader::load(
         readFile(fixture("valid/chart_v4_static_migration.json")));
     REQUIRE(chart.hasValue());
-    const auto chartBytes = cuexis::chart::ChartWriter::writeV4(*chart.document);
-    REQUIRE(chartBytes.has_value());
-    CHECK(*chartBytes == readFile(fixture("golden/chart_v4_static_migration.canonical.json")));
+    const auto chartBytes = checkedV4Text(*chart.document);
+    CHECK(chartBytes == readFile(fixture("golden/chart_v4_static_migration.canonical.json")));
 
     const auto cxt = cuexis::chart::AnimationTemplateLoader::load(
         readFile(fixture("valid/templates/move-y.cxt")));
@@ -133,12 +142,11 @@ TEST_CASE("Canonical Writer does not reinterpret Rational-like opaque extension 
     })";
     const auto loaded = cuexis::chart::ChartV4Loader::load(source);
     REQUIRE(loaded.hasValue());
-    const auto written = cuexis::chart::ChartWriter::writeV4(*loaded.document);
-    REQUIRE(written.has_value());
-    CHECK(written->find("\"denominator\": 4") != std::string::npos);
-    CHECK(written->find("\"numerator\": 2") != std::string::npos);
-    CHECK(written->find("\"denominator\": 2") != std::string::npos);
-    CHECK(written->find("\"numerator\": 1") != std::string::npos);
+    const auto written = checkedV4Text(*loaded.document);
+    CHECK(written.find("\"denominator\": 4") != std::string::npos);
+    CHECK(written.find("\"numerator\": 2") != std::string::npos);
+    CHECK(written.find("\"denominator\": 2") != std::string::npos);
+    CHECK(written.find("\"numerator\": 1") != std::string::npos);
 }
 
 namespace {
@@ -1263,4 +1271,41 @@ TEST_CASE("rr_chart_write", "[chart][writer][rr]") {
         CHECK((resolvedObjectPositionText(written->text, "019f0000-0000-7abc-8def-0000000004bf",
                                           y9) == cuexis::core::Vec3{5.0F, 0.0F, 0.0F}));
     }
+}
+
+TEST_CASE("Chart identity loss reports the first loss locator without producing identity bytes",
+          "[chart][v4][writer][identity][loss]") {
+    const cuexis::chart::ChartWriteLoss faithful{
+        "$/templates/@019f0000-0000-7abc-8def-000000000220", "a~/b",
+        cuexis::chart::ChartWriteLossKind::WriterNotFaithful, "field_omitted"};
+    const auto error = cuexis::chart::detail::identityLossError(faithful);
+    CHECK(std::string{error.code()} == "chart.writer.identity_loss");
+    const auto contextValue = [&error](std::string_view key) -> std::string {
+        for (const auto& context : error.context()) {
+            if (context.key == key) {
+                return context.value;
+            }
+        }
+        return {};
+    };
+    CHECK(contextValue("path") == "$/templates/@019f0000-0000-7abc-8def-000000000220/a~0~1b");
+    CHECK(contextValue("kind") == "writer_not_faithful");
+    CHECK(contextValue("detail") == "field_omitted");
+    CHECK(contextValue("identity").empty());
+
+    const cuexis::chart::ChartWriteLoss unrepresentable{
+        "$/objects", "name", cuexis::chart::ChartWriteLossKind::TargetUnrepresentable,
+        "value_outside_target_domain"};
+    const auto targetError = cuexis::chart::detail::identityLossError(unrepresentable);
+    CHECK(std::string{targetError.code()} == "chart.writer.identity_loss");
+    const auto targetContext = [&targetError](std::string_view key) -> std::string {
+        for (const auto& context : targetError.context()) {
+            if (context.key == key) {
+                return context.value;
+            }
+        }
+        return {};
+    };
+    CHECK(targetContext("path") == "$/objects/name");
+    CHECK(targetContext("kind") == "target_unrepresentable");
 }

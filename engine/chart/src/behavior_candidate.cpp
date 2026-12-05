@@ -1,3 +1,4 @@
+#include "chart_writer_internal.hpp"
 #include <algorithm>
 #include <cuexis/chart/behavior_candidate.hpp>
 #include <cuexis/chart/chart_v4_loader.hpp>
@@ -134,7 +135,13 @@ auto compileBehaviorCandidate(std::string_view source, const ChartLimits& limits
     auto loaded = ChartV4Loader::load(loweredText, limits);
     diagnostics(loaded.diagnostics);
     require(loaded.hasValue(), "$", "Behavior source lowering failed");
-    const auto canonical = take(ChartWriter::writeV4(*loaded.document, limits));
+    const auto written = take(ChartWriter::write(*loaded.document, 4, limits));
+    if (!written.losses.empty()) {
+        // The semantic identity is the hash of these exact bytes; a known loss must fail here
+        // rather than letting discarded authoring data define an identity.
+        throw Rejected{detail::identityLossError(written.losses.front())};
+    }
+    const auto& canonical = written.text;
     auto resolved = ChartV4Resolver::resolve(*loaded.document, {}, {}, {}, limits);
     diagnostics(resolved.diagnostics);
     require(resolved.hasValue(), "$", "Behavior source resolution failed");
