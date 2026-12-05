@@ -426,6 +426,50 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> try 
     failed();
     return core::unexpected(error("capacity_exceeded"));
 }
+auto ExecutionHost::stop(playback::GameplayTick cutoff) -> core::Result<void> try {
+    checkOwner();
+    Busy operation{busy_};
+    if (!ports_.onRunFinished)
+        throw Failure{error("result_port_missing")};
+    if (closed_ || suspended_ || !session_ || !candidate_)
+        throw Failure{error("control_pending")};
+    auto result =
+        value<playback::detail::SessionStopResult>(session(playback::detail::SessionStop{cutoff}));
+    if (!result.outcome)
+        throw Failure{error("control_pending")};
+    auto receipt = playback::detail::hostStopReceipt(result.proof, std::move(*result.outcome));
+    if (!receipt)
+        throw Failure{receipt.error()};
+    if (receipt->outcome.status == playback::GameplayAdvanceStatus::Faulted)
+        suspended_ = true;
+    if (completedRunFromStop(*receipt)) {
+        if (!runRail_) {
+            runRail_.emplace([this](playback::detail::CompletedRun&& run) {
+                if (ports_.onRunFinished)
+                    ports_.onRunFinished(std::move(run));
+            });
+        }
+        // Close the host latch before the rail callback; the rail/receipt helper closes its own
+        // latches before invoking the same callback. A rejected delivery rolls the host latch back.
+        if (resultDelivered_)
+            throw Failure{error("control_pending")};
+        resultDelivered_ = true;
+        if (!playback::detail::deliverCompletedRunFromStop(*runRail_, *receipt)) {
+            resultDelivered_ = false;
+            throw Failure{error("control_pending")};
+        }
+    }
+    cut_ = cutoff.value;
+    suspended_ = true;
+    return {};
+} catch (const Failure& failure) {
+    failed();
+    return core::unexpected(failure.error);
+} catch (...) {
+    failed();
+    return core::unexpected(error("capacity_exceeded"));
+}
+
 auto ExecutionHost::sample(std::int64_t tick, RuntimeFrame runtime, bool frozen,
                            FrameSampleShape shape) -> core::Result<FrameEnvelope> {
     auto result = trySample(tick, runtime, frozen, shape);

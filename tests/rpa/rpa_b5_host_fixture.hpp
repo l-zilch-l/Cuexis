@@ -67,7 +67,8 @@ inline auto ports(std::atomic<unsigned>& pumps) -> player::ExecutionHostPorts {
             [&]() -> core::Result<void> {
                 ++pumps;
                 return {};
-            }};
+            },
+            [](playback::detail::CompletedRun&&) {}};
 }
 } // namespace rpa_b5_host_fixture
 

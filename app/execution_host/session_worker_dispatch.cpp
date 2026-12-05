@@ -586,6 +586,27 @@ using namespace worker_detail;
                     return reply(HostCoordinationAccess::applyResume(
                         session, *software, job.request, job.reconciliation, job.context, job.clock,
                         now(), &job.routeReceipt));
+                } else if constexpr (std::is_same_v<T, SessionStop>) {
+                    auto buffer = experimental::prepareGameplaySettlementBuffer(session);
+                    if (!buffer)
+                        return core::unexpected(buffer.error());
+                    auto query = experimental::queryGameplayStopCut(session);
+                    if (!query)
+                        return core::unexpected(query.error());
+                    auto outcome = experimental::advanceGameplayStopCut(
+                        session, GameplayStopCut{query->run, query->acceptedThrough, job.cutoff},
+                        *buffer);
+                    if (!outcome)
+                        return core::unexpected(outcome.error());
+                    auto receipt = hostStopReceipt(
+                        HostStopProof{query->run, query->acceptedThrough, job.cutoff},
+                        std::move(*outcome));
+                    if (!receipt)
+                        return core::unexpected(receipt.error());
+                    SessionStopResult result;
+                    result.proof = receipt->proof;
+                    result.outcome = std::move(receipt->outcome);
+                    return SessionReply{std::move(result)};
                 } else if constexpr (std::is_same_v<T, SessionSeek>) {
                     // Seek re-materialises execution state; bill it to the execution
                     // domain instead of the command envelope.

@@ -350,7 +350,10 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
     };
     ExecutionHostPorts ports{
         makeExecutionAudioFactory(app.profile, static_cast<float>(app.app.requested.gain)),
-        audio_sdl::WavDecoder::decode, pumpMain};
+        audio_sdl::WavDecoder::decode, pumpMain, [&logger](playback::detail::CompletedRun&& run) {
+            (void)run;
+            logger.info("player.run.completed", "Gameplay run finished");
+        }};
     // Close while the callbacks' local dependencies still exist during error unwinding.
     ExecutionHostLifetime hostLifetime{host};
     auto load = [&]() {

@@ -15,6 +15,7 @@
 #include <vector>
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include "completed_run.hpp"
 #include <cuexis/playback/experimental/gameplay.hpp>
 #include <cuexis/playback/experimental/gameplay_realtime.hpp>
 #endif
@@ -89,6 +90,17 @@ struct SessionResume final {
     ClockObservation clock;
     StepReceipt routeReceipt;
 };
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+struct SessionStop final {
+    GameplayTick cutoff;
+};
+// The host-visible Stop result: the owner proof plus the sealed prefix. The host validates it
+// through hostStopReceipt and closes the receipt/rail latches before delivering the owning value.
+struct SessionStopResult final {
+    HostStopProof proof;
+    std::optional<GameplayAdvanceOutcome> outcome;
+};
+#endif
 struct SessionConfirmControl final {
     ControlReceipt proof;
     std::uint64_t projectionScope{};
@@ -213,7 +225,7 @@ using SessionCommand = std::variant<
     SessionPreparedFramings
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     ,
-    std::shared_ptr<GameplaySettlementCommand>
+    SessionStop, std::shared_ptr<GameplaySettlementCommand>
 #endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     ,
@@ -229,7 +241,7 @@ using SessionReply =
                  std::vector<experimental::FrameFraming>
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
                  ,
-                 std::shared_ptr<SessionSettlementReply>
+                 SessionStopResult, std::shared_ptr<SessionSettlementReply>
 #endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
                  ,

@@ -154,3 +154,20 @@ TEST_CASE("rr_session_control waits past the observation window when the Player 
     CHECK(pumps.load() > 0);
     REQUIRE(host->close());
 }
+
+TEST_CASE("rr_session_control Stop without a completed-run port is refused before ACK",
+          "[rpa][rr-session-control][completed-run][stop][port]") {
+    presentation_renderer::TestPresentationRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    auto settings = options();
+    auto wired = ports(pumps);
+    wired.onRunFinished = {};
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    REQUIRE(host->load(test_support::presentation()));
+    auto stopped = host->stop(playback::GameplayTick{0});
+    REQUIRE_FALSE(stopped);
+    CHECK(stopped.error().code() == "host.rpa.result_port_missing");
+    REQUIRE(host->close());
+}
