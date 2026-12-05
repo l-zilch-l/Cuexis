@@ -29,10 +29,11 @@ auto ExecutionHost::close() -> core::Result<void> try {
         const auto realStart = std::chrono::steady_clock::now();
         const auto start = ports_.closeNow ? ports_.closeNow() : realStart;
         // Translate an already-running transport deadline once; keep its remaining interval,
-        // including an already-expired deadline, without restarting the original request.
-        if (sessionJob_)
+        // including an already-expired deadline, without restarting the original request. An
+        // unbounded device wait has no interval to carry into Close; Close keeps its own budget.
+        if (sessionJob_ && sessionDeadline_ != std::chrono::steady_clock::time_point::max())
             closeOldSessionDeadline_ = start + (sessionDeadline_ - realStart);
-        if (audioJob_)
+        if (audioJob_ && audioDeadline_ != std::chrono::steady_clock::time_point::max())
             closeOldAudioDeadline_ = start + (audioDeadline_ - realStart);
         closeDeadline_ = start + std::chrono::milliseconds{1000};
         closePhase_ = ExecutionClosePhase::cleanup;

@@ -30,7 +30,8 @@ ExecutionHost::ExecutionHost(presentation_renderer::IPresentationRenderer& rende
 auto ExecutionHost::create(presentation_renderer::IPresentationRenderer& renderer,
                            ExecutionHostOptions options, ExecutionHostPorts ports)
     -> core::Result<std::unique_ptr<ExecutionHost>> try {
-    if (!options.session.testOnly || !options.audio.testOnly || options.replyDeadline.count() < 1 ||
+    if (!options.session.testOnly || !options.audio.testOnly ||
+        (!options.deviceWaitUnbounded && options.replyDeadline.count() < 1) ||
         options.hostCapacity < 2 || options.captureCapacity <= options.captureReserve ||
         !options.captureReserve || options.captureCapacity < 3 || !options.viewport.width ||
         !options.viewport.height)
@@ -96,7 +97,7 @@ void ExecutionHost::pump(std::chrono::steady_clock::time_point deadline) {
     auto duration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
         std::chrono::milliseconds{1});
     if (deadline != std::chrono::steady_clock::time_point::max()) {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = closeNow();
         if (now >= deadline)
             return;
         duration = std::min(deadline - now, duration);
@@ -110,12 +111,19 @@ auto ExecutionHost::sessionCommand(SessionCommand command, bool control) -> Sess
     if (sessionJob_)
         throw Failure{error("control_pending")};
     sessionJob_ = take(session_->post(std::move(command), control));
-    sessionDeadline_ = closeNow() + options_.replyDeadline;
+    sessionDeadline_ = replyDeadline();
     return awaitSession();
+}
+auto ExecutionHost::replyDeadline() const -> std::chrono::steady_clock::time_point {
+    if (options_.deviceWaitUnbounded)
+        return std::chrono::steady_clock::time_point::max();
+    return closeNow() + options_.replyDeadline;
 }
 auto ExecutionHost::closeNow() const -> std::chrono::steady_clock::time_point {
     if (closePhase_ != ExecutionClosePhase::idle && ports_.closeNow)
         return ports_.closeNow();
+    if (ports_.now)
+        return ports_.now();
     return std::chrono::steady_clock::now();
 }
 void ExecutionHost::closeBoundary(ExecutionClosePhase phase) {
@@ -161,13 +169,20 @@ auto ExecutionHost::awaitSession() -> SessionReply {
         rpa::seekWait(rpa::seekPhaseSink, rpa::seekWaitReply | rpa::seekWaitPump,
                       rpa::nowUs() - waitStarted);
 #endif
+        // A Player that chose no device-wait deadline must still not hang on a worker that exited
+        // without ever answering. Every bounded wait already fails on its own deadline above.
+        if (closePhase_ == ExecutionClosePhase::idle && options_.deviceWaitUnbounded &&
+            session_->exited()) {
+            diagnostic.emit("worker-exited");
+            throw Failure{error("control_pending")};
+        }
     }
 }
 auto ExecutionHost::audio(AudioWorkerCommand command) -> AudioWorkerReply {
     if (!audio_ || audioJob_)
         throw Failure{error("control_pending")};
     audioJob_ = take(audio_->post(std::move(command), true));
-    audioDeadline_ = closeNow() + options_.replyDeadline;
+    audioDeadline_ = replyDeadline();
     return awaitAudio();
 }
 auto ExecutionHost::awaitAudio() -> AudioWorkerReply {
@@ -186,6 +201,10 @@ auto ExecutionHost::awaitAudio() -> AudioWorkerReply {
             throw Failure{error("control_pending")};
         }
         pump(deadline);
+        if (closePhase_ == ExecutionClosePhase::idle && options_.deviceWaitUnbounded &&
+            audio_->exited()) {
+            throw Failure{error("control_pending")};
+        }
     }
 }
 void ExecutionHost::waitFor(std::chrono::milliseconds duration) {
@@ -241,7 +260,7 @@ void ExecutionHost::postControl() {
     if (sessionJob_)
         throw Failure{error("control_pending")};
     sessionJob_ = take(session_->post(SessionAcceptControl{control_}, true));
-    sessionDeadline_ = closeNow() + options_.replyDeadline;
+    sessionDeadline_ = replyDeadline();
     pendingControlAccept_ = true;
     ++operation_;
 }

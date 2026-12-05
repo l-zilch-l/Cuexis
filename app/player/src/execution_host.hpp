@@ -7,6 +7,7 @@
 #include "../../execution_host/session_worker.hpp"
 #include "snapshot_scene.hpp"
 #include <chrono>
+#include <cuexis/playback/execution_coordination.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 #include <cuexis_internal/execution_diagnostics.hpp>
 #include <functional>
@@ -55,6 +56,11 @@ struct ExecutionHostOptions final {
     playback::detail::AudioWorkerOptions audio;
     std::size_t hostCapacity{}, captureCapacity{}, captureReserve{};
     std::chrono::milliseconds replyDeadline{};
+    // Device-wait timing belongs to the platform Player; the SDK supplies no default policy.
+    // True lets the Player wait for device replies without a deadline. False keeps the
+    // per-request replyDeadline above in force for ordinary waits, while Close keeps its own
+    // bounded cleanup budget.
+    bool deviceWaitUnbounded{};
     std::optional<playback::detail::SessionRealtimeStart> realtime;
     playback::FrameViewport viewport{};
     // Installed by the Player assembly on its final OpenGlBackend instance. When present, sampled
@@ -87,6 +93,9 @@ struct ExecutionHostPorts final {
     std::function<core::Result<void>(ExecutionClosePhase)> beforeClosePhase;
     // Optional owner-thread Close clock; defaults to steady_clock. Must not throw or rewind.
     std::function<std::chrono::steady_clock::time_point()> closeNow;
+    // Optional injected monotonic clock for every ordinary wait and deadline decision. Must not
+    // throw or rewind. A running Close keeps using `closeNow` above.
+    std::function<std::chrono::steady_clock::time_point()> now;
 };
 class ExecutionHost final {
   public:
@@ -221,6 +230,9 @@ class ExecutionHost final {
         return sessionJob_ ? awaitSession() : session(std::forward<Command>(command));
     }
     [[nodiscard]] auto awaitAudio() -> playback::detail::AudioWorkerReply;
+    // Player-chosen deadline for one ordinary session/audio wait. A device-wait-unbounded owner
+    // gets the maximum time point, which the wait loops treat as "no expiry".
+    [[nodiscard]] auto replyDeadline() const -> std::chrono::steady_clock::time_point;
     [[nodiscard]] auto closeNow() const -> std::chrono::steady_clock::time_point;
     void closeBoundary(ExecutionClosePhase);
     [[nodiscard]] auto audio(playback::detail::AudioWorkerCommand)
@@ -242,6 +254,9 @@ class ExecutionHost final {
     void retireRenderer();
     void invalidateRetained();
     void flush(const playback::ClockObservation&, bool normalPrefix);
+    // Consumes a capture-triggered advance reply before the capture delivery is acknowledged.
+    // A completed decision for the still waiting advance is retained for the next advance call.
+    void consumeCaptureReply(playback::detail::SessionReply&&);
     void cleanup();
     void finishTail(const playback::TailClockTransition&, playback::TailProfile);
     [[nodiscard]] auto proof() -> playback::ControlReceipt;
@@ -309,6 +324,10 @@ class ExecutionHost final {
     bool tailPreparing_{}, tailFrozen_{};
     std::optional<std::int64_t> lastObservedTick_;
     std::optional<std::uint64_t> waitingAdvance_;
+    // The exact request whose reply may settle `waitingAdvance_`, and the terminal consumed from a
+    // capture-triggered reply that the next advance call hands to the caller.
+    std::optional<playback::GameplayAdvanceRequest> waitingRequest_;
+    std::optional<playback::GameplayAdvanceDecision> capturedSealedAdvance_;
     std::uint64_t command_{}, operation_{1}, advanceId_{1}, frameId_{1}, projectionScope_{1},
         reconciliationOrdinal_{}, pauseEpoch_{}, softwareGeneration_{}, audioGeneration_{},
         pumpCount_{};

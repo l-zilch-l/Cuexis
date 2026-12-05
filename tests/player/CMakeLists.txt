@@ -34,6 +34,7 @@ add_executable(cuexis_player_control_tests
     player_control_session_tests.cpp
     player_control_source_tests.cpp
     player_candidate_options_tests.cpp
+    session_control_policy_tests.cpp
     "${PROJECT_SOURCE_DIR}/app/player/src/player_options.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control_transaction.cpp"

@@ -197,8 +197,11 @@ void ExecutionHost::cleanup() {
     const auto cleanupBudgetUs =
         std::chrono::duration_cast<std::chrono::microseconds>(options_.replyDeadline).count();
 #endif
-    auto deadline = closePhase_ == ExecutionClosePhase::idle ? closeNow() + options_.replyDeadline
-                                                             : closeDeadline_;
+    auto deadline =
+        closePhase_ == ExecutionClosePhase::idle
+            ? (options_.deviceWaitUnbounded ? std::chrono::steady_clock::time_point::max()
+                                            : closeNow() + options_.replyDeadline)
+            : closeDeadline_;
     if (sessionJob_)
         deadline = std::min(deadline, closeOldSessionDeadline_.value_or(sessionDeadline_));
     if (audioJob_)
