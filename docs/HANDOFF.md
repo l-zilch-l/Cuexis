@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-04
+更新日期：2026-12-06
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -12,9 +12,13 @@ authority: owns
 
 ## 当前阶段与工作项
 
-当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成，波次 5 的 T-02、T-05、T-17 也已完成。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
+2026-12-06 冻结快照：`0399e6ef`（37 笔，tree `86ade817`，版本 `26.12.6-1`；push25 审批 `7449634284`、Version Gate `47596061323` success）。T-08 冻结补证完成（四配置 5,376/5,362/0/14；T-10/T-11 同 HEAD 46 steps/0 failed；mutation A/B 成立；export/format/shared 全绿）。T-16 completed、T-07 已提交；T-10/T-11 已完成（completed）；T-14 部分成立（S4-4/S5 待补）；T-15 真实 surface/进程/设备未闭；设备验证待 owner。A-04 仍部分成立（F306/F405/F510 owner 处置待定）。
+
+当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成；T-01/T-03/T-04 仍 active（T-03/T-04 历史验收成立，T-01 部分成立），波次 5 的 T-02/T-05/T-17 也仍 active。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
 
 ## 当前任务
+
+2026-12-06 当前任务：T-08 冻结补证已完成（5,376/5,362/0/14；mutation A/B、export/format/shared 全绿），A-04 仍部分成立（F306/F405/F510 owner）；T-10/T-11 已完成（completed）；T-13 取得 PA-03/PA-05 owner 判断后重跑 A/B/C；T-14 补 S4-4 P4 全向量、S5 CLK-02/03/`cuexis_rr_compiled_clock_contract` 与真实 fixture（ExecutionHost 78/51,821，host Stop 最终修复后）；T-15 补真实 surface/进程/P4/设备；T-16 completed、T-07 待 T-09 核实；T-09 材料持续更新。
 
 2026-12-04 T-13 已恢复推进。在途批次已提交并推送为 `287f8234`（PR 47）；审批评论 `7390273296`；Version Gate `47188728656` 成功。PA-05 正常入口默认变换修复已实施（`engine/runtime/src/chart_world_instantiator.cpp`、`tests/playback/rr_compiled_capsule_contract_tests.cpp` 为本批次工作改动），已双复核通过、owner 已接受跨路径统一语义，随本批次提交。本轮另修复 hosted CI 新增的两个红：`engine/gameplay_packed/src/compiled_capsule_read.cpp` 缺 `<cstring>`（GCC candidate 编译红）与 HANDOFF 指向 `out/` 的断链；`<cstring>` 已提交为 `fe7f9b91`，随本批次推送；HANDOFF 断链修复随本批次推送后复跑 hosted CI。当前 hosted CI 既有红：Windows MSVC/MinGW 的 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`）、GCC Shared Release 的 `reference_host_staging` 共享库缺失、vcpkg SSL 环境红、`cuexis_external_consumer_add_subdirectory_audio_sdl` 消费者红。
 
@@ -64,24 +68,24 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
-T-13 已恢复推进：PA-05 正常入口默认变换修复已双复核通过、随本批次提交；剩余按既定 T-13 调度接续（普通源 lowering/锚键、三个候选 schema 与完整矩阵）。`<cstring>` 已提交为 `fe7f9b91`，随本批次推送；HANDOFF 断链修复随本批次推送后复跑；4 个 frame/GL 用例按能力探测分诊结论处理，决定 skip、工作流调整或 owner 豁免，不先改产品行为。以下余项是 T-13 恢复后的既定调度；本轮不启动新的大范围实施。
+2026-12-06 更新：
 
-1. Cicero与Darwin对暂停前批次的签核保留（对象为报告SHA `acc44098bc716967c0acae3827dfa281c7336f4e2e01e47061dd5b667ee84421`，见`out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md`，本地证据，`out/` 不入库）；签核前报告、原始门禁与六项清单原样冻结，后续更正具名另列。T-13 已于 2026-12-04 恢复推进：PA-05 正常入口默认变换随本批次提交，普通源 lowering/锚键、三个候选 schema 和完整矩阵按既定调度接续。
-2. 保持T-06已核实的F207处置、F427局部验收、六帧smoke与格式门禁；非空作者画幅端到端仍待T-13。T-08产品冻结及T-09冻结源矩阵边界不变。T-10仍部分成立；旧buffer窄轮与新增四参数Miss/真实API变异分列，真实输入、deadline两侧及最终矩阵继续验。实际v3输入为source.capsule，main.packed仅旧lifecycle，任务级fixture口径留最终卡裁定。T-11仅单输入画幅切片成立；T-12卡级验收已完成；T-13按owner当前批次边界接收Reader/Prepared回执，后续复验需重新绑定源、产物与配置。
-3. T-14保持queued，待 T-13 收尾后按既定调度启动。后续方案已由owner采纳（Kuhn已实查现行合同/代码，方案无需重裁）：Playback 在首次实际解析时记录实际 carrier、原始载体路径和首次实际 entry，当前播放会话持有内部凭据；来源、首次 entry、用途和启动偏好按合同锁定到进程结束。Retry 复用 A；Reload 使用同一 carrier、同一 entry path 读取新字节。显式 path 解析后绑定，自动选择在首次成功解析 entry 时绑定，包括随后 prepare/device 失败；覆盖 epoch 切换及 prepare/device 失败，旧回执不得改变新局。最小双载体真实验收使用旧 ProjectConfig v1 与旧普通 CXC，复用现有真实目录/Reader，T-15 的 P4-06 再验外壳端到端；ProjectConfig v1 bootstrap 改变时，若当前格式没有其它成员声明义务，继续锁原有效路径并重跑载体验证，格式明确要求成员声明则按格式执行并报告移除。生产 buffer validator 归 T-10，T-14 只接其 facade/P 槽生命周期；仍须验证 gameplay 暂停与恢复、设备/窗口/音频 smoke 及 renderer 活动资源恢复，T-14 保持部分成立。设备与实体听音项由 owner 配合取得证据，未验证项继续保留。
-4. 每卡执行原有构建与测试矩阵及任务级验收，回写发现处置和交接；在役旧路径保留检查和未通过项。当前任务遇到共享代码故障时正常修复，暂不开展独立旧代码删除或额外兼容建设。文档收尾运行文档总入口、事实与对应生成物检查；产品构建、测试和阶段退场不得以本轮文档检查替代。
-
-5. T-08 冻结与 T-10 卡级收尾：T-08 产品写域保持冻结，最终四配置 full 矩阵、四安装表面/直接消费者、默认/候选导出 gate 与 F310 full AST 已在冻结源留证；报告见[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)。四配置合计 5,106 项，5,092 通过、14 跳过、0 失败；两个 default full 的 manifest 为测试后回绑，执行日志只自证冻结 source/head，最终同源判断依赖 state/audit。F310 分类与兼容保留成立，F306/F405/F510 的公共退出/发布证据仍按原合同开放，不因 CTest 绿或 F310 分类关闭。T-09 跨波 full 是阶段退出长矩阵，按冻结源另行复验，不是 T-08 卡级内容验收或 T-10 前置。T-10 的旧双审、StopCut 和 Franklin 4/4 历史结果保留，随后 public facade 红据及后续两个 prefix 窄正例均保留各自身份，T-10 继续部分成立；第 61 行任务级 fixture 差异、公共运行和 T-10/T-13 共同关闭点仍待最终验收。阶段仍未通过；T-11 切片成立不等于整卡完成，T-12/T-13 的当前边界见本交接与任务卡。
+1. T-08 补证已完成；按结果回填 A-04（仍部分成立，F306/F405/F510 owner 处置待定）并更新文档。
+2. T-10/T-11 已完成（completed）；T-13 继续 PA-03/PA-05 owner 判断、A/B/C 重跑与最终接受材料。
+3. T-13：取得 PA-03 test-only carrier、PA-05 Project 未选文件的 owner 判断；重跑 A/B/C 与 full CTest，整理最终接受材料。
+4. T-14：补 S4-4 P4 全向量、S5 CLK-02/03 与 `cuexis_rr_compiled_clock_contract`、真实 realtime fixture；补窗口/音频/设备 smoke 后做卡级验收。
+5. T-15：补真实 `SdlPlayerSurface`/`commandForAction`、进程级 startup/错误窗口、P4-01/02/06/08–10、D-14/F525、正式 keymap/支持表。
+6. T-07/T-09：T-09 逐项核实 T-07 20 个 ID；执行阴性复核与最终门禁。设备/发布按 `device-verification-checklist.md` 取得 R5/GL、Darwin、音频、实体设备/GPU 证据；owner 裁定 hosted/WSL、candidate Release、F306/F405/F510；最后请求阶段接受。
 
 ## 阻塞与待决
 
-hosted CI 当前既有红：Windows MSVC/MinGW 的 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`，需判断能否沿用“SDL video 缺失即 skip”的能力探测）、GCC Shared Release 的 `reference_host_staging` 共享库缺失、vcpkg SSL 环境红、`cuexis_external_consumer_add_subdirectory_audio_sdl` 消费者红。`<cstring>` 已提交为 `fe7f9b91` 并随本批次推送；HANDOFF 断链修复随本批次推送后复跑。PA-05 正常入口默认变换已双复核通过、owner 已接受跨路径统一语义，随本批次提交。
-
-T-12 卡级 Gate 0 已完成，见任务卡证据段；T-13仍缺普通源RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键、正常CXC/Project Presentation入口及全量接受集；本批整数采样与权威RES1消费当前向量已通过；T-10 继续收口公共运行与任务级 fixture 的最终裁定。本次只采用已绑定的 scoped 事实，后续产品结果另验。T-14 重开凭据已由 owner 裁定，待实现并验双载体、epoch 和失败边界。T-15、T-16、T-07 按唯一调度执行。T-09 的 2026-11-25 草稿判退场不成立，保留 18 项缺口；正式接受与具名例外由 owner 按[阶段验收](stage_plans/active/stage-07-rr/acceptance.md)复核。
+2026-12-06 当前阻塞：A-04 仅剩 F306/F405/F510 owner 处置与 T-08 剩余观察（mutation A consumer/link 负例、20261203 导出冻结表重取、T11CandidateGates 未启用）；T-10/T-11 已完成（completed）；T-13 PA-03/PA-05/A-B-C 重跑；T-14 S4-4/S5 与真实 fixture；T-15 真实 surface/进程/设备；设备 8 项待 owner；hosted/WSL、candidate Release 待 owner；CI 已知红（4 frame/GL、GCC Shared Release `reference_host_staging`、startup_failure）；T-09 退场不成立。D-20 §51 已落位，F132 保留到旧路径退役。
 
 F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。2026-12-05 D-20 已按 ADR 0048 在 findings §51 登记为“正式旧语料不适用、内部候选语料可回归”；旧代码退役前不关闭 F132/D-20 未核实项。
 
 ## 验证状态
+
+2026-12-06 冻结快照 `0399e6ef`（37 笔，tree `86ade817`，版本 `26.12.6-1`）：T-08 补证完成，四配置 full CTest 合计 5,376 项/5,362 通过/0 失败/14 跳过（candidate-headless 1483、candidate-shared 1607、headless 1145、headless-shared 1141；781.1/998.1/519.2/565.1s）；T-10/T-11 同 HEAD 46 steps/0 failed，old 4/4、四前缀安装/header/version gate、shared export/import gates 3/3、T-11 diagnostics 全过；mutation A/B 成立，export/format/shared 全绿，shared-debug full build 修复（253s）。T-16 completed：`rr_chart_write` 342/1、chart 43,853/244、chart 回归 131/131、media 647/25；T-07 `c2511c30`；T-14 ExecutionHost 78/51,821（host Stop 最终修复后）。A-04 仍部分成立（F306/F405/F510 owner）。
 
 2026-12-04 本轮文档门禁：修正 HANDOFF 中 3 处指向 `out/` 的断链（改为纯文本本地证据引用，`out/` 不入库），并把交接事实更新到 T-13 恢复推进、批次推送 `287f8234`、PA-05 正常入口默认变换已双复核通过并随本批次提交。`python -B tools/check_docs.py` exit 0（813 Markdown、20 candidate JSON/CXT）、`python -B tools/verification/check_docs_facts.py` exit 0（版本漂移 0）、`python -B tools/verification/gen_docs_map.py --check` exit 0（794 文档）；生成物已是最新，未刷新生成页。
 
@@ -149,6 +153,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-06：T-08 在冻结 HEAD `0399e6ef` 完成补证，四配置 5,376/5,362/0/14，T-10/T-11 同 HEAD 46 steps/0 failed；mutation A/B、export/format/shared 全绿。T-16 completed、T-07 提交 `c2511c30`、T-14 host Stop 最终修复后 78/51,821。A-04 仍部分成立（F306/F405/F510 owner）；T-10/T-11 已完成（completed）。T-09 退场不成立，阶段接受以 owner 签署为准。
 
 2026-12-04：三页文档校正 PA-05 最终字节证据：补记第一版 `f6aeb605…` 每次 prepare 多一次堆分配（runtime 10,941→10,964、PD3a 3,782→3,805）与最终零额外分配二次遍历 `f3aa5b33…`（runtime 恢复 10,941/57）；引用 `on-final-bytes/`（四目标 clean 重建、`BINARY_BINDING_STABLE=True`、world 不链 runtime 的单独基线）与新增 `reviews/owner-acceptance.md`、`reviews/review-receipts.md`；同步 `<cstring>` 已提交为 `fe7f9b91`。
 

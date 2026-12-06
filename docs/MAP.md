@@ -172,8 +172,6 @@ authority: index
 | [stage_plans/active/stage-07-rr/tasks/T-07.md](stage_plans/active/stage-07-rr/tasks/T-07.md) | active | owns | T-07 RR-3/R6 与 RR-5 文档、注释减重 |
 | [stage_plans/active/stage-07-rr/tasks/T-08.md](stage_plans/active/stage-07-rr/tasks/T-08.md) | active | owns | T-08 独立 RR-4 公共面 |
 | [stage_plans/active/stage-07-rr/tasks/T-09.md](stage_plans/active/stage-07-rr/tasks/T-09.md) | active | owns | T-09 RR-6 退出与交接 |
-| [stage_plans/active/stage-07-rr/tasks/T-10.md](stage_plans/active/stage-07-rr/tasks/T-10.md) | active | owns | T-10 候选运行内核与当次输出 |
-| [stage_plans/active/stage-07-rr/tasks/T-11.md](stage_plans/active/stage-07-rr/tasks/T-11.md) | active | owns | T-11 候选格式、诊断与作者比例 |
 | [stage_plans/active/stage-07-rr/tasks/T-13.md](stage_plans/active/stage-07-rr/tasks/T-13.md) | active | owns | T-13 候选成品装载 |
 | [stage_plans/active/stage-07-rr/tasks/T-14.md](stage_plans/active/stage-07-rr/tasks/T-14.md) | active | owns | T-14 候选会话控制与时钟 |
 | [stage_plans/active/stage-07-rr/tasks/T-15.md](stage_plans/active/stage-07-rr/tasks/T-15.md) | active | owns | T-15 候选 Player 启动与交互 |
@@ -197,6 +195,8 @@ authority: index
 | [stage_plans/future/stage-13/plan.md](stage_plans/future/stage-13/plan.md) | future | none | Stage 13 计划（提纲）：高级表现与 Chart v8 |
 | [stage_plans/future/stage-14/plan.md](stage_plans/future/stage-14/plan.md) | future | none | Stage 14 计划（提纲）：稳定 ABI 与 Playback SDK v1 |
 | [stage_plans/active/stage-07-rr/documentation-governance.md](stage_plans/active/stage-07-rr/documentation-governance.md) | completed | owns | RR 文档管理与整理方案 |
+| [stage_plans/active/stage-07-rr/tasks/T-10.md](stage_plans/active/stage-07-rr/tasks/T-10.md) | completed | owns | T-10 候选运行内核与当次输出 |
+| [stage_plans/active/stage-07-rr/tasks/T-11.md](stage_plans/active/stage-07-rr/tasks/T-11.md) | completed | owns | T-11 候选格式、诊断与作者比例 |
 | [stage_plans/active/stage-07-rr/tasks/T-12.md](stage_plans/active/stage-07-rr/tasks/T-12.md) | completed | owns | T-12 候选时间映射与作者编译 |
 | [stage_plans/active/stage-07-rr/tasks/T-16.md](stage_plans/active/stage-07-rr/tasks/T-16.md) | completed | owns | T-16 候选 Writer 与损失报告 |
 | [stage_plans/active/stage-07-rr/tasks/T-18.md](stage_plans/active/stage-07-rr/tasks/T-18.md) | completed | owns | T-18 文档管理与整理 |
