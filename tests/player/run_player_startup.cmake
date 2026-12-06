@@ -75,21 +75,41 @@ macro(run_player_case_probe)
     set(case_output "${case_stdout}\n${case_stderr}")
 endmacro()
 
-macro(require_case_output expected_pattern)
+# Functions, not macros: CMP0219 NEW makes macro arguments preserve backslashes, which silently
+# double-escapes regex patterns such as "\\]" on newer CMake versions. Function arguments keep the
+# caller's string as written, so the same regex works on both old and new CMake.
+function(require_case_output expected_pattern)
     if(NOT case_output MATCHES "${expected_pattern}")
         message(FATAL_ERROR
             "Cuexis Player output did not match '${expected_pattern}'\n${case_output}")
     endif()
-endmacro()
+endfunction()
 
-macro(require_case_absent_output forbidden_pattern)
+# Assert a pattern against a single log line. Splitting with string(ASCII) avoids escape
+# ambiguities across CMake policy versions, and matching line by line means a pattern such as
+# "shell_pixels\] non_background_pixels=..." can never match across two unrelated log lines.
+function(require_case_line_output expected_pattern)
+    string(ASCII 13 carriage_return)
+    string(ASCII 10 line_feed)
+    string(REPLACE "${carriage_return}" "" normalized "${case_output}")
+    string(REPLACE "${line_feed}" ";" lines "${normalized}")
+    foreach(line IN LISTS lines)
+        if(line MATCHES "${expected_pattern}")
+            return()
+        endif()
+    endforeach()
+    message(FATAL_ERROR
+        "No single Cuexis Player log line matched '${expected_pattern}'\n${case_output}")
+endfunction()
+
+function(require_case_absent_output forbidden_pattern)
     if(case_output MATCHES "${forbidden_pattern}")
         message(FATAL_ERROR
             "Cuexis Player output unexpectedly matched '${forbidden_pattern}'\n${case_output}")
     endif()
-endmacro()
+endfunction()
 
-macro(skip_without_display)
+function(skip_without_display)
     # A runner without a usable display can fail either when creating the SDL window or, after the
     # startup error window recovers into the normal path, when the OpenGL backend cannot be created.
     # Both mean "this machine cannot run the real rendered-window case", so report a Skipped result
@@ -97,17 +117,19 @@ macro(skip_without_display)
     if(case_output MATCHES "platform\\.sdl\\.(window_create_failed|init_failed)" OR
        case_output MATCHES
            "render\\.opengl\\.(version_unsupported|backend_unavailable|context_create_failed|profile_unsupported|loader_failed)")
+        set(skip_without_display_result TRUE PARENT_SCOPE)
         message(STATUS "skipped (no usable display)")
-        return()
+    else()
+        set(skip_without_display_result FALSE PARENT_SCOPE)
     endif()
-endmacro()
+endfunction()
 
 # Requires the readback evidence that actual pixels differ from the background.
-macro(require_drawn_pixels)
-    require_case_output("player.startup.shell_drawn\\][^\\n]*ascii_bytes=[1-9][0-9]*")
-    require_case_output("player.startup.shell_pixels\\][^\\n]*non_background_pixels=[1-9][0-9]*")
-    require_case_output("player.startup.shell_pixels\\][^\\n]*hash=[1-9][0-9]* size=[1-9][0-9]*x[1-9][0-9]*")
-endmacro()
+function(require_drawn_pixels)
+    require_case_line_output("player.startup.shell_drawn\\] ascii_bytes=[1-9][0-9]*")
+    require_case_line_output("player.startup.shell_pixels\\] non_background_pixels=[1-9][0-9]*")
+    require_case_line_output("player.startup.shell_pixels\\] non_background_pixels=[1-9][0-9]* hash=[1-9][0-9]* size=[1-9][0-9]*x[1-9][0-9]*")
+endfunction()
 
 if(CUEXIS_CASE STREQUAL "no_source")
     run_player_case(0
@@ -116,7 +138,7 @@ if(CUEXIS_CASE STREQUAL "no_source")
         "${CUEXIS_PLAYER}"
     )
     require_case_output("player.startup.empty")
-    require_case_output("player.startup.shell_drawn\\][^\\n]*glyphs=3")
+    require_case_line_output("player.startup.shell_drawn\\] ascii_bytes=[1-9][0-9]* glyphs=3")
     require_drawn_pixels()
     require_case_output("player.startup.empty_closed")
 elseif(CUEXIS_CASE STREQUAL "no_source_f5")
@@ -146,7 +168,7 @@ elseif(CUEXIS_CASE STREQUAL "failed_unrecovered")
         "${CUEXIS_PLAYER}" --project "${CUEXIS_PLAYER}.missing-project"
     )
     require_case_output("player.startup.failure_window")
-    require_case_output("player.startup.shell_drawn\\][^\\n]*glyphs=0")
+    require_case_line_output("player.startup.shell_drawn\\] ascii_bytes=[1-9][0-9]* glyphs=0")
     require_drawn_pixels()
     require_case_output("player.project.load_failed")
     require_case_absent_output("player.startup.empty_closed")
@@ -161,9 +183,21 @@ elseif(CUEXIS_CASE STREQUAL "failed_repeated")
         CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=20
         "${CUEXIS_PLAYER}" --project "${CUEXIS_PLAYER}.missing-project"
     )
-    require_case_output("player.startup.shell_text_updated\\][^\\n]*attempt=2[^\\n]*failure attempt 2")
-    require_case_output("player.startup.shell_text_updated\\][^\\n]*attempt=3[^\\n]*failure attempt 3")
-    require_case_absent_output("shell_text_updated[^\\n]*attempt=3[^\\n]*failure attempt 1")
+    require_case_line_output("player.startup.shell_text_updated\\] attempt=2 ascii_bytes=[0-9]+ reason=Injected startup prepare failure attempt 2")
+    require_case_line_output("player.startup.shell_text_updated\\] attempt=3 ascii_bytes=[0-9]+ reason=Injected startup prepare failure attempt 3")
+    # Same-line check without regex newline escapes (CMP0219-safe): no attempt-1 reason may appear
+    # after the attempt=3 update. The info-level window updates go to stdout; stderr repeats the
+    # failure diagnostics, so the ordering check uses stdout.
+    string(FIND "${case_stdout}" "attempt=3" attempt3_position)
+    if(attempt3_position EQUAL -1)
+        message(FATAL_ERROR "Cuexis Player stdout has no attempt=3 window update\n${case_stdout}")
+    endif()
+    string(SUBSTRING "${case_stdout}" ${attempt3_position} -1 after_attempt3)
+    string(FIND "${after_attempt3}" "failure attempt 1" stale_reason_position)
+    if(NOT stale_reason_position EQUAL -1)
+        message(FATAL_ERROR
+            "Cuexis Player kept an old attempt-1 reason after attempt=3\n${case_stdout}")
+    endif()
     require_case_output("player.startup.unrecovered_close")
 elseif(CUEXIS_CASE STREQUAL "failed_recovered")
     if(NOT DEFINED CUEXIS_SOURCE_DIR)
@@ -181,6 +215,9 @@ elseif(CUEXIS_CASE STREQUAL "failed_recovered")
         "${CUEXIS_PLAYER}" --project "${stage3_project}"
     )
     skip_without_display()
+    if(skip_without_display_result)
+        return()
+    endif()
     if(NOT case_result EQUAL 0)
         message(FATAL_ERROR "Cuexis Player exited with ${case_result}, expected 0\n${case_output}")
     endif()
@@ -235,10 +272,13 @@ elseif(CUEXIS_CASE STREQUAL "loaded_then_runtime_failure")
         "${CUEXIS_PLAYER}" --project "${stage3_project}"
     )
     skip_without_display()
+    if(skip_without_display_result)
+        return()
+    endif()
     if(NOT case_result EQUAL 1)
         message(FATAL_ERROR "Cuexis Player exited with ${case_result}, expected 1\n${case_output}")
     endif()
-    require_case_output("player.startup_phase\\] transport_playing")
+    require_case_line_output("player.startup_phase\\] transport_playing")
     require_case_output("player.test.injected_runtime_failure")
 elseif(CUEXIS_CASE STREQUAL "reload_fail_after_success")
     # A successful load and play, then F5 reloads the same source after the test scenario removes it:
@@ -255,10 +295,13 @@ elseif(CUEXIS_CASE STREQUAL "reload_fail_after_success")
         "${CUEXIS_PLAYER}" --project "${project_copy}/stage3_project"
     )
     skip_without_display()
+    if(skip_without_display_result)
+        return()
+    endif()
     if(NOT case_result EQUAL 1)
         message(FATAL_ERROR "Cuexis Player exited with ${case_result}, expected 1\n${case_output}")
     endif()
-    require_case_output("player.startup_phase\\] transport_playing")
+    require_case_line_output("player.startup_phase\\] transport_playing")
     require_case_output("player.session.failure_unresolved")
 elseif(CUEXIS_CASE STREQUAL "release_error_window")
     # Registered in both configurations. Debug/candidate builds close through the automation hooks;
@@ -361,7 +404,7 @@ elseif(CUEXIS_CASE STREQUAL "no_source_release_probe")
         message(FATAL_ERROR "The no-source window closed before the probe timeout (${case_result})\n${case_output}")
     endif()
     require_case_output("player.startup.empty")
-    require_case_output("player.startup.shell_drawn\\][^\\n]*glyphs=3")
+    require_case_line_output("player.startup.shell_drawn\\] ascii_bytes=[1-9][0-9]* glyphs=3")
     require_drawn_pixels()
     require_case_absent_output("player.candidate.disabled")
 else()

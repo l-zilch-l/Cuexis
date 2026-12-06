@@ -410,7 +410,8 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
 #endif
 
     StartupTestHooks testHooks = parseStartupTestHooks();
-    const auto pushPlayerKey = [](SDL_Scancode scanCode, SDL_WindowID windowId) -> bool {
+    [[maybe_unused]] const auto pushPlayerKey = [](SDL_Scancode scanCode,
+                                                   SDL_WindowID windowId) -> bool {
         SDL_Event event{};
         event.type = SDL_EVENT_KEY_DOWN;
         event.key.windowID = windowId;
