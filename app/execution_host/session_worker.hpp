@@ -8,8 +8,18 @@
 #include <chrono>
 #include <cuexis_internal/execution_diagnostics.hpp>
 #include <functional>
+#include <memory>
+#include <mutex>
 #include <thread>
 #include <variant>
+#include <vector>
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include "completed_run.hpp"
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#endif
+#include <memory>
 
 namespace cuexis::playback::detail {
 struct SessionPrepareSource final {
@@ -80,6 +90,17 @@ struct SessionResume final {
     ClockObservation clock;
     StepReceipt routeReceipt;
 };
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+struct SessionStop final {
+    GameplayTick cutoff;
+};
+// The host-visible Stop result: the owner proof plus the sealed prefix. The host validates it
+// through hostStopReceipt and closes the receipt/rail latches before delivering the owning value.
+struct SessionStopResult final {
+    HostStopProof proof;
+    std::optional<GameplayAdvanceOutcome> outcome;
+};
+#endif
 struct SessionConfirmControl final {
     ControlReceipt proof;
     std::uint64_t projectionScope{};
@@ -137,6 +158,7 @@ struct ObservationInfo final {
     bool exactLossCount{}, attemptsEvicted{}, feedbackEvicted{}, receiptLoss{}, historyMisses{};
 };
 struct SessionDeliveryMetrics final {};
+struct SessionPreparedFramings final {};
 struct SessionArchive final {};
 struct SessionSnapshot final {};
 struct SessionEvaluateReplay final {
@@ -186,6 +208,10 @@ struct SessionInspection final {
     std::optional<std::uint64_t> reconciliationOrdinal;
     std::uint64_t sessionScope{};
 };
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+struct GameplaySettlementCommand;
+struct SessionSettlementReply;
+#endif
 using SessionCommand = std::variant<
     SessionInspect, SessionGameplayResult, SessionPrepareSource, SessionAcceptControl,
     SessionSoftwarePrepare, SessionSoftwareFence, SessionSoftwareCommit, SessionRealtimeStart,
@@ -195,7 +221,12 @@ using SessionCommand = std::variant<
     SessionRegisterConsumer, SessionConfirmConsumer, SessionRevokeConsumer, SessionRequestFrame,
     SessionRevokeRetained, SessionDeliveryMetrics, SessionFeedbackQuery, SessionObservationQuery,
     SessionArchive, SessionSnapshot, SessionEvaluateReplay, SessionLag, SessionArchiveCut,
-    SessionSeek, SessionSoftwareRetire, SessionSoftwareClose, SessionCancelStep, SessionQueryStep
+    SessionSeek, SessionSoftwareRetire, SessionSoftwareClose, SessionCancelStep, SessionQueryStep,
+    SessionPreparedFramings
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    ,
+    SessionStop, std::shared_ptr<GameplaySettlementCommand>
+#endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     ,
     SessionRpaObservation, SessionRpaSeekObservation
@@ -206,13 +237,48 @@ using SessionReply =
                  GameplayAdvanceDecision, FrameEnvelope, GameplayReplay, GameplayReplayCut,
                  SessionInspection, TailClockTransition, GameplayReplayEvaluation, GameplaySnapshot,
                  GameplayExecutionLag, GameplayResult, ConsumerRegistration, DeliveryInfo,
-                 FrameDeliveryLayout, StorageMetrics, FeedbackObservation, ObservationInfo
+                 FrameDeliveryLayout, StorageMetrics, FeedbackObservation, ObservationInfo,
+                 std::vector<experimental::FrameFraming>
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                 ,
+                 SessionStopResult, std::shared_ptr<SessionSettlementReply>
+#endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
                  ,
                  cuexis::internal::execution_diagnostics::rpa::OwnerCloseObservation,
                  cuexis::internal::execution_diagnostics::rpa::SeekLedger
 #endif
                  >;
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+// The owner-bound origin of a settlement carried back by an advance/capture/control reply. The
+// values are copied from the request that started the job; they never name a second run owner.
+struct RealtimeAdvanceOrigin final {
+    GameplayExecutionContext context;
+    std::uint64_t requestId{}, commandOrdinal{}, decisionOrdinal{};
+};
+// The one owning envelope a settlement command carries. The buffer is moved into the command once;
+// later SessionCommand copies only share the envelope handle, never the buffer.
+struct GameplaySettlementCommand final {
+    GameplaySettlementBuffer buffer;
+    std::variant<SessionCaptureDelivery, SessionCoherentAdvance> operation;
+};
+// The first-read owning payload of a settlement reply. The worker moves the buffer out once; every
+// later poll projects only `SessionSettlementStatus`, so an ACK cannot see a second copy.
+struct SessionSettlementReply final {
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<GameplayAdvanceOutcome> outcome;
+    std::variant<std::monostate, RealtimeAdvanceOrigin, StepKey> origin;
+    std::optional<GameplayAdvanceDecision> advance;
+    std::optional<StepReceipt> step;
+};
+// The fixed-size re-read projection of a delivered settlement reply.
+struct SessionSettlementStatus final {
+    bool terminal{}, taken{}, ok{};
+    std::optional<GameplayAdvanceDisposition> advance;
+    std::optional<StepStatus> step;
+};
+#endif
 struct SessionWorkerConfiguration final {
     std::size_t capacity{}, controlReserve{}, stepCapacity{}, stepReserve{}, frameCapacity{},
         feedbackCapacity{};
@@ -235,6 +301,18 @@ class SessionWorker final {
     SessionWorker(const SessionWorker&) = delete;
     auto operator=(const SessionWorker&) -> SessionWorker& = delete;
     [[nodiscard]] auto post(SessionCommand, bool control = false) -> core::Result<std::uint64_t>;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // Moves the owning settlement envelope into one SessionCommand; a rejected post leaves the
+    // caller's buffer in place.
+    [[nodiscard]] auto postSettlement(GameplaySettlementCommand command)
+        -> core::Result<std::uint64_t>;
+    // Terminal-state re-read projection: never copies the owning buffer. `taken` becomes true after
+    // takeSettlement; repeated polls stay readable until acknowledge.
+    [[nodiscard]] auto pollProjected(std::uint64_t id) -> core::Result<SessionSettlementStatus>;
+    // First-read handoff of the shared settlement payload; later calls return an empty optional.
+    [[nodiscard]] auto takeSettlement(std::uint64_t id)
+        -> core::Result<std::optional<SessionSettlementReply>>;
+#endif
     [[nodiscard]] auto poll(std::uint64_t)
         -> core::Result<std::optional<core::Result<SessionReply>>>;
     [[nodiscard]] auto acknowledge(std::uint64_t) -> core::Result<void>;
@@ -262,6 +340,10 @@ class SessionWorker final {
     void run() noexcept;
     SessionWorkerConfiguration configuration_;
     OwnerChannel<SessionCommand, SessionReply> channel_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    std::mutex settlementMutex_;
+    std::vector<std::uint64_t> settlementTaken_;
+#endif
     std::shared_ptr<FrameDelivery> delivery_;
     std::mutex receiptMutex_;
     std::vector<std::optional<PresentReceipt>> receipts_;

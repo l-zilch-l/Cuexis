@@ -1,5 +1,6 @@
 #include "player_options.hpp"
 
+#include <numeric>
 #include <string>
 #include <string_view>
 
@@ -16,7 +17,84 @@ namespace {
     return std::filesystem::path{arguments[index]};
 }
 
+[[nodiscard]] auto unknownArgument(std::string message) -> core::Error {
+    return core::Error{"player.arguments.unknown", std::move(message)};
+}
+
+// Parses one --rotate argv value. Only the four exact quarter turns are accepted; the contract
+// rejects values with signs, whitespace, or extra characters instead of normalizing them.
+[[nodiscard]] auto parseRotation(std::string_view value) -> core::Result<std::uint16_t> {
+    if (value == "0")
+        return std::uint16_t{0};
+    if (value == "90")
+        return std::uint16_t{90};
+    if (value == "180")
+        return std::uint16_t{180};
+    if (value == "270")
+        return std::uint16_t{270};
+    return core::unexpected(unknownArgument("The rotate option accepts 0, 90, 180 or 270"));
+}
+
+// Parses one --aspect argv value: `auto` or an unrotated W:H ratio. Each segment is 1-10 ASCII
+// decimal digits, the value is in 1..2147483647, leading zeros are accepted, and the stored ratio
+// is reduced. The syntax is validated here, before any window exists.
+[[nodiscard]] auto parseAspect(std::string_view value) -> core::Result<PlayerAspectOption> {
+    if (value == "auto") {
+        PlayerAspectOption option{};
+        option.automatic = true;
+        return option;
+    }
+    const auto separator = value.find(':');
+    if (separator == std::string_view::npos ||
+        value.find(':', separator + 1) != std::string_view::npos)
+        return core::unexpected(unknownArgument("The aspect option accepts auto or W:H"));
+    const auto widthText = value.substr(0, separator);
+    const auto heightText = value.substr(separator + 1);
+    const auto decimal = [](std::string_view text) {
+        return text.size() >= 1 && text.size() <= 10 &&
+               text.find_first_not_of("0123456789") == std::string_view::npos;
+    };
+    if (!decimal(widthText) || !decimal(heightText))
+        return core::unexpected(unknownArgument("The aspect ratio must be two decimal numbers"));
+    const auto parseSegment = [](std::string_view text) -> std::uint64_t {
+        std::uint64_t valueOut = 0;
+        for (const char digit : text)
+            valueOut = valueOut * 10 + static_cast<std::uint64_t>(digit - '0');
+        return valueOut;
+    };
+    const auto width = parseSegment(widthText);
+    const auto height = parseSegment(heightText);
+    if (width < 1 || width > 2147483647U || height < 1 || height > 2147483647U)
+        return core::unexpected(unknownArgument("The aspect ratio is outside 1..2147483647"));
+    const auto divisor = std::gcd(width, height);
+    PlayerAspectOption option{};
+    option.width = static_cast<std::uint32_t>(width / divisor);
+    option.height = static_cast<std::uint32_t>(height / divisor);
+    return option;
+}
+
 } // namespace
+
+auto playerUsageText() -> std::string_view {
+    return "usage: cuexis_player [--chart PATH | --project PATH [--entry PATH] | --cxc PATH "
+           "[--entry PATH]]\n"
+           "                     [--judge [--keymap PATH]]\n"
+           "                     [--aspect auto|W:H] [--rotate 0|90|180|270]\n"
+           "                     [--mode chart|host|audio] [--show-fps] [--debug-axes]\n"
+           "                     [--smoke-test | --audio-smoke-test]\n"
+           "                     [--frame-stats PATH] [--shader-cache-dir PATH]\n"
+           "                     [--help]\n"
+           "\n"
+           "  --chart PATH        play one chart source\n"
+           "  --project PATH      open a project directory or cuexis.project.json\n"
+           "  --cxc PATH          open a CXC package\n"
+           "  --entry PATH        relative entry path for a project or CXC source\n"
+           "  --judge             request the formal judgement path (release table required)\n"
+           "  --keymap PATH       judgement keymap file; only valid with --judge\n"
+           "  --aspect auto|W:H   startup frame aspect; auto picks the largest declared ratio\n"
+           "  --rotate 0|90|180|270  startup rotation in quarter turns\n"
+           "  --help              print this text and exit 0\n";
+}
 
 auto parsePlayerOptions(int argumentCount, char** arguments) -> core::Result<PlayerOptions> {
     PlayerOptions options;
@@ -60,6 +138,75 @@ auto parsePlayerOptions(int argumentCount, char** arguments) -> core::Result<Pla
         }
         if (argument == "--audio-smoke-test") {
             options.audioSmokeTest = true;
+            continue;
+        }
+        if (argument == "--judge") {
+            if (options.judge)
+                return core::unexpected(
+                    unknownArgument("The judge option may only be provided once"));
+            options.judge = true;
+            continue;
+        }
+        if (argument == "--rotate") {
+            if (options.rotationSpecified)
+                return core::unexpected(
+                    unknownArgument("The rotate option may only be provided once"));
+            if (++index >= argumentCount || std::string_view{arguments[index]}.empty() ||
+                std::string_view{arguments[index]}.starts_with("--"))
+                return core::unexpected(unknownArgument("The rotate option requires a value"));
+            auto rotation = parseRotation(arguments[index]);
+            if (!rotation)
+                return core::unexpected(std::move(rotation.error()));
+            options.rotationDegrees = *rotation;
+            options.rotationSpecified = true;
+            continue;
+        }
+        if (argument == "--aspect") {
+            if (options.aspect.has_value())
+                return core::unexpected(
+                    unknownArgument("The aspect option may only be provided once"));
+            if (++index >= argumentCount || std::string_view{arguments[index]}.empty() ||
+                std::string_view{arguments[index]}.starts_with("--"))
+                return core::unexpected(unknownArgument("The aspect option requires a value"));
+            auto aspect = parseAspect(arguments[index]);
+            if (!aspect)
+                return core::unexpected(std::move(aspect.error()));
+            options.aspect = *aspect;
+            continue;
+        }
+        if (argument == "--keymap") {
+            if (options.keymapPath.has_value())
+                return core::unexpected(
+                    unknownArgument("The keymap option may only be provided once"));
+            auto path =
+                requirePathArgument(index, argumentCount, arguments, "player.arguments.unknown",
+                                    "The keymap option requires a path");
+            if (!path)
+                return core::unexpected(std::move(path.error()));
+            options.keymapPath = std::move(*path);
+            continue;
+        }
+        if (argument == "--entry") {
+            if (options.entryPath.has_value())
+                return core::unexpected(
+                    unknownArgument("The entry option may only be provided once"));
+            if (options.chartPath.has_value())
+                return core::unexpected(
+                    unknownArgument("The entry option is not available for --chart"));
+            auto path =
+                requirePathArgument(index, argumentCount, arguments, "player.arguments.unknown",
+                                    "The entry option requires a path");
+            if (!path)
+                return core::unexpected(std::move(path.error()));
+            if (path->is_absolute())
+                return core::unexpected(
+                    unknownArgument("The entry option requires a relative path"));
+            for (const auto& component : *path) {
+                if (component == "..")
+                    return core::unexpected(
+                        unknownArgument("The entry option must stay inside the source root"));
+            }
+            options.entryPath = path->generic_string();
             continue;
         }
         if (argument == "--mode") {
@@ -218,6 +365,19 @@ auto parsePlayerOptions(int argumentCount, char** arguments) -> core::Result<Pla
             core::Error{"player.arguments.unknown", "Unknown command-line argument"}.withContext(
                 "argument", std::string{argument}));
     }
+    const bool hasSource = options.chartPath.has_value() || options.projectPath.has_value() ||
+                           options.cxcPath.has_value();
+    if (options.judge && !hasSource)
+        return core::unexpected(core::Error{"player.arguments.source_required",
+                                            "Formal judgement requires exactly one source"});
+    if (options.keymapPath && !options.judge)
+        return core::unexpected(
+            unknownArgument("The keymap option is only available with --judge"));
+    if (options.aspect && !hasSource)
+        return core::unexpected(unknownArgument("The aspect option requires a source"));
+    if (options.entryPath && !options.projectPath && !options.cxcPath)
+        return core::unexpected(
+            unknownArgument("The entry option requires a project or CXC source"));
     if (options.chartPath.has_value() && options.projectPath.has_value()) {
         return core::unexpected(
             core::Error{"player.arguments.project_chart_conflict",

@@ -340,3 +340,44 @@ TEST_CASE("Player rejected audio control preserves actual Gameplay state and com
     CHECK(replay.evidenceValid);
     CHECK(take(before.sameResult(replay.result)));
 }
+
+TEST_CASE("Realtime gameplay picture repair never auto resumes the frozen run",
+          "[candidate][gameplay][player][rebuild]") {
+    const auto root = std::filesystem::path{CUEXIS_BUILD_DIR} / "s7a78-public-fixture";
+    player::PlayerOptions options;
+    options.gameplayConfiguration = root / "configuration.json";
+    options.gameplayBudget = "131072,64,8192,16384,8192";
+    options.gameplayHStep = "5";
+    options.gameplayTStep = "7";
+    options.gameplayKeys = {"4:lane.one:domain.binding.one"};
+    const auto profile = take(player::readPlayerGameplay(options));
+    const auto text = read(root / "main.packed");
+    std::vector<std::byte> bytes(text.size());
+    for (std::size_t i = 0; i < text.size(); ++i)
+        bytes[i] = std::byte{static_cast<unsigned char>(text[i])};
+    auto provider = take(playback::MemoryContentProvider::create({}));
+    auto source = take(playback::PlaybackSource::fromGameplayPacked(
+        "player-rebuild-fixture", "compiled/main.packed", bytes, profile.configuration, {},
+        provider, playback::GameplayPrepareIntent::Presentation));
+    presentation_renderer::TestPresentationRenderer renderer;
+    audio::AudioClipStore store;
+    auto logger = take(player::PlayerLogger::create("gameplay-rebuild-test"));
+    player::PlayerControlPorts ports;
+    ports.gameplay = profile;
+    player::PlayerController controller{renderer, store, 1, 0, std::move(ports), *logger};
+    take(controller.apply(
+        {.kind = player_support::PlayerCommandKind::Load, .source = std::move(source)}));
+    take(controller.apply({.kind = player_support::PlayerCommandKind::Play}));
+    REQUIRE(controller.state() == player_support::PlayerAppState::Playing);
+
+    controller.markFailed("present");
+    REQUIRE(controller.state() == player_support::PlayerAppState::Failed);
+    take(controller.apply({.kind = player_support::PlayerCommandKind::Rebuild}));
+
+    // D-14 excludes realtime gameplay from automatic resume: the repaired picture leaves the
+    // frozen run paused until an explicit Play.
+    CHECK(controller.state() == player_support::PlayerAppState::Paused);
+    CHECK(controller.gameplay() != nullptr);
+    take(controller.apply({.kind = player_support::PlayerCommandKind::Play}));
+    CHECK(controller.state() == player_support::PlayerAppState::Playing);
+}

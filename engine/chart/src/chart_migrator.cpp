@@ -10,6 +10,9 @@
 
 #include "sha256_internal.hpp"
 
+#include "chart_migrator_internal.hpp"
+#include "diagnostic_limit.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -31,6 +34,52 @@ void addError(core::Diagnostics& diagnostics, std::string code, std::string mess
               std::string fieldPath = {}) {
     diagnostics.add(core::Diagnostic{core::DiagnosticSeverity::Error, std::move(code),
                                      std::move(message), std::move(fieldPath)});
+}
+
+[[nodiscard]] auto selector(std::string_view id) -> std::string {
+    std::string result{"@"};
+    result += id;
+    return result;
+}
+
+[[nodiscard]] auto objectPath(std::string_view parent, std::string_view segment) -> std::string {
+    std::string result{parent};
+    result.push_back('/');
+    result += detail::escapeLossSegment(segment);
+    return result;
+}
+
+// Conversion-only data that the legacy v1/v2 template expansion cannot carry. The target v3 wire
+// can express template extensions, but the agreed v1/v2 migration expands templates instead, so
+// real extension content is independent authoring data that must be reported rather than dropped.
+[[nodiscard]] auto detectConversionLosses(const ChartDocument& source)
+    -> std::vector<ChartWriteLoss> {
+    std::vector<ChartWriteLoss> losses;
+    for (const auto& item : source.templates) {
+        if (item.extensions.canonicalText != "{}" && !item.extensions.canonicalText.empty()) {
+            losses.push_back(ChartWriteLoss{objectPath("$/templates", selector(item.id.value)),
+                                            "extensions", ChartWriteLossKind::WriterNotFaithful,
+                                            "authoring_data_discarded"});
+        }
+    }
+    return losses;
+}
+
+void appendErrorDiagnostic(core::Diagnostics& diagnostics, const core::Error& error) {
+    core::Diagnostic diagnostic{core::DiagnosticSeverity::Error, std::string{error.code()},
+                                std::string{error.message()}};
+    for (const auto& context : error.context()) {
+        diagnostic.withContext(context.key, context.value);
+    }
+    diagnostics.add(std::move(diagnostic));
+}
+
+void emitMigrationLosses(core::Diagnostics& diagnostics,
+                         const std::vector<detail::MergedMigrationLoss>& losses,
+                         const ChartLimits& limits) {
+    auto bounded = detail::makeDiagnostics(limits);
+    detail::addMigrationLossDiagnostics(bounded, losses);
+    diagnostics.append(std::move(bounded));
 }
 
 [[nodiscard]] auto diagnosticSeverityName(core::DiagnosticSeverity severity) -> const char* {
@@ -173,7 +222,9 @@ void populateV4ReportRecords(ChartMigrationReport& report, const core::Diagnosti
 
 [[nodiscard]] auto finishV4Migration(std::string_view sourceJson, std::string_view v3Json,
                                      ChartMigrationReport report, const ChartLimits& limits,
-                                     core::Diagnostics incoming = {}) -> ChartMigrationResult {
+                                     core::Diagnostics incoming = {},
+                                     std::vector<ChartWriteLoss> conversionLosses = {})
+    -> ChartMigrationResult {
     ChartMigrationResult result;
     result.diagnostics = std::move(incoming);
     auto sourceCanonical = ChartWriter::writeCanonicalJson(sourceJson, limits);
@@ -198,21 +249,29 @@ void populateV4ReportRecords(ChartMigrationReport& report, const core::Diagnosti
         return result;
     }
 
-    auto chartJson = ChartWriter::writeV4(*loaded.document, limits);
-    if (!chartJson) {
-        addError(result.diagnostics, "chart.migration.serialize_failed",
-                 "Migrated Chart or report serialization failed");
+    auto written = ChartWriter::write(*loaded.document, 4, limits);
+    if (!written) {
+        appendErrorDiagnostic(result.diagnostics, written.error());
+        result.diagnostics.sortDeterministically();
         return result;
     }
 
-    auto parsed = json::parse(*chartJson, parseLimits(limits));
+    auto mergedLosses = detail::mergeMigrationLosses(std::move(conversionLosses), written->losses);
+    if (!mergedLosses.empty()) {
+        emitMigrationLosses(result.diagnostics, mergedLosses, limits);
+        result.diagnostics.sortDeterministically();
+        return result;
+    }
+    auto chartJson = std::move(written->text);
+
+    auto parsed = json::parse(chartJson, parseLimits(limits));
     if (!parsed) {
         addError(result.diagnostics, "chart.migration.serialize_failed",
                  "Migrated Chart or report serialization failed");
         return result;
     }
     report.targetVersion = 4;
-    report.targetCanonicalIdentity = canonicalIdentity(*chartJson);
+    report.targetCanonicalIdentity = canonicalIdentity(chartJson);
     report.discardedFields = {};
     report.generatedClips = 0;
     report.generatedBindings = 0;
@@ -233,7 +292,7 @@ void populateV4ReportRecords(ChartMigrationReport& report, const core::Diagnosti
     }
     result.artifact.emplace(ChartMigrationArtifact{.document = loaded.document->legacyProjection,
                                                    .report = std::move(report),
-                                                   .chartJson = std::move(*chartJson),
+                                                   .chartJson = std::move(chartJson),
                                                    .reportJson = std::move(*reportJson),
                                                    .v4Document = std::move(*loaded.document)});
     result.diagnostics.sortDeterministically();
@@ -412,35 +471,43 @@ void appendInterval(std::vector<BehaviorEvent>& events, BehaviorProperty propert
 
 } // namespace
 
-auto ChartMigrator::migrateToV3(std::string_view sourceJson, const ChartLimits& limits)
-    -> ChartMigrationResult {
+namespace {
+
+struct V3MigrationRun final {
     ChartMigrationResult result;
+    std::vector<ChartWriteLoss> conversionLosses;
+    std::vector<ChartWriteLoss> writerLosses;
+};
+
+[[nodiscard]] auto runMigrateToV3(std::string_view sourceJson, const ChartLimits& limits)
+    -> V3MigrationRun {
+    V3MigrationRun run;
+    auto& result = run.result;
     auto loaded = ChartLoader::load(sourceJson, limits);
     const bool loadedValid = loaded.hasValue();
     result.diagnostics.append(std::move(loaded.diagnostics));
     if (!loadedValid) {
         result.diagnostics.sortDeterministically();
-        return result;
+        return run;
     }
     if (loaded.document->version != 1 && loaded.document->version != 2) {
         addError(result.diagnostics, "chart.migration.source_version_unsupported",
                  "Only canonical Chart v1 and v2 can be migrated to v3", "$/version");
-        return result;
+        return run;
     }
     auto sourceRuntime = ChartCompiler::compile(*loaded.document, limits);
     result.diagnostics.append(std::move(sourceRuntime.diagnostics));
     if (!sourceRuntime.hasValue()) {
         result.diagnostics.sortDeterministically();
-        return result;
+        return run;
     }
 
     ChartDocument migrated = *loaded.document;
+    run.conversionLosses = detectConversionLosses(*loaded.document);
     ChartMigrationReport report;
     report.sourceVersion = migrated.version;
     report.targetVersion = 3;
     migrated.version = 3;
-    migrated.timing.tempoEvents.clear();
-    migrated.timing.stops.clear();
     report.expandedTemplateObjects = static_cast<std::size_t>(
         std::count_if(migrated.objects.begin(), migrated.objects.end(),
                       [](const auto& object) { return object.sourceTemplate.has_value(); }));
@@ -528,29 +595,50 @@ auto ChartMigrator::migrateToV3(std::string_view sourceJson, const ChartLimits& 
     std::sort(report.unboundBehaviorIds.begin(), report.unboundBehaviorIds.end());
     if (result.diagnostics.hasErrors()) {
         result.diagnostics.sortDeterministically();
-        return result;
+        return run;
     }
 
     auto compiled = ChartCompiler::compile(migrated, limits);
     result.diagnostics.append(std::move(compiled.diagnostics));
     if (!compiled.hasValue()) {
         result.diagnostics.sortDeterministically();
-        return result;
+        return run;
     }
-    auto chartJson = ChartWriter::write(migrated);
+    auto written = ChartWriter::write(migrated, 3, limits);
+    if (!written) {
+        appendErrorDiagnostic(result.diagnostics, written.error());
+        result.diagnostics.sortDeterministically();
+        return run;
+    }
     auto reportJson = serializeReport(report);
-    if (!chartJson || !reportJson) {
+    if (!reportJson) {
         addError(result.diagnostics, "chart.migration.serialize_failed",
                  "Migrated Chart or report serialization failed");
-        return result;
+        return run;
     }
+    run.writerLosses = std::move(written->losses);
     result.artifact.emplace(ChartMigrationArtifact{.document = std::move(migrated),
                                                    .report = std::move(report),
-                                                   .chartJson = std::move(*chartJson),
+                                                   .chartJson = std::move(written->text),
                                                    .reportJson = std::move(*reportJson),
                                                    .v4Document = std::nullopt});
     result.diagnostics.sortDeterministically();
-    return result;
+    return run;
+}
+
+} // namespace
+
+auto ChartMigrator::migrateToV3(std::string_view sourceJson, const ChartLimits& limits)
+    -> ChartMigrationResult {
+    auto run = runMigrateToV3(sourceJson, limits);
+    auto merged =
+        detail::mergeMigrationLosses(std::move(run.conversionLosses), std::move(run.writerLosses));
+    if (!merged.empty()) {
+        run.result.artifact.reset();
+        emitMigrationLosses(run.result.diagnostics, merged, limits);
+    }
+    run.result.diagnostics.sortDeterministically();
+    return std::move(run.result);
 }
 
 auto ChartMigrator::migrateToV4(std::string_view sourceJson, const ChartLimits& limits)
@@ -599,15 +687,22 @@ auto ChartMigrator::migrateToV4(std::string_view sourceJson, const ChartLimits& 
                                  std::move(result.diagnostics));
     }
 
-    auto migrated = migrateToV3(sourceJson, limits);
-    result.diagnostics.append(std::move(migrated.diagnostics));
-    if (!migrated.hasValue()) {
+    auto run = runMigrateToV3(sourceJson, limits);
+    result.diagnostics.append(std::move(run.result.diagnostics));
+    if (!run.result.hasValue()) {
         result.diagnostics.sortDeterministically();
         return result;
     }
-    auto report = migrated.artifact->report;
+    auto mergedLosses =
+        detail::mergeMigrationLosses(std::move(run.conversionLosses), std::move(run.writerLosses));
+    if (!mergedLosses.empty()) {
+        emitMigrationLosses(result.diagnostics, mergedLosses, limits);
+        result.diagnostics.sortDeterministically();
+        return result;
+    }
+    auto report = run.result.artifact->report;
     report.targetVersion = 4;
-    return finishV4Migration(sourceJson, migrated.artifact->chartJson, std::move(report), limits,
+    return finishV4Migration(sourceJson, run.result.artifact->chartJson, std::move(report), limits,
                              std::move(result.diagnostics));
 }
 

@@ -1,0 +1,502 @@
+#include "beat_us_internal.hpp"
+#include "cxc_hash_internal.hpp"
+#include "cxc_package_test_fixture.hpp"
+
+#include <cuexis/gameplay_packed/compiled_source.hpp>
+#include <cuexis/gameplay_packed/compiled_writer.hpp>
+#include <cuexis/gameplay_packed/detail/compiled_payload_wire.hpp>
+#include <cuexis/json/parse.hpp>
+#include <cuexis/playback/playback_session.hpp>
+#include <cuexis/project/asset_index_reader.hpp>
+
+#include <array>
+#include <chrono>
+
+namespace {
+using namespace cuexis;
+namespace gp = gameplay_packed;
+namespace pb = playback;
+using json::Value;
+using Bytes = std::vector<std::byte>;
+constexpr std::string_view extension = "cuexis.gameplay-entry.v2";
+constexpr std::string_view firstPath = "assets/charts/aa-main.cuexis.chart.json";
+constexpr std::string_view secondPath = "assets/charts/zz-hard.cuexis.chart.json";
+constexpr std::array routes{"CXC memory", "CXC file", "Project"};
+
+template <class T> auto take(core::Result<T> result) -> T {
+    if (!result) {
+        for (const auto& item : result.error().context())
+            UNSCOPED_INFO(item.key << "=" << item.value);
+        FAIL(result.error().code() << " " << result.error().message());
+    }
+    return std::move(*result);
+}
+auto parse(std::string_view text) -> Value {
+    return take(json::parse(text, {1U << 22, 128, 1U << 20}));
+}
+auto text(const Value& value) -> std::string {
+    return take(json::serialize(value));
+}
+auto context(const core::Error& error, std::string_view key) -> std::string_view {
+    const auto item = std::ranges::find(error.context(), key, &core::ErrorContext::key);
+    return item == error.context().end() ? std::string_view{} : std::string_view{item->value};
+}
+auto field(Value& root, std::string_view path) -> Value& {
+    auto* value = &root;
+    while (!path.empty()) {
+        const auto slash = path.find('/');
+        value = value->find(path.substr(0, slash));
+        REQUIRE(value);
+        if (slash == std::string_view::npos)
+            break;
+        path.remove_prefix(slash + 1);
+    }
+    return *value;
+}
+auto configuration() -> pb::GameplayConfiguration {
+    pb::GameplayConfiguration result{};
+    result.engine[4] = "gameplay.execution.beat-us.v1";
+    result.engine[5] = "late.window.batch.v1";
+    result.session[2] = "gameplay.normalization.beat-us.v1";
+    for (const auto& capability : take(pb::gameplayCapabilities()))
+        result.enabledCapabilities.push_back(capability.id);
+    result.testOnly = true;
+    return result;
+}
+auto admission(const pb::GameplayConfiguration& c) -> gp::CompiledDecodeContext {
+    gp::CompiledDecodeContext result{};
+    result.identities = {
+        {c.engine[0], c.engine[1], c.engine[2], c.engine[3], c.engine[4], c.engine[5]},
+        {c.rulesetInterfaceProjection, c.rulesetModuleOrder, c.rulesetBuild},
+        {c.session[0], c.session[1], c.session[2], c.session[3]}};
+    for (const auto& capability : take(pb::gameplayCapabilities()))
+        result.capabilities.recognisedCapabilityIds.push_back(capability.id);
+    result.capabilities.enabledCapabilityIds = c.enabledCapabilities;
+    return result;
+}
+auto limits() -> gp::CompiledArtifactLimits {
+    gp::CompiledArtifactLimits result{};
+    result.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
+    result.maxPropertyWritesPerFrame = 10000;
+    return result;
+}
+constexpr auto metadataBudget =
+    pb::GameplayConfigurationDecodeBudget{1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, true};
+constexpr auto graphBudget =
+    pb::GameplayGraphDecodeBudget{1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20};
+constexpr auto graphLimits =
+    gp::GraphReaderLimits{1 << 22, 128, 1 << 20, 1 << 20, 1 << 18, 1 << 17, 1 << 20, true};
+
+struct Carrier {
+    std::string path;
+    cxc::GameplayEncoding encoding;
+    Value metadata;
+    Bytes bytes;
+    gp::Digest digest;
+};
+
+struct Fixture {
+    std::vector<chart::ProjectDocument> documents;
+    std::vector<gp::CompiledAssetInput> assets;
+    std::array<Carrier, 3> first{};
+
+    Fixture() {
+        const auto twins = support::sourceRoot() / "tests/gameplay_packed/fixtures";
+        documents = {
+            {"templates/core.cxt", support::readText(twins / "core_twin_module.cxt.json")},
+            {"templates/move-y.cxt", support::readText(twins / "presentation_twin.cxt.json")}};
+        const auto root = support::sourceRoot() /
+                          "tests/fixtures/chart_format_update/cfu_f_reference_project/assets";
+        auto index =
+            project::AssetIndexReader::read(support::readText(root / "cuexis.asset-index.json"));
+        REQUIRE(index.hasValue());
+        for (const auto& asset : index.document->assets) {
+            const auto bytes = support::readBytes(root / asset.source);
+            const auto type = static_cast<gp::ResourceAssetType>(asset.type);
+            assets.push_back({asset.id, type, "main", asset.source, asset.dependencies,
+                              bytes.size(), cxc::detail::sha256(bytes)});
+        }
+        first =
+            carriers(support::readText(twins / "presentation_source_twin.chart.json"), firstPath);
+    }
+
+    auto compile(std::string_view source,
+                 const pb::GameplayConfiguration& c = configuration()) const
+        -> core::Result<gp::CompiledCapsule> {
+        const auto ctx = admission(c);
+        return gp::compilePreparedArtifact(source, {ctx, documents, assets, {}}, limits());
+    }
+    auto carriers(std::string source, std::string_view path) const -> std::array<Carrier, 3> {
+        const auto compiled = take(compile(source));
+        const auto capsule = take(gp::encodeCompiledCapsule(compiled, limits()));
+        const auto graph = support::bytesFromText(
+            take(gp::encodeCompiledGraph(compiled, {1 << 22, 1 << 20, 1 << 18, true}, limits())));
+        const auto bytes = support::bytesFromText(source);
+        Value sourceMetadata{
+            Value::Object{{"format", Value{"cuexis.gameplay-entry"}},
+                          {"version", Value{std::uint64_t{2}}},
+                          {"path", Value{std::string{path}}},
+                          {"playback", Value{true}},
+                          {"entryKind", Value{"chart"}},
+                          {"encoding", Value{"source-json"}},
+                          {"compilerProfile", Value{"gameplay.author.beat-us.v1"}},
+                          {"artifactIdentity", Value{cxc::detail::sha256Hex(bytes)}}}};
+        const auto capsulePath = std::string{path} + ".capsule.5";
+        const auto graphPath = std::string{path} + ".graph.2";
+        return {
+            {{std::string{path}, cxc::GameplayEncoding::sourceJson, std::move(sourceMetadata),
+              bytes, compiled.compiledDigest},
+             {capsulePath, cxc::GameplayEncoding::capsule5,
+              take(tools::compiledDirectoryRow(compiled, limits(), capsulePath, false, capsule)),
+              capsule, compiled.compiledDigest},
+             {graphPath, cxc::GameplayEncoding::graph2,
+              take(tools::compiledDirectoryRow(compiled, limits(), graphPath, true, graph)), graph,
+              compiled.compiledDigest}}};
+    }
+    auto second() const -> std::array<Carrier, 3> {
+        auto source = parse(support::textFromBytes(first[0].bytes));
+        field(source, "timing/defaultBpm") = Value{std::uint64_t{121}};
+        auto result = carriers(text(source), secondPath);
+        REQUIRE(result[0].digest != first[0].digest);
+        return result;
+    }
+    auto request(std::vector<Carrier> carriers, std::string_view bootstrap) const
+        -> cxc::CxcWriteRequest {
+        auto result = referenceV4Request();
+        eraseRequestEntry(result, "assets/charts/main.cuexis.chart.json");
+        if (std::ranges::any_of(carriers, [](const auto& c) {
+                return c.encoding == cxc::GameplayEncoding::sourceJson;
+            }))
+            for (const auto& document : documents)
+                result.entries.push_back(support::textEntry(document.path, document.utf8Text));
+        std::ranges::sort(carriers, {}, &Carrier::path);
+        Value::Array rows;
+        for (auto& carrier : carriers) {
+            rows.push_back(std::move(carrier.metadata));
+            result.entries.push_back({std::move(carrier.path), std::move(carrier.bytes)});
+        }
+        auto project =
+            parse(support::textFromBytes(findRequestEntry(result, "cuexis.project.json").bytes));
+        REQUIRE(bootstrap.starts_with("assets/"));
+        field(project, "entry/chart/path") = Value{std::string{bootstrap.substr(7)}};
+        project.find("extensions")
+            ->object()
+            ->emplace(std::string{extension},
+                      Value{Value::Object{{"entries", Value{std::move(rows)}}}});
+        findRequestEntry(result, "cuexis.project.json").bytes =
+            support::bytesFromText(text(project));
+        result.requiredExtensions.push_back({std::string{extension}, 2});
+        return result;
+    }
+};
+
+auto packageFixture() -> const Fixture& {
+    static const Fixture fixture;
+    return fixture;
+}
+auto secondCarriers() -> const std::array<Carrier, 3>& {
+    static const auto carriers = packageFixture().second();
+    return carriers;
+}
+
+// Only a directory created exclusively by this instance is ever recursively removed.
+class TemporaryProject final {
+  public:
+    explicit TemporaryProject(const cxc::CxcWriteRequest& request) {
+        static std::atomic<unsigned> next{};
+        const auto nonce = std::chrono::steady_clock::now().time_since_epoch().count();
+        root_ = std::filesystem::temp_directory_path() /
+                ("cuexis-pa05-" + std::to_string(nonce) + "-" + std::to_string(next.fetch_add(1)));
+        REQUIRE(std::filesystem::create_directory(root_));
+        for (const auto& entry : request.entries) {
+            const auto path = root_ / entry.path;
+            std::filesystem::create_directories(path.parent_path());
+            support::writeBytes(path, entry.bytes);
+        }
+    }
+    ~TemporaryProject() {
+        std::error_code error;
+        std::filesystem::remove_all(root_, error);
+    }
+    TemporaryProject(const TemporaryProject&) = delete;
+    auto operator=(const TemporaryProject&) -> TemporaryProject& = delete;
+    auto root() const -> const std::filesystem::path& {
+        return root_;
+    }
+
+  private:
+    std::filesystem::path root_;
+};
+
+struct NormalEntries {
+    Bytes bytes;
+    TemporaryProject project;
+    std::filesystem::path file;
+
+    explicit NormalEntries(const cxc::CxcWriteRequest& request)
+        : bytes(packageBytes(request)), project(request), file(project.root() / "selected.cxc") {
+        support::writeBytes(file, bytes);
+    }
+    static auto packageBytes(const cxc::CxcWriteRequest& request) -> Bytes {
+        auto result = cxc::writeGameplayPackage(request);
+        INFO(support::diagnosticsText(result.diagnostics));
+        REQUIRE(result.hasValue());
+        return std::move(*result.bytes);
+    }
+    auto load(std::size_t route, std::string path,
+              const pb::GameplayConfiguration& c = configuration(),
+              pb::GameplayPrepareIntent intent = pb::GameplayPrepareIntent::Presentation,
+              pb::GameplayConfigurationDecodeBudget budget = metadataBudget) const
+        -> core::Result<pb::PlaybackSource> {
+        if (route == 0)
+            return pb::PlaybackSource::fromCxcMemoryGameplayEntry(bytes, std::move(path), c, budget,
+                                                                  graphBudget, intent);
+        if (route == 1)
+            return pb::PlaybackSource::fromCxcFileGameplayEntry(file, std::move(path), c, budget,
+                                                                graphBudget, intent);
+        return pb::PlaybackSource::fromFilesystemGameplayEntry(project.root(), std::move(path), c,
+                                                               budget, graphBudget, intent);
+    }
+};
+
+void checkPublished(core::Result<pb::PlaybackSource> source, const gp::Digest& expected,
+                    pb::GameplayPrepareIntent intent = pb::GameplayPrepareIntent::Presentation) {
+    auto accepted = take(std::move(source));
+    pb::PlaybackSession session{pb::PlaybackCapabilitySet{
+        1,
+        {"cuexis.chart.v5", "cuexis.animation.clip.v2", "cuexis.animation.layers.v1",
+         "cuexis.behavior.event.v2", "cuexis.material.snapshot.v1", "cuexis.render.visibility.v1",
+         "cuexis.source.cxt.v2", "cuexis.source.cxc.v1"}}};
+    auto pending = session.prepareLoad(std::move(accepted), pb::PlaybackMode::ChartClock);
+    if (!pending) {
+        const auto diagnostics = take(session.lastOperationDiagnostics());
+        for (const auto& diagnostic : diagnostics.items())
+            UNSCOPED_INFO(diagnostic.code()
+                          << " " << diagnostic.fieldPath() << " " << diagnostic.message());
+    }
+    REQUIRE(pending);
+    REQUIRE(session.commit(std::move(*pending)));
+    CHECK(take(session.semanticIdentity()).sha256 == expected);
+    if (intent == pb::GameplayPrepareIntent::Presentation) {
+        auto updated = session.update({0, 0, 0});
+        if (!updated)
+            UNSCOPED_INFO(updated.error().code() << " " << updated.error().message());
+        REQUIRE(updated);
+        CHECK_FALSE(take(session.extractFrame({800, 600})).objects.empty());
+    }
+}
+
+TEST_CASE("rr_cxc_gameplay_normal_entry", "[cxc][gameplay][playback][candidate]") {
+    const auto& fixture = packageFixture();
+    for (const auto& carrier : fixture.first)
+        for (std::size_t route = 0; route < routes.size(); ++route)
+            DYNAMIC_SECTION(carrier.path << " via " << routes[route]) {
+                const NormalEntries entries{fixture.request({carrier}, carrier.path)};
+                for (const auto path :
+                     {"", "assets/charts/unknown", "Assets/charts/aa-main.cuexis.chart.json"}) {
+                    auto missing = entries.load(route, path);
+                    REQUIRE_FALSE(missing);
+                    CHECK(missing.error().code() == "playback.gameplay.invalid");
+                    CHECK(
+                        context(missing.error(), "reason") ==
+                        (std::string_view{path}.empty() ? "entry_required" : "entry_not_declared"));
+                    CHECK(context(missing.error(), "fieldPath") == "/entry/path");
+                }
+                checkPublished(entries.load(route, carrier.path), carrier.digest);
+            }
+}
+
+void checkNonfirst(pb::GameplayPrepareIntent intent) {
+    const auto& fixture = packageFixture();
+    const auto& second = secondCarriers();
+    for (const auto& carrier : second)
+        for (std::size_t route = 0; route < routes.size(); ++route)
+            DYNAMIC_SECTION(carrier.path << " via " << routes[route]) {
+                const NormalEntries entries{
+                    fixture.request({fixture.first[0], fixture.first[1], fixture.first[2],
+                                     second[0], second[1], second[2]},
+                                    firstPath)};
+                checkPublished(entries.load(route, carrier.path, configuration(), intent),
+                               carrier.digest, intent);
+            }
+}
+
+TEST_CASE("rr_cxc_gameplay_normal_entry_nonfirst", "[cxc][gameplay][playback][candidate]") {
+    checkNonfirst(pb::GameplayPrepareIntent::Presentation);
+}
+
+TEST_CASE("rr_cxc_gameplay_normal_entry_nonfirst_gameplay_only",
+          "[cxc][gameplay][playback][candidate]") {
+    checkNonfirst(pb::GameplayPrepareIntent::GameplayOnly);
+}
+
+TEST_CASE("rr_cxc_gameplay_normal_entry_no_retry", "[cxc][gameplay][playback][candidate]") {
+    const auto& fixture = packageFixture();
+    for (const auto& valid : secondCarriers())
+        for (std::size_t route = 0; route < routes.size(); ++route)
+            DYNAMIC_SECTION(valid.path << " via " << routes[route]) {
+                const NormalEntries baseline{fixture.request({fixture.first[0], valid}, firstPath)};
+                REQUIRE(baseline.load(route, std::string{firstPath}));
+                REQUIRE(baseline.load(route, valid.path));
+                auto carrier = valid;
+                const auto expectedError = [&]() -> core::Error {
+                    auto ctx = admission(configuration());
+                    ctx.expectedCompiledDigest = carrier.digest;
+                    if (carrier.encoding == cxc::GameplayEncoding::sourceJson) {
+                        auto source = parse(support::textFromBytes(carrier.bytes));
+                        field(source, "gameplay/common/chartEntryId") = Value{"chart.entry.wrong"};
+                        carrier.bytes = support::bytesFromText(text(source));
+                        auto product = fixture.compile(text(source));
+                        REQUIRE_FALSE(product);
+                        return product.error();
+                    }
+                    if (carrier.encoding == cxc::GameplayEncoding::capsule5) {
+                        // The CXC envelope remains intact; corrupt the first actual section
+                        // payload.
+                        const auto offset = support::readU32(carrier.bytes, 96 + 8);
+                        REQUIRE(offset < carrier.bytes.size());
+                        carrier.bytes[offset] ^= std::byte{1};
+                        auto product = gameplay_packed_read::decodeCompiledCapsule(carrier.bytes,
+                                                                                   ctx, limits());
+                        REQUIRE_FALSE(product);
+                        return product.error();
+                    }
+                    auto graph = parse(support::textFromBytes(carrier.bytes));
+                    REQUIRE(graph.object()->erase("scenePayload") == 1);
+                    carrier.bytes = support::bytesFromText(text(graph));
+                    auto product = gameplay_packed_read::decodeCompiledGraph(text(graph), ctx,
+                                                                             graphLimits, limits());
+                    REQUIRE_FALSE(product);
+                    return product.error();
+                }();
+                *carrier.metadata.find("artifactIdentity") =
+                    Value{cxc::detail::sha256Hex(carrier.bytes)};
+                const NormalEntries entries{
+                    fixture.request({fixture.first[0], carrier}, firstPath)};
+                auto rejected = entries.load(route, carrier.path);
+                REQUIRE_FALSE(rejected);
+                INFO("expected " << expectedError.code() << ", actual " << rejected.error().code()
+                                 << " " << rejected.error().message());
+                CHECK(rejected.error().code() == expectedError.code());
+            }
+}
+
+TEST_CASE("rr_cxc_gameplay_metadata_score_digest_is_score_payload_sha256",
+          "[cxc][gameplay][playback][candidate]") {
+    Fixture fixture;
+    const auto source =
+        support::readText(support::sourceRoot() /
+                          "tests/gameplay_packed/fixtures/presentation_source_twin.chart.json");
+    const auto compiled = take(fixture.compile(source));
+    const auto* score = compiled.gameplay.records().normalizedScore;
+    REQUIRE(score != nullptr);
+    const auto payload = take(gp::detail::encodeScorePayload(*score, limits()));
+    const auto expected = cxc::detail::sha256Hex(payload);
+
+    CHECK(*field(fixture.first[1].metadata, "rulesetBinding/scoreDigest").string() == expected);
+    CHECK(*field(fixture.first[2].metadata, "rulesetBinding/scoreDigest").string() == expected);
+
+    auto changed = *score;
+    changed.mode.total += 1;
+    changed.mode.mj += 1;
+    const auto changedPayload = take(gp::detail::encodeScorePayload(changed, limits()));
+    CHECK(cxc::detail::sha256Hex(changedPayload) != expected);
+}
+
+TEST_CASE("rr_cxc_gameplay_normal_entry_metadata", "[cxc][gameplay][playback][candidate]") {
+    const auto& fixture = packageFixture();
+    const auto& second = secondCarriers();
+    const auto forgedBinding = parse(
+        R"([{"bindingId":"forged","source":{"chartEntryId":"chart.entry.one","invocationId":"invocation.one","moduleId":"__chart__","exportId":"__object__","requirementLocalId":"req.one","emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}]},"phase":"tap","outcome":"hit","timing":"any","target":"019c0000-0000-5abc-8def-000000000001","visible":false,"start":0,"end":null,"aggregation":"any","groupMembers":[]}])");
+    const std::vector<std::pair<std::string, Value>> mutations{
+        {"expandedEntityCount", Value{std::uint64_t{123}}},
+        {"expandedRequirementCount", Value{std::uint64_t{123}}},
+        {"rulesetBinding/modeId", Value{"forged"}},
+        {"rulesetBinding/scoreDigest", Value{std::string(64, '1')}},
+        {"capabilityClosure/declared", parse(R"([["forged","1"]])")},
+        {"capabilityClosure/derived", parse(R"([["forged","1"]])")},
+        {"capabilityClosure/requiredFeatures", parse(R"(["forged"])")},
+        {"resourcePresentationClosure/gameplayResources", parse(R"(["forged"])")},
+        {"resourcePresentationClosure/chartResources", parse("[]")},
+        {"resourcePresentationClosure/assets", parse("[]")},
+        {"resourcePresentationClosure/bindings", forgedBinding},
+        {"sourceOf/documentIds", parse(R"(["forged"])")}};
+    for (std::size_t carrier = 1; carrier < second.size(); ++carrier)
+        for (const auto& [path, value] : mutations)
+            for (std::size_t route = 0; route < routes.size(); ++route)
+                DYNAMIC_SECTION(second[carrier].path << " " << path << " via " << routes[route]) {
+                    auto selected = second[carrier];
+                    REQUIRE(field(selected.metadata, path) != value);
+                    field(selected.metadata, path) = value;
+                    const NormalEntries entries{
+                        fixture.request({fixture.first[0], selected}, firstPath)};
+                    auto rejected = entries.load(route, selected.path);
+                    REQUIRE_FALSE(rejected); // Factory rejection, before any session prepare.
+                    CHECK(rejected.error().code() == "playback.gameplay.invalid");
+                    CHECK(context(rejected.error(), "reason") == "closure_mismatch");
+                    CHECK(context(rejected.error(), "fieldPath").starts_with("/entry/" + path));
+                }
+}
+
+TEST_CASE("rr_cxc_gameplay_normal_entry_digest", "[cxc][gameplay][playback][candidate]") {
+    const auto& fixture = packageFixture();
+    const auto& second = secondCarriers();
+    for (std::size_t carrier = 1; carrier < second.size(); ++carrier)
+        for (std::size_t route = 0; route < routes.size(); ++route)
+            DYNAMIC_SECTION(second[carrier].path << " via " << routes[route]) {
+                auto selected = second[carrier];
+                *selected.metadata.find("compiledSemanticIdentity") = Value{std::string(64, '0')};
+                const NormalEntries entries{
+                    fixture.request({fixture.first[0], selected}, firstPath)};
+                auto rejected = entries.load(route, selected.path);
+                REQUIRE_FALSE(rejected);
+                CHECK(rejected.error().code() ==
+                      (carrier == 1 ? "packed.identity.mismatch" : "graph.identity.mismatch"));
+                CHECK(context(rejected.error(), "reason") == "compiled_digest_mismatch");
+                CHECK_FALSE(context(rejected.error(), "fieldPath").empty());
+            }
+}
+
+TEST_CASE("rr_cxc_gameplay_normal_entry_tokens", "[cxc][gameplay][playback][candidate]") {
+    const auto& fixture = packageFixture();
+    for (const auto& carrier : secondCarriers())
+        for (const auto token : {"normalization", "execution"})
+            for (std::size_t route = 0; route < routes.size(); ++route)
+                DYNAMIC_SECTION(carrier.path << " " << token << " via " << routes[route]) {
+                    const NormalEntries entries{
+                        fixture.request({fixture.first[0], carrier}, firstPath)};
+                    auto c = configuration();
+                    if (std::string_view{token} == "normalization")
+                        c.session[2] = "forged";
+                    else
+                        c.engine[4] = "forged";
+                    REQUIRE(entries.load(route, carrier.path));
+                    auto rejected = entries.load(route, carrier.path, c);
+                    REQUIRE_FALSE(rejected); // Host tokens cannot overwrite the selected artifact.
+                    CHECK(rejected.error().code() == "judgement.execution.relation_invalid");
+                    CHECK_FALSE(context(rejected.error(), "fieldPath").empty());
+                }
+}
+
+TEST_CASE("rr_cxc_gameplay_normal_entry_budget", "[cxc][gameplay][playback][candidate]") {
+    const auto& fixture = packageFixture();
+    for (const auto& carrier : fixture.first)
+        for (std::size_t route = 0; route < routes.size(); ++route)
+            for (const bool missing : {false, true})
+                DYNAMIC_SECTION(carrier.path << " via " << routes[route] << " missing "
+                                             << missing) {
+                    const NormalEntries entries{fixture.request({carrier}, carrier.path)};
+                    auto budget = metadataBudget;
+                    if (missing)
+                        budget.testOnly = false;
+                    else
+                        budget.maxBytes = 1;
+                    auto rejected = entries.load(route, carrier.path, configuration(),
+                                                 pb::GameplayPrepareIntent::Presentation, budget);
+                    REQUIRE_FALSE(rejected);
+                    CHECK(rejected.error().code() == "capability.budget_insufficient");
+                    CHECK(context(rejected.error(), "reason") == "limit_exceeded");
+                    CHECK(context(rejected.error(), "fieldPath") == "/entry/budget");
+                }
+}
+} // namespace

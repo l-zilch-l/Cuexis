@@ -31,6 +31,7 @@ add_executable(cuexis_chart_tests
     packed_roundtrip_tests.cpp
     packed_semantic_identity_tests.cpp
     prepared_semantic_identity_tests.cpp
+    rr_f302_chart_boundaries.cpp
     rational_beat_tests.cpp
     timing_map_tests.cpp
     behavior_track_tests.cpp
@@ -42,6 +43,7 @@ target_compile_definitions(cuexis_chart_tests
     PRIVATE
         CUEXIS_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
         CUEXIS_BINARY_DIR="${CMAKE_BINARY_DIR}"
+        CUEXIS_CHART_WRITER_TEST_ACCESS
 )
 
 target_include_directories(cuexis_chart_tests
@@ -53,9 +55,17 @@ target_include_directories(cuexis_chart_tests
 target_link_libraries(cuexis_chart_tests
     PRIVATE
         cuexis::chart
+        cuexis::chart_codec
+        cuexis::chart_tools
         cuexis::json_support
         Catch2::Catch2WithMain
 )
+
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_sources(cuexis_chart_tests PRIVATE rr_candidate_schema_tests.cpp rr_timing_step_tests.cpp)
+    # Sample a Step with the candidate Chart timing map through the real BehaviorSystem.
+    target_link_libraries(cuexis_chart_tests PRIVATE cuexis::behavior)
+endif()
 
 include(Catch)
 catch_discover_tests(cuexis_chart_tests)
@@ -85,6 +95,8 @@ target_compile_definitions(cuexis_chart_capacity_probe
 target_link_libraries(cuexis_chart_capacity_probe
     PRIVATE
         cuexis::chart
+        cuexis::chart_codec
+        cuexis::chart_tools
 )
 
 if(WIN32)

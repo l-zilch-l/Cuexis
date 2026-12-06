@@ -10,6 +10,10 @@
 #include <cuexis/media_import/media_import.hpp>
 #include <cuexis/media_import/media_provenance.hpp>
 
+#if defined(_WIN32)
+#include "worker_process.hpp"
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -746,3 +750,63 @@ TEST_CASE("a missing raw source and a missing cache entry are distinct refusals"
     CHECK(std::string{missing.error().code()} == "media.cache.missing");
     CHECK(store.recordCount() == 0);
 }
+
+#if defined(_WIN32)
+namespace {
+
+[[nodiscard]] auto splitLines(const std::string& text) -> std::vector<std::string> {
+    std::vector<std::string> lines;
+    std::size_t begin = 0;
+    while (begin < text.size()) {
+        const auto end = text.find('\n', begin);
+        if (end == std::string::npos) {
+            auto line = text.substr(begin);
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            lines.push_back(std::move(line));
+            break;
+        }
+        auto line = text.substr(begin, end - begin);
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        lines.push_back(std::move(line));
+        begin = end + 1;
+    }
+    return lines;
+}
+
+// RR-F143: Windows worker arguments are converted from UTF-8 and quoted with the
+// CommandLineToArgvW rules; the native executable path must survive a non-ASCII installation path.
+TEST_CASE("the media importer worker converts and quotes Windows argv for a real child process",
+          "[media_import][worker][rr_f143]") {
+    using namespace cuexis::media_importer;
+
+    const auto wide = detail::utf8ToWide("C:/媒体 目录/输入 文件.wav");
+    REQUIRE(wide.has_value());
+    CHECK(*wide == L"C:/媒体 目录/输入 文件.wav");
+    const std::string invalid{"\xFF\xFE", 2};
+    CHECK_FALSE(detail::utf8ToWide(invalid).has_value());
+
+    const std::vector<std::string> arguments{"plain",         "space arg",   "中文 路径",
+                                             "quote\"inside", "back\\slash", "trail\\"};
+
+    WorkerRequest request;
+    request.executable = std::filesystem::path{CUEXIS_MEDIA_IMPORTER_WORKER_PROBE};
+    request.arguments = arguments;
+    request.memoryLimitBytes = 1ULL << 30U;
+    const auto outcome = runBoundedWorker(request);
+    REQUIRE(outcome.has_value());
+    CHECK(outcome->started);
+    CHECK(outcome->exitCode == 0);
+    const auto lines = splitLines(outcome->output);
+    REQUIRE(lines.size() == arguments.size() + 2);
+    CHECK(lines[0] == "argc=" + std::to_string(arguments.size() + 1));
+    CHECK(lines.size() == arguments.size() + 2);
+    for (std::size_t index = 0; index < arguments.size(); ++index) {
+        CHECK(lines[index + 2] == std::to_string(index + 1) + ":" + arguments[index]);
+    }
+}
+} // namespace
+#endif

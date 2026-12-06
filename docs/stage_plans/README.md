@@ -2,7 +2,7 @@
 
 状态：current
 
-更新日期：2026-11-23
+更新日期：2026-11-29
 
 <!-- cuexis-meta
 id: INDEX-stage_plans
@@ -14,7 +14,7 @@ authority: index
 [CURRENT_STATUS.md](../CURRENT_STATUS.md) 为准；完成证据只以
 [stage_reports/README.md](../stage_reports/README.md) 为准。
 
-本页负责定位计划；详细范围、历史决策及验收经过见对应正文。阶段顺序见 [ROADMAP](../ROADMAP.md)。
+本页负责定位计划；详细范围、历史决策及验收经过见对应正文。阶段顺序见 [ROADMAP](../ROADMAP.md)。[ADR 0048](../adr/0048-latest-chart-gameplay-only.md) 已把维护范围收束到当前选定的 Chart v5＋Gameplay v3：旧开发线在 Stage 7.5 当前计划完成后冻结，Stage 8 起转入只维护最新目标的长期主线。旧谱持续兼容与通用跨代迁移不再作为后续阶段必交项；全部构建配置、测试强度、安装消费者、阶段与发行门禁保持有效。旧路径仍被构建或当前调用时，其专属测试继续运行；只有代码真正退役且调用清理后，才可同步撤除只覆盖退役路径的测试。
 
 | 目录 | 用途 |
 | --- | --- |
@@ -30,11 +30,11 @@ authority: index
 | 计划 | 定位 |
 | --- | --- |
 | [Stage 7-RR](active/stage-07-rr/plan.md) | 当前复核与重构阶段，含[文档管理与整理（T-18）](active/stage-07-rr/documentation-governance.md)；[任务与分册](active/stage-07-rr/README.md)、[发现登记](active/stage-07-rr/findings.md) |
-| [Stage 7.5](active/stage-07-5/plan.md) | 尚未实施；Gameplay Evolution 与性能稳定 |
-| [Stage 8](future/stage-08/plan.md) | Chart v5＋Gameplay v3 正式主线及格式发行收敛 |
-| [Stage 9](future/stage-09/plan.md) | Presentation Foundation、Chart v6 / Model v1 |
+| [Stage 7.5](active/stage-07-5/plan.md) | 尚未实施；完成 Gameplay Evolution 与性能稳定的当前计划后，旧开发线冻结 |
+| [Stage 8](future/stage-08/plan.md) | 长期主线起点；Chart v5＋Gameplay v3 正式发行；完整发行与消费者门禁不变 |
+| [Stage 9](future/stage-09/plan.md) | Presentation Foundation、Chart v6 / Model v1 与二维渲染遮罩 |
 | [Stage 10](future/stage-10/plan.md) | Studio 与创作/打包工作流 |
-| [Stage 11](future/stage-11/plan.md) | Chart v7 几何表现与 shader.json |
+| [Stage 11](future/stage-11/plan.md) | Chart v7 几何表现、shader.json 与二维基础判定遮罩 |
 | [Stage 12](future/stage-12/plan.md) | 规模化、桌面性能、Android 与 Vulkan |
 | [Stage 13](future/stage-13/plan.md) | Chart v8、后处理与确定性粒子 |
 | [Stage 14](future/stage-14/plan.md) | 稳定 ABI 与 Playback SDK v1 |

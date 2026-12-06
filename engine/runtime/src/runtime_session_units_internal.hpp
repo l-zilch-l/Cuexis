@@ -4,9 +4,11 @@
 // the override and reload transactions. The units share the evaluation state and the property
 // conversions, so both live here.
 
+#include <cuexis/runtime/compiled_sampling.hpp>
 #include <cuexis/runtime/runtime_session.hpp>
 
 #include <cuexis/animation/animation_system.hpp>
+#include <cuexis/animation/instance_sampling.hpp>
 #include <cuexis/behavior/behavior_system.hpp>
 #include <cuexis/chart/animation_program_input.hpp>
 #include <cuexis/core/diagnostic.hpp>
@@ -47,10 +49,17 @@ class RuntimeEvaluationState final {
     };
 
     behavior::BehaviorProgram program;
+    bool hasCompiledSteps{};
+    std::optional<timing::TimingMap> compiledMap;
+    std::optional<std::int64_t> sampledChartTick;
+    std::vector<detail::CompiledBehaviorTiming> compiledBehaviorTimings;
+    std::vector<std::vector<behavior::BehaviorEventTrack>> compiledEvents;
     world::PropertyWriteBuffer writes;
     world::PropertyWriteBuffer animationWrites;
     world::PropertyResolver resolver;
     std::optional<animation::AnimationProgram> animation;
+    std::vector<animation::AnimationTrackSample> compiledAnimationTracks;
+    std::vector<animation::detail::StepSampleView> compiledAnimationSteps;
     std::vector<animation::AnimationObjectBinding> animationBindings;
     std::vector<animation::AnimationObjectBaseline> animationBaselines;
     std::vector<animation::AnimationLayerContribution> animationLayerContributions;
@@ -84,6 +93,13 @@ void addSessionError(core::Diagnostics& diagnostics, const core::Error& error);
                                     const RuntimeFrame& frame) noexcept -> bool;
 
 [[nodiscard]] auto rebuildAnimationBaselines(RuntimeEvaluationState& state) -> core::Result<void>;
+
+[[nodiscard]] auto sampleCompiledBehavior(RuntimeEvaluationState&, double beat, std::int64_t tick)
+    -> core::Result<void>;
+
+[[nodiscard]] auto sampleCompiledAnimation(RuntimeEvaluationState&, chart::RationalBeat,
+                                           double beat, std::int64_t tick, bool capture)
+    -> core::Result<animation::AnimationEvaluateResult>;
 
 [[nodiscard]] auto applyResolvedPresentation(RuntimeEvaluationState& state) -> core::Result<void>;
 

@@ -28,6 +28,9 @@ using EntityValue = std::underlying_type_t<entt::entity>;
     return entt::to_integral(entity);
 }
 
+//  PropertyLayer's numeric value is the bit index. This bitmask is for duplicate-write and
+//  conflict detection, not for ordering layers; evaluation order is fixed by the explicit
+//  applyLayer/applyOverrides call sequence in RuntimeSession.
 [[nodiscard]] inline auto layerBit(PropertyLayer layer) noexcept -> std::uint8_t {
     return static_cast<std::uint8_t>(1U << static_cast<std::uint8_t>(layer));
 }

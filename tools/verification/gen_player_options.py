@@ -29,8 +29,15 @@ GROUPS: dict[str, list[tuple[str, str, str, str, str]]] = {
         ("--chart", "路径", "一次", "—", "Chart 文本；与 `--project`、`--cxc` 互斥"),
         ("--project", "路径", "一次", "—", "文件系统工程或 `cuexis.project.json`；与 `--chart`、`--cxc` 互斥"),
         ("--cxc", "路径", "一次", "—", "CXC 包定位；与 chart/project 互斥"),
+        ("--entry", "相对路径", "一次", "—", "项目/CXC 启动的显式相对条目；`--chart` 不可用"),
         ("--mode", "`chart` / `host` / `audio`", "一次", "—", "启动 Load 使用的时钟"),
         ("--candidate-entry", "相对路径", "一次", GATED_EXPERIMENTAL, "候选入口；需要 `--project` 或 `--cxc`"),
+    ],
+    "窗口、画幅与判定": [
+        ("--aspect", "`auto` / `W:H`", "一次", "—", "启动画幅；`auto` 取当前 drawable 最大已声明比例，`W:H` 为未旋转作者比；要求来源"),
+        ("--rotate", "`0` / `90` / `180` / `270`", "一次", "—", "启动旋转角；省略为 0，无来源也允许"),
+        ("--judge", "开关", "一次", "—", "正式判定请求；需要恰一个来源，发行支持表决定是否可用"),
+        ("--keymap", "路径", "一次", "运行时要求 `--judge`", "正式判定键位文件；只读普通宿主文件"),
     ],
     "冒烟与诊断": [
         ("--smoke-test", "开关", "不查重", "—", "六帧后退出并安装表现 smoke hook；与 `--audio-smoke-test` 互斥"),
@@ -59,6 +66,9 @@ RULES = [
     "gameplay 与两种 smoke 互斥；`--gameplay-packed` 与 tail deadline 只在 execution-test 下有效。",
     "候选门控选项在非候选构建返回 `player.candidate.disabled`；未知参数返回 `player.arguments.unknown`。",
     "布尔开关不检查重复；带值选项按实现分别返回 `player.arguments.duplicate_*` 或 `player.arguments.unknown`。",
+    "`entry` 只用于 `project`/`cxc`，必须是相对路径；`chart` 不带 entry。",
+    "`aspect` 需要来源；`rotate` 可无来源且省略为 0；两者各至多一次。",
+    "`judge` 需要恰一来源；`keymap` 只在 `judge` 下有效；单独 `--help` 输出帮助并退出 0，混用为参数错误。",
 ]
 
 
@@ -73,7 +83,7 @@ def source_flags() -> set[str]:
             f"missing from parser={missing} undocumented={extra}"
         )
     total = sum(len(rows) for rows in GROUPS.values())
-    if total != 19:
+    if total != 24:
         raise SystemExit(f"expected 19 documented options, found {total}")
     return found
 

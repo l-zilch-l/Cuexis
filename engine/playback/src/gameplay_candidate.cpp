@@ -1,11 +1,17 @@
 #include "gameplay_internal.hpp"
-#include "replay_identity.hpp"
 #include <algorithm>
+#include <charconv>
 #include <cuexis/core/error.hpp>
 #include <cuexis/judgement/recovery_codec.hpp>
+#include <cuexis/playback/replay_identity.hpp>
 #include <cuexis_internal/allocation_observer.hpp>
 #include <cuexis_internal/presentation_metrics.hpp>
 #include <exception>
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+#include <cuexis/cxc/cxc_package.hpp>
+#include <cuexis/gameplay_packed/compiled_capsule.hpp>
+#include <cuexis/world/property.hpp>
+#endif
 
 namespace cuexis::playback {
 namespace {
@@ -309,6 +315,52 @@ auto makeGameplayContent(const GameplayConfiguration& c, Decoder decoder)
 }
 } // namespace
 
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+auto detail::readPlaybackCapsule(std::span<const std::byte> bytes, const GameplayConfiguration& c,
+                                 std::optional<std::string_view> expected)
+    -> core::Result<gameplay_packed::CompiledCapsule> try {
+    if (!c.testOnly)
+        return core::unexpected(invalid("Explicit candidate configuration required"));
+    gameplay_packed::CompiledDecodeContext context{};
+    context.identities = {
+        {c.engine[0], c.engine[1], c.engine[2], c.engine[3], c.engine[4], c.engine[5]},
+        {c.rulesetInterfaceProjection, c.rulesetModuleOrder, c.rulesetBuild},
+        {c.session[0], c.session[1], c.session[2], c.session[3]}};
+    auto registry = gameplayCapabilities();
+    if (!registry)
+        return core::unexpected(std::move(registry.error()));
+    for (const auto& item : *registry)
+        context.capabilities.recognisedCapabilityIds.push_back(item.id);
+    context.capabilities.enabledCapabilityIds = c.enabledCapabilities;
+    const cxc::CxcPackageLimits ceiling{};
+    gameplay_packed::CompiledArtifactLimits limits{};
+    limits.resources = {
+        std::min<std::uint64_t>(ceiling.maxEntryBytes, ceiling.manifest.maxEntryBytes),
+        std::min<std::uint64_t>(ceiling.maxPackageBytes, ceiling.manifest.maxListedBytes),
+        ceiling.maxDependencyDepth,
+        ceiling.assetIndex.maxAssets,
+        ceiling.assetIndex.maxDependenciesPerAsset,
+        ceiling.assetIndex.maxAssetIdBytes,
+        std::min(ceiling.maxPathBytes, ceiling.assetIndex.maxPortablePathBytes)};
+    limits.maxPropertyWritesPerFrame = world::maxPropertyWritesPerFrame;
+    if (expected) {
+        gameplay_packed::Digest digest{};
+        if (expected->size() != digest.size() * 2)
+            return core::unexpected(invalid("Invalid expected digest"));
+        for (std::size_t i = 0; i < digest.size(); ++i) {
+            const auto pair = expected->substr(i * 2, 2);
+            const auto parsed = std::from_chars(pair.data(), pair.data() + 2, digest[i], 16);
+            if (parsed.ec != std::errc{} || parsed.ptr != pair.data() + 2)
+                return core::unexpected(invalid("Invalid expected digest"));
+        }
+        context.expectedCompiledDigest = digest;
+    }
+    return gameplay_packed_read::decodeCompiledCapsule(bytes, context, limits);
+} catch (...) {
+    return core::unexpected(invalid("Compiled Gameplay decode failed"));
+}
+#endif
+
 auto GameplayContent::fromPacked(std::span<const std::byte> bytes, const GameplayConfiguration& c)
     -> core::Result<GameplayContent> {
     const internal::pd::memory::ExecutionDomainScope memoryScope{
@@ -319,6 +371,18 @@ auto detail::gameplayContentFromPacked(
     std::span<const std::byte> bytes, const GameplayConfiguration& c,
     std::optional<std::string_view> expectedCompiledSemanticIdentity)
     -> core::Result<GameplayContent> {
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    if (packedGameplayRevision(bytes) == 5)
+        try {
+            auto capsule = readPlaybackCapsule(bytes, c, expectedCompiledSemanticIdentity);
+            if (!capsule)
+                return core::unexpected(std::move(capsule.error()));
+            return GameplayAccess::compiledContent(
+                std::string{capsule->gameplay.records().preparedIdentity});
+        } catch (...) {
+            return core::unexpected(invalid("Compiled Gameplay handle allocation failed"));
+        }
+#endif
     return makeGameplayContent(c, [&](auto context) {
         if (packedGameplayRevision(bytes) == 4) {
             context.candidateRevision = 4;

@@ -92,6 +92,11 @@ class ChartWorldInstantiator final {
     instantiate(const chart::ChartRuntime& runtime,
                 std::span<const std::optional<ResolvedRenderableResources>> renderableResources,
                 std::uint64_t expectedManagerToken) -> ChartWorldInstantiationResult;
+    [[nodiscard]] static auto
+    instantiate(const chart::ChartRuntime& runtime,
+                std::span<const std::optional<ResolvedRenderableResources>> renderableResources,
+                std::uint64_t expectedManagerToken, bool compiledCamera)
+        -> ChartWorldInstantiationResult;
 };
 
 } // namespace cuexis::runtime

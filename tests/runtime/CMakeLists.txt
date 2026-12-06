@@ -14,6 +14,7 @@ target_link_libraries(cuexis_runtime_tests
         cuexis::assets
         cuexis::behavior
         cuexis::chart
+        cuexis::chart_tools
         cuexis::gameplay
         cuexis::render
         cuexis::runtime
@@ -25,6 +26,10 @@ target_compile_definitions(cuexis_runtime_tests
     PRIVATE
         CUEXIS_TEST_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
 )
+
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_compile_definitions(cuexis_runtime_tests PRIVATE CUEXIS_TEST_BEAT_US_STEPS=1)
+endif()
 
 include(Catch)
 catch_discover_tests(cuexis_runtime_tests)

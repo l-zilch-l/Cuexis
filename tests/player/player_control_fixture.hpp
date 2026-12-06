@@ -243,13 +243,34 @@ class Fixture final {
 
         PlayerControlPorts ports;
         ports.makeSource = [this]() -> Result<PlaybackSource> {
+            ++sourceMakeCalls;
             if (onMakeSource) {
                 onMakeSource();
+            }
+            if (failSourceMake) {
+                return unexpected(Error{"test.source.failed", "Injected playback source failure"});
             }
             if (!explicitChart.empty()) {
                 return PlaybackSource::fromChartText(explicitChart);
             }
             return projectSource(sourceProject);
+        };
+        ports.sourceLocator = [this](const PlaybackSource&) -> std::string {
+            // The locator is the exact content the factory just resolved. Project paths are
+            // reopened from the same path; explicit chart text is reopened from the same text.
+            if (!explicitChart.empty()) {
+                return "chart:" + explicitChart;
+            }
+            return sourceProject;
+        };
+        ports.openLockedSource = [this](std::string_view locator) -> Result<PlaybackSource> {
+            ++lockedSourceOpenCalls;
+            constexpr std::string_view chartPrefix = "chart:";
+            if (locator.starts_with(chartPrefix)) {
+                return PlaybackSource::fromChartText(
+                    std::string{locator.substr(chartPrefix.size())});
+            }
+            return projectSource(locator);
         };
         ports.prepareClip = [this](cuexis::playback::PreparedPlayback& prepared,
                                    AudioClipStore& target) -> Result<AudioClipHandle> {
@@ -359,7 +380,10 @@ class Fixture final {
     std::string explicitChart;
     bool failClipPreparation{false};
     bool stealPreparedCandidate{false};
+    bool failSourceMake{false};
     std::size_t clipPreparationCalls{};
+    std::size_t sourceMakeCalls{};
+    std::size_t lockedSourceOpenCalls{};
     std::function<void()> onMakeSource;
     std::function<void()> onPrepareClip;
     std::optional<PlayerCommand> reentrantCommand;

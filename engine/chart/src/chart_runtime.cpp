@@ -369,7 +369,8 @@ struct GroupBoundary final {
 
 [[nodiscard]] auto compileEventBehavior(const ChartBehavior& behavior, const ChartLimits& limits,
                                         std::size_t& totalEventCount,
-                                        core::Diagnostics& diagnostics) -> RuntimeBehavior {
+                                        core::Diagnostics& diagnostics, bool emitRuntime = true)
+    -> RuntimeBehavior {
     RuntimeBehavior runtime{.id = behavior.id,
                             .type = behavior.type,
                             .version = behavior.version,
@@ -469,7 +470,7 @@ struct GroupBoundary final {
             if (end) {
                 previousEnd = *end;
             }
-            if (valid && end) {
+            if (emitRuntime && valid && end) {
                 track.events.push_back(RuntimeEvent{event->startBeat.toDouble(), end->toDouble(),
                                                     event->startValue, event->endValue,
                                                     event->startSlope, event->endSlope,
@@ -525,8 +526,9 @@ struct GroupBoundary final {
                          "Step Event value does not match its Property", path);
                 continue;
             }
-            track.events.push_back(
-                RuntimeStepEvent{event.beat.toDouble(), event.value, event.groupId});
+            if (emitRuntime)
+                track.events.push_back(
+                    RuntimeStepEvent{event.beat.toDouble(), event.value, event.groupId});
         }
         if (!track.events.empty()) {
             runtime.stepTracks.push_back(std::move(track));
@@ -536,6 +538,17 @@ struct GroupBoundary final {
 }
 
 } // namespace
+
+void validateEventBehaviorSources(const std::vector<ChartBehavior>& behaviors,
+                                  const ChartLimits& limits, core::Diagnostics& diagnostics) {
+    std::size_t total{};
+    for (const auto& behavior : behaviors) {
+        if (diagnostics.limitReached()) {
+            return;
+        }
+        static_cast<void>(compileEventBehavior(behavior, limits, total, diagnostics, false));
+    }
+}
 
 auto ChartCompiler::compile(const ChartDocument& document, const ChartLimits& limits)
     -> ChartRuntimeResult {

@@ -72,8 +72,8 @@ auto readIterations(const json::Reader& reader, core::Diagnostics& diagnostics)
 }
 
 auto readAnimationClip(const json::Reader& reader, const ChartLimits& limits,
-                       core::Diagnostics& diagnostics, bool requireId, std::string fallbackId)
-    -> std::optional<AnimationClip> {
+                       core::Diagnostics& diagnostics, bool requireId, std::string fallbackId,
+                       AnimationAuthorSyntax syntax) -> std::optional<AnimationClip> {
     constexpr std::array fields{std::string_view{"id"}, std::string_view{"version"},
                                 std::string_view{"durationBeats"}, std::string_view{"tracks"},
                                 std::string_view{"stepTracks"}};
@@ -87,6 +87,7 @@ auto readAnimationClip(const json::Reader& reader, const ChartLimits& limits,
         id = idReader ? readPortableStableId(*idReader, limits, diagnostics, "Animation clip ID")
                       : std::nullopt;
     }
+    const auto expectedVersion = syntax == AnimationAuthorSyntax::v5 ? 2 : 1;
     const auto versionReader = reader.requiredField("version");
     const auto durationReader = reader.requiredField("durationBeats");
     const auto tracksReader = reader.requiredField("tracks");
@@ -98,12 +99,13 @@ auto readAnimationClip(const json::Reader& reader, const ChartLimits& limits,
     const auto duration = durationReader
                               ? readV4Rational(*durationReader, limits, diagnostics, true, false)
                               : std::nullopt;
-    if (version && *version != 1) {
+    if (version && *version != expectedVersion) {
         addV4Error(diagnostics, "chart.version.unsupported",
                    "Animation clip version is unsupported",
                    std::string{versionReader->fieldPath()});
     }
-    if (!id || !version || *version != 1 || !duration || !tracksReader || !stepTracksReader) {
+    if (!id || !version || *version != expectedVersion || !duration || !tracksReader ||
+        !stepTracksReader) {
         return std::nullopt;
     }
     const auto* tracks = tracksReader->readArray();
@@ -136,7 +138,14 @@ auto readAnimationClip(const json::Reader& reader, const ChartLimits& limits,
         const auto propertyReader = trackReader->requiredField("property");
         const auto segmentsReader = trackReader->requiredField("segments");
         const auto propertyText = propertyReader ? propertyReader->readString() : std::nullopt;
-        const auto property = propertyText ? readAnimationProperty(*propertyText) : std::nullopt;
+        const bool alpha = syntax == AnimationAuthorSyntax::v5 && propertyText == "render.alpha";
+        auto property = propertyText ? readAnimationProperty(*propertyText) : std::nullopt;
+        if (alpha) {
+            property = AnimationProperty::MaterialOpacity;
+        } else if (syntax == AnimationAuthorSyntax::v5 &&
+                   property == AnimationProperty::MaterialOpacity) {
+            property.reset();
+        }
         if (propertyText && !property) {
             addV4Error(diagnostics, "chart.animation.clip_invalid",
                        "Animation property is unsupported",
@@ -182,12 +191,20 @@ auto readAnimationClip(const json::Reader& reader, const ChartLimits& limits,
             const auto length =
                 lengthReader ? readV4Rational(*lengthReader, limits, diagnostics, false, false)
                              : std::nullopt;
-            const auto startValue =
-                startValueReader ? readAnimationValue(*startValueReader, *property, diagnostics)
-                                 : std::nullopt;
-            const auto endValue = endValueReader
-                                      ? readAnimationValue(*endValueReader, *property, diagnostics)
-                                      : std::nullopt;
+            const auto readEndpoint =
+                [&](const std::optional<json::Reader>& endpoint) -> std::optional<AnimationValue> {
+                if (!endpoint) {
+                    return std::nullopt;
+                }
+                if (!alpha) {
+                    return readAnimationValue(*endpoint, *property, diagnostics);
+                }
+                const auto opacity =
+                    readAuthorAlpha(*endpoint, diagnostics, "chart.animation.clip_invalid");
+                return opacity ? std::optional<AnimationValue>{*opacity} : std::nullopt;
+            };
+            const auto startValue = readEndpoint(startValueReader);
+            const auto endValue = readEndpoint(endValueReader);
             auto startSlope = std::optional<double>{};
             auto endSlope = std::optional<double>{};
             if (startSlopeReader) {

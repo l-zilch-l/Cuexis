@@ -16,7 +16,7 @@ cmake_minimum_required(VERSION 3.25)
 # outside the project:
 #   * the SDK installs into a prefix that is not the build tree,
 #   * an out-of-tree host project configures against that prefix through
-#     find_package(Cuexis 0.9.1 CONFIG REQUIRED COMPONENTS Playback),
+#     find_package(Cuexis 0.10.0 CONFIG REQUIRED COMPONENTS Playback),
 #   * the host uses only installed public Playback headers and the exported
 #     package target (no internal target, no Player configuration library, no
 #     source-tree include),
@@ -202,7 +202,7 @@ set(configure_arguments
     "-DCuexis_DIR=${prefix}/lib/cmake/Cuexis"
     "-DCuexis_ALLOW_EXPERIMENTAL=${CUEXIS_EXPERIMENTAL}"
     "-DCMAKE_PREFIX_PATH=${prefix}"
-    "-DCUEXIS_HOST_API_VERSION=0.9.1"
+    "-DCUEXIS_HOST_API_VERSION=0.10.0"
     "-DCUEXIS_HOST_CONTENT_DIR=${content_dir}/cfu_f_reference_project"
     ${instrumentation_arguments})
 if(DEFINED CUEXIS_RC_COMPILER AND NOT "${CUEXIS_RC_COMPILER}" STREQUAL "")
@@ -244,6 +244,69 @@ cuexis_host_run_checked("Reference host configure" "${CMAKE_COMMAND}" ${configur
 cuexis_host_run_checked(
     "Reference host build"
     "${CMAKE_COMMAND}" --build "${host_build}" --target cuexis_reference_host)
+# ---------------------------------------------------------------------------
+# 3a. Installed Playback ABI consumer against the same staging prefix.
+#
+# This is deliberately a separate out-of-tree project: it cannot see source-tree
+# includes or the build-tree package, and it checks both the production/experimental
+# header surface and the pimpl/execution-fence layouts before the host run.
+# ---------------------------------------------------------------------------
+set(abi_source_root "${work_dir}/playback-abi-consumer")
+file(MAKE_DIRECTORY "${abi_source_root}/find_package_playback_abi")
+file(COPY "${CUEXIS_SOURCE_DIR}/tests/external/playback_abi_consumer.cpp"
+    DESTINATION "${abi_source_root}")
+file(COPY "${CUEXIS_SOURCE_DIR}/tests/external/find_package_playback_abi/CMakeLists.txt"
+    DESTINATION "${abi_source_root}/find_package_playback_abi")
+
+set(abi_build "${work_dir}/playback-abi-build")
+set(abi_configure_arguments
+    -S "${abi_source_root}/find_package_playback_abi"
+    -B "${abi_build}"
+    -G "${CUEXIS_GENERATOR}"
+    "-DCMAKE_BUILD_TYPE=${CUEXIS_BUILD_TYPE}"
+    "-DCMAKE_CXX_COMPILER=${CUEXIS_CXX_COMPILER}"
+    "-DCMAKE_MAKE_PROGRAM=${CUEXIS_MAKE_PROGRAM}"
+    "-DCuexis_DIR=${prefix}/lib/cmake/Cuexis"
+    "-DCuexis_ALLOW_EXPERIMENTAL=${CUEXIS_EXPERIMENTAL}"
+    "-DCMAKE_PREFIX_PATH=${prefix}"
+    ${instrumentation_arguments}
+    ${vcpkg_arguments})
+if(DEFINED CUEXIS_RC_COMPILER AND NOT "${CUEXIS_RC_COMPILER}" STREQUAL "")
+    list(APPEND abi_configure_arguments "-DCMAKE_RC_COMPILER=${CUEXIS_RC_COMPILER}")
+endif()
+if(DEFINED CUEXIS_MT AND NOT "${CUEXIS_MT}" STREQUAL "")
+    list(APPEND abi_configure_arguments "-DCMAKE_MT=${CUEXIS_MT}")
+endif()
+cuexis_host_run_checked(
+    "Installed Playback ABI consumer configure"
+    "${CMAKE_COMMAND}" ${abi_configure_arguments})
+cuexis_host_run_checked(
+    "Installed Playback ABI consumer build"
+    "${CMAKE_COMMAND}" --build "${abi_build}" --target cuexis_playback_abi_consumer)
+
+set(abi_executable "")
+foreach(candidate IN ITEMS
+        "${abi_build}/cuexis_playback_abi_consumer.exe"
+        "${abi_build}/cuexis_playback_abi_consumer"
+        "${abi_build}/${CUEXIS_BUILD_TYPE}/cuexis_playback_abi_consumer.exe"
+        "${abi_build}/${CUEXIS_BUILD_TYPE}/cuexis_playback_abi_consumer")
+    if(EXISTS "${candidate}")
+        set(abi_executable "${candidate}")
+        break()
+    endif()
+endforeach()
+if(abi_executable STREQUAL "")
+    message(FATAL_ERROR "The installed Playback ABI consumer produced no executable")
+endif()
+
+if(CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
+    file(GLOB abi_runtime_libraries "${prefix}/bin/*.dll" "${prefix}/lib/*.so*")
+    get_filename_component(abi_executable_dir "${abi_executable}" DIRECTORY)
+    foreach(library IN LISTS abi_runtime_libraries)
+        file(COPY "${library}" DESTINATION "${abi_executable_dir}")
+    endforeach()
+endif()
+cuexis_host_run_checked("Installed Playback ABI consumer" "${abi_executable}")
 
 # ---------------------------------------------------------------------------
 # 4. Run from a clean environment: the host must not need the development PATH.
@@ -282,6 +345,19 @@ file(GLOB toolchain_runtime_libraries
 foreach(library IN LISTS toolchain_runtime_libraries)
     file(COPY "${library}" DESTINATION "${host_build}")
 endforeach()
+# ---------------------------------------------------------------------------
+# 4a. Reference-host operation failure, not a wait for SessionState::Failed.
+# The normal run injects a host-provider failure during reload and must record
+# the exact Result reason while preserving active content. The script also runs
+# an absent-project negative case and self-tests the report predicate.
+# ---------------------------------------------------------------------------
+cuexis_host_run_checked(
+    "Reference host operation failure"
+    "${CMAKE_COMMAND}"
+    "-DCUEXIS_REFERENCE_HOST_EXE=${host_executable}"
+    "-DCUEXIS_REFERENCE_HOST_CONTENT=${content_dir}/cfu_f_reference_project"
+    "-DCUEXIS_REFERENCE_HOST_WORK_DIR=${work_dir}/operation-failure"
+    -P "${CUEXIS_SOURCE_DIR}/examples/reference_host/tests/verify_operation_failure.cmake")
 
 set(report_path "${work_dir}/host-report.txt")
 set(golden_identity "6d01494c126f3ae8fc9420259dc92873233022dec9dd6bf9caf04b217f100cc5")
@@ -626,7 +702,7 @@ if(CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
         "-DCuexis_DIR=${doctored_prefix}/lib/cmake/Cuexis"
         "-DCuexis_ALLOW_EXPERIMENTAL=${CUEXIS_EXPERIMENTAL}"
         "-DCMAKE_PREFIX_PATH=${doctored_prefix}"
-        "-DCUEXIS_HOST_API_VERSION=0.9.1"
+        "-DCUEXIS_HOST_API_VERSION=0.10.0"
         "-DCUEXIS_HOST_CONTENT_DIR=${content_dir}/cfu_f_reference_project"
         ${instrumentation_arguments}
         ${vcpkg_arguments})
@@ -641,20 +717,20 @@ endif()
 # 6. Negative gate: a host written against an incompatible SDK minor is refused.
 #
 # The reference host declares CUEXIS_HOST_API_VERSION as the API baseline it was
-# written against and refuses anything outside 0.9.x. That refusal was only ever
+# written against and refuses anything outside 0.10.x. That refusal was only ever
 # checked by hand (C4 report section 3.4), so this case registers it. It runs for
 # both flavors: the rejection comes from the installed package configuration's
 # own compatibility version, not from a toolchain-specific gate.
 #
-# The refusal fires inside find_package (examples/reference_host/CMakeLists.txt
-# line 23) before the host's explicit 0.9.x guard on line 28 can run, so the
-# asserted text is the package-manager message, verified by running the case
-# rather than assumed from the guard's wording.
+# The refusal fires inside find_package (examples/reference_host/CMakeLists.txt)
+# before the host's explicit 0.10.x guard can run, so the asserted text is the
+# package-manager message, verified by running the case rather than assumed from
+# the guard's wording.
 # ---------------------------------------------------------------------------
 set(minor_build "${work_dir}/minor-build")
 cuexis_host_expect_failure(
     "Reference host configure against an incompatible SDK minor"
-    "with requested version \"0\\.10\\.0\""
+    "with requested version \"0\\.11\\.0\""
     "${CMAKE_COMMAND}"
     -S "${host_project}"
     -B "${minor_build}"
@@ -664,7 +740,7 @@ cuexis_host_expect_failure(
     "-DCMAKE_MAKE_PROGRAM=${CUEXIS_MAKE_PROGRAM}"
     "-DCuexis_DIR=${prefix}/lib/cmake/Cuexis"
     "-DCMAKE_PREFIX_PATH=${prefix}"
-    "-DCUEXIS_HOST_API_VERSION=0.10.0"
+    "-DCUEXIS_HOST_API_VERSION=0.11.0"
     "-DCUEXIS_HOST_CONTENT_DIR=${content_dir}/cfu_f_reference_project"
     ${instrumentation_arguments}
     ${vcpkg_arguments})

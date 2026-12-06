@@ -2,7 +2,7 @@
 
 状态：现行模块边界摘要
 
-更新日期：2026-11-17
+更新日期：2026-12-05
 
 <!-- cuexis-meta
 id: ARCH-MODULE_BOUNDARIES
@@ -56,7 +56,9 @@ Stage 6 的新增依赖方向已在
 `cuexis_presentation_renderer` 已位于 Playback/render 之上。测试 renderer 与
 OpenGL adapter 都实现 `IPresentationRenderer`；Player 正式帧调用 `submit`/`present`。Playback、Runtime 和底层 render 不反向依赖它，也不安装其
 头文件为公共 SDK。内部 `cuexis_player_support` 已提供偏好、音频 profile 匹配和 session config identity，
-仍不进入 Playback 依赖。参考播放器的源文件边界见
+仍不进入 Playback 依赖。该支持库与 `cuexis_execution_host_support` 位于应用层 `app/player_support`
+与 `app/execution_host`，由根 CMake 按 Player/测试条件创建，引擎不创建也不链接这两个目标。
+参考播放器的源文件边界见
 [Player 应用结构](PLAYER_APPLICATION.md)。离线 `cuexis_media_import` 已位于 `tools/media/`，
 由媒体工具选项控制，不进入 Runtime 实时路径。
 
@@ -67,7 +69,8 @@ Judgement 的 typed 准备和验证，不建立另一套 kernel；内部辅助�
 应用层（`app/`）不属于安装 SDK。`cuexis_execution_host` 只提供 worker/owner 通道、命令分发与观测，
 播放事务仍由 `cuexis_playback` 拥有；它不得依赖 SDL/GL/窗口，也不得直接 include
 `engine/*/src/` 或 `cuexis_internal/`（现存越界登记为 RR-F316，收敛前不得新增同类 include）。
-`app/player` 是组合根：SDL/OpenGL 类型只出现在装配与 smoke 源文件。
+`app/player` 是组合根：SDL/OpenGL 类型只出现在装配与 smoke 源文件。`app/player_support`
+只提供纯值配置与命令表，不依赖 Playback、SDL 或 GL，头与跨目标签名不泄漏 JSON DOM。
 
 ## JSON 和第三方类型
 

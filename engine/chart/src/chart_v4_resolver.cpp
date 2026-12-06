@@ -106,9 +106,8 @@ void validateClipBudget(const AnimationClip& clip, std::string_view diagnosticPa
     }
 }
 
-void validateProgram(const AnimationProgramInput& program, const ChartDocument& chart,
-                     const ProgramPaths& paths,
-                     const std::map<std::string, ImportedTemplate, std::less<>>& imports,
+void validateProgram(const AnimationProgramInput& program, std::span<const ChartObject> objects,
+                     const ProgramPaths& paths, const ProgramImports& imports,
                      const ChartLimits& limits, core::Diagnostics& diagnostics) {
     std::map<AnimationRecordIdentity, const AnimationClip*, std::less<>> clips;
     std::size_t totalTracks{};
@@ -127,7 +126,7 @@ void validateProgram(const AnimationProgramInput& program, const ChartDocument& 
     }
 
     std::map<std::string, const ObjectComponents*, std::less<>> componentsByObject;
-    for (const auto& object : chart.objects) {
+    for (const auto& object : objects) {
         componentsByObject.emplace(object.id.value, &object.components);
     }
     for (const auto& object : program.objects) {
@@ -372,10 +371,15 @@ namespace {
     auto imports = loadImports(source, projectDocuments, supported, limits, diagnostics);
     auto chart = makeConcreteChart(parsed, limits, diagnostics);
     auto animators = concreteAnimators(parsed, limits, diagnostics);
-    auto program =
-        buildProgram(source, animators, imports, resolvedParameters.byId, limits, diagnostics);
+    ProgramImports programImports;
+    for (const auto& [id, item] : imports) {
+        programImports.emplace(id, ProgramTemplate{item.document, item.importFieldPath});
+    }
+    auto program = buildProgram(source.animationClips, animators, programImports,
+                                resolvedParameters.byId, limits, diagnostics);
     if (chart) {
-        validateProgram(program.program, *chart, program.paths, imports, limits, diagnostics);
+        validateProgram(program.program, chart->objects, program.paths, programImports, limits,
+                        diagnostics);
     }
 
     std::vector<CxtIdentityComponent> cxtIdentities;

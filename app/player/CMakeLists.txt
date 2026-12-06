@@ -19,6 +19,8 @@ add_executable(
     src/player_gameplay.cpp
     src/player_smoke.cpp
     src/player_smoke.hpp
+    src/player_startup_shell.cpp
+    src/player_startup_shell.hpp
     src/player_log.cpp
     src/player_log.hpp
     src/player_state_name.cpp
@@ -31,7 +33,7 @@ find_package(spdlog CONFIG REQUIRED)
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     target_sources(cuexis_player PRIVATE ${CUEXIS_EXECUTION_HOST_SOURCES} src/player_execution.cpp)
-    target_link_libraries(cuexis_player PRIVATE cuexis::execution_host_support)
+    target_link_libraries(cuexis_player PRIVATE cuexis::execution_host_support cuexis::cxc_candidate)
 endif()
 if(CUEXIS_PLAYBACK_TRACE_HARNESS)
     if(NOT WIN32 OR NOT CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_PD_METRICS_TEST_ONLY OR CUEXIS_ALLOCATION_LIFETIME_OBSERVER)
@@ -41,9 +43,18 @@ if(CUEXIS_PLAYBACK_TRACE_HARNESS)
     target_link_libraries(cuexis_player PRIVATE ole32 uuid)
 endif()
 
+# D-16 startup shell automation hooks. The shell window itself is compiled into every build;
+# the env-var automation that drives it from process tests exists only in Debug and candidate builds.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_compile_definitions(cuexis_player PRIVATE CUEXIS_PLAYER_TEST_HOOKS=1)
+endif()
+
 target_compile_features(cuexis_player PRIVATE cxx_std_20)
 target_include_directories(cuexis_player PRIVATE
-    "${PROJECT_SOURCE_DIR}/engine/render_opengl/internal")
+    "${PROJECT_SOURCE_DIR}/engine/render_opengl/internal"
+    "${PROJECT_SOURCE_DIR}/engine/render_opengl/experimental_include"
+    "${PROJECT_SOURCE_DIR}/engine/playback/experimental_include"
+    "${PROJECT_SOURCE_DIR}/engine/playback/internal")
 
 target_link_libraries(
     cuexis_player

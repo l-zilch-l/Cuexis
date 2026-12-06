@@ -1,6 +1,8 @@
 #include "worker_process.hpp"
 
+#include <limits>
 #include <string>
+#include <string_view>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -11,6 +13,80 @@
 #endif
 
 namespace cuexis::media_importer {
+namespace detail {
+#if defined(_WIN32)
+
+auto utf8ToWide(std::string_view text) -> core::Result<std::wstring> {
+    if (text.empty()) {
+        return std::wstring{};
+    }
+    if (text.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return core::unexpected(core::Error{"media.worker.argument_invalid",
+                                            "A worker argument is too long to convert"});
+    }
+    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
+                                           static_cast<int>(text.size()), nullptr, 0);
+    if (length <= 0) {
+        return core::unexpected(
+            core::Error{"media.worker.argument_invalid", "A worker argument is not valid UTF-8"});
+    }
+    std::wstring wide(static_cast<std::size_t>(length), L'\0');
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
+                            static_cast<int>(text.size()), wide.data(), length) != length) {
+        return core::unexpected(core::Error{"media.worker.argument_invalid",
+                                            "A worker argument could not be converted"});
+    }
+    return wide;
+}
+
+auto quoteWindowsArgument(std::wstring_view argument) -> std::wstring {
+    std::wstring quoted;
+    quoted.reserve(argument.size() + 2);
+    quoted.push_back(L'"');
+    std::size_t index = 0;
+    while (index < argument.size()) {
+        std::size_t backslashes = 0;
+        while (index < argument.size() && argument[index] == L'\\') {
+            ++backslashes;
+            ++index;
+        }
+        if (index == argument.size()) {
+            // Backslashes at the end of the argument are doubled before the closing quote.
+            quoted.append(backslashes * 2, L'\\');
+            break;
+        }
+        if (argument[index] == L'"') {
+            quoted.append(backslashes * 2 + 1, L'\\');
+            quoted.push_back(L'"');
+            ++index;
+        } else {
+            quoted.append(backslashes, L'\\');
+            quoted.push_back(argument[index]);
+            ++index;
+        }
+    }
+    quoted.push_back(L'"');
+    return quoted;
+}
+
+auto buildWindowsCommandLine(const std::filesystem::path& executable,
+                             const std::vector<std::string>& arguments)
+    -> core::Result<std::wstring> {
+    std::wstring commandLine = quoteWindowsArgument(executable.wstring());
+    for (const auto& argument : arguments) {
+        auto wide = utf8ToWide(argument);
+        if (!wide) {
+            return core::unexpected(std::move(wide.error()));
+        }
+        commandLine.push_back(L' ');
+        commandLine += quoteWindowsArgument(*wide);
+    }
+    return commandLine;
+}
+
+#endif
+} // namespace detail
+
 namespace {
 
 [[nodiscard]] auto workerError(std::string code, std::string message) -> core::Error {
@@ -19,15 +95,18 @@ namespace {
 
 #if defined(_WIN32)
 
-[[nodiscard]] auto quoteArgument(const std::string& argument) -> std::wstring {
-    std::wstring wide;
-    wide.reserve(argument.size() + 2);
-    wide.push_back(L'"');
-    for (const char character : argument) {
-        wide.push_back(static_cast<wchar_t>(static_cast<unsigned char>(character)));
+// The CLI's argv[0] is a narrow spelling and may not survive a non-ASCII installation path. The
+// worker always runs the current process image, so fall back to the native module path when the
+// requested executable does not resolve.
+[[nodiscard]] auto nativeModulePath() -> std::filesystem::path {
+    std::wstring buffer(32768, L'\0');
+    const DWORD length =
+        GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+    if (length == 0 || length >= buffer.size()) {
+        return {};
     }
-    wide.push_back(L'"');
-    return wide;
+    buffer.resize(length);
+    return std::filesystem::path{std::move(buffer)};
 }
 
 auto runBoundedWorkerWindows(const WorkerRequest& request) -> core::Result<WorkerOutcome> {
@@ -46,10 +125,20 @@ auto runBoundedWorkerWindows(const WorkerRequest& request) -> core::Result<Worke
                                             "The worker memory limit could not be applied"));
     }
 
-    std::wstring commandLine = quoteArgument(request.executable.string());
-    for (const auto& argument : request.arguments) {
-        commandLine.push_back(L' ');
-        commandLine += quoteArgument(argument);
+    std::filesystem::path executable = request.executable;
+    std::error_code existsError;
+    if (executable.empty() || !std::filesystem::exists(executable, existsError)) {
+        executable = nativeModulePath();
+        if (executable.empty()) {
+            CloseHandle(job);
+            return core::unexpected(workerError("media.worker.unavailable",
+                                                "The worker executable path is unavailable"));
+        }
+    }
+    auto commandLine = detail::buildWindowsCommandLine(executable, request.arguments);
+    if (!commandLine) {
+        CloseHandle(job);
+        return core::unexpected(std::move(commandLine.error()));
     }
 
     SECURITY_ATTRIBUTES attributes{};
@@ -71,7 +160,7 @@ auto runBoundedWorkerWindows(const WorkerRequest& request) -> core::Result<Worke
     startup.hStdError = writeEnd;
     startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     PROCESS_INFORMATION process{};
-    std::vector<wchar_t> buffer(commandLine.begin(), commandLine.end());
+    std::vector<wchar_t> buffer(commandLine->begin(), commandLine->end());
     buffer.push_back(L'\0');
     const BOOL created = CreateProcessW(nullptr, buffer.data(), nullptr, nullptr, TRUE,
                                         CREATE_SUSPENDED, nullptr, nullptr, &startup, &process);

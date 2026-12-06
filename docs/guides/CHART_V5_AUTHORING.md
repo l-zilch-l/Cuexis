@@ -2,13 +2,15 @@
 
 状态：现行 v5 候选作者指南；不是正式发行 Schema 或实现完成声明。
 
-更新日期：2026-10-14。按 owner 要求由原 v4 指南更新；
+更新日期：2026-12-04。按 owner 要求由原 v4 指南更新；
 
 <!-- cuexis-meta
 id: GUIDE-CHART_V5_AUTHORING
 status: candidate
 authority: owns
 -->
+
+维护范围（2026-11-29）：按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)只维护当前选定目标。本文旧候选路径说明不承诺持续维护旧 Gameplay；当前目标及实际交付见 [CURRENT_STATUS](../CURRENT_STATUS.md)，新玩法字段沿 [RR 运行合同](../stage_plans/active/stage-07-rr/contracts/runtime-timing.md)。旧样谱可按需重制，不能只改版本号继续使用旧语义。
 
 [v4 原文](../archive/CHART_V4_AUTHORING_2026-09-02.md)保留供旧格式使用。
 
@@ -231,9 +233,14 @@ artifact identity 与解码计数须分别核对。
 Windows / 已有 MSVC candidate 构建：
 
 ```powershell
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+  -latest -version "[18.0,19.0)" -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+# VS2022 17.x 覆盖时先设 $env:CUEXIS_MSVC_VSWHERE_VERSION = "[17.0,18.0)"
+  -property installationPath
+
 python -B tools/practice/build_entity_practice_compiler.py `
   --build out/build/candidate-debug --output out/entity-v5/compiler `
-  --vcvars "D:/Program Files/Microsoft Visual Studio/18/Community/VC/Auxiliary/Build/vcvars64.bat"
+  --vcvars "$vs\VC\Auxiliary\Build\vcvars64.bat"
 
 python -B tools/practice/make_entity_practice_chart.py `
   --output out/entity-v5 --compiler out/entity-v5/compiler/compiler.exe `

@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-11-24
+更新日期：2026-12-06
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -12,41 +12,140 @@ authority: owns
 
 ## 当前阶段与工作项
 
-当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成，波次 5 的 T-02、T-05、T-17 也已完成。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
+2026-12-06 冻结快照：`0399e6ef`（37 笔，tree `86ade817`，版本 `26.12.6-1`；push25 审批 `7449634284`、Version Gate `47596061323` success）。T-08 冻结补证完成（四配置 5,376/5,362/0/14；T-10/T-11 同 HEAD 46 steps/0 failed；mutation A/B 成立；export/format/shared 全绿）。T-16 completed、T-07 已提交；T-10/T-11 已完成（completed）；T-14 部分成立（S4-4/S5 待补）；T-15 真实 surface/进程/设备未闭；设备验证待 owner。A-04 仍部分成立（F306/F405/F510 owner 处置待定）。
+
+当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成；T-01/T-03/T-04 仍 active（T-03/T-04 历史验收成立，T-01 部分成立），波次 5 的 T-02/T-05/T-17 也仍 active。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
 
 ## 当前任务
 
-T-06 第一轮只完成帧对象、GL 实验桥、安装面与 F135 场景 1/2/3/5，交付记为部分成立，见[部分交付](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-06-frame-bridge-partial.md)。T-10 已完成九轮：值层、计分、作者 CLI、运行 records/Prepared 存储、`cuexis_judgement_compile` 骨架与 `runtime::AdvanceKernel`（编号/Stop、GP-02 四向量、单元耗尽 Fold、GP-04 多单元、最小 replay）；剩余 GP-03 故障矩阵、Playback owning DTO 与 legacy 输入切换。T-12 部分完成：timing 库、编译闭包、chart 时间适配与 beat-us 消费者成立，canonical 行、GP 轨迹与安装隔离未做。下一阶段先按登记册 §42 实施 F508 生命周期拆分，再实施 F135 interned Error 与 0.10.0 版本。波次 5 的交付报告在 [T-02](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-02-state-facts.md)、[T-05](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-05-frame-layout.md)与 [T-17](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md)。
+2026-12-06 当前任务：T-08 冻结补证已完成（5,376/5,362/0/14；mutation A/B、export/format/shared 全绿），A-04 仍部分成立（F306/F405/F510 owner）；T-10/T-11 已完成（completed）；T-13 取得 PA-03/PA-05 owner 判断后重跑 A/B/C；T-14 补 S4-4 P4 全向量、S5 CLK-02/03/`cuexis_rr_compiled_clock_contract` 与真实 fixture（ExecutionHost 78/51,821，host Stop 最终修复后）；T-15 补真实 surface/进程/P4/设备；T-16 completed、T-07 待 T-09 核实；T-09 材料持续更新。
+
+2026-12-04 T-13 已恢复推进。在途批次已提交并推送为 `287f8234`（PR 47）；审批评论 `7390273296`；Version Gate `47188728656` 成功。PA-05 正常入口默认变换修复已实施（`engine/runtime/src/chart_world_instantiator.cpp`、`tests/playback/rr_compiled_capsule_contract_tests.cpp` 为本批次工作改动），已双复核通过、owner 已接受跨路径统一语义，随本批次提交。本轮另修复 hosted CI 新增的两个红：`engine/gameplay_packed/src/compiled_capsule_read.cpp` 缺 `<cstring>`（GCC candidate 编译红）与 HANDOFF 指向 `out/` 的断链；`<cstring>` 已提交为 `fe7f9b91`，随本批次推送；HANDOFF 断链修复随本批次推送后复跑 hosted CI。当前 hosted CI 既有红：Windows MSVC/MinGW 的 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`）、GCC Shared Release 的 `reference_host_staging` 共享库缺失、vcpkg SSL 环境红、`cuexis_external_consumer_add_subdirectory_audio_sdl` 消费者红。
+
+2026-12-03 本批文档收尾记录（历史）。三个已派worker的本批交付已收齐、独立读核并写入正式本地报告 `out/review/stage-07-rr/T-13/20261203-continued/poincare-batch-pause-report.md`；原子登记见同目录 `poincare-status-draft.md` S5。Cicero与Darwin双审签核均已收，两位未发现本批交付阻断，见`out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md`（本地证据，`out/` 不入库）。该暂停状态已于 2026-12-04 解除：T-13 恢复推进，批次提交并推送为 `287f8234`，PA-05 正常入口默认变换修复随本批次提交；本段保留为历史记录。
+
+2026-12-03 PR 47 交接转为仅本地。撤销后续推送、批准评论及远端重跑。撤销前的推送回执记录 `stage-7-rr` 从 `5ec77124` 快进到 `d12e5d55cb6405971aaffe0da43690af183bc5ad`，推后读回 base `43eb0c94a015230afd336543058fda0f74c1d21b`、tree `36cdf0e4c04aa382bb6808ec7c0e8ec8a8fb0064`。本次推送只交付日期提交。Curie 和 Gibbs 分别签核了日期提交 `d12e5d55`。版本工具生成了绑定该 head 的 SDK 批准评论草稿。现有回执仅覆盖草稿生成，Stage 7-RR 正式接受仍开放。
+
+2026-11-29 owner 选择[只维护当前 Chart 与 Gameplay 目标](adr/0048-latest-chart-gameplay-only.md)。本轮同步决策与执行文档，停止为持续旧谱兼容、旧规则等价与通用跨代迁移新增维护义务；现有构建与测试约束保持，旧路径实际退役后才可移除专属验收；当前目标仍为 Chart v5＋Gameplay v3。下列旧任务日志描述原交付状态，后续实施按修订任务卡验收，撤项不计为修复或通过。
+
+owner 随后明确：本轮只更新交接，下一次对话继续 Stage 7-RR 剩余任务；暂时保留旧代码，不安排独立的删除或清理任务，也不新增跨代兼容维护。仍被当前路径调用的实现、共享依赖及其失败项按原任务处理，测试和构建约束不放宽。
+
+owner 进一步确认：后续只维护当前一份 Chart 与一份 Gameplay，旧格式直接退出新主线支持，不继续厘清或扩展跨代兼容矩阵。版本号仍用于识别和明确拒绝；暂时保留旧代码不等于继续承诺旧格式兼容。版本关系入口见 [Gameplay V2 Spec §2](formats/GAMEPLAY_V2_SPEC.md#2-版本层级与兼容)，该节旧组合按 ADR 0048 限定为旧实施记录。
+
+正式默认入口按现行[Stage 8 计划](stage_plans/future/stage-08/plan.md)在 RR 与 Stage 7.5 验收交接后完成，并在 Stage 8 关闭接受后生效；当前没有日历日期承诺。下一次仍先完成 RR 剩余任务。
+
+入口核对：`CMakeLists.txt` 中 `CUEXIS_ENABLE_CHART_V5_CANDIDATE` 默认关闭，Player 的 `--candidate-entry` 要求实验构建；`engine/playback/src/playback_session_prepare.cpp` 的非候选分支仍执行普通文档加载并处理 Chart v4。因此不能把“旧代码全部需要显式开关”作为已隔离的事实，也不能据此直接删除。
+
+2026-12-02 T-06 验收专项复核已补录：F207 七个选定 ResourceScope 用例 7/7、128 assertions 通过，原 owner guard 与建库拒环静态检查保留；F427 在 Windows MSVC debug/真实 GL 的两后端各 6 assertions 通过，错线程析构与 move-assign 均 `exit=91` 且 marker 完整，owner 路径 `exit=0`，只记局部验收成立。真实 Player smoke 修复前复现 reload 发布 Paused 后 Frame 5 未到 625 ms；smoke reload 后显式 Play 后，shared-debug、candidate-shared-debug 与 static debug 均完成 6 帧。非空作者画幅表继续跨 T-11/T-13；格式化后整仓 `cuexis_format_check` 最终退出 0。证据见[验收专项复核](stage_reports/stages/stage-07-rr/verification/2026-12-02-t-06-acceptance-review.md)。
+
+2026-12-03 T-08 最终矩阵：四份 full 原始日志均以冻结源 `ef9793d78f293b95f7ee0a681e3adcce898d5f22` 启动并 `exit=0`，合计 5,106 项（5,092 通过、14 跳过、0 失败）。candidate 两条 state 直接记录最终 manifest `1847E863...C9C2B`；两条 default full 于 `2026-12-02T22:24:22Z` 由旧 `DC3F13F1...274D9E` 事后回绑，raw log 只嵌入 source/head。最终同源判断依赖 `source-manifest.tsv`、`FREEZE_SIGNAL.json`、`matrix-state` 与回绑 audit 的组合证据，不能表述为每份 raw log 自带 manifest 自证。F310 最终展示为 full AST 1,381 行（9 migrated/1,280 protected-retention/92 internal/0 unclassified），G08 为 2 active＋4 dormant，G09 为 92；分类/兼容保留成立，公共退出未关闭。本轮文档检查：`check_docs.py` exit 0（809 个 Markdown、20 个 candidate JSON/CXT），`check_docs_facts.py` 与 `gen_docs_map.py --check` 均 exit 0（790 个生成文档），RR 调度检查与 `git diff --check` 均 exit 0。
+
+2026-12-03 F207 补录：Kuhn 于 2026-12-02 完成最终独立验证。专用 target `cuexis_assets_scope_injected_tests` 从完整公开 scope 事务触发，普通套件仍链接产品库，生产源和安装头未改；普通套件 28/357、注入套件 2/110、CTest 21/21、Runtime/Portable 4/4 通过。五类 fallback 均走公开请求，cycle 的三层 `dependency_failed` 完整指向 `dependency_cycle`，状态回滚与恢复成立；owner guard 与真实建库拒环两项局部验收也成立。F207 记 `已核实 / 已修`，但 T-06 总体仍部分成立。见[受控动态复核](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-06-f207-controlled-dynamic.md)。
+
+2026-12-03 T-08 冻结前历史记录：本轮已授权长矩阵，证据账本在 `out/review/stage-07-rr/T-08/20261203/ledger/`。已有 branch `stage-7-rr` 上的 fresh 配置/构建、targets、四安装、默认/候选 static gates、candidate static full `1386/1386` 以及 dumpbin/compare 时点证据；这些是已有分支证据，不是最终签收。账本位于 `out/`，独立 checkout 不随附，交叉验收须在当前工作树读取或另行导出摘要。T-08 真实红项分开记录：主树 candidate-shared 02:03 构建日志为 C1083；同一 dirty tree 的隔离 candidate-shared 必需目标 02:55 已退出 0，只算局部覆盖，不能替代主树回执。`gates/candidate-shared-acceptance` 0/3（fixture 缺失/command-case 写权限竞争）与 `full/headless-debug` 的 4 个 external consumer 失败仍是当前矩阵红；`full/headless-shared-debug` 的 F135 单项失败归对应 F135 负责人。上述 T-08 红项归 T-08 负责人，不能用既有 quick/历史通过覆盖。T-08 产品写域现已冻结；该段保留冻结前证据快照。当前 T-10 已获独占产品实施许可，正在生产实现，尚未通过整卡或阶段验收。T-08 剩余最后清单展示、报告和 T-09 跨卡矩阵只在同一冻结源复验。
+
+2026-12-03 T-08 最终矩阵验收记录：Windows MSVC Debug 四配置 full CTest 合计 5,106 项，5,092 通过、14 跳过、0 失败，四份日志均 `exit=0`。final-freeze 四安装面与直接 `find_package` consumers 均 4/4 通过，默认/候选精确导出 gate 与比较 `exit=0`；F310 full AST 为 1,381 行，分类与兼容保留成立。两个 default full 的 manifest 字段在测试后从旧值回绑到最终 `1847E863...C9C2B`，raw log 只自证冻结 source/head；最终同源判断是 manifest、state、audit 的组合证据。报告见[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)，可随 repo 摘要见[final-matrix-summary](stage_reports/stages/stage-07-rr/evidence/t-08/2026-12-03/final-matrix-summary.txt)。T-08 卡总体仍为部分成立，公共退出/发布证据不由本矩阵关闭。
+
+2026-12-03 T-08 R3/B3 overlay 定向附注：前面的 5,106 项 full 结果仍是冻结 source/head `ef9793d` 加 `r3-close-gibbs` overlay 的旧 full 回执，不因新提交改写。Kuhn 复核 `b0a0c7d8` 后，R3 同一哈希三次各 12,459 assertions、唯一 lifecycle（accepted/retired/confirmed 各 1、owners exited、control sequence 一次），B3 108 assertions，独立 2/2；这些是新增 overlay 定向证据，不是新的四配置 full 或 T-08 卡级完成。可移植摘要见[`r3-b3-overlay-summary.txt`](stage_reports/stages/stage-07-rr/evidence/t-08/2026-12-03/r3-b3-overlay-summary.txt)，报告索引仍指[最终矩阵验收](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md)。
+
+2026-12-03 T-10 卡级结案（历史时点）：两名审阅者的 W1–W4、StopCut 终态与 unload/rebind 动态验证通过，Franklin 的真实安装消费者以 1/1、相关四项 4/4 补入；T-10 卡结论为**成立**，报告见[T-10 卡级结案](stage_reports/stages/stage-07-rr/implementation/2026-12-03-t-10-card-closeout.md)。T-08 最终矩阵展示与报告已归档，T-09 跨卡矩阵仍只在同一冻结源复验，不再修改 T-08 产品。T-09 full/跨波矩阵是阶段退出证据，不作为 T-10 开工前置；只有 T-08 卡内消费者、导出、host、F310 等直接红项会影响冻结结论。
+
+2026-12-03 T-10 安装 facade 续记（原红据时点）：旧卡级结案、W1–W4、StopCut、内部 settlement buffer、Hilbert consumer 与 Franklin 真实安装 4/4 均保留原历史结果，不重写。该轮 T-10 重开为**部分成立**：新安装 probe 在 `candidate-shared-debug` 的公共路径上 `prepareGameplayLoad+commit` 成功后，`prepareGameplaySettlementBuffer` 以退出 2 返回 `session.mutation_rejected: the session has no bound v3 advance run`；当时源码显示公共 attach/commit 保留 `gameplayContent`，而 settlement prepare 在该值有效时拒绝，内部 `GameplaySettlementAccess::attach` 没有公共生产调用者。该轮第 61 行的 buffer 构造、move、`at/dictionary` 与析构未闭合；私有 detail 链接阴性已由 LNK2019 + LNK1120 证实，公共成员去掉 API 注解的变异待证。真实新 v3 内容经源、Capsule5、Graph2 三路进入同一拥有型 Prepared 的职责归 T-13；T-10/T-13 共同关闭点、红据哈希与 4/4 历史边界见[安装 facade 续记](stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md)。Curie 交换单已落盘在 `out/review/stage-07-rr/T-10/20261203-build-verifier/handoff-curie-installed-facade.md`，原轮待独立回执；后续两个具名 prefix 的窄正例与余项见下述 T-13 续记及任务卡证据。
+
+2026-12-03 T-11 单输入作者画幅切片成立。`5ec77124` 的 12 项源哈希一致，候选 static/shared 定向各 1 case/60 assertions，相关 CTest 3/3、1/1；另有独立只读复核确认 single-source entry/loader、生产 `PrepareArtifact` 接线（动态用例写入同型 vector）、v5 拒绝与失败重载保留 A，未重跑构建。此 scoped 结论不等于 T-11 全卡或 T-13 真实 Reader/prepare/非空帧验收。见[可移植回执](stage_reports/stages/stage-07-rr/evidence/t-11/2026-12-03/single-input-scope.txt)及本地独立复核 `out/review/stage-07-rr/T-11/20261203-author-framing/t11-scope-independent-check.md`。
+
+T-12 卡级 Gate 0 于 2026-12-03 以 `ce9435148cb61e103d2fce6ab111684023fed5c4` 完成。Curie 签核 `a02a8bf0` 的 F302 静态安装和 `F69F272B…` 源文件的 TT-05。Kuhn 签核 `ce943514` 的 Gate 0 总绑定。终点、94ca6d4d dirty-tree 与最终提交差异、F302 边界和断言依据见 [T-12 卡级证据](stage_plans/active/stage-07-rr/tasks/T-12.md#证据)。F302 不扩展为 T-13 Reader/Prepared、shared/Release 安装矩阵或阶段接受。
+
+T-13当前为**推进中/部分成立**。批次已提交并推送为`287f8234`（PR 47；审批评论`7390273296`；Version Gate`47188728656`成功）；PA-05 正常入口默认变换已实施并双复核通过、owner 已接受跨路径统一语义，随本批次提交（详见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)的 2026-12-04 小节）。PA-01/04+Reader33/33（新增合同2691 assertions、真实发布190 assertions），Playback工厂直达路径1/1、2219 assertions及既有投影回归18/18、1943 assertions；正常nonfirst的GameplayOnly九组合112 assertions通过。剩余T-13项：普通源RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键、三个候选schema、PA-01..06/TT/GP/R5/P5矩阵与T-10/T-11共同关闭点。CI已知红：4个frame/GL用例（hosted runner GL能力限制）、GCC Shared Release的`reference_host_staging`共享库缺失、vcpkg SSL环境、`cuexis_external_consumer_add_subdirectory_audio_sdl`消费者。报告/manifest/实测EXE分轮绑定；历史31/31与本批33/33分轮。PA-05 第一版实现 `f6aeb605…` 每次 prepare 多一次堆分配（runtime 注入断言 10,941→10,964、PD3a 3,782→3,805），最终版改为零额外分配二次遍历（`f3aa5b33…`），runtime 恢复 10,941/57；归因证据在 `out/review/stage-07-rr/t-13-pa05-seam-20261204T040034/attribution/`，最终字节绑定为 `on-final-bytes/`（四目标 clean 重建构建日志均 exit 0，`BINARY_BINDING_STABLE=True`，新二进制 runtime `a0d74d71…`、playback `833da3ed…`、cxc `9dd22c7b…`、world `8e2db6da…`、runtime.lib `fcedfd50…`；world 测试不链 runtime，作为不变量基线单独 623/30），复核与 owner 接受摘要见同目录 `reviews/`。
+
+当前工厂直达切片的材质寿命、整数sampler和权威RES1消费已有新绿据；普通Source JSON的RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键继续开放。PA-03 fixture写入权威binding行后重新终结/digest，保存beat3变异另声明未绑定BHV Step，不能外推普通源lowering或完整锚全集。frame04/BPM137、124999材质红据、PA-04 reason及其后生产反例、旧public-bind和安装4/4全部保留时点。Darwin具名shared4/4、四参数Miss@1024390、真实at API变异及旧headless对照仍仅各自局部窗口；完整PA/TT/GP/R5/P5和T-10/T-11共同关闭点不缩减。
+
+以下实施进度与远端 CI 为此前记录的快照，接手时按实际提交和新增证据刷新，不代表本轮复验：
+
+T-06 第一轮只完成帧对象、GL 实验桥、安装面与 F135 场景 1/2/3/5，交付记为部分成立，见[部分交付](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-06-frame-bridge-partial.md)。T-10 已完成九轮：值层、计分、作者 CLI、运行 records/Prepared 存储、`cuexis_judgement_compile` 骨架与 `runtime::AdvanceKernel`（编号/Stop、GP-02 四向量、单元耗尽 Fold、GP-04 多单元、最小 replay）；GP-03 内核面已关闭并经独立复核（§46），Playback owning DTO/投影已落地（§47）；剩余 legacy 输入切换、同局恢复与 T-14 访问器。T-12 停在本地检查点 `039d1a83`：Graph2 行 writer、图值收集、GPH0/GPD0 发射完成，`cuexis_rr_timing_contract` 6901 断言通过；GPR0/GRC0、精确原子断言与负例、`InternalJudgementCompile` 实验安装未做。owner 已安排其他 agent 接续，交接见 `out/review/stage-07-rr/T-12/rows/checkpoint.md`。T-14 中间切片 `5d76a0ba` 与生产 locator 修正 `031f1848` 已本地提交：Reload/Rebuild/Retry/Pause 准入、首装限制、按锁定 locator 重开（生产函数级）、D-14 实时/剩余原因、Failed Reload 恢复接通；debug 43 cases/683 assertions、candidate 49/929、P4-01 debug/headless 各 1/1，release 编译与格式通过。bootstrap 解析出的 entry 仍未锁定：player 直接依赖 project/cxc 被 `VerifyArchitecture.cmake:790` 拒绝，playback 也没有公开“返回 resolved bootstrap entry / 按锁定 entry 重开”的 API，需要另开 engine/playback 任务；实时 gameplay 是否真冻结、设备/窗口/音频 smoke 未验证。复核判 T-14 整体仍部分成立。T-08、T-11、T-17 主体完成；T-07、T-13、T-15、T-16 未开始。T-09 退场草稿完成，结论为退场不成立（18 项缺口），Stage 7-RR 保持 active。F508 已按登记册 §42 的拆分落地（§43）：内容卸载保留控制身份，Close 终态清理，`rr_session_unload_lifecycle` 六 SECTION 通过；F135 已按形状 2 实现并独立复核（§44），`Error` 112 B、零分配与持续 OOM 成立；SDK API 已升到 0.10.0。治理树引导 PR 48 已合并（`43eb0c94`），master 已并入分支并把 build 升到 26.11.24-2；PR 47 远端 head 为 `20ae3831`，CI 40 项通过、4 项跳过；审批评论 `7146160357` 绑定该 head 与 UTC 2026-11-24。本地另有一批未推送提交：`a2fbf7ed`、`30cf935d`、`1085b5f7`、`224f23f7`、`5d76a0ba`、`039d1a83`、`031f1848` 及后续 HANDOFF 更新，按 owner 指示暂不推送。CI 随后暴露三类问题：文档链接指向未入库的 `out/`、F135 探针的 `new int` 在 -O2 下被优化掉、只替换 plain new/delete 与 libstdc++ 的 nothrow 分配/ sized 释放不配对触发 ASan mismatch。MinGW release 的失败就是第二类，日志被截断才看起来像中断。`8bc2ec97` 之后的三类修复已推送并复验；`20ae3831` 的 CI 40 项全绿、4 项跳过；后续本地提交待成批推送。波次 5 的交付报告在 [T-02](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-02-state-facts.md)、[T-05](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-05-frame-layout.md)与 [T-17](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md)。
 
 T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readiness/2026-11-23-t-01-dispatch-baseline.md)；T-03 证据在 [合同与诊断交付](stage_reports/stages/stage-07-rr/implementation/2026-11-23-t-03-contracts-and-diagnostics.md)；T-04 证据在 [构建闭包拆分与隔离门禁](stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-04-build-isolation.md)。派单输入的规范哈希取基线 blob，见 [hashes.txt](stage_reports/stages/stage-07-rr/evidence/t-01-baseline/hashes.txt)，独立 checkout 复算不需要 `out/`。
 
 ## 下一步
 
-1. 按[唯一调度](stage_plans/active/stage-07-rr/schedule.md)启动波次 6 的 T-06；T-08 等 T-06，T-10 等 T-07/T-08；T-09 的退出材料与设备项留给 owner。
-2. 每卡按其任务级验收取证并回写发现处置；文档变更收尾前运行文档总入口、事实、命名与生成物检查。
-3. 实际发布、SDK 晋升与旧 API 退役仍各自单独取得；设备与实体听音项留给 owner。
+2026-12-06 更新：
+
+1. T-08 补证已完成；按结果回填 A-04（仍部分成立，F306/F405/F510 owner 处置待定）并更新文档。
+2. T-10/T-11 已完成（completed）；T-13 继续 PA-03/PA-05 owner 判断、A/B/C 重跑与最终接受材料。
+3. T-13：取得 PA-03 test-only carrier、PA-05 Project 未选文件的 owner 判断；重跑 A/B/C 与 full CTest，整理最终接受材料。
+4. T-14：补 S4-4 P4 全向量、S5 CLK-02/03 与 `cuexis_rr_compiled_clock_contract`、真实 realtime fixture；补窗口/音频/设备 smoke 后做卡级验收。
+5. T-15：补真实 `SdlPlayerSurface`/`commandForAction`、进程级 startup/错误窗口、P4-01/02/06/08–10、D-14/F525、正式 keymap/支持表。
+6. T-07/T-09：T-09 逐项核实 T-07 20 个 ID；执行阴性复核与最终门禁。设备/发布按 `device-verification-checklist.md` 取得 R5/GL、Darwin、音频、实体设备/GPU 证据；owner 裁定 hosted/WSL、candidate Release、F306/F405/F510；最后请求阶段接受。
 
 ## 阻塞与待决
 
-RR-F508 的 unload 清零与 R1 定向 Close/retire 幂等重放冲突，需要 replay ledger 设计裁定后才能重新实施；RR-F135 场景 4 需要 D-04 先裁定不分配的错误表示。GL 边界门禁因 T-05/T-06 的渲染测试直接调用 GL 而变红，修复在 task-25。F132 的旧身份字节需要 T-10 在改动前 dump（改动前基线已采集，见[身份字节基线](stage_reports/stages/stage-07-rr/evidence/t-03/identity-baseline/identity-baseline.md)）；F135 的五类故障注入与安装消费者分别归 T-06、T-08。D-20 的正式发行判定语料在仓库内为空集，历史发行资料是否存在无法核实，缺口已具名交 T-09；两套外部包的当前实现重放已完成，见[只读重放证据](stage_reports/stages/stage-07-rr/evidence/external-corpus/replay-current/replay-current.md)。
+2026-12-06 当前阻塞：A-04 仅剩 F306/F405/F510 owner 处置与 T-08 剩余观察（mutation A consumer/link 负例、20261203 导出冻结表重取、T11CandidateGates 未启用）；T-10/T-11 已完成（completed）；T-13 PA-03/PA-05/A-B-C 重跑；T-14 S4-4/S5 与真实 fixture；T-15 真实 surface/进程/设备；设备 8 项待 owner；hosted/WSL、candidate Release 待 owner；CI 已知红（4 frame/GL、GCC Shared Release `reference_host_staging`、startup_failure）；T-09 退场不成立。D-20 §51 已落位，F132 保留到旧路径退役。
+
+F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。2026-12-05 D-20 已按 ADR 0048 在 findings §51 登记为“正式旧语料不适用、内部候选语料可回归”；旧代码退役前不关闭 F132/D-20 未核实项。
 
 ## 验证状态
 
+2026-12-06 冻结快照 `0399e6ef`（37 笔，tree `86ade817`，版本 `26.12.6-1`）：T-08 补证完成，四配置 full CTest 合计 5,376 项/5,362 通过/0 失败/14 跳过（candidate-headless 1483、candidate-shared 1607、headless 1145、headless-shared 1141；781.1/998.1/519.2/565.1s）；T-10/T-11 同 HEAD 46 steps/0 failed，old 4/4、四前缀安装/header/version gate、shared export/import gates 3/3、T-11 diagnostics 全过；mutation A/B 成立，export/format/shared 全绿，shared-debug full build 修复（253s）。T-16 completed：`rr_chart_write` 342/1、chart 43,853/244、chart 回归 131/131、media 647/25；T-07 `c2511c30`；T-14 ExecutionHost 78/51,821（host Stop 最终修复后）。A-04 仍部分成立（F306/F405/F510 owner）。
+
+2026-12-04 本轮文档门禁：修正 HANDOFF 中 3 处指向 `out/` 的断链（改为纯文本本地证据引用，`out/` 不入库），并把交接事实更新到 T-13 恢复推进、批次推送 `287f8234`、PA-05 正常入口默认变换已双复核通过并随本批次提交。`python -B tools/check_docs.py` exit 0（813 Markdown、20 candidate JSON/CXT）、`python -B tools/verification/check_docs_facts.py` exit 0（版本漂移 0）、`python -B tools/verification/gen_docs_map.py --check` exit 0（794 文档）；生成物已是最新，未刷新生成页。
+
+2026-12-04 PA-05 最终字节重绑：`out/review/stage-07-rr/t-13-pa05-seam-20261204T040034/on-final-bytes/RESULTS-v2.md` 记录四目标 clean rebuild（runtime 118 步/98.8s、world 6 步/11.8s、playback 185 步/283.0s、cxc 35 步/52.9s，均 exit 0）与全部重跑计数（world 623/30、runtime 10,941/57、playback 198/199 仅既有 :456 红、CXC 17/17、gameplay_packed 61/61、contract 2,303、PA-05 235/130）；`binaries-v2.tsv` 绑定新二进制，测试前后 `BINARY_BINDING_STABLE=True`。第一版“每次 prepare 多一次分配”的归因保留在 `attribution/`；world 测试不链 runtime，仅作不变量基线单独重建。复核摘要与 owner 接受记录见同目录 `reviews/`（原始复核输出未单独落盘）。
+
+2026-12-03本批暂停接收独立复算：Reader封存1670/1670、留存源452/452与产物216/216；Playback23/23源副本、14/14证据和保存EXE；PA-05 12/12源及副本、8/8二进制、9/9fixture和4/4日志及副本均吻合。受验目录、配置、命令/退出码和SHA-256见T-13证据及本地S5，不能合并为同源全矩阵。原文档门禁`pause-doc-gates.json`、原始两门日志及六项清单`pause-final-doc-identities.json`均保留签核前冻结内容与哈希；Cicero和Darwin双审已收，见`out/review/stage-07-rr/T-13/20261203-continued/pause-secondary-signoff-20261203.md`（本地证据，`out/` 不入库）。本次HANDOFF形成签核后的文档版本，两门重跑回执另存同目录`signoff-doc-gates.json`。
+
+2026-12-03 Darwin局部增补只读复核：新增报告、日志和清单161/161，二进制身份19/19，新shared产品87/87、复用static93/93，32份result及原日志哈希吻合；shared局部1599输入四清单相同。旧headless96/96和旧shared91/91产品仍吻合。Reader EXE/map/Judgement三份旧hash副本3/3吻合，Reader read归档已被后续工人刷新且无旧hash副本；13:00的103/103只表示历史瞬时实算。S4时局部清单已有30份源变化，该轮绿据只认证原局部窗口。独立审计与分轮身份见本地草稿S4和T-13证据。 S5另从PA-01/04的`frozen-pa06`独立核得349/349留存文件，包含旧read archive精确SHA `34ef3d834b961b3f69e9c8bfc1b361b4533b75d21696b7a06069383fbb0ee315`副本；此前S4“无旧副本”为当时观察，留存缺项现有新证据补齐。
+
+2026-12-04 PR 47 事实复核：PR #47 状态 open、headRefOid `287f8234`（与本机 HEAD 一致，已推送）；审批评论 `7390273296` 经 gh 只读确认存在（2026-12-03T19:48:49Z）；Version Gate run `47188728656` conclusion=success、headSha=`287f8234`。此前“缺评论 ID、缺 Version Gate 结果、无法核实”的记录由本轮刷新；SDK 批准评论的发布读回不在本交接范围。
+
+旧 head `5ec77124` 的 Documentation contracts 作业 `144056564918` 配置成功。第 9 步首条命令 `check_docs.py` 报一项错误：[BUILDING](guides/BUILDING.md) 生成块第 20 项缺 `cuexis_playback_frame_layout_attach_object`，退出 1，同一步后十条命令随即停止。隔离树 `5df19223` 用既有 debug 清单复现同一错误，补一行后 83 项顺序完全匹配，工作流第 9 步的 11 条命令在本地均退出 0。本次文档成稿及生成页修正待独立双审。
+
+2026-12-03 T-10 历史结案验证（保留）：R2 冻结 69 项，6 项窄清单在冻结与收尾复核均为 0 mismatch；static/shared Judgement 各 259/259，`cuexis_rr_advance_contract` 713 assertions，`rr_settlement_buffer` 734 assertions。稳定快照定向 Judgement 13/13（340 assertions），early StopCut 34 assertions，完整 Judgement 260/260，Hilbert consumer 2/2；post-fix Stop 复现 `status=1`、score 存在、`post_stop_advance=0`、frontier 1000。W4 static/shared 的普通更新复用为各 10 assertions，相同身份重绑拒绝为各 53 assertions。Franklin 在 Windows MSVC `candidate-shared-debug` 得到真实安装 consumer 1/1（15.63 s）、相关四项 4/4（17.45 s）。R2 全量当前树收尾时因 T-11 修改 `engine/playback/CMakeLists.txt` 出现 1 个冻结外漂移；T-10 检查点只收冻结内容，导出提交另按 69 项复验。
+
+2026-12-03 T-10 安装 facade 续记（原红据时点）：Franklin 新安装 probe 的 `prepareGameplayLoad=ok commit=ok` 后，`prepareGameplaySettlementBuffer` 返回 `session.mutation_rejected: the session has no bound v3 advance run`，run exit=2；红日志 SHA-256 `B1559A677C72ECA8188ADDC3E31D5CDB8ECE44A37A2C673007BE2B1EC4E134B4`，prefix manifest 65 项 0 mismatch；T-13 staged negative-export log SHA-256 `E8E6407FF2CDA787B1808332514F2C8A9E7176F11097784B5D827A0DA1487D16`，精确 `prepareBuffer` 的 `LNK2019 + LNK1120` 成立。旧 4/4（17.60 s，exit 0）保留为历史时点，不能覆盖该公共路径红据。
+
+2026-12-03 T-13 scoped 续记：Reader 最终回执记录 31 registered、31/31、exit 0；13:00 UTC 文档编辑前独立复算源246/246、二进制103/103、封存文件297/297吻合。headless/shared 的具名 prefix 各1/1，实际 v3 fixture 为 source.capsule；仅覆盖 buffer 拥有值窄路径。frame-contract-04 为1217 assertions/7 failed、CTest exit8；BPM137边界为96 assertions/6 failed，原回执记进程exit42；后续loops-owning-05为219 assertions通过，未绑定完整selector/新冻结。PA-04 Capsule reason红据run1独立保留。回执身份、材质寿命与FactBinding分列、源漂移及未验项详见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)。这些是他人原始运行的独立读核/复算；本轮不运行产品构建或测试。
+
+2026-12-03 状态同步文档门禁全部 exit 0。`check_docs.py` strict 校验 813 篇 Markdown、20 份 candidate JSON/CXT，并复用 fresh `debug` 的 83 项 target 清单（SHA-256 `94A756F90B002CE60DDF31BAD7208EFFE217EA148430D529AA563650EAFAF8AA`）。`check_docs_facts.py` 版本漂移 0，`gen_docs_map.py --check` 794 项，RR 调度 17 active / 0 candidate / 1 completed，`git diff --check` exit 0。
+
+2026-12-03 T-10/T-11 文档门禁（较早记录）：`check_docs.py` exit 0（813 Markdown、20 candidate JSON/CXT），`check_docs_facts.py` exit 0，`gen_docs_map.py --check` exit 0（794 generated documents），RR 调度检查 exit 0（17 active、0 candidate、1 completed），`git diff --check` exit 0。
+2026-12-03 F207 补录：Kuhn 最终独立验证为普通套件 28/357、注入套件 2/110、CTest 21/21、Runtime/Portable 4/4；五类 fallback 65 assertions 均走公开请求，cycle 45 assertions 校验三层 dependency_failed 到 dependency_cycle、回滚与恢复。owner guard 14、真实建库拒环 6、manager expiration 9 与 manager fallback failure 46 assertions 成立。fresh `debug` target facts 为 82 项，专用 target 位于第 49 行；`BUILDING.md` 已按该事实刷新。F207 记 `已核实 / 已修`。最终文档检查通过：`CUEXIS_TARGETS_FILE` 指向 fresh facts 时 `check_docs.py` 校验 806 个 Markdown、20 个 candidate JSON/CXT，事实检查版本漂移 0；登记册历史保护、RR 调度、787 个生成文档和 `git diff --check` 均退出 0。
+
+2026-12-02 T-06 补录：F427 两后端各 6 assertions，两个错线程场景 exit=91 且完整 marker，owner exit=0，相邻生命周期 4/4，架构检查通过；F207 七个 ResourceScope 用例 7/7、128 assertions；真实 Player smoke 修复前复现 reload 后 Paused/Frame 5 未到 625 ms，修复后 shared、candidate-shared、static 均完成 6 帧。F427 仅 Windows MSVC debug/真实 GL 局部验收；格式化后整仓 `cuexis_format_check` 退出 0。F207 只记录正常路径受验切片，整体仍开放且动态分支缺证。关键回执已精简为 `docs/stage_reports/stages/stage-07-rr/evidence/t-06/2026-12-02/` 下的脱敏结果摘要和格式摘要；最终 20 个受验代码文件重算后与 manifest 逐项一致（代码集 SHA-256 `B008323570C5C9817735C14D71779DE3177FEDA97681674478DBF2589C3C354C`）。文档总入口检查（805 个 Markdown、20 个 candidate 文件）、事实检查（SDK 0.10.0、build 26.11.24-2）、RR 调度检查、对 `ef9793d` 的登记册历史保护、786 个文档的生成页新鲜度与 `git diff --check` 均退出 0。
+
+2026-11-29 单版本维护澄清：已定位 Gameplay V2 Spec §2 的版本组合与兼容矩阵，并同步 ADR 0048、版本政策和当前计划；当前目标的源/成品一致性、旧输入拒绝及构建测试继续执行。文档总入口、事实、RR 调度、生成页与差异空白检查均退出 0；本次文档修订不代表产品入口已切换或完成发行验收。
+
+2026-11-29 交接补充：本次仅修改 HANDOFF，静态核对候选开关与普通加载分支；`python -B tools/check_docs.py`、`python -B tools/verification/check_docs_facts.py` 与 `git diff --check` 均退出 0。本次未运行产品构建或测试，既有产品验证记录仍按原提交与范围理解。
+
+2026-11-29：ADR 0048 与现行计划/合同已同步为当前 Chart/Gameplay 单版本维护；owner 明确测试和构建约束不放宽。文档总入口、事实、RR 调度与差异空白检查均退出 0；原发现定义保护通过。原 P5 验证向量保留，旧路径在役时仍须执行。此次只修改文档，尚未退役旧实现、切换默认入口或运行产品构建/测试；当前目标的实施与验证由后续对应任务完成，旧实现退役暂不安排。
+
+2026-11-25 二维遮罩排期已同步至 Stage 8–14 提纲和路线图。文档、事实、生成物、命名与差异空白检查通过。下一次设计细化归 Stage 9 启动时处理。
+
 T-01：文档总入口、事实、生成物、调度与 `git diff --check` 全部退出 0；独立代理复现调度正反例，正本哈希未变；交叉核验重算 202 个派单路径的 blob 哈希，0 不一致；冷启动 T-04/T-06 成立、T-13 补注后复验成立。
 
-T-03：四个预设上 `rr2_contract_packed`、`rr2_contract_beat`、`rr2_contract_entry`、`rr2_contract_input` 与两条 RPA B3 对照均退出 0；本轮修正了 input 用例里一处错误的 `wasForwarded` 断言。F135 故障注入与安装消费者未执行，不能按通过计。
+T-03：四个预设上 `rr2_contract_packed`、`rr2_contract_beat`、`rr2_contract_entry`、`rr2_contract_input` 与两条 RPA B3 对照均退出 0；本轮修正了 input 用例里一处错误的 `wasForwarded` 断言。F135 故障注入已由 T-06 执行并通过（登记册 §44），安装消费者验收未执行，不能按通过计。
 
 T-04：四个预设（`debug`、`headless-debug`、`candidate-headless-debug`、`candidate-shared-debug`）构建退出 0，各 7 项测试全通过；`rr-f302-minimal` 与 `rr-f302-tools` 两个独立配置门禁通过；五档安装前缀与两种消费者接线 10 组配置-构建-运行退出 0；A1/A3/B 阴性成立，A2 在修复门禁依赖 id 读取（`92539ad4`）后成立；RR-F216/F217/F434 分别成立（F216 的非 Windows 分支未在本机核实）。
 
 波次 5：T-02 的四项文档门禁与负例注入退出 0，RR-F105 部分成立，`[packed]` 69 例全过（含修复 T-04b 遗留的 SPEC-02 源单元列表）；T-05 的 `rr_frame_layout` 在 `debug` 4/4、`headless-debug` 3/3 通过，真实 GL 上下文覆盖借用 FBO 与状态恢复，`framebuffer_incomplete` 本机不可构造；T-17 的四例与既有 override 集在 `candidate-headless-debug` 通过，`headless-debug` 默认闭包测试通过、隔离门禁未回退。合并树上重新跑过：candidate 预设 `[packed]` 69/69、T-17 两例与 override 集全过；`debug` 的 `rr_frame_layout` 4/4、`[packed]` 69/69、隔离门禁与 T-03/T-04 七项测试全过。
 
-T-06：帧对象、能力检查、GL 实验桥（窗口路径只编译）、安装面、共享导出与 F135 场景 1/2/3/5 通过；场景 4 与宿主/Player 帧链未闭环。B4/R0 等 7 个 worker 用例在 F508 清零回退后全部恢复，`cuexis_architecture_tests` 因渲染测试直接调用 GL 变红，修复在 task-25。
+T-06：帧对象、能力检查、GL 实验桥（窗口路径只编译）、安装面、共享导出与 F135 五类场景通过；第二轮补齐宿主/Player 帧链；非空作者画幅表端到端、F207 两个不可达分支与 F427 子进程探针未闭环。B4/R0 等 7 个 worker 用例在 F508 清零回退后全部恢复，`cuexis_architecture_tests` 因渲染测试直接调用 GL 变红，修复在 task-25。
+
+F508 第二轮：`rr_session_unload_lifecycle` 六 SECTION 通过，`-L rpa` 186/186、`-L execution-host` 71/71、候选 playback 195/35794、默认闭包 137/17556；`cuexis_architecture_tests` 与 `cuexis_format_check` 退出 0，隔离门禁在 `candidate-debug`、`debug` 退出 0。PR 47 的编译修复在本地复现：GCC 全量构建、MSVC Release `cuexis_judgement_compile`、`candidate-debug` 的 `cuexis_chart_tools` 均退出 0；这些修复已随 `662b03e7` 推送，远端编译项转为通过。
+
+F135：lead 在 `candidate-debug` 重跑 F135 七例通过；独立复核重做尺寸、零分配、OOM、负编译与基线重跑，12 项成立，MSVC Release `Error` 112、`optional<Error>` 120、`FaultSlot` 56，`audit_layout.py` 全量重跑的 sizes 键与提交 JSON 一致；shared、Release 全量与 Clang 项目内 ctest 未做。
 
 CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuexis-targets.txt` 已同步到 `BUILDING.md` 目标块，`check_docs.py` 的 target contract 项退出 0。产品行为、设备与 hosted 证据随各责任任务取得。
 
+2026-11-24 暂停前：F135 探针改为整族替换，并用直接 `::operator new` 调用避免 -O2 优化；`debug` 的 F135 与 Diagnostics 11 例、格式门禁、文档／事实／命名／生成物检查均 exit 0。GCC Release、MinGW 与 ASan 上的修复结果要等下一次 CI 重跑。
+
+2026-11-24 修复验证：MinGW g++ `-O2` 的独立驱动上，旧 `new int` 写法 `threw=0`、`attempts=0`，新 `::operator new` 写法 `threw=1`、`attempts=1`；`std::stable_sort` 的临时缓冲经由替换后的 nothrow new 计数 1，说明分配与 sized 释放已成对。HEAD 归档到没有 `out/` 的目录后，`check_docs.py` 不再报断链，只报无 `.git` 时保护检查不可用。GCC Release、MinGW Release 与 ASan 的整树结果仍要等下一次推送后的 CI。
+
 ## 接手沿用的产品决定
 
-- RR 完整实现并实验验证 Gameplay v3；Stage 7.5 完整验收后 Stage 8 以 Chart v5＋Gameplay v3 为正式主线，旧内容按原规则、时间和身份运行。
+- 2026-11-25 选定二维遮罩排期。[Stage 9](stage_plans/future/stage-09/plan.md) 在 Chart v6 引入渲染遮罩，[Stage 11](stage_plans/future/stage-11/plan.md) 在 Chart v7 引入独立的基础判定域裁切。三维遮罩搁置。
+- 当前采用 ADR 0048：仅维护选定的最新 Chart 与 Gameplay；当前目标为 Chart v5＋Gameplay v3。测试、构建、阶段交接与发行约束保持；省去旧代码实际退役后的维护负担，不凭文档撤掉在役检查。
+- 2026-11-29 owner 补充：先保留旧代码，下一次继续 RR 剩余任务；不把删除旧代码作为当前工作。候选入口的显式开关不代表全部旧路径已隔离。
+- 2026-12-03 T-14 owner 已采纳 Playback 重开凭据方案：Playback 在首次实际解析时记录实际 carrier 与 entry，当前会话持有内部重开凭据；Retry 复用 A，Reload 使用同一 carrier、同一 entry path 读取新字节。该决定不等于实施或验收完成，T-14 仍为部分成立。
 - v5 保持 CXT2、Clip2、Behavior Event2 和整数 render.alpha 的原设计，拒绝旧作者动画语法。
 - 设备等待的计时、超时判断和处置归 Player，SDK 不实现该机制；取消/清理及终态须真实发生。
 - F501 的内容有效性与独立提交门禁、F135 的分配失败/容量/观测缺失分类、F203 的整批登记验证按已接受合同执行。
@@ -55,4 +154,22 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 
 ## 最近改动
 
-本轮已提交：`a22e255f` 治理落盘、`3b8bf41e` T-01 派单与证据、`569253d8` T-13 复验、`03334ecd` 命名硬规则与检查器、`6c77a888` T-01 证据修正、`5dc55387` T-04 拆分与改名迁移、`3943fb13` 门禁依赖遍历修复、`0bb2d927` D-20 双侧重放证据、`92539ad4` 门禁帮助函数依赖 id 修复、`8cfb302d` T-04 交付、`9c25a88f` 日期构建推进、`b07e20dc` T-05 几何与 GL、`5f1ef718` T-17 会话修复、`52f0d760` T-02 与 SPEC-02 修复、`95de188d` 波次 5 交付与状态回写、`b2ad4cf8` T-06 帧对象与 GL 桥、`8383672c` F508 清零回退。T-06 的部分交付报告与状态回写随后提交。
+2026-12-06：T-08 在冻结 HEAD `0399e6ef` 完成补证，四配置 5,376/5,362/0/14，T-10/T-11 同 HEAD 46 steps/0 failed；mutation A/B、export/format/shared 全绿。T-16 completed、T-07 提交 `c2511c30`、T-14 host Stop 最终修复后 78/51,821。A-04 仍部分成立（F306/F405/F510 owner）；T-10/T-11 已完成（completed）。T-09 退场不成立，阶段接受以 owner 签署为准。
+
+2026-12-04：三页文档校正 PA-05 最终字节证据：补记第一版 `f6aeb605…` 每次 prepare 多一次堆分配（runtime 10,941→10,964、PD3a 3,782→3,805）与最终零额外分配二次遍历 `f3aa5b33…`（runtime 恢复 10,941/57）；引用 `on-final-bytes/`（四目标 clean 重建、`BINARY_BINDING_STABLE=True`、world 不链 runtime 的单独基线）与新增 `reviews/owner-acceptance.md`、`reviews/review-receipts.md`；同步 `<cstring>` 已提交为 `fe7f9b91`。
+
+2026-12-04：T-13 恢复推进交接更新。批次已推送 `287f8234`（PR 47、审批评论 `7390273296`、Version Gate `47188728656` 成功，均经 gh 只读核对）；PA-05 正常入口默认变换修复已实施并双复核通过、随本批次提交；修复 hosted CI 新红（`engine/gameplay_packed/src/compiled_capsule_read.cpp` 补 `<cstring>`、HANDOFF 三处 `out/` 断链改纯文本），文档门禁重跑均 exit 0；4 个 frame/GL 用例分诊为 hosted runner GL 1.1 环境限制。
+
+2026-12-03：按 Cicero 三条具体修正更新本地 T-13 中间草稿，将 E05 六表级对照订正为五阴一阳，分开材质寿命与 FactBinding 证据，补具名帧/BPM137红据及 Reader 更新身份；仅将冻结 scoped 事实同步到 HANDOFF、CURRENT_STATUS 和 T-13 证据段。状态仍部分成立，历史红据、全量目标和 T-14 用户差异保留；双重二次验收由另一代理负责。
+
+2026-12-03：完成 T-10 卡级结案，归档 repo 内报告和证据摘要，记录双审动态结果、StopCut 修复、W4 unload/rebind 与 Franklin 真实安装消费者；同步 T-10 卡、CURRENT_STATUS、阶段计划和报告索引。T-10 完成不等于阶段通过，T-11 在途文件与 T-14 决策文档不进入本卡检查点。
+2026-12-03：新增 T-10 安装 facade 续记，纠正当前卡级状态为部分成立/active；保留旧结案、旧 4/4 与原始红据，登记公共 v3 绑定未闭合、T-13 共同关闭点和 Curie 待回执。同步报告索引、CURRENT_STATUS 与计划状态。
+2026-12-03：归档 T-08 最终 full CTest 矩阵验收报告、repo 内摘要和报告索引；记录 5,106 项/14 跳过、两个 default 事后 manifest 回绑边界、四安装/导出/宿主回执与 F310 最终展示，并同步 CURRENT_STATUS/HANDOFF。本轮未重跑产品测试，未修改 T-10/T-14 在途工作。
+
+2026-12-03：补录 F207 最终独立验证、专用测试域与 `已核实 / 已修` 处置；T-06 卡记录 `tests/assets` 测试域补充及最终 target 名称，报告、登记册、当前状态和报告索引同步。`BUILDING.md` target 块由 fresh `debug` 82-target 产物刷新，专用 target 位于第 49 行。
+
+2026-12-02：补录 T-06 F207 7/7 资源用例、F427 两后端 6-assertion 局部验收、reload 后 smoke 根因与六帧修复结果；同步更新 T-06 卡、CURRENT_STATUS、报告索引、登记册 F427 与 §49；F207 定义维持原开放状态。关键 out 回执已精简为脱敏结果摘要和格式摘要。整仓格式门禁通过。
+
+2026-11-29：五个文档工作流 skill 已提交于本地 `b6e30d18`。本次提交归档 ADR 0048 单版本维护政策、相关合同与阶段计划、二维遮罩排期，以及 HANDOFF 的继续工作顺序、保留旧代码的决定与入口核对；后续接手以 git log 核对提交。沿用暂不推送的指示。
+
+历史推送记录（2026-11-24）：PR 47 的 `8bc2ec97` 包括 CI 修复（`3af70852` 探针整族替换、`06fb9751` 与 `2871bb49` 文档与证据）、构建入口（`ae503315`、`6ed02400`、`c7327d11`、`433817a8`）、文档清理（`8bc2ec97`）；更早提交见 `git log`。审批评论 `7140867866` 绑定该 head。

@@ -69,7 +69,8 @@ struct PreparedPresentation final {
 
 [[nodiscard]] auto preparePresentation(const chart::ChartRuntime& chartRuntime,
                                        assets::ResourceManager* resourceManager,
-                                       bool rejectLegacy = false)
+                                       bool rejectLegacy = false,
+                                       std::span<const std::string> compiledMaterials = {})
     -> core::Result<std::optional<PreparedPresentation>>;
 
 [[nodiscard]] auto findPresentationResource(const PreparedPresentation& presentation,

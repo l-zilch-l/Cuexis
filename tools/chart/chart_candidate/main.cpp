@@ -272,6 +272,11 @@ int run(int argc, char** argv) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view{argv[1]} == "--help") {
+        std::cout << "Usage: cuexis_chart_candidate --base CXC --metadata PACKED --template CXT "
+                     "--binding ID --module ID --export ID --output CXC [--parameter ID=N]\n";
+        return 0;
+    }
 #if defined(CUEXIS_GAMEPLAY_ASSEMBLER_CANDIDATE)
     if (argc > 1 && std::string_view{argv[1]} == "--gameplay")
         return cuexis::tools::runGameplayAssembler(argc - 1, argv + 1);

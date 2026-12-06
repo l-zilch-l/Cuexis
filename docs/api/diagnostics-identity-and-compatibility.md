@@ -2,9 +2,9 @@
 
 状态：active
 
-更新日期：2026-10-28
+更新日期：2026-11-29
 
-适用版本：SDK API `0.9.1`
+适用版本：SDK API `0.10.0`
 
 文档角色：公共 API 参考
 
@@ -25,7 +25,7 @@ authority: owns
 - `Error` 描述一次操作失败；`Diagnostics` 描述一组可排序的问题。
 - 机器判断优先使用 code 和 fieldPath，不只匹配 message。
 - `PreparedSemanticIdentity`、`PresentationContentIdentity` 和 `FrameDigest` 含义不同。
-- 当前 SDK `0.9.1` 继续保持 Chart v1/v2/v3 Reader 与 FrameDigest v1-v3 兼容合同。
+- 现存 SDK 仍有旧 Chart Reader；后续谱面与 Gameplay 维护范围按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)只保留当前目标。实现切换和版本拒绝尚需实际验证。
 
 ## 错误与诊断速查
 
@@ -67,9 +67,9 @@ prepare 诊断按以下阶段形成并保持稳定顺序：
 
 ## 兼容合同
 
-- 当前分支 SDK API 为 `0.9.1`；交付状态见[CURRENT_STATUS](../CURRENT_STATUS.md)，版本递增与审批规则见[VERSIONING](../guides/VERSIONING.md)。
+- 当前分支 SDK API 为 `0.10.0`；交付状态见[CURRENT_STATUS](../CURRENT_STATUS.md)，版本递增与审批规则见[VERSIONING](../guides/VERSIONING.md)。
 - 0.7.5正式化诊断code/sourceCode及两类legacy/query message，candidate Recovery revision2明确拒绝revision1；消费者最低版本与回退见[具体兼容差异](../guides/VERSIONING.md#075具体兼容差异)。
-- Chart v1/v2/v3 Reader、迁移入口和已公开旧 API 按 ADR 0041 退出政策维护。
+- 旧谱 Reader、旧 Gameplay 执行与通用迁移不再要求持续维护；旧路径在役期间的测试与构建约束保持，实际退役后才移除专属检查；历史输入不得静默按新规则重算。通用 SDK 公共 API 的退出与版本纪律仍按 ADR 0041 和 VERSIONING，格式维护政策不自动授权删除无关 API。
 - FrameDigest v1-v3 和 canonical bytes/order 保持稳定。
 - installed Playback headers 不暴露 EnTT、SDL、OpenGL/GLAD、JSON DOM、RuntimeSession 或 World。
 - 异常不能跨越模块公共边界。

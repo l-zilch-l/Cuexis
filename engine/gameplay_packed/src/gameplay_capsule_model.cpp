@@ -1,4 +1,5 @@
 #include "gameplay_capsule_operations_internal.hpp"
+#include <cuexis/gameplay_packed/gameplay_capsule.hpp>
 
 // Capsule model construction and the finite fidelity closure.
 

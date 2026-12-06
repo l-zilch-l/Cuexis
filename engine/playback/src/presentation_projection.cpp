@@ -97,7 +97,18 @@ auto PresentationProjectionAdapter::prepare(std::span<const GameplayFactBinding>
 auto PresentationProjectionAdapter::project(
     const PreparedProjection& prepared, const ProjectionState& current,
     const judgement::detail::PublicationMetadata& publication, GameplayPresentationTick t,
-    const ReadFact& readFact, const HasTarget& hasTarget) -> core::Result<ProjectionCandidate> try {
+    const ReadFact& readFact, const HasTarget& hasTarget) -> core::Result<ProjectionCandidate> {
+    return projectFacts(prepared, current,
+                        {publication.runScope, publication.fromCursor,
+                         publication.publishableCursor, publication.mayProject},
+                        t, readFact, hasTarget, {});
+}
+
+auto PresentationProjectionAdapter::projectFacts(
+    const PreparedProjection& prepared, const ProjectionState& current,
+    const ProjectionPrefix& publication, GameplayPresentationTick t, const ReadFact& readFact,
+    const HasTarget& hasTarget, const ReadTiming& readTiming)
+    -> core::Result<ProjectionCandidate> try {
     if (!publication.mayProject || (current.scope && current.scope != publication.runScope) ||
         current.cursor != publication.fromCursor ||
         current.cursor > publication.publishableCursor ||
@@ -149,7 +160,12 @@ auto PresentationProjectionAdapter::project(
                 matches.insert(matches.end(), found->second.begin(), found->second.end());
         };
         append();
-        if (fact->error) {
+        if (readTiming) {
+            if (const auto timing = readTiming(state.cursor)) {
+                std::get<8>(key) = *timing;
+                append();
+            }
+        } else if (fact->error) {
             std::get<8>(key) = fact->error->value() < 0   ? GameplayTimingClass::Early
                                : fact->error->value() > 0 ? GameplayTimingClass::Late
                                                           : GameplayTimingClass::Exact;
@@ -255,5 +271,19 @@ auto PresentationProjectionAdapter::project(
     return candidate;
 } catch (...) {
     return core::unexpected(invalid("Gameplay projection allocation failed"));
+}
+
+void SettlementProjectionHistory::append(std::span<const judgement::SettlementEvent> sealed,
+                                         judgement::AdvanceStatus status) noexcept {
+    // One outcome per prepared phase bounds the whole run, including multiple advance calls.
+    for (const auto& event : sealed) {
+        if (written >= events.size() || event.phaseIndex >= phases.size()) {
+            mayProject = false;
+            return;
+        }
+        events[written++] = event;
+    }
+    if (status == judgement::AdvanceStatus::faulted)
+        mayProject = false;
 }
 } // namespace cuexis::playback::detail

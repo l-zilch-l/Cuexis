@@ -2,7 +2,7 @@
 
 状态：阶段 1C/1D 会话合同、阶段 2 Timing/Behavior/表现属性、阶段 3C portable Snapshot 与 F203 临时覆盖登记修订均已实现
 
-更新日期：2026-11-24
+更新日期：2026-12-05
 
 <!-- cuexis-meta
 id: ARCH-RUNTIME_SESSION
@@ -63,11 +63,9 @@ Stage 2 的 Playback capability set version 1 使用
 资源请求和 World 发布前校验。缺少能力产生确定排序的 `playback.capability.unsupported`，不在
 运行中静默跳过属性，也不复用 Chart `requiredExtensions`。
 
-当前默认 FrameDigest algorithm version 3 在 version 2 的 Visibility、Material asset ID、opacity、
-tint 等字段上，增加 Mesh/Material ref presence、type、AssetId 和 32-byte semantic identity，并继续
-使用稳定 little-endian FNV-1a 64 编码。version 1/2 是保留不变的历史算法定义；比较历史 golden
-时必须显式选择对应内部兼容路径，当前 public `computeFrameDigest()` 返回
-`algorithmVersion == 3`。
+当前 public `computeFrameDigest()`（`engine/playback/include/cuexis/playback/frame_digest.hpp`）
+是两参入口并返回 `algorithmVersion == 3`。各版本的字段清单、编码和比较规则以
+[FrameDigest 合同](../api/frames-digests-and-timelines.md#framedigest-合同)为唯一权威，本节不再重复。
 
 阶段 1D 已增加 move-only、owner-thread 的 Prepared Playback load/reload。Prepared 对象内部持有
 候选 Runtime、AudioSourceLease 和 optional Prepared Presentation；公开 `PlaybackContentInfo`、调用期

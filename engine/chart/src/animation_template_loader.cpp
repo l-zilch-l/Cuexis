@@ -4,6 +4,7 @@
 #include <cuexis/json/parse.hpp>
 #include <cuexis/json/reader.hpp>
 
+#include "animation_template_reader_internal.hpp"
 #include "chart_v4_animation_reader_internal.hpp"
 #include "chart_v4_common_reader_internal.hpp"
 #include "diagnostic_limit.hpp"
@@ -77,7 +78,11 @@ void rejectUnknownTopLevelFields(const json::Reader& reader, core::Diagnostics& 
     return std::string{*name};
 }
 
-[[nodiscard]] auto readApplication(const json::Reader& reader, core::Diagnostics& diagnostics)
+} // namespace
+
+namespace detail {
+
+auto readTemplateApplication(const json::Reader& reader, core::Diagnostics& diagnostics)
     -> std::optional<AnimationTemplateApplication> {
     constexpr std::array fields{std::string_view{"coordinateSpace"}, std::string_view{"blendMode"},
                                 std::string_view{"iterations"}, std::string_view{"fillMode"}};
@@ -122,8 +127,8 @@ void rejectUnknownTopLevelFields(const json::Reader& reader, core::Diagnostics& 
     return application;
 }
 
-void validateApplicationClip(const AnimationTemplateApplication& application,
-                             const AnimationClip& clip, core::Diagnostics& diagnostics) {
+void validateTemplateApplicationClip(const AnimationTemplateApplication& application,
+                                     const AnimationClip& clip, core::Diagnostics& diagnostics) {
     if (application.blendMode != AnimationBlendMode::Additive) {
         return;
     }
@@ -155,7 +160,7 @@ void validateApplicationClip(const AnimationTemplateApplication& application,
     }
 }
 
-} // namespace
+} // namespace detail
 
 auto AnimationTemplateLoader::load(std::string_view jsonText, const ChartLimits& limits)
     -> AnimationTemplateResult {
@@ -209,13 +214,14 @@ auto AnimationTemplateLoader::load(std::string_view jsonText, const ChartLimits&
 
     const auto name =
         metadataReader ? readMetadata(*metadataReader, limits, diagnostics) : std::nullopt;
-    const auto application =
-        applicationReader ? readApplication(*applicationReader, diagnostics) : std::nullopt;
+    const auto application = applicationReader
+                                 ? detail::readTemplateApplication(*applicationReader, diagnostics)
+                                 : std::nullopt;
     auto clip = clipReader ? detail::readAnimationClip(*clipReader, limits, diagnostics, false,
                                                        templateId.value_or(std::string{}))
                            : std::nullopt;
     if (application && clip) {
-        validateApplicationClip(*application, *clip, diagnostics);
+        detail::validateTemplateApplicationClip(*application, *clip, diagnostics);
     }
     auto requiredExtensions =
         requiredExtensionsReader
