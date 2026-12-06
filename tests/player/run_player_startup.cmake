@@ -8,12 +8,27 @@
 # "skipped (no usable display)" when this machine has no display; the ctest property
 # SKIP_REGULAR_EXPRESSION turns that into a Skipped result.
 
+# CMP0219 (backslashes in macro arguments): this script passes regex escapes through macros such as
+# require_case_output. Opt into the new behavior explicitly so the policy warning cannot reappear.
+if(POLICY CMP0219)
+    cmake_policy(SET CMP0219 NEW)
+endif()
+
 if(NOT DEFINED CUEXIS_PLAYER OR NOT EXISTS "${CUEXIS_PLAYER}")
     message(FATAL_ERROR "CUEXIS_PLAYER must name an existing executable")
 endif()
 
 # Test-only override used to prove the SKIP_REGULAR_EXPRESSION wiring: no display is started and the
 # script must be reported as Skipped by ctest, not Passed.
+# Normalize Windows paths to CMake form: CMP0219 NEW makes macro argument expansion strict about
+# undefined backslash escapes, so a raw drive path such as E:\cw-fix-t15\... must not reach the
+# unquoted `${ARGN}` expansion of the run macros.
+foreach(path_variable IN ITEMS CUEXIS_PLAYER CUEXIS_SOURCE_DIR CMAKE_CURRENT_BINARY_DIR)
+    if(DEFINED ${path_variable})
+        file(TO_CMAKE_PATH "${${path_variable}}" ${path_variable})
+    endif()
+endforeach()
+
 if(DEFINED ENV{CUEXIS_PLAYER_TEST_FORCE_NO_DISPLAY})
     message(STATUS "skipped (no usable display)")
     return()
@@ -75,7 +90,13 @@ macro(require_case_absent_output forbidden_pattern)
 endmacro()
 
 macro(skip_without_display)
-    if(case_output MATCHES "platform\\.sdl\\.(window_create_failed|init_failed)")
+    # A runner without a usable display can fail either when creating the SDL window or, after the
+    # startup error window recovers into the normal path, when the OpenGL backend cannot be created.
+    # Both mean "this machine cannot run the real rendered-window case", so report a Skipped result
+    # instead of failing on the machine's GL capability.
+    if(case_output MATCHES "platform\\.sdl\\.(window_create_failed|init_failed)" OR
+       case_output MATCHES
+           "render\\.opengl\\.(version_unsupported|backend_unavailable|context_create_failed|profile_unsupported|loader_failed)")
         message(STATUS "skipped (no usable display)")
         return()
     endif()
@@ -209,11 +230,14 @@ elseif(CUEXIS_CASE STREQUAL "loaded_then_runtime_failure")
         message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
     endif()
     set(stage3_project "${CUEXIS_SOURCE_DIR}/assets/projects/stage3_project")
-    run_player_case(1
+    run_player_case_allow_any_result(
         CUEXIS_PLAYER_TEST_FAIL_RUNTIME_AFTER_FRAMES=3
         "${CUEXIS_PLAYER}" --project "${stage3_project}"
     )
     skip_without_display()
+    if(NOT case_result EQUAL 1)
+        message(FATAL_ERROR "Cuexis Player exited with ${case_result}, expected 1\n${case_output}")
+    endif()
     require_case_output("player.startup_phase\\] transport_playing")
     require_case_output("player.test.injected_runtime_failure")
 elseif(CUEXIS_CASE STREQUAL "reload_fail_after_success")
