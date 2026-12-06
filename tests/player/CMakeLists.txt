@@ -40,7 +40,6 @@ add_executable(cuexis_player_control_tests
     player_control_session_tests.cpp
     player_control_source_tests.cpp
     player_candidate_options_tests.cpp
-    session_control_policy_tests.cpp
     rr_player_startup_tests.cpp
     rr_player_commands_tests.cpp
     "${PROJECT_SOURCE_DIR}/app/player/src/player_options.cpp"
@@ -84,6 +83,9 @@ target_link_libraries(cuexis_player_control_tests
 )
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    # The policy header consumes candidate-only GameplayAdvanceDecision/GameplayResult, which the
+    # default shared library does not instantiate. Keep the unit in the candidate configuration.
+    target_sources(cuexis_player_control_tests PRIVATE session_control_policy_tests.cpp)
     target_sources(cuexis_player_control_tests PRIVATE player_gameplay_tests.cpp)
     target_link_libraries(cuexis_player_control_tests PRIVATE cuexis::cxc_candidate)
     add_test(NAME cuexis_gameplay_player_fixture COMMAND cuexis_playback_tests "[.candidate-gameplay-fixture]")

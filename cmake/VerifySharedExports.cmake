@@ -99,6 +99,18 @@ else()
         "^_ZN6cuexis8playback6detail22SourceCredentialAccess(10credential|6reopen)E")
 endif()
 set(source_credential_count 0)
+# T-13/T-14 build-only `PlaybackSource` factories are class-level exports caused by the
+# public-class dllexport annotation. They are registered here as known internal ABI, not as
+# stable SDK API; the follow-up is to narrow the export to explicit members. The pattern and
+# exact count keep a future extra private factory from passing silently.
+if(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "dumpbin")
+    set(playback_source_factory_pattern
+        "^\\?(createCxcFileSource|createFilesystemProjectSource)@PlaybackSource@playback@cuexis@@CA")
+else()
+    set(playback_source_factory_pattern
+        "^_ZN6cuexis8playback14PlaybackSource(19createCxcFileSource|29createFilesystemProjectSource)E")
+endif()
+set(playback_source_factory_count 0)
 if(CUEXIS_GAMEPLAY_CANDIDATE)
     string(APPEND public_class_pattern "|GameplayContent|GameplayResult|GameplayCheckpoint|GameplayReplay|GameplaySnapshot|GameplaySettlementBuffer")
     string(APPEND public_mangled_classes "|15GameplayContent|14GameplayResult|18GameplayCheckpoint|14GameplayReplay|16GameplaySnapshot|24GameplaySettlementBuffer")
@@ -108,9 +120,9 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
     # the Gameplay compatibility table. No namespace-wide allowance is granted: a name that is not
     # listed here remains outside the allowlist even when it lives in the experimental namespace.
     set(candidate_experimental_functions
-        "fromCxcFileGameplayEntry|fromCxcMemoryGameplayEntry|fromFilesystemGameplayEntry|fromGameplayEntry|fromGameplayPacked|fromGameplayGraph|prepareGameplayLoad|prepareGameplayReload|prepareGameplaySettlementBuffer|submitGameplay|advanceGameplay|gameplayState|queryGameplayCapability|queryGameplay|queryGameplayPresentation|gameplayFeedback|sampleGameplayPresentation|controlGameplay|archiveGameplay|snapshotGameplay|evaluateGameplayReplay|restoreGameplay|seekGameplay|checkpointGameplay|gameplayReplayCut|computeGameplayReconciliationIdentity|invalidateGameplayClock|mapGameplayClock|beginRealtimeGameplay|beginRealtimeTail|deliverGameplayCapture|requestGameplayAdvance|queryGameplayAdvance|retireGameplayAdvance|gameplayAdvanceReceipt|acceptGameplayControl|pauseRealtimeGameplay|resumeRealtimeGameplay|gameplayExecutionLag")
+        "fromCxcFileGameplayEntry|fromCxcMemoryGameplayEntry|fromFilesystemGameplayEntry|fromGameplayEntry|fromGameplayPacked|fromGameplayGraph|prepareGameplayLoad|prepareGameplayReload|prepareGameplaySettlementBuffer|submitGameplay|advanceGameplay|gameplayState|queryGameplayCapability|queryGameplay|queryGameplayPresentation|gameplayFeedback|sampleGameplayPresentation|controlGameplay|archiveGameplay|snapshotGameplay|evaluateGameplayReplay|restoreGameplay|seekGameplay|checkpointGameplay|gameplayReplayCut|computeGameplayReconciliationIdentity|invalidateGameplayClock|mapGameplayClock|beginRealtimeGameplay|beginRealtimeTail|deliverGameplayCapture|requestGameplayAdvance|queryGameplayAdvance|retireGameplayAdvance|gameplayAdvanceReceipt|acceptGameplayControl|pauseRealtimeGameplay|resumeRealtimeGameplay|gameplayExecutionLag|advanceGameplayStopCut|queryGameplayStopCut|requestGameplayAdvanceSettlement|captureGameplayDelivery|pauseRealtimeGameplaySettlement|resumeRealtimeGameplaySettlement")
     set(candidate_experimental_mangled_functions
-        "24fromCxcFileGameplayEntry|26fromCxcMemoryGameplayEntry|27fromFilesystemGameplayEntry|17fromGameplayEntry|18fromGameplayPacked|17fromGameplayGraph|19prepareGameplayLoad|21prepareGameplayReload|31prepareGameplaySettlementBuffer|14submitGameplay|15advanceGameplay|13gameplayState|23queryGameplayCapability|13queryGameplay|25queryGameplayPresentation|16gameplayFeedback|26sampleGameplayPresentation|15controlGameplay|15archiveGameplay|16snapshotGameplay|22evaluateGameplayReplay|15restoreGameplay|12seekGameplay|18checkpointGameplay|17gameplayReplayCut|37computeGameplayReconciliationIdentity|23invalidateGameplayClock|16mapGameplayClock|21beginRealtimeGameplay|17beginRealtimeTail|22deliverGameplayCapture|22requestGameplayAdvance|20queryGameplayAdvance|21retireGameplayAdvance|22gameplayAdvanceReceipt|21acceptGameplayControl|21pauseRealtimeGameplay|22resumeRealtimeGameplay|20gameplayExecutionLag")
+        "24fromCxcFileGameplayEntry|26fromCxcMemoryGameplayEntry|27fromFilesystemGameplayEntry|17fromGameplayEntry|18fromGameplayPacked|17fromGameplayGraph|19prepareGameplayLoad|21prepareGameplayReload|31prepareGameplaySettlementBuffer|14submitGameplay|15advanceGameplay|13gameplayState|23queryGameplayCapability|13queryGameplay|25queryGameplayPresentation|16gameplayFeedback|26sampleGameplayPresentation|15controlGameplay|15archiveGameplay|16snapshotGameplay|22evaluateGameplayReplay|15restoreGameplay|12seekGameplay|18checkpointGameplay|17gameplayReplayCut|37computeGameplayReconciliationIdentity|23invalidateGameplayClock|16mapGameplayClock|21beginRealtimeGameplay|17beginRealtimeTail|22deliverGameplayCapture|22requestGameplayAdvance|20queryGameplayAdvance|21retireGameplayAdvance|22gameplayAdvanceReceipt|21acceptGameplayControl|21pauseRealtimeGameplay|22resumeRealtimeGameplay|20gameplayExecutionLag|22advanceGameplayStopCut|20queryGameplayStopCut|32requestGameplayAdvanceSettlement|23captureGameplayDelivery|31pauseRealtimeGameplaySettlement|32resumeRealtimeGameplaySettlement")
     # Build-only execution-host coordination entries. They are static members of one named detail
     # class, so the allowlist names both the class and every method instead of the detail namespace.
     set(candidate_detail_functions
@@ -182,7 +194,10 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
                 beginRealtimeGameplay beginRealtimeTail deliverGameplayCapture
                 requestGameplayAdvance queryGameplayAdvance retireGameplayAdvance
                 gameplayAdvanceReceipt acceptGameplayControl pauseRealtimeGameplay
-                resumeRealtimeGameplay gameplayExecutionLag)
+                resumeRealtimeGameplay gameplayExecutionLag advanceGameplayStopCut
+                queryGameplayStopCut requestGameplayAdvanceSettlement
+                captureGameplayDelivery pauseRealtimeGameplaySettlement
+                resumeRealtimeGameplaySettlement)
             set(required_symbol "?${required_name}@experimental@playback@cuexis@@")
             string(FIND "${required_symbol_output}" "${required_symbol}" position)
             if(position EQUAL -1)
@@ -373,6 +388,10 @@ foreach(symbol_line IN LISTS symbol_lines)
             math(EXPR source_credential_count "${source_credential_count} + 1")
             continue()
         endif()
+        if(exported_symbol MATCHES "${playback_source_factory_pattern}")
+            math(EXPR playback_source_factory_count "${playback_source_factory_count} + 1")
+            continue()
+        endif()
         foreach(forbidden_symbol IN LISTS forbidden_symbols)
             string(FIND "${exported_symbol}" "${forbidden_symbol}" forbidden_position)
             if(NOT forbidden_position EQUAL -1)
@@ -433,6 +452,10 @@ foreach(symbol_line IN LISTS symbol_lines)
             math(EXPR source_credential_count "${source_credential_count} + 1")
             continue()
         endif()
+        if(exported_symbol MATCHES "${playback_source_factory_pattern}")
+            math(EXPR playback_source_factory_count "${playback_source_factory_count} + 1")
+            continue()
+        endif()
         foreach(forbidden_symbol IN LISTS forbidden_symbols)
             string(FIND "${exported_symbol}" "${forbidden_symbol}" forbidden_position)
             if(NOT forbidden_position EQUAL -1)
@@ -468,6 +491,13 @@ if(NOT source_credential_count EQUAL 2)
         "Playback shared library exported ${source_credential_count} symbols for "
         "cuexis::playback::detail::SourceCredentialAccess; expected exactly 2 "
         "(credential and reopen). Additional members of the class are not allowed.")
+endif()
+if(NOT playback_source_factory_count EQUAL 2)
+    message(FATAL_ERROR
+        "Playback shared library exported ${playback_source_factory_count} known private "
+        "PlaybackSource factory symbols; expected exactly 2 "
+        "(createCxcFileSource and createFilesystemProjectSource). These are registered "
+        "internal exports from class-level dllexport; add no further private factories.")
 endif()
 
 if(CUEXIS_GAMEPLAY_CANDIDATE)
