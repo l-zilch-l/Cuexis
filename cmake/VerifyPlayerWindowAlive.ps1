@@ -5,6 +5,10 @@
 # then PostMessage as fallback), waits for the process to end through its own close path, and reads
 # the product exit code. It never uses a Kill exit code as evidence: if the window does not close
 # normally the probe fails (or reports exit 2 when no window/display is available).
+#
+# This file must stay pure ASCII and compatible with Windows PowerShell 5.1: PowerShell 5.1 reads a
+# BOM-less script as ANSI, so any non-ASCII byte would break parsing. The the no-resources marker title check is
+# built from code points below, never from literal non-ASCII text.
 param(
     [Parameter(Mandatory = $true)][string]$Player,
     [Parameter(Mandatory = $true)][ValidateSet('chart', 'project', 'empty')][string]$Mode,
@@ -15,6 +19,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# U+65E0 U+8D44 U+6E90 = the three characters shown by the Empty window title.
+$noResources = [string]::Concat([char]0x65E0, [char]0x8D44, [char]0x6E90)
 
 Add-Type @'
 using System;
@@ -39,12 +46,11 @@ $startInfo.UseShellExecute = $false
 $startInfo.CreateNoWindow = $true
 $startInfo.RedirectStandardOutput = $true
 $startInfo.RedirectStandardError = $true
+# ArgumentList is .NET Core only; Windows PowerShell 5.1 needs the Arguments string.
 if ($Mode -eq 'chart') {
-    $startInfo.ArgumentList.Add('--chart')
-    $startInfo.ArgumentList.Add($Target)
+    $startInfo.Arguments = '--chart "' + $Target + '"'
 } elseif ($Mode -eq 'project') {
-    $startInfo.ArgumentList.Add('--project')
-    $startInfo.ArgumentList.Add($Target)
+    $startInfo.Arguments = '--project "' + $Target + '"'
 }
 
 $process = [System.Diagnostics.Process]::Start($startInfo)
@@ -104,8 +110,8 @@ $stdout = $stdoutTask.Result
 $stderr = $stderrTask.Result
 
 if ($Mode -eq 'empty') {
-    if ($windowTitle -notmatch '无资源') {
-        Write-Error "The Empty window title did not contain 无资源: '$windowTitle'"
+    if (-not $windowTitle.Contains($noResources)) {
+        Write-Error "The Empty window title did not contain the no-resources marker: '$windowTitle'"
         exit 1
     }
     if ($realExitCode -ne 0) {
@@ -126,7 +132,7 @@ if ($Mode -eq 'empty') {
         exit 1
     }
     if ($ExpectedCode -ne '' -and $stderr -notmatch [regex]::Escape($ExpectedCode)) {
-        Write-Error "The Player stderr did not contain '$ExpectedCode':`n$stderr"
+        Write-Error "The Player stderr did not contain '$ExpectedCode': $stderr"
         exit 1
     }
 }
