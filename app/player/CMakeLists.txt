@@ -19,6 +19,8 @@ add_executable(
     src/player_gameplay.cpp
     src/player_smoke.cpp
     src/player_smoke.hpp
+    src/player_startup_shell.cpp
+    src/player_startup_shell.hpp
     src/player_log.cpp
     src/player_log.hpp
     src/player_state_name.cpp
@@ -39,6 +41,12 @@ if(CUEXIS_PLAYBACK_TRACE_HARNESS)
     endif()
     target_compile_definitions(cuexis_player PRIVATE CUEXIS_PLAYBACK_TRACE_HARNESS=1)
     target_link_libraries(cuexis_player PRIVATE ole32 uuid)
+endif()
+
+# D-16 startup shell automation hooks. The shell window itself is compiled into every build;
+# the env-var automation that drives it from process tests exists only in Debug and candidate builds.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_compile_definitions(cuexis_player PRIVATE CUEXIS_PLAYER_TEST_HOOKS=1)
 endif()
 
 target_compile_features(cuexis_player PRIVATE cxx_std_20)

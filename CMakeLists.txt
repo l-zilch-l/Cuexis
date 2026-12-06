@@ -695,6 +695,13 @@ if(CUEXIS_BUILD_TESTS)
                 -DCUEXIS_FAILURE_CASE=project_open
                 -P "${PROJECT_SOURCE_DIR}/cmake/VerifyPlayerFailure.cmake"
         )
+        # Without the Debug/candidate automation hooks these two cases need the Windows window
+        # probe. A host without it reports a skip line that must become Skipped, not Passed.
+        set_tests_properties(
+            cuexis_player_reports_missing_chart
+            cuexis_player_reports_missing_project
+            PROPERTIES SKIP_REGULAR_EXPRESSION "skipped \\(helper unavailable\\)"
+        )
     endif()
 
     if(PROJECT_IS_TOP_LEVEL)

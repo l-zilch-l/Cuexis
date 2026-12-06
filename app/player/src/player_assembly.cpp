@@ -298,6 +298,24 @@ auto createPlayerWindow(platform_sdl::SdlRuntime& runtime,
     return std::move(*windowResult);
 }
 
+auto createPlayerShellWindow(platform_sdl::SdlRuntime& runtime,
+                             const player_support::UserPreferences& requested,
+                             std::string_view title) -> core::Result<platform_sdl::SdlWindow> {
+    platform_sdl::WindowConfig windowConfig{};
+    windowConfig.title = std::string{title};
+    windowConfig.width = requested.windowWidth;
+    windowConfig.height = requested.windowHeight;
+    windowConfig.resizable = true;
+    windowConfig.highDpi = true;
+    windowConfig.openGl = false;
+    auto windowResult = platform_sdl::SdlWindow::create(runtime, windowConfig);
+    if (!windowResult) {
+        return core::unexpected(
+            std::move(windowResult.error()).withContext("operation", "create_player_shell_window"));
+    }
+    return std::move(*windowResult);
+}
+
 auto createPlayerBackend(platform_sdl::SdlRuntime& runtime, platform_sdl::SdlWindow& window,
                          bool vsync, const std::optional<std::filesystem::path>& shaderCache,
                          PlayerLogger& logger) -> core::Result<render_opengl::OpenGlBackend> {

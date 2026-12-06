@@ -1,0 +1,347 @@
+# Process-level verification for the D-16 startup windows. Every case starts the real Player
+# executable from this build tree, so the window, the event loop, the drawn pixels and the exit code
+# are the production path. Debug/candidate builds read the CUEXIS_PLAYER_TEST_* variables; a Release
+# build has the same D-16 behavior but no automation input.
+#
+# Empty and failure-only cases use the SDL dummy driver (the shell window has no OpenGL context).
+# Cases that continue into the normal rendered Player use the real video driver and print
+# "skipped (no usable display)" when this machine has no display; the ctest property
+# SKIP_REGULAR_EXPRESSION turns that into a Skipped result.
+
+if(NOT DEFINED CUEXIS_PLAYER OR NOT EXISTS "${CUEXIS_PLAYER}")
+    message(FATAL_ERROR "CUEXIS_PLAYER must name an existing executable")
+endif()
+
+# Test-only override used to prove the SKIP_REGULAR_EXPRESSION wiring: no display is started and the
+# script must be reported as Skipped by ctest, not Passed.
+if(DEFINED ENV{CUEXIS_PLAYER_TEST_FORCE_NO_DISPLAY})
+    message(STATUS "skipped (no usable display)")
+    return()
+endif()
+
+macro(run_player_case expected_result)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env ${ARGN}
+        RESULT_VARIABLE case_result
+        OUTPUT_VARIABLE case_stdout
+        ERROR_VARIABLE case_stderr
+        TIMEOUT 180
+    )
+    set(case_output "${case_stdout}\n${case_stderr}")
+    if(NOT case_result EQUAL ${expected_result})
+        message(FATAL_ERROR
+            "Cuexis Player exited with ${case_result}, expected ${expected_result}\n"
+            "stdout:\n${case_stdout}\n"
+            "stderr:\n${case_stderr}")
+    endif()
+endmacro()
+
+macro(run_player_case_allow_any_result)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env ${ARGN}
+        RESULT_VARIABLE case_result
+        OUTPUT_VARIABLE case_stdout
+        ERROR_VARIABLE case_stderr
+        TIMEOUT 180
+    )
+    set(case_output "${case_stdout}\n${case_stderr}")
+endmacro()
+
+# Short-timeout run for the no-hook Release probes: the window cannot close itself, so waiting the
+# full case timeout would only delay the explicit window-alive probe below.
+macro(run_player_case_probe)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env ${ARGN}
+        RESULT_VARIABLE case_result
+        OUTPUT_VARIABLE case_stdout
+        ERROR_VARIABLE case_stderr
+        TIMEOUT 8
+    )
+    set(case_output "${case_stdout}\n${case_stderr}")
+endmacro()
+
+macro(require_case_output expected_pattern)
+    if(NOT case_output MATCHES "${expected_pattern}")
+        message(FATAL_ERROR
+            "Cuexis Player output did not match '${expected_pattern}'\n${case_output}")
+    endif()
+endmacro()
+
+macro(require_case_absent_output forbidden_pattern)
+    if(case_output MATCHES "${forbidden_pattern}")
+        message(FATAL_ERROR
+            "Cuexis Player output unexpectedly matched '${forbidden_pattern}'\n${case_output}")
+    endif()
+endmacro()
+
+macro(skip_without_display)
+    if(case_output MATCHES "platform\\.sdl\\.(window_create_failed|init_failed)")
+        message(STATUS "skipped (no usable display)")
+        return()
+    endif()
+endmacro()
+
+# Requires the readback evidence that actual pixels differ from the background.
+macro(require_drawn_pixels)
+    require_case_output("player.startup.shell_drawn\\][^\\n]*ascii_bytes=[1-9][0-9]*")
+    require_case_output("player.startup.shell_pixels\\][^\\n]*non_background_pixels=[1-9][0-9]*")
+    require_case_output("player.startup.shell_pixels\\][^\\n]*hash=[1-9][0-9]* size=[1-9][0-9]*x[1-9][0-9]*")
+endmacro()
+
+if(CUEXIS_CASE STREQUAL "no_source")
+    run_player_case(0
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}"
+    )
+    require_case_output("player.startup.empty")
+    require_case_output("player.startup.shell_drawn\\][^\\n]*glyphs=3")
+    require_drawn_pixels()
+    require_case_output("player.startup.empty_closed")
+elseif(CUEXIS_CASE STREQUAL "no_source_f5")
+    run_player_case(0
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=12
+        CUEXIS_PLAYER_TEST_AUTORELOAD_FRAMES=4
+        CUEXIS_PLAYER_TEST_AUTORELOAD_COUNT=2
+        "${CUEXIS_PLAYER}"
+    )
+    require_case_output("player.startup.empty_reload_ignored")
+    require_case_absent_output("player.startup.failure_window")
+elseif(CUEXIS_CASE STREQUAL "esc_close")
+    # A real SDL Escape key-down is pushed into the window queue; the surface maps it to Quit and the
+    # Empty window closes with 0, without the auto-close frame counter.
+    run_player_case(0
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_PRESS_ESCAPE_AFTER_FRAMES=5
+        "${CUEXIS_PLAYER}"
+    )
+    require_case_output("player.startup.empty")
+    require_case_output("player.startup.empty_closed")
+elseif(CUEXIS_CASE STREQUAL "failed_unrecovered")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --project "${CUEXIS_PLAYER}.missing-project"
+    )
+    require_case_output("player.startup.failure_window")
+    require_case_output("player.startup.shell_drawn\\][^\\n]*glyphs=0")
+    require_drawn_pixels()
+    require_case_output("player.project.load_failed")
+    require_case_absent_output("player.startup.empty_closed")
+elseif(CUEXIS_CASE STREQUAL "failed_repeated")
+    # Two F5 retries both fail; the window text must show each current attempt's own reason. The
+    # third attempt stays unresolved and closing must be non-zero.
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_FAIL_PREPARE_COUNT=3
+        CUEXIS_PLAYER_TEST_AUTORELOAD_FRAMES=4
+        CUEXIS_PLAYER_TEST_AUTORELOAD_COUNT=2
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=20
+        "${CUEXIS_PLAYER}" --project "${CUEXIS_PLAYER}.missing-project"
+    )
+    require_case_output("player.startup.shell_text_updated\\][^\\n]*attempt=2[^\\n]*failure attempt 2")
+    require_case_output("player.startup.shell_text_updated\\][^\\n]*attempt=3[^\\n]*failure attempt 3")
+    require_case_absent_output("shell_text_updated[^\\n]*attempt=3[^\\n]*failure attempt 1")
+    require_case_output("player.startup.unrecovered_close")
+elseif(CUEXIS_CASE STREQUAL "failed_recovered")
+    if(NOT DEFINED CUEXIS_SOURCE_DIR)
+        message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
+    endif()
+    set(stage3_project "${CUEXIS_SOURCE_DIR}/assets/projects/stage3_project")
+    if(NOT EXISTS "${stage3_project}")
+        message(FATAL_ERROR "Missing sample project ${stage3_project}")
+    endif()
+    run_player_case_allow_any_result(
+        CUEXIS_PLAYER_TEST_FAIL_PREPARE_COUNT=1
+        CUEXIS_PLAYER_TEST_AUTORELOAD_FRAMES=4
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=240
+        CUEXIS_PLAYER_TEST_QUIT_AFTER_RECOVERY=1
+        "${CUEXIS_PLAYER}" --project "${stage3_project}"
+    )
+    skip_without_display()
+    if(NOT case_result EQUAL 0)
+        message(FATAL_ERROR "Cuexis Player exited with ${case_result}, expected 0\n${case_output}")
+    endif()
+    require_case_output("player.startup.failure_window")
+    require_case_output("player.test.injected_startup_failure")
+    require_case_output("player.startup.reload")
+    require_case_output("player.startup.recovered")
+    require_case_output("player.startup.recovered_paused")
+    require_case_absent_output("player.startup.unrecovered_close")
+elseif(CUEXIS_CASE STREQUAL "bad_chart")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_bad_chart.json" "{ not json\n")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_bad_chart.json"
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("playback.chart.load_failed")
+    require_case_absent_output("player.startup.empty_closed")
+elseif(CUEXIS_CASE STREQUAL "missing_chart")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_missing_chart.json"
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("player.chart.open_failed")
+elseif(CUEXIS_CASE STREQUAL "missing_resource")
+    # Copy the sample project and remove one referenced asset: the content is syntactically valid
+    # but its resource closure cannot be prepared, which must keep the error window open.
+    set(project_copy "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_missing_resource")
+    file(REMOVE_RECURSE "${project_copy}")
+    file(COPY "${CUEXIS_SOURCE_DIR}/assets/projects/stage3_project" DESTINATION "${project_copy}")
+    file(REMOVE "${project_copy}/stage3_project/assets/textures/checker.texture.bin")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --project "${project_copy}/stage3_project"
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_absent_output("player.startup.empty_closed")
+elseif(CUEXIS_CASE STREQUAL "loaded_then_runtime_failure")
+    if(NOT DEFINED CUEXIS_SOURCE_DIR)
+        message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
+    endif()
+    set(stage3_project "${CUEXIS_SOURCE_DIR}/assets/projects/stage3_project")
+    run_player_case(1
+        CUEXIS_PLAYER_TEST_FAIL_RUNTIME_AFTER_FRAMES=3
+        "${CUEXIS_PLAYER}" --project "${stage3_project}"
+    )
+    skip_without_display()
+    require_case_output("player.startup_phase\\] transport_playing")
+    require_case_output("player.test.injected_runtime_failure")
+elseif(CUEXIS_CASE STREQUAL "reload_fail_after_success")
+    # A successful load and play, then F5 reloads the same source after the test scenario removes it:
+    # the unresolved reload failure closes non-zero.
+    if(NOT DEFINED CUEXIS_SOURCE_DIR)
+        message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
+    endif()
+    set(project_copy "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_reload_fail")
+    file(REMOVE_RECURSE "${project_copy}")
+    file(COPY "${CUEXIS_SOURCE_DIR}/assets/projects/stage3_project" DESTINATION "${project_copy}")
+    run_player_case_allow_any_result(
+        CUEXIS_PLAYER_TEST_RELOAD_AFTER_FRAMES=10
+        CUEXIS_PLAYER_TEST_RELOAD_REMOVE_SOURCE=1
+        "${CUEXIS_PLAYER}" --project "${project_copy}/stage3_project"
+    )
+    skip_without_display()
+    if(NOT case_result EQUAL 1)
+        message(FATAL_ERROR "Cuexis Player exited with ${case_result}, expected 1\n${case_output}")
+    endif()
+    require_case_output("player.startup_phase\\] transport_playing")
+    require_case_output("player.session.failure_unresolved")
+elseif(CUEXIS_CASE STREQUAL "release_error_window")
+    # Registered in both configurations. Debug/candidate builds close through the automation hooks;
+    # a hook-less Release build must keep the real error window open, report the diagnostic on
+    # stderr and exit non-zero when the process is terminated.
+    run_player_case_probe(
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_missing_chart.json"
+    )
+    if(case_result EQUAL 1)
+        require_case_output("player.startup.failure_window")
+        require_drawn_pixels()
+        require_case_output("player.chart.open_failed")
+    elseif(case_result MATCHES "timeout")
+        if(NOT DEFINED CUEXIS_SOURCE_DIR)
+            message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
+        endif()
+        find_program(CUEXIS_PWSH_EXECUTABLE NAMES pwsh powershell)
+        if(NOT CUEXIS_PWSH_EXECUTABLE)
+            message(STATUS "skipped (helper unavailable)")
+            return()
+        endif()
+        execute_process(
+            COMMAND "${CUEXIS_PWSH_EXECUTABLE}" -NoProfile -File
+                    "${CUEXIS_SOURCE_DIR}/cmake/VerifyPlayerWindowAlive.ps1"
+                    -Player "${CUEXIS_PLAYER}"
+                    -Mode chart
+                    -Target "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_missing_chart.json"
+                    -ExpectedCode "player.chart.open_failed"
+            RESULT_VARIABLE probe_result
+            OUTPUT_VARIABLE probe_output
+            ERROR_VARIABLE probe_error
+            TIMEOUT 60
+        )
+        if(probe_result EQUAL 2)
+            message(STATUS "skipped (helper unavailable)")
+            return()
+        endif()
+        if(NOT probe_result EQUAL 0)
+            message(FATAL_ERROR "The no-hook error-window probe failed: ${probe_error}\n${probe_output}")
+        endif()
+        if(NOT probe_output MATCHES "real_exit_code=[1-9][0-9]*")
+            message(FATAL_ERROR "The probe did not report a real non-zero close: ${probe_output}")
+        endif()
+        if(NOT probe_output MATCHES "window_title=Cuexis Player")
+            message(FATAL_ERROR "The probe did not report the real error-window title: ${probe_output}")
+        endif()
+        message(STATUS "no-hook error window real close: ${probe_output}")
+    else()
+        message(FATAL_ERROR "Unexpected Player result ${case_result}\n${case_output}")
+    endif()
+elseif(CUEXIS_CASE STREQUAL "release_empty_window")
+    # Release/no-hook Empty window: a real WM_CLOSE must end the process with its own exit code 0 and
+    # the title must carry 「无资源」 (asserted inside the helper).
+    if(NOT DEFINED CUEXIS_SOURCE_DIR)
+        message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
+    endif()
+    find_program(CUEXIS_PWSH_EXECUTABLE NAMES pwsh powershell)
+    if(NOT CUEXIS_PWSH_EXECUTABLE)
+        message(STATUS "skipped (helper unavailable)")
+        return()
+    endif()
+    execute_process(
+        COMMAND "${CUEXIS_PWSH_EXECUTABLE}" -NoProfile -File
+                "${CUEXIS_SOURCE_DIR}/cmake/VerifyPlayerWindowAlive.ps1"
+                -Player "${CUEXIS_PLAYER}"
+                -Mode empty
+        RESULT_VARIABLE probe_result
+        OUTPUT_VARIABLE probe_output
+        ERROR_VARIABLE probe_error
+        TIMEOUT 60
+    )
+    if(probe_result EQUAL 2)
+        message(STATUS "skipped (helper unavailable)")
+        return()
+    endif()
+    if(NOT probe_result EQUAL 0)
+        message(FATAL_ERROR "The no-hook Empty-window probe failed: ${probe_error}\n${probe_output}")
+    endif()
+    if(NOT probe_output MATCHES "real_exit_code=0")
+        message(FATAL_ERROR "The Empty window did not close with the product exit code 0: ${probe_output}")
+    endif()
+    message(STATUS "no-hook Empty window real close: ${probe_output}")
+elseif(CUEXIS_CASE STREQUAL "no_source_release_probe")
+    # A configuration without automation hooks cannot close itself. A still-running process whose
+    # output already contains the Empty marker and the readback evidence proves the no-source branch
+    # entered the real window path; the timeout is the expected end of this probe.
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E env
+            SDL_VIDEODRIVER=dummy
+            "${CUEXIS_PLAYER}"
+        RESULT_VARIABLE case_result
+        OUTPUT_VARIABLE case_stdout
+        ERROR_VARIABLE case_stderr
+        TIMEOUT 6
+    )
+    set(case_output "${case_stdout}\n${case_stderr}")
+    if(NOT case_result MATCHES "timeout")
+        message(FATAL_ERROR "The no-source window closed before the probe timeout (${case_result})\n${case_output}")
+    endif()
+    require_case_output("player.startup.empty")
+    require_case_output("player.startup.shell_drawn\\][^\\n]*glyphs=3")
+    require_drawn_pixels()
+    require_case_absent_output("player.candidate.disabled")
+else()
+    message(FATAL_ERROR "Unknown CUEXIS_CASE '${CUEXIS_CASE}'")
+endif()
+
+message(STATUS "rr_player_startup_${CUEXIS_CASE}: passed")

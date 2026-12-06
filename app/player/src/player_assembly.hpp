@@ -44,6 +44,14 @@ namespace cuexis::player {
                                       const player_support::UserPreferences& requested)
     -> core::Result<platform_sdl::SdlWindow>;
 
+// Creates the closable D-16 state window: no source, or a startup failure that can still retry.
+// It has no OpenGL context and no renderer, because the visible state is its title; this also lets
+// the process tests drive it under the SDL dummy video driver.
+[[nodiscard]] auto createPlayerShellWindow(platform_sdl::SdlRuntime& runtime,
+                                           const player_support::UserPreferences& requested,
+                                           std::string_view title)
+    -> core::Result<platform_sdl::SdlWindow>;
+
 [[nodiscard]] auto
 createPlayerBackend(platform_sdl::SdlRuntime& runtime, platform_sdl::SdlWindow& window, bool vsync,
                     const std::optional<std::filesystem::path>& shaderCache, PlayerLogger& logger)
