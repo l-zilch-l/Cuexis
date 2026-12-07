@@ -11,7 +11,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 状态：current
 
-更新日期：2026-12-06
+更新日期：2026-12-07
 
 当前任务、下一步与阻塞见 [交接页](HANDOFF.md)。
 
@@ -19,7 +19,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
-2026-12-06 冻结快照：Stage 7-RR 冻结 HEAD 为 `0399e6ef`（37 笔，tree `86ade817`，版本 `26.12.6-1`；push25 审批 `7449634284`、Version Gate `47596061323` 首次 success）。PR 47 open/base `43eb0c94`，未合并。T-08 冻结补证已完成：四配置 full CTest 合计 5,376 项（5,362 通过、0 失败、14 跳过），T-10/T-11 同 HEAD 46 steps/0 failed、old 4/4、四前缀安装/header/version gate、shared export/import gates 3/3、T-11 diagnostics 全过；A-04 因 F306/F405/F510 owner 处置仍待定而保持部分成立。T-16 卡 completed（S1–S8、旧 writer 入口删除、F143、`rr_chart_write` 342/1、chart 43,853/244）；T-07 三批 16 文件已提交 `c2511c30`，卡仍 active、待 T-09 核实；T-10/T-11 已完成（completed）；T-14 产品代码已完备，S4-4/S5 证据仍部分；T-15 已推送但真实 surface/进程/设备未闭。Windows 4 个 frame/GL、Linux GCC Shared Release `reference_host_staging`、`pull_request_target` startup_failure 为已知红；设备验证待 owner。T-09 退场不成立。
+2026-12-07 复核快照：远端 HEAD `127b88f1`（42 笔，tree `e812de86`，版本 `26.12.6-1`；push30 审批 `7460796518`、Version Gate `47673441326` rerun 后 success）。PR 47 open/base `43eb0c94`，未合并。T-10/T-11 任务级 completed：`127b88f1` 单快照矩阵中 T-10 judgement 260/70,711、packed 51/5,641、playback 208/40,051、architecture、old 4/4、installed consumer、四前缀安装/ABI/export 全 exit 0；T-11 `rr_candidate_schema` 801/1、timing 13,310/1、ordinal 541/1、CXT2/画幅 2,865/1；5 个非零项均为证据/命令问题，复核后绿。T-13 保持部分成立/active：PA-03 owner 2026-12-07 选 A（接受 test-only carrier `compiled_hold_units.chart.json`，仅测试域），PA-05 Project 未选文件闭合（CXC 17/1、13/1，Project 6/1，authored 11/1，coordinator 7/1）；剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受。T-16 completed、T-07 提交 `c2511c30`；T-14 部分成立（S4-4/S5）；T-15 真实 surface/设备未闭；设备验证待 owner。T-09 退场不成立。
 
 2026-12-03 PR 47 已按新指令转为仅本地工作。撤销前最后读回的 PR head 为日期提交 `d12e5d55`。批准助手留下草稿；该状态已于 2026-12-04 刷新：批次重新提交并推送为 `287f8234`，审批评论 `7390273296` 与 Version Gate `47188728656` 成功回执已取得。见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。
 
@@ -43,9 +43,9 @@ T-15 当前为**部分成立/active**，已随 push17 提交 `04c82267`。CLI �
 
 T-07 当前为**部分成立/active**，三批 16 文件已随 push18 提交 `c2511c30`；20 ID 处置见 `T-07/T-07-dispositions.md`，负向链接 0→1→0；CHART_FORMAT 一段暂缓；待 T-09 逐项核实。
 
-T-10/T-11 已完成（completed）：T-08/T-10/T-11 同 HEAD 46 steps/0 failed、old 4/4、四前缀安装/header/version gate、shared export/import gates 3/3、T-11 diagnostics 全过；A-07 仍待 T-13 PA-03/PA-05 owner 判断与 A/B/C 重跑。T-09 当前为**不成立/active**，详见 `out/review/stage-07-rr/T-09/exit-draft.md`。
+T-10/T-11 已完成（completed）：`127b88f1` 单快照矩阵已由 T-10/T-11 卡记录；T-11 关闭映射（801/1 + 2,865/1 + timing/ordinal）已完成。T-13 保持部分成立/active：PA-03 已按 owner A 闭合，PA-05 Project 未选文件已闭合；剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受。T-09 当前为**不成立/active**，详见 `out/review/stage-07-rr/T-09/exit-draft.md`。
 
-2026-12-06 T-13 补记：A 组 12/12、B 组四配置/安装/导出、C 组 PA-01/02/04/GP-01/TT-05/06、PA-06、D-20 §51、CXT2 成品 E2E 87、完整 contract 2,865/1 已成立；剩余 PA-03 test-only carrier/PA-05 Project 未选文件 owner 判断、T-10/T-11 已完成（completed）、A/B/C 重跑与 full CTest、R5/GL/Darwin/音频、candidate Release、hosted/WSL 与最终接受。
+2026-12-07 T-13 补记：A 组 12/12、B 组四前缀安装/ABI/export、C 组 PA-01/02/04/GP-01/TT-05/06、PA-06、D-20 §51、CXT2/画幅 2,865/1 已成立；PA-03 owner 选 A 接受 test-only carrier `compiled_hold_units.chart.json`（仅测试域，不扩展产品 API/稳定格式），PA-05 Project 未选文件闭合（CXC 17/1、13/1，Project 6/1，authored 11/1，coordinator 7/1）。T-13 仍为部分成立/active，剩余 A/B/C 全量、installed facade 同 build/prefix、R5/GL/Darwin/音频、candidate Release、hosted/WSL 与最终接受。
 
 T-16（候选 Writer 与损失报告）S1–S8 已提交并推送（push15–push19）。两个 checked `ChartWriter::write` 重载返回 `ChartWriteResult`（合法文本和结构化损失）；v3 完整编码 typed 字段，v4 以原 DOM 做差分编辑并保留未编辑参数引用。`ChartMigrator` 在转换与 Writer 两阶段收集损失，按全定位/`kind`/`detail` 排序去重合并后发 `chart.migration.data_loss`，任一损失即 `artifact=nullopt` 且不写失败 report/chart；成功报告与三组 golden 字节不变。`cuexis_chart_migrator` 单独 `--help` 为 stdout/退出 0 且无文件副作用，迁移损失退出 1，参数/读取/路径/提交失败退出 2；提交或恢复失败保留阶段/路径/备份证据。RR-F143 Windows worker 改用 native 宽路径、显式 UTF-8 参数转换与 Windows argv 引用。Windows 本地验证：candidate-headless-debug 的 `rr_chart_migrator_cli` 1/1、`rr_chart_write` 341 assertions/1 case、`ChartMigrator` 169/12、三组 golden 3/3、回归 129/129、完整 chart 套件 43,843 assertions/242 cases；debug-media-tools 的 `cuexis_media_import_tests` 647/25、`[rr_f143]` 15/1、`cuexis_media_importer_tool_tests` 1/1（含非 ASCII 可执行路径用例）。见 [T-16 证据](stage_plans/active/stage-07-rr/tasks/T-16.md#证据)。S7 收口已落代码并通过 candidate-headless-debug 构建/回归（`rr_chart_write` 341 assertions、write+migrator 13/13、三组 golden 3/3、完整 chart 套件 43,851 assertions/244 cases、`chart|Chart|migrat|writer` 回归 131/131）：`behavior_candidate.cpp` 的 semantic identity 路径改用 checked v4 写，遇损失发 `chart.writer.identity_loss`（首损失全定位/`kind`/`detail`，不产生 identity）；migration/closure/characterization/golden 样本改用 checked 写并断言 `losses` 空，新增对应单元测试与源码 characterization；未改 golden。T-16 已于 2026-12-06 完成：S1–S8 全部提交并随 push19 推送（远端 `7e7afd64`，CI 无新红），最终验证 `rr_chart_write` 342 assertions、write+migrator 13/13、三组 golden 3/3、完整 chart 套件 43,853 assertions/244 cases、`chart|Chart|migrat|writer` 回归 131/131、media 647/25 与 `[rr_f143]` 15/1，fixtures/golden 未变；非合同剩余仅有可选的 WSL 非 Windows 补充证据。
 
@@ -55,7 +55,7 @@ T-16（候选 Writer 与损失报告）S1–S8 已提交并推送（push15–pus
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；冻结 HEAD `0399e6ef`，T-08 补证完成（5,376/5,362/0/14），A-04 仍部分成立（F306/F405/F510 owner）；T-14 S4-4/S5 与设备验证待 owner | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；冻结 HEAD `127b88f1`（42 笔，tree `e812de86`），T-10/T-11 completed，T-13 部分成立（PA-03/PA-05 已闭合，A/B/C 全量与最终接受待补），T-14 S4-4/S5 与设备验证待 owner | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 

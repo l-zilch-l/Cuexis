@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-06
+更新日期：2026-12-07
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -12,13 +12,13 @@ authority: owns
 
 ## 当前阶段与工作项
 
-2026-12-06 冻结快照：`0399e6ef`（37 笔，tree `86ade817`，版本 `26.12.6-1`；push25 审批 `7449634284`、Version Gate `47596061323` success）。T-08 冻结补证完成（四配置 5,376/5,362/0/14；T-10/T-11 同 HEAD 46 steps/0 failed；mutation A/B 成立；export/format/shared 全绿）。T-16 completed、T-07 已提交；T-10/T-11 已完成（completed）；T-14 部分成立（S4-4/S5 待补）；T-15 真实 surface/进程/设备未闭；设备验证待 owner。A-04 仍部分成立（F306/F405/F510 owner 处置待定）。
+2026-12-07 复核快照：远端 HEAD `127b88f1`（42 笔，tree `e812de86`，版本 `26.12.6-1`；push30 审批 `7460796518`、Version Gate `47673441326` rerun 后 success）。T-10/T-11 已任务级 completed；`127b88f1` 单快照 T-10 全矩阵、T-11 801/1 + timing 13,310/1 + ordinal 541/1 + CXT2/画幅 2,865/1，5 个非零项均为证据/命令问题，复核后绿。T-13 保持部分成立/active：PA-03 owner 2026-12-07 选 A（test-only carrier，仅测试域），PA-05 Project 未选文件闭合；剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受。T-14 部分成立（S4-4/S5）；T-15 真实 surface/设备未闭；设备验证待 owner。A-04 仍部分成立（F306/F405/F510 owner）。
 
 当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成；T-01/T-03/T-04 仍 active（T-03/T-04 历史验收成立，T-01 部分成立），波次 5 的 T-02/T-05/T-17 也仍 active。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
 
 ## 当前任务
 
-2026-12-06 当前任务：T-08 冻结补证已完成（5,376/5,362/0/14；mutation A/B、export/format/shared 全绿），A-04 仍部分成立（F306/F405/F510 owner）；T-10/T-11 已完成（completed）；T-13 取得 PA-03/PA-05 owner 判断后重跑 A/B/C；T-14 补 S4-4 P4 全向量、S5 CLK-02/03/`cuexis_rr_compiled_clock_contract` 与真实 fixture（ExecutionHost 78/51,821，host Stop 最终修复后）；T-15 补真实 surface/进程/P4/设备；T-16 completed、T-07 待 T-09 核实；T-09 材料持续更新。
+2026-12-07 当前任务：T-10/T-11 已任务级 completed；T-13 已闭合 PA-03/PA-05，剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受；A-04 仍部分成立（F306/F405/F510 owner）；T-14 补 S4-4 P4 全向量、S5 CLK-02/03/`cuexis_rr_compiled_clock_contract` 与真实 fixture；T-15 补真实 surface/进程/P4/设备；T-16 completed、T-07 待 T-09 核实；T-09 材料持续更新。
 
 2026-12-04 T-13 已恢复推进。在途批次已提交并推送为 `287f8234`（PR 47）；审批评论 `7390273296`；Version Gate `47188728656` 成功。PA-05 正常入口默认变换修复已实施（`engine/runtime/src/chart_world_instantiator.cpp`、`tests/playback/rr_compiled_capsule_contract_tests.cpp` 为本批次工作改动），已双复核通过、owner 已接受跨路径统一语义，随本批次提交。本轮另修复 hosted CI 新增的两个红：`engine/gameplay_packed/src/compiled_capsule_read.cpp` 缺 `<cstring>`（GCC candidate 编译红）与 HANDOFF 指向 `out/` 的断链；`<cstring>` 已提交为 `fe7f9b91`，随本批次推送；HANDOFF 断链修复随本批次推送后复跑 hosted CI。当前 hosted CI 既有红：Windows MSVC/MinGW 的 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`）、GCC Shared Release 的 `reference_host_staging` 共享库缺失、vcpkg SSL 环境红、`cuexis_external_consumer_add_subdirectory_audio_sdl` 消费者红。
 
@@ -71,19 +71,21 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 2026-12-06 更新：
 
 1. T-08 补证已完成；按结果回填 A-04（仍部分成立，F306/F405/F510 owner 处置待定）并更新文档。
-2. T-10/T-11 已完成（completed）；T-13 继续 PA-03/PA-05 owner 判断、A/B/C 重跑与最终接受材料。
-3. T-13：取得 PA-03 test-only carrier、PA-05 Project 未选文件的 owner 判断；重跑 A/B/C 与 full CTest，整理最终接受材料。
+2. T-10/T-11 已完成（completed）；T-13 的 PA-03/PA-05 已闭合，继续 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受材料。
+3. T-13：PA-03 已按 owner A 接受 test-only carrier，PA-05 Project 未选文件已闭合；重跑 A/B/C 与 full CTest，补齐 installed facade 同 build/prefix 记录后整理最终接受材料。
 4. T-14：补 S4-4 P4 全向量、S5 CLK-02/03 与 `cuexis_rr_compiled_clock_contract`、真实 realtime fixture；补窗口/音频/设备 smoke 后做卡级验收。
 5. T-15：补真实 `SdlPlayerSurface`/`commandForAction`、进程级 startup/错误窗口、P4-01/02/06/08–10、D-14/F525、正式 keymap/支持表。
 6. T-07/T-09：T-09 逐项核实 T-07 20 个 ID；执行阴性复核与最终门禁。设备/发布按 `device-verification-checklist.md` 取得 R5/GL、Darwin、音频、实体设备/GPU 证据；owner 裁定 hosted/WSL、candidate Release、F306/F405/F510；最后请求阶段接受。
 
 ## 阻塞与待决
 
-2026-12-06 当前阻塞：A-04 仅剩 F306/F405/F510 owner 处置与 T-08 剩余观察（mutation A consumer/link 负例、20261203 导出冻结表重取、T11CandidateGates 未启用）；T-10/T-11 已完成（completed）；T-13 PA-03/PA-05/A-B-C 重跑；T-14 S4-4/S5 与真实 fixture；T-15 真实 surface/进程/设备；设备 8 项待 owner；hosted/WSL、candidate Release 待 owner；CI 已知红（4 frame/GL、GCC Shared Release `reference_host_staging`、startup_failure）；T-09 退场不成立。D-20 §51 已落位，F132 保留到旧路径退役。
+2026-12-06 当前阻塞：A-04 仅剩 F306/F405/F510 owner 处置与 T-08 剩余观察（mutation A consumer/link 负例、20261203 导出冻结表重取、T11CandidateGates 未启用）；T-10/T-11 已完成（completed）；T-13 A/B-C 全量与 installed facade 同 build/prefix；T-14 S4-4/S5 与真实 fixture；T-15 真实 surface/进程/设备；设备 8 项待 owner；hosted/WSL、candidate Release 待 owner；CI 已知红（4 frame/GL、GCC Shared Release `reference_host_staging`、startup_failure）；T-09 退场不成立。D-20 §51 已落位，F132 保留到旧路径退役。
 
 F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。2026-12-05 D-20 已按 ADR 0048 在 findings §51 登记为“正式旧语料不适用、内部候选语料可回归”；旧代码退役前不关闭 F132/D-20 未核实项。
 
 ## 验证状态
+
+2026-12-07 `127b88f1` 单快照：T-10 judgement 260/70,711、packed 51/5,641、playback 208/40,051、architecture、old 4/4、installed consumer、四前缀安装/ABI/export 全 exit 0；T-11 801/1、timing 13,310/1、ordinal 541/1、CXT2/画幅 2,865/1；5 个非零项为证据/命令问题，复核后全绿。T-13 PA-03 owner 选 A（test-only carrier），PA-05 Project 未选文件 CXC 17/1、13/1，Project 6/1，authored 11/1、coordinator 7/1。
 
 2026-12-06 冻结快照 `0399e6ef`（37 笔，tree `86ade817`，版本 `26.12.6-1`）：T-08 补证完成，四配置 full CTest 合计 5,376 项/5,362 通过/0 失败/14 跳过（candidate-headless 1483、candidate-shared 1607、headless 1145、headless-shared 1141；781.1/998.1/519.2/565.1s）；T-10/T-11 同 HEAD 46 steps/0 failed，old 4/4、四前缀安装/header/version gate、shared export/import gates 3/3、T-11 diagnostics 全过；mutation A/B 成立，export/format/shared 全绿，shared-debug full build 修复（253s）。T-16 completed：`rr_chart_write` 342/1、chart 43,853/244、chart 回归 131/131、media 647/25；T-07 `c2511c30`；T-14 ExecutionHost 78/51,821（host Stop 最终修复后）。A-04 仍部分成立（F306/F405/F510 owner）。
 
@@ -153,6 +155,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-07：`127b88f1` 单快照复核 T-10/T-11 全矩阵成立并记录 completed；T-13 闭合 PA-03（owner A：test-only carrier，仅测试域）与 PA-05 Project 未选文件；T-13 保持 active/部分成立，剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受。
 
 2026-12-06：T-08 在冻结 HEAD `0399e6ef` 完成补证，四配置 5,376/5,362/0/14，T-10/T-11 同 HEAD 46 steps/0 failed；mutation A/B、export/format/shared 全绿。T-16 completed、T-07 提交 `c2511c30`、T-14 host Stop 最终修复后 78/51,821。A-04 仍部分成立（F306/F405/F510 owner）；T-10/T-11 已完成（completed）。T-09 退场不成立，阶段接受以 owner 签署为准。
 
