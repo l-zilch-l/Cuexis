@@ -65,6 +65,10 @@ struct PlaybackSource::State final {
     GameplayContent gameplayContent;
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     std::optional<gameplay_packed::CompiledCapsule> compiledArtifact;
+    // The public configuration the compiled carrier was decoded with. The compiled artifact holds
+    // the prepared run, but the realtime clock binding also needs the caller's calibration and
+    // input mapping; this value retains those declarations only for that binding.
+    std::optional<GameplayConfiguration> compiledConfiguration;
 #endif
     GameplayPrepareIntent gameplayIntent{GameplayPrepareIntent::Presentation};
 #endif

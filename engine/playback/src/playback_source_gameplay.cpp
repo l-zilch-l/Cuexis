@@ -459,9 +459,16 @@ auto PlaybackSource::fromGameplayEncoded(
             detail::readPlaybackCapsule(bytes, configuration, expectedCompiledSemanticIdentity);
         if (!capsule)
             return core::unexpected(std::move(capsule.error()));
-        return detail::CompiledSourceAccess::fromArtifact(std::move(sourceId), std::move(entryPath),
-                                                          std::move(*capsule), std::move(assets),
-                                                          std::move(provider), intent);
+        auto source = detail::CompiledSourceAccess::fromArtifact(
+            std::move(sourceId), std::move(entryPath), std::move(*capsule), std::move(assets),
+            std::move(provider), intent);
+        if (!source)
+            return source;
+        // `fromArtifact` also serves callers that already hold a typed artifact and have no public
+        // configuration. Only this packed-carrier entry can retain the declarations the realtime
+        // clock binding needs; the artifact itself remains the sole owner of the prepared run.
+        source->state_->compiledConfiguration = configuration;
+        return source;
     }
 #endif
     if (!provider)

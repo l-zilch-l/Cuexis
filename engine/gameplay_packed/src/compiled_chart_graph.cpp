@@ -235,11 +235,12 @@ auto bindChartGraph(const CompiledChartScene& scene) -> core::Result<BoundChartG
 auto BoundChartGraph::compile(
     const judgement::GameplayCompileContext& limits,
     const judgement::ClosureContributions& contributions) && -> core::Result<CompiledChartGraph> {
-    auto product =
-        compileChartBeatGameplay(timing, author,
-                                 {std::move(sources), placements, entityCount, patterns, measures,
-                                  late, capabilities, features, contributions, anchors},
-                                 limits);
+    auto product = compileChartBeatGameplay(timing, author,
+                                            {std::move(sources), placements, entityCount, patterns,
+                                             measures, late, capabilities, features, contributions,
+                                             anchors, executionProfile, normalizationProfileToken,
+                                             coordinatorPolicyToken},
+                                            limits);
     if (!product)
         return core::unexpected(std::move(product.error()));
     std::map<j::RequirementIdentity, chart::CanonicalEntityIdentity> byId;

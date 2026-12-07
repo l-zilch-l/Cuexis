@@ -535,6 +535,14 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
                 return core::unexpected(std::move(owner.error()));
             }
             prepared->gameplay = std::move(*owner);
+            // The compiled prepare branch above already owns the v3 run. Retain the public
+            // declarations needed only by the realtime clock binding; a typed `fromArtifact`
+            // source has no such declarations and therefore cannot enter realtime mode. The
+            // binding shares the same owning prepared handle as the kernel, not a second run.
+            if (sourceState.compiledConfiguration) {
+                prepared->compiledRealtime.emplace(CompiledRealtimeBinding{
+                    *sourceState.compiledConfiguration, compiledArtifact->gameplay});
+            }
             if (!gameplayOnly && !compiledArtifact->resources.bindings.empty()) {
                 auto index = prepareCompiledProjection(
                     *compiledArtifact, *prepared->candidateMetadata, prepared->snapshotLayout);
@@ -669,6 +677,7 @@ auto PlaybackSession::commit(PreparedPlayback&& prepared) -> core::Result<void> 
         committedToken ? std::optional<PresentationCandidateToken>{*committedToken} : std::nullopt;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     state_->gameplayContent = std::move(candidate.gameplayContent);
+    state_->compiledRealtime = std::move(candidate.compiledRealtime);
     state_->gameplayProjectionIndex = std::move(candidate.gameplayProjectionIndex);
     state_->compiledProjectionHistory = std::move(candidate.compiledProjectionHistory);
     state_->pendingRetiredRequestFloor.reset();

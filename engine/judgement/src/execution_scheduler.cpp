@@ -18,22 +18,38 @@ auto ExecutionScheduler::create(JudgementSession& s, RpaContext c, TickSpan thre
     -> core::Result<ExecutionScheduler> try {
     if (threshold.value() < 0 || !cap || !c.sessionScope || !c.clockSegment || !c.runEpoch)
         return core::unexpected(hostError("profile_incomplete", "invalid execution context"));
-    auto state = s.query();
-    if (!state || !state->kernelView().rpa)
-        return core::unexpected(
-            hostError("profile_incomplete", "explicit execution profile required"));
-    const auto& logical = *state->kernelView().rpa;
+    const bool runtime = detail::SessionAccess::runtimeMode(s);
+    std::optional<JudgementProjection> state;
+    if (runtime) {
+        // The runtime v3 owner has no legacy projection. Validate the prepared profile carried by
+        // the runtime configuration instead of trusting the caller's carrier declaration; the
+        // scheduler's own v3 branches use the kernel replay, so no legacy query is attempted.
+        if (!detail::SessionAccess::runtimeRpa(s))
+            return core::unexpected(
+                hostError("profile_incomplete", "explicit execution profile required"));
+    } else {
+        auto queried = s.query();
+        if (!queried)
+            return core::unexpected(queried.error());
+        state = std::move(*queried);
+        if (!state->kernelView().rpa)
+            return core::unexpected(
+                hostError("profile_incomplete", "explicit execution profile required"));
+    }
     ExecutionScheduler result{s, c, threshold, cap};
     if (firstCommand == UINT64_MAX || firstDecision == UINT64_MAX)
         return core::unexpected(hostError("capacity_exceeded", "startup ordinal exhausted"));
     result.nextCommand_ = firstCommand;
     result.nextDecision_ = firstDecision;
     result.lastRequestId_ = result.retiredThrough_ = retiredRequestFloor;
-    if (logical.paused) {
-        if (!logical.cutTick)
-            return core::unexpected(hostError("context_stale", "paused cut is absent"));
-        result.paused_ = true;
-        result.end_ = EndRunEpoch{*logical.cutTick, logical.pauseEpoch};
+    if (!runtime) {
+        const auto& logical = *state->kernelView().rpa;
+        if (logical.paused) {
+            if (!logical.cutTick)
+                return core::unexpected(hostError("context_stale", "paused cut is absent"));
+            result.paused_ = true;
+            result.end_ = EndRunEpoch{*logical.cutTick, logical.pauseEpoch};
+        }
     }
     return result;
 } catch (...) {
@@ -284,13 +300,15 @@ auto ExecutionScheduler::requestImpl(AdvanceRequest r, std::span<SettlementEvent
     if (r.commandOrdinal != nextCommand_ || nextCommand_ == UINT64_MAX)
         return core::unexpected(
             hostError("message_conflict", "command ordinal or request budget invalid"));
-    auto state = session_.query();
-    if (!state)
-        return core::unexpected(state.error());
-    if (state->kernelView().lastAdvanceHorizon &&
-        r.horizon < *state->kernelView().lastAdvanceHorizon)
-        return core::unexpected(hostError(
-            "control_pending", "clock horizon must catch the last committed control drain"));
+    if (!detail::SessionAccess::runtimeMode(session_)) {
+        auto state = session_.query();
+        if (!state)
+            return core::unexpected(state.error());
+        if (state->kernelView().lastAdvanceHorizon &&
+            r.horizon < *state->kernelView().lastAdvanceHorizon)
+            return core::unexpected(hostError(
+                "control_pending", "clock horizon must catch the last committed control drain"));
+    }
     auto frontier = offsetTicks(r.horizon, TickSpan{-closeThreshold_.value()});
     if (!frontier)
         return core::unexpected(frontier.error());

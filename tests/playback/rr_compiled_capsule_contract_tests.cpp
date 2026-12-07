@@ -10,6 +10,7 @@
 #include <cuexis/gameplay_packed/detail/compiled_artifact_rows.hpp>
 #include <cuexis/gameplay_packed/detail/compiled_payload_wire.hpp>
 #include <cuexis/json/parse.hpp>
+#include <cuexis/judgement/prepared_gameplay.hpp>
 #include <cuexis/playback/compiled_source_access.hpp>
 #include <cuexis/playback/experimental/frame_layout.hpp>
 #include <cuexis/playback/experimental/gameplay.hpp>
@@ -540,6 +541,12 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
     const auto compile = [&](std::string_view text,
                              std::span<const chart::ProjectDocument> documents) {
         auto admission = ctx;
+        admission.expectedCompiledDigest.reset();
+        return ok(gp::compilePreparedArtifact(text, {admission, documents, indexed, {}}, limits));
+    };
+    const auto compileAdmitted = [&](std::string_view text,
+                                     std::span<const chart::ProjectDocument> documents,
+                                     gp::CompiledDecodeContext admission) {
         admission.expectedCompiledDigest.reset();
         return ok(gp::compilePreparedArtifact(text, {admission, documents, indexed, {}}, limits));
     };
@@ -2236,5 +2243,290 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
                    "chart.version.unsupported", "$/version");
         }
         checkActive();
+    }
+
+    SECTION("real compiled v5 content binds the public realtime settlement facade") {
+        // The RPA identity is an admission input to the real T-13 compile, so GPH0, the prepared
+        // identity and the Writer digest are produced together. Nothing rewrites the encoded
+        // carrier or its prepared handle afterwards.
+        const auto beatUsCtx = ctx;
+        auto realtimeCtx = beatUsCtx;
+        realtimeCtx.identities.engine.executionProfileToken = "gameplay.execution.t4-k4.rpa.v1";
+        realtimeCtx.identities.engine.lateAlgorithmToken = "late.window.batch.v1";
+        realtimeCtx.identities.engine.factSemanticRevision = "fact.semantic.rpa.v1";
+        realtimeCtx.expectedCompiledDigest.reset();
+        const auto realtimeText =
+            readFixture(tests / "playback/fixtures/compiled_hold_units.chart.json");
+        const auto realtimeArtifact = compileAdmitted(realtimeText, docs, realtimeCtx);
+        CHECK(realtimeArtifact.gameplay.records().executionProfile ==
+              "gameplay.execution.t4-k4.rpa.v1");
+        CHECK(realtimeArtifact.gameplay.identityDeclarations().engine.executionProfileToken ==
+              "gameplay.execution.t4-k4.rpa.v1");
+        CHECK(realtimeArtifact.gameplay.identityDeclarations().engine.lateAlgorithmToken ==
+              "late.window.batch.v1");
+        CHECK(realtimeArtifact.gameplay.identityDeclarations().engine.factSemanticRevision ==
+              "fact.semantic.rpa.v1");
+        auto realtimeBytes = ok(gp::encodeCompiledCapsule(realtimeArtifact, limits));
+        const auto decodedRealtime =
+            ok(reader::decodeCompiledCapsule(realtimeBytes, realtimeCtx, limits));
+        CHECK(decodedRealtime.compiledDigest == realtimeArtifact.compiledDigest);
+        CHECK(decodedRealtime.gameplay.records().executionProfile ==
+              realtimeArtifact.gameplay.records().executionProfile);
+        CHECK(decodedRealtime.gameplay.identityDeclarations().engine.executionProfileToken ==
+              realtimeArtifact.gameplay.identityDeclarations().engine.executionProfileToken);
+        CHECK(decodedRealtime.gameplay.identity() == realtimeArtifact.gameplay.identity());
+        const auto reason = [](const core::Error& error) -> std::string {
+            for (const auto& context : error.context())
+                if (context.key == "reason")
+                    return context.value;
+            return {};
+        };
+        const auto contextValue = [](const core::Error& error,
+                                     std::string_view key) -> std::string {
+            for (const auto& context : error.context())
+                if (context.key == key)
+                    return context.value;
+            return {};
+        };
+
+        const pb::ClockMappingConfiguration mapping{{0, 1}, {0, 1}, {0, 1}, {1, 1}};
+        const auto makeConfiguration = [&](const judgement::PreparedIdentityDeclarations& ids) {
+            pb::GameplayConfiguration value{};
+            value.testOnly = true;
+            value.engine = {ids.engine.judgementSemanticRevision,
+                            ids.engine.factSemanticRevision,
+                            ids.engine.fixedPointTableId,
+                            ids.engine.coordinationPhaseOrderToken,
+                            ids.engine.executionProfileToken.value_or(""),
+                            ids.engine.lateAlgorithmToken.value_or("")};
+            value.rulesetInterfaceProjection = ids.ruleset.interfaceProjectionToken;
+            value.rulesetBuild = ids.ruleset.buildHash;
+            value.rulesetModuleOrder = ids.ruleset.moduleOrder;
+            value.session = {ids.session.loadoutToken, ids.session.defaultGraceSourceToken,
+                             ids.session.normalizationProfileToken,
+                             ids.session.judgementConfigToken};
+            value.enabledCapabilities = {"cuexis.gameplay.rpa.v1"};
+            value.mappingId = "mapping";
+            value.mappingVersion = "v1";
+            value.sourceClass = "keyboard";
+            value.domains = {{"domain.binding.one", {1, 1}, -100, 100, true}};
+            value.calibration = ok(pb::RealtimeClock::calibrationIdentity(mapping));
+            return value;
+        };
+        const auto configuration = makeConfiguration(realtimeCtx.identities);
+
+        auto realtimeCaps = caps;
+        realtimeCaps.ids.push_back("cuexis.gameplay.rpa.v1");
+        pb::PlaybackSession session{std::move(realtimeCaps)};
+        auto entry = ok(pb::PlaybackSource::fromGameplayPacked(
+            "compiled.realtime", "gameplay/realtime", std::vector<std::byte>{realtimeBytes},
+            configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
+        auto pending = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
+        if (!pending) {
+            UNSCOPED_INFO(pending.error().code() << ": " << pending.error().message()
+                                                 << " reason=" << reason(pending.error()));
+            for (const auto& context : pending.error().context())
+                UNSCOPED_INFO(context.key << "=" << context.value);
+            auto diagnostics = ok(session.lastOperationDiagnostics());
+            for (const auto& item : diagnostics.items())
+                UNSCOPED_INFO(item.message());
+        }
+        REQUIRE(pending);
+        REQUIRE(session.commit(std::move(*pending)));
+        const pb::GameplayExecutionContext execution{1, 1, 1};
+        const pb::ClockObservation clock{"test.clock",
+                                         1,
+                                         1,
+                                         0,
+                                         1000,
+                                         0,
+                                         pb::ClockFramePosition{3000000, 1000000},
+                                         pb::ClockFramePosition{3000000, 1000000},
+                                         {},
+                                         pb::ClockPlaybackState::Playing,
+                                         pb::ClockQuality::Exact,
+                                         false,
+                                         false,
+                                         false};
+        auto started = session.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping, execution,
+                                                     "test.clock");
+        if (!started)
+            UNSCOPED_INFO(started.error().code() << ": " << started.error().message());
+        REQUIRE(started);
+        auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
+        const auto stopCut = ok(pb::experimental::queryGameplayStopCut(session));
+        CHECK(stopCut.run.sessionScope != 0);
+        auto lag = session.gameplayExecutionLag(pb::GameplayTick{3000000});
+        REQUIRE(lag);
+        CHECK(lag->clockHorizon == pb::GameplayTick{3000000});
+        auto control = session.controlGameplay(pb::GameplayControl::Stop);
+        REQUIRE_FALSE(control);
+        CHECK(control.error().code() == "playback.gameplay.invalid");
+        CHECK(reason(control.error()) == "compiled_control_unsupported");
+        auto resetControl = session.controlGameplay(pb::GameplayControl::Reset);
+        REQUIRE_FALSE(resetControl);
+        CHECK(reason(resetControl.error()) == "compiled_control_unsupported");
+
+        auto plainClosed = pb::experimental::deliverGameplayCapture(
+            session,
+            {execution, 0,
+             pb::GameplayClosedBatch{{5},
+                                     {6},
+                                     0,
+                                     0,
+                                     1,
+                                     1,
+                                     {{pb::GameplayInput{{5},
+                                                         1,
+                                                         pb::GameplayInputAction::Press,
+                                                         "lane.one",
+                                                         "domain.binding.one",
+                                                         "keyboard",
+                                                         {}},
+                                       0}},
+                                     false,
+                                     0}},
+            clock, 0);
+        if (!plainClosed)
+            UNSCOPED_INFO(plainClosed.error().code() << ": " << plainClosed.error().message());
+        REQUIRE(plainClosed);
+        auto prefix = pb::experimental::captureGameplayDelivery(
+            session, {execution, 1, pb::GameplayCapturePrefix{{3000000}}}, clock, 0, buffer);
+        if (!prefix)
+            UNSCOPED_INFO(prefix.error().code() << ": " << prefix.error().message());
+        REQUIRE(prefix);
+        auto advanced = pb::experimental::requestGameplayAdvanceSettlement(
+            session, {execution, 1, 0, pb::GameplayTick{3000000}}, clock, 0, buffer);
+        if (!advanced)
+            UNSCOPED_INFO(advanced.error().code() << ": " << advanced.error().message());
+        REQUIRE(advanced);
+        CHECK(advanced->decision.disposition == pb::GameplayAdvanceDisposition::Executed);
+        REQUIRE(advanced->settlement);
+        CHECK(advanced->settlement->run ==
+              pb::GameplayRunKey{execution.sessionScope, execution.runEpoch});
+        CHECK(advanced->settlement->outcome.status == pb::GameplayAdvanceStatus::Completed);
+        CHECK(advanced->settlement->outcome.score.has_value());
+        CHECK(buffer.at(0).has_value());
+
+        auto stopped = pb::experimental::advanceGameplayStopCut(
+            session, {stopCut.run, stopCut.acceptedThrough, pb::GameplayTick{3050000}}, buffer);
+        REQUIRE(stopped);
+        CHECK(stopped->status == pb::GameplayAdvanceStatus::Completed);
+        REQUIRE(session.unload());
+        auto staleBuffer = pb::experimental::advanceGameplay(session, pb::GameplayTick{3050000},
+                                                             stopCut.run, buffer);
+        REQUIRE_FALSE(staleBuffer);
+        CHECK(staleBuffer.error().code() == "session.mutation_rejected");
+        auto afterUnload = pb::experimental::prepareGameplaySettlementBuffer(session);
+        REQUIRE_FALSE(afterUnload);
+        CHECK(afterUnload.error().code() == "session.mutation_rejected");
+
+        // A native beat-us carrier remains a valid compiled settlement artifact, but its realtime
+        // request is rejected with the profile reason rather than being rewritten in prepare.
+        const auto beatUsArtifact = compileAdmitted(realtimeText, docs, beatUsCtx);
+        CHECK(beatUsArtifact.gameplay.records().executionProfile ==
+              "gameplay.execution.beat-us.v1");
+        auto beatUsBytes = ok(gp::encodeCompiledCapsule(beatUsArtifact, limits));
+        auto beatUsConfig = makeConfiguration(beatUsCtx.identities);
+        beatUsConfig.engine[4] = "gameplay.execution.beat-us.v1";
+        auto beatUsCaps = caps;
+        beatUsCaps.ids.push_back("cuexis.gameplay.rpa.v1");
+        pb::PlaybackSession beatUsSession{std::move(beatUsCaps)};
+        auto beatUsEntry = ok(pb::PlaybackSource::fromGameplayPacked(
+            "compiled.beat-us", "gameplay/beat-us", std::vector<std::byte>{beatUsBytes},
+            beatUsConfig, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
+        auto beatUsPending =
+            beatUsSession.prepareLoad(std::move(beatUsEntry), pb::PlaybackMode::ChartClock);
+        REQUIRE(beatUsPending);
+        REQUIRE(beatUsSession.commit(std::move(*beatUsPending)));
+        auto beatUsStart = beatUsSession.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping,
+                                                               execution, "test.clock");
+        REQUIRE_FALSE(beatUsStart);
+        CHECK(beatUsStart.error().code() == "playback.gameplay.invalid");
+        CHECK(reason(beatUsStart.error()) == "execution_profile_mismatch");
+        CHECK(contextValue(beatUsStart.error(), "declaredProfile") ==
+              "gameplay.execution.beat-us.v1");
+        CHECK(contextValue(beatUsStart.error(), "preparedProfile") ==
+              "gameplay.execution.beat-us.v1");
+
+        // The reverse declaration mismatch: an RPA configuration over a native beat-us carrier
+        // must not be accepted merely because engine[4] names RPA.
+        auto mismatchCaps = caps;
+        mismatchCaps.ids.push_back("cuexis.gameplay.rpa.v1");
+        pb::PlaybackSession mismatchSession{std::move(mismatchCaps)};
+        auto mismatchEntry = ok(pb::PlaybackSource::fromGameplayPacked(
+            "compiled.mismatch", "gameplay/mismatch", std::vector<std::byte>{beatUsBytes},
+            configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
+        auto mismatchPending =
+            mismatchSession.prepareLoad(std::move(mismatchEntry), pb::PlaybackMode::ChartClock);
+        REQUIRE(mismatchPending);
+        REQUIRE(mismatchSession.commit(std::move(*mismatchPending)));
+        auto mismatchStart = mismatchSession.beginRealtimeGameplay(
+            {1000, 100, 64, "", true}, mapping, execution, "test.clock");
+        REQUIRE_FALSE(mismatchStart);
+        CHECK(mismatchStart.error().code() == "playback.gameplay.invalid");
+        CHECK(reason(mismatchStart.error()) == "execution_profile_mismatch");
+        CHECK(contextValue(mismatchStart.error(), "declaredProfile") ==
+              "gameplay.execution.t4-k4.rpa.v1");
+        CHECK(contextValue(mismatchStart.error(), "preparedProfile") ==
+              "gameplay.execution.beat-us.v1");
+
+        // The same compiled content in the Waiting shape: the first advance has no sealed capture
+        // frontier, and the capture that closes the window must publish the settlement instead.
+        auto waitingCaps = caps;
+        waitingCaps.ids.push_back("cuexis.gameplay.rpa.v1");
+        pb::PlaybackSession waitingSession{std::move(waitingCaps)};
+        auto waitingEntry = ok(pb::PlaybackSource::fromGameplayPacked(
+            "compiled.waiting", "gameplay/realtime", std::vector<std::byte>{realtimeBytes},
+            configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
+        auto waitingPending =
+            waitingSession.prepareLoad(std::move(waitingEntry), pb::PlaybackMode::ChartClock);
+        REQUIRE(waitingPending);
+        REQUIRE(waitingSession.commit(std::move(*waitingPending)));
+        REQUIRE(waitingSession.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping, execution,
+                                                     "test.clock"));
+        auto waitingBuffer = ok(pb::experimental::prepareGameplaySettlementBuffer(waitingSession));
+        auto plainResume = waitingSession.resumeRealtimeGameplay(
+            pb::GameplayReconciliation{{0}, 0, 0, 0, {}}, execution, clock, 0, false, std::nullopt);
+        REQUIRE_FALSE(plainResume);
+        CHECK(plainResume.error().code() == "playback.gameplay.invalid");
+        CHECK(reason(plainResume.error()) == "compiled_resume_unsupported");
+        auto wrongRun = pb::experimental::advanceGameplay(
+            waitingSession, pb::GameplayTick{3000000},
+            pb::GameplayRunKey{execution.sessionScope + 1, execution.runEpoch}, waitingBuffer);
+        REQUIRE_FALSE(wrongRun);
+        CHECK(wrongRun.error().code() == "session.mutation_rejected");
+        auto waiting = pb::experimental::requestGameplayAdvanceSettlement(
+            waitingSession, {execution, 1, 0, pb::GameplayTick{3000000}}, clock, 0, waitingBuffer);
+        REQUIRE(waiting);
+        CHECK(waiting->decision.disposition == pb::GameplayAdvanceDisposition::Waiting);
+        CHECK_FALSE(waiting->settlement);
+        auto waitingClosed = pb::experimental::captureGameplayDelivery(
+            waitingSession,
+            {execution, 0,
+             pb::GameplayClosedBatch{{5},
+                                     {6},
+                                     0,
+                                     0,
+                                     1,
+                                     1,
+                                     {{pb::GameplayInput{{5},
+                                                         1,
+                                                         pb::GameplayInputAction::Press,
+                                                         "lane.one",
+                                                         "domain.binding.one",
+                                                         "keyboard",
+                                                         {}},
+                                       0}},
+                                     false,
+                                     0}},
+            clock, 0, waitingBuffer);
+        REQUIRE(waitingClosed);
+        auto waitingPrefix = pb::experimental::captureGameplayDelivery(
+            waitingSession, {execution, 1, pb::GameplayCapturePrefix{{3000000}}}, clock, 0,
+            waitingBuffer);
+        REQUIRE(waitingPrefix);
+        REQUIRE(waitingPrefix->settlement);
+        CHECK(waitingPrefix->settlement->outcome.status == pb::GameplayAdvanceStatus::Completed);
     }
 }

@@ -243,9 +243,9 @@ auto compileChartBeatGameplay(const chart::ChartTimingSource& timing,
                                          graph.declaredCapabilities,
                                          graph.declaredFeatures,
                                          graph.closureContributions,
-                                         "gameplay.execution.beat-us.v1",
-                                         "gameplay.normalization.beat-us.v1",
-                                         "coordinator.policy.greedy_v1"};
+                                         graph.executionProfile,
+                                         graph.normalizationProfileToken,
+                                         graph.coordinatorPolicyToken};
     auto gameplay = j::compileBeatGameplay(view, compiledTiming->map, context);
     if (!gameplay) {
         return core::unexpected(std::move(gameplay.error()));

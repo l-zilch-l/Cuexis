@@ -108,6 +108,13 @@ struct PreparedOwnerLease final {
     PlaybackSession* session{};
     std::uint64_t token{};
 };
+// The compiled-content realtime binding. The v3 prepared run is the sole runtime owner; the
+// public configuration is retained only because the clock calibration and input mapping are not
+// part of the prepared records. Legacy content keeps its binding inside GameplayContentStorage.
+struct CompiledRealtimeBinding final {
+    GameplayConfiguration configuration;
+    judgement::runtime::PreparedGameplay prepared;
+};
 #endif
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -275,6 +282,10 @@ struct PlaybackSession::State final {
     std::uint64_t nextCandidateGeneration{1};
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     GameplayContent gameplayContent;
+    // Present only for a compiled v5 content. The legacy Fold mode owns its configuration inside
+    // `GameplayContentStorage`; a compiled run has no legacy storage, so the realtime clock binding
+    // retains the prepared handle and the public declarations it needs.
+    std::optional<CompiledRealtimeBinding> compiledRealtime;
     std::unique_ptr<judgement::JudgementSession> gameplay;
     // Settlement bind identity is independent of `generation`: ordinary session updates
     // must not stale a buffer, while a successful content/run rebind must mint a new one.
@@ -297,14 +308,29 @@ struct PlaybackSession::State final {
     std::optional<TailClockTransition> tailTransition;
     bool realtimeWasStarted{};
     auto syncExecutionState() -> core::Result<void> {
-        auto query = gameplay->query();
-        if (!query)
-            return core::unexpected(query.error());
         const auto previous = gameplayState;
-        if (query->kernelView().state == judgement::KernelSessionState::Faulted)
-            gameplayState = GameplayState::Faulted;
-        else if (executionScheduler->suspended() && gameplayState != GameplayState::ResumeAborted)
-            gameplayState = GameplayState::Suspended;
+        if (compiledRealtime) {
+            // The legacy projection verb refuses a runtime v3 session by design. The owning
+            // kernel replay is the read path for this mode; it reports the same terminal state
+            // the scheduler needs without creating a second projection carrier.
+            auto replay = judgement::detail::SessionAccess::replay(*gameplay);
+            if (!replay)
+                return core::unexpected(replay.error());
+            if (replay->state == judgement::runtime::AdvanceSessionState::faulted)
+                gameplayState = GameplayState::Faulted;
+            else if (executionScheduler->suspended() &&
+                     gameplayState != GameplayState::ResumeAborted)
+                gameplayState = GameplayState::Suspended;
+        } else {
+            auto query = gameplay->query();
+            if (!query)
+                return core::unexpected(query.error());
+            if (query->kernelView().state == judgement::KernelSessionState::Faulted)
+                gameplayState = GameplayState::Faulted;
+            else if (executionScheduler->suspended() &&
+                     gameplayState != GameplayState::ResumeAborted)
+                gameplayState = GameplayState::Suspended;
+        }
         if (gameplayState != previous)
             bumpGeneration();
         return {};
@@ -351,6 +377,7 @@ struct PreparedPlayback::State final {
     std::uint64_t candidateGeneration{};
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     GameplayContent gameplayContent;
+    std::optional<CompiledRealtimeBinding> compiledRealtime;
     std::unique_ptr<judgement::JudgementSession> gameplay;
     detail::PreparedProjection gameplayProjectionIndex;
     std::optional<detail::SettlementProjectionHistory> compiledProjectionHistory;

@@ -372,6 +372,7 @@ auto PlaybackSession::State::unloadContent() -> core::Result<void> {
         if (gameplay && !gameplayContent.valid()) {
             gameplay.reset();
         }
+        compiledRealtime.reset();
 #endif
         return {};
     }
@@ -404,6 +405,7 @@ auto PlaybackSession::State::unloadContent() -> core::Result<void> {
     realtimeWasStarted = false;
     gameplay.reset();
     gameplayContent = {};
+    compiledRealtime.reset();
     gameplayProjectionIndex = {};
     gameplayState = GameplayState::Inactive;
     gameplayReceipt.reset();

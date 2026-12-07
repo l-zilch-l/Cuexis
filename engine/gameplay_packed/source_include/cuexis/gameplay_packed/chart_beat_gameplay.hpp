@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace cuexis::gameplay_packed {
@@ -33,6 +34,11 @@ struct ResolvedChartBeatGameplay final {
     const judgement::FeatureClosure& declaredFeatures;
     const judgement::ClosureContributions& closureContributions;
     std::span<const timing::RationalBeat> additionalAnchors{};
+    // Profile declarations are compile inputs, not post-hoc rewrites: the rows, prepared identity
+    // and carrier digest are all produced from these exact tokens.
+    std::string executionProfile{"gameplay.execution.beat-us.v1"};
+    std::string normalizationProfileToken{"gameplay.normalization.beat-us.v1"};
+    std::string coordinatorPolicyToken{"coordinator.policy.greedy_v1"};
 };
 
 struct ChartBeatGameplayProduct final {

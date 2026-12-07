@@ -1159,6 +1159,19 @@ auto detail::SessionAccess::replay(const JudgementSession& session)
                                       "advance replay allocation failed", kQueryPath));
 }
 
+auto detail::SessionAccess::runtimeMode(const JudgementSession& session) -> bool {
+    return session.impl_ && session.impl_->mode == JudgementSession::Impl::ExecutionMode::runtime &&
+           session.impl_->advanceKernel.has_value();
+}
+
+auto detail::SessionAccess::runtimeRpa(const JudgementSession& session) -> bool {
+    if (!SessionAccess::runtimeMode(session))
+        return false;
+    const auto& configuration = session.impl_->advanceKernel->sessionConfiguration();
+    return configuration &&
+           configuration->executionProfileToken == "gameplay.execution.t4-k4.rpa.v1";
+}
+
 auto detail::receiveCanonicalBatch(JudgementSession& session, std::vector<CanonicalInput>& batch)
     -> core::Result<std::vector<runtime::IngressReceipt>> {
     return SessionAccess::receiveCanonicalBatch(session, batch);

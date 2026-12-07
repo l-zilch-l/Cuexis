@@ -247,6 +247,11 @@ struct SessionAccess final {
         -> core::Result<runtime::IngressSequence>;
     [[nodiscard]] static auto replay(const JudgementSession& session)
         -> core::Result<runtime::ReplaySnapshot>;
+    // Narrow mode observation for the realtime scheduler. The legacy projection verb refuses a
+    // runtime session by design; these two predicates let the scheduler choose its existing v3
+    // branch without exposing the kernel or a second projection carrier.
+    [[nodiscard]] static auto runtimeMode(const JudgementSession& session) -> bool;
+    [[nodiscard]] static auto runtimeRpa(const JudgementSession& session) -> bool;
 };
 
 } // namespace detail

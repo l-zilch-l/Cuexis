@@ -28,6 +28,12 @@ namespace cuexis::playback {
                                        const judgement::SessionConfiguration& config)
     -> core::Result<judgement::CanonicalInput>;
 
+// The compiled-content path has no legacy SessionConfiguration; it derives only the input mapping
+// from the public declarations that arrived with the packed carrier.
+[[nodiscard]] auto canonicalOccurrence(const GameplayOccurrence& occurrence,
+                                       const GameplayConfiguration& config)
+    -> core::Result<judgement::CanonicalInput>;
+
 [[nodiscard]] auto publicDecision(const judgement::AdvanceDecision& decision)
     -> GameplayAdvanceDecision;
 
