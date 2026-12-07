@@ -11,7 +11,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 状态：current
 
-更新日期：2026-12-07
+更新日期：2026-12-08
 
 当前任务、下一步与阻塞见 [交接页](HANDOFF.md)。
 
@@ -19,7 +19,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
-2026-12-07 复核快照：远端 HEAD `127b88f1`（42 笔，tree `e812de86`，版本 `26.12.6-1`；push30 审批 `7460796518`、Version Gate `47673441326` rerun 后 success）。PR 47 open/base `43eb0c94`，未合并。T-10/T-11 任务级 completed：`127b88f1` 单快照矩阵中 T-10 judgement 260/70,711、packed 51/5,641、playback 208/40,051、architecture、old 4/4、installed consumer、四前缀安装/ABI/export 全 exit 0；T-11 `rr_candidate_schema` 801/1、timing 13,310/1、ordinal 541/1、CXT2/画幅 2,865/1；5 个非零项均为证据/命令问题，复核后绿。T-13 保持部分成立/active：PA-03 owner 2026-12-07 选 A（接受 test-only carrier `compiled_hold_units.chart.json`，仅测试域），PA-05 Project 未选文件闭合（CXC 17/1、13/1，Project 6/1，authored 11/1，coordinator 7/1）；剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受。T-16 completed、T-07 提交 `c2511c30`；T-14 部分成立（S4-4/S5）；T-15 真实 surface/设备未闭；设备验证待 owner。T-09 退场不成立。
+2026-12-08 收尾快照：产品 HEAD `127b88f1`（42 笔，tree `e812de86`），docs HEAD `a591deec`（43 笔，tree `00e2299d`，版本 `26.12.7-1`）；push31 审批 `7490261503`、Version Gate `47878055553` rerun 后 success。PR 47 open/base `43eb0c94`，未合并。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active；T-08 补证完成；工程与证据收尾完成，正式阶段退场仍为**不成立**（缺 owner 接受、阴性复核与最终门禁）。T-15 的进程级启动/错误窗口已由 push27–push30 修复；P4-01 主要向量与 P4-02 峰值工作集已补，Stop/自然结束显式标记仍部分成立；剩余真实 SDL surface/command、P4-06/08–10、D-14/F525、正式 keymap/支持表、真实音频/设备与 Release 全量 ctest。T-09 草稿报告见 [2026-12-08-exit-and-handoff.md](stage_reports/stages/stage-07-rr/handoffs/2026-12-08-exit-and-handoff.md)。设备 8 项：D-01 主项成立（`framebuffer_incomplete` 子项见 D-06，无法核实/部分成立）、D-03/D-04 成立，D-05 部分成立，D-07 成立（限 detach），D-08 部分成立，D-02/D-06/hosted GPU 无法核实；等待 owner 实机验证与阶段接受。
 
 2026-12-03 PR 47 已按新指令转为仅本地工作。撤销前最后读回的 PR head 为日期提交 `d12e5d55`。批准助手留下草稿；该状态已于 2026-12-04 刷新：批次重新提交并推送为 `287f8234`，审批评论 `7390273296` 与 Version Gate `47188728656` 成功回执已取得。见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。
 
@@ -39,7 +39,7 @@ T-13当前为**推进中/部分成立**。批次已提交并推送为`287f8234`�
 
 T-14 当前为**部分成立/active**（不再 queued）。产品代码已完备；S1 应用迁移、S3 重开凭据、S4-1/2 terminal/ACK 与时钟注入、S4-3 StopCut/capture/pause/resume settlement facade 与 worker settlement 已落地并完成 candidate-headless-debug 构建/定向测试（ExecutionHost 78 cases/51,821 assertions，host Stop 最终修复后）。仍缺 S4-4 的 P4 全向量证据、S5 的 CLK-02/03 与 `cuexis_rr_compiled_clock_contract`、真实 realtime fixture 及窗口/音频/设备 smoke；最终卡级等 T-08 冻结补证结果。证据见 `out/review/stage-07-rr/T-14/README.md`、`t14-status.md`、`T-14/20261205-s4-3/`。
 
-T-15 当前为**部分成立/active**，已随 push17 提交 `04c82267`。CLI 帮助/参数、`PlayerInputAction::Retry=7`、`WindowKey::F5`/SDL scancode、`rr_player_physical_keys` 134/1、`rr_player_startup` 80、`rr_player_commands` 24 已落地；player control 58/1,109、platform 11/191 通过。仍缺真实 `SdlPlayerSurface`/command、进程级 startup/错误窗口、P4-01/02/06/08–10、D-14/F525、正式 keymap/支持表。
+T-15 当前为**部分成立/active**。push17 `04c82267` 已提交 CLI/键位/platform 骨架；push27–push30 `f1b95ecd`/`ee544eb2`/`25edbbd3`/`127b88f1` 已修复进程级启动/错误窗口；P4-01 主要向量已补（曾成功→失败未恢复 exit1；失败→F5 恢复静音零点 exit0；无参 Esc/help exit0；语法失败 exit1；合法缺能力 `player.project.load_failed` ← `assets.database.dependency_missing`；Empty 连续 F5 不记未恢复；13/13 startup ctest），P4-02 外部 50ms 采样 125 样本（切换前峰值 93,904 KB、全程 95,696 KB，Prepared 2→1，只记录不设阈）。Stop/自然结束仅“进程存活后真实 WM_CLOSE exit0”，无显式 Stop 日志，仍部分成立；仍缺真实 `SdlPlayerSurface`/`commandForAction` 全链、P4-06/08–10、D-14/F525、正式 keymap/支持表、真实音频/设备与 Release 全量 ctest。
 
 T-07 当前为**部分成立/active**，三批 16 文件已随 push18 提交 `c2511c30`；20 ID 处置见 `T-07/T-07-dispositions.md`，负向链接 0→1→0；CHART_FORMAT 一段暂缓；待 T-09 逐项核实。
 
@@ -55,7 +55,7 @@ T-16（候选 Writer 与损失报告）S1–S8 已提交并推送（push15–pus
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；冻结 HEAD `127b88f1`（42 笔，tree `e812de86`），T-10/T-11 completed，T-13 部分成立（PA-03/PA-05 已闭合，A/B/C 全量与最终接受待补），T-14 S4-4/S5 与设备验证待 owner | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品 HEAD `127b88f1`（42 笔，tree `e812de86`），docs HEAD `a591deec`；T-10/T-11 completed，T-13 部分成立（PA-03/PA-05 已闭合，A/B/C 全量与最终接受待补），T-14 S4-4/S5，T-15 进程级启动/错误窗口已修、剩余 surface/设备，设备与 owner 接受待定 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 
