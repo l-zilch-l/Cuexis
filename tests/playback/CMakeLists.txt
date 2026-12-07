@@ -111,6 +111,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         rr_author_prepared_framing_tests.cpp
         rr_compiled_capsule_contract_tests.cpp
         rr_settlement_buffer_tests.cpp
+        rr_settlement_realtime_tests.cpp
         rr_t17_session_tests.cpp
         rr_session_unload_lifecycle_tests.cpp
         ../judgement/execution_reference.cpp

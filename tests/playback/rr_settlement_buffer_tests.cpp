@@ -1601,18 +1601,6 @@ TEST_CASE("rr_s4_3_stop_facade", "[playback][judgement][rr][settlement][s4-3]") 
     CHECK_FALSE(buffer.at(2).has_value());
 }
 
-TEST_CASE("rr_s4_3_advance_settlement_skeleton", "[playback][judgement][rr][settlement][s4-3]") {
-    //  TODO(T-14): this case must run through a real realtime scheduler fixture
-    //  (`beginRealtimeGameplay` + retained capacity) once the T-13/T-10 control entry exists:
-    //  an immediate executed request returns a GameplaySealedSettlement, a Waiting request leaves
-    //  `settlement` empty, and a wrong run/capacity/empty buffer is refused before any slot write.
-    //  The type shape is frozen now so the skeleton cannot drift from the facade.
-    static_assert(std::is_move_constructible_v<GameplaySettlementBuffer>);
-    static_assert(std::is_move_constructible_v<cuexis::playback::GameplaySealedSettlement>);
-    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayAdvanceSettlementReply>);
-    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayCaptureSettlementReply>);
-    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayPauseSettlementReply>);
-    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayResumeSettlementReply>);
-    static_assert(std::is_move_constructible_v<cuexis::playback::GameplayStepSettlement>);
-    SUCCEED("skeleton: realtime scheduler settlement fixture pending");
-}
+// The realtime fixture lives in `rr_settlement_realtime_tests.cpp`; it binds a compiled v5
+// carrier through the public prepare/commit/beginRealtimeGameplay path and never uses the
+// settlement attach seam.
