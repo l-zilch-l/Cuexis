@@ -43,12 +43,15 @@ auto SessionWorker::post(SessionCommand command, bool control) -> core::Result<s
     return channel_.post(std::move(command), control);
 }
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-auto SessionWorker::postSettlement(GameplaySettlementCommand command)
+auto SessionWorker::postSettlement(GameplaySettlementCommand& command)
     -> core::Result<std::uint64_t> {
     if (shutdown_.load(std::memory_order_acquire))
         return core::unexpected(workerError("owner_closed", "Worker admission is closed"));
-    auto owning = std::make_shared<GameplaySettlementCommand>(std::move(command));
-    return channel_.post(SessionCommand{std::move(owning)}, false);
+    return channel_.postFactory(
+        [&] {
+            return SessionCommand{std::make_shared<GameplaySettlementCommand>(std::move(command))};
+        },
+        false);
 }
 auto SessionWorker::pollProjected(std::uint64_t id) -> core::Result<SessionSettlementStatus> {
     auto published = channel_.poll(id);

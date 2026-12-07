@@ -101,6 +101,9 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         ../pd/software_transaction_integration_tests.cpp
         "${PROJECT_SOURCE_DIR}/engine/playback/src/presentation_projection.cpp")
     target_link_libraries(cuexis_playback_tests PRIVATE cuexis::execution_host_support)
+    target_sources(cuexis_playback_tests PRIVATE ${CUEXIS_EXECUTION_HOST_SOURCES}
+        "${PROJECT_SOURCE_DIR}/app/execution_host/frame_observation.cpp"
+        "${PROJECT_SOURCE_DIR}/app/player/src/snapshot_scene.cpp")
     target_sources(cuexis_playback_tests PRIVATE ../pd/revision4_physical_budget_tests.cpp
         playback_gameplay_contract_tests.cpp
     playback_gameplay_recovery_tests.cpp
@@ -112,6 +115,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         rr_compiled_capsule_contract_tests.cpp
         rr_settlement_buffer_tests.cpp
         rr_settlement_realtime_tests.cpp
+        rr_compiled_host_settlement_tests.cpp
         rr_t17_session_tests.cpp
         rr_session_unload_lifecycle_tests.cpp
         ../judgement/execution_reference.cpp

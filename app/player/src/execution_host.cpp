@@ -178,6 +178,264 @@ auto ExecutionHost::awaitSession() -> SessionReply {
         }
     }
 }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto ExecutionHost::takeSettlementBuffer() -> playback::GameplaySettlementBuffer {
+    if (recoveredSettlementBuffer_) {
+        auto buffer = std::move(*recoveredSettlementBuffer_);
+        recoveredSettlementBuffer_.reset();
+        return buffer;
+    }
+    if (!settlementBuffer_)
+        throw Failure{error("capacity_exceeded")};
+    auto buffer = std::move(*settlementBuffer_);
+    settlementBuffer_.reset();
+    return buffer;
+}
+bool ExecutionHost::tryReturnSettlementBuffer(
+    std::shared_ptr<playback::GameplaySettlementBuffer> buffer) noexcept {
+    if (!buffer || settlementBuffer_)
+        return false;
+    try {
+        settlementBuffer_.emplace(std::move(*buffer));
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+void ExecutionHost::restoreSettlementBuffer(playback::GameplaySettlementBuffer&& buffer) noexcept {
+    if (!settlementBuffer_) {
+        try {
+            settlementBuffer_.emplace(std::move(buffer));
+            return;
+        } catch (...) {
+        }
+    }
+    if (!recoveredSettlementBuffer_) {
+        try {
+            recoveredSettlementBuffer_.emplace(std::move(buffer));
+        } catch (...) {
+        }
+    }
+}
+void ExecutionHost::returnSettlementBuffer(
+    std::shared_ptr<playback::GameplaySettlementBuffer> buffer) {
+    if (!buffer)
+        throw Failure{error("capacity_exceeded")};
+    if (settlementBuffer_)
+        throw Failure{error("capacity_exceeded")};
+    settlementBuffer_.emplace(std::move(*buffer));
+}
+void ExecutionHost::recoverSettlementJob() noexcept {
+    if (!sessionJob_)
+        return;
+    const auto id = *sessionJob_;
+    try {
+        auto taken = session_->takeSettlement(id);
+        if (taken && *taken) {
+            auto reply =
+                std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+            if (reply->buffer && !tryReturnSettlementBuffer(reply->buffer) &&
+                !recoveredSettlementBuffer_) {
+                try {
+                    recoveredSettlementBuffer_.emplace(std::move(*reply->buffer));
+                } catch (...) {
+                }
+            }
+            if (reply->error)
+                recoveredSettlementError_ = *reply->error;
+            try {
+                if (!session_->acknowledge(id))
+                    settlementAckRetryId_ = id;
+            } catch (...) {
+                settlementAckRetryId_ = id;
+            }
+            sessionJob_.reset();
+            return;
+        }
+        // A non-terminal (or still unavailable) reply owns the buffer in the worker. Keep the id so
+        // a later drain can take it; never ACK/drop it while the job can still become terminal.
+        settlementRecoveryId_ = id;
+    } catch (...) {
+        settlementRecoveryId_ = id;
+    }
+    sessionJob_.reset();
+}
+void ExecutionHost::drainSettlementRecovery() noexcept {
+    if (settlementAckRetryId_) {
+        auto acknowledged = false;
+        try {
+            acknowledged = static_cast<bool>(session_->acknowledge(*settlementAckRetryId_));
+        } catch (...) {
+        }
+        if (acknowledged) {
+            settlementAckRetryId_.reset();
+            settlementRecoveryAttempts_ = 0;
+        } else if (++settlementRecoveryAttempts_ > 64) {
+            // ACK retries share the same bound as terminal-reply retries; an id that can never be
+            // acknowledged is dropped only after the explicit limit is reached.
+            settlementAckRetryId_.reset();
+            settlementRecoveryExhausted_ = true;
+            return;
+        }
+    }
+    if (!settlementRecoveryId_ || settlementRecoveryExhausted_)
+        return;
+    // A worker that never reaches a terminal reply must not keep the host in an unbounded retry
+    // loop: after this bound the host drops the retained id and rejects settlement work.
+    if (++settlementRecoveryAttempts_ > 64) {
+        settlementRecoveryId_.reset();
+        settlementRecoveryExhausted_ = true;
+        return;
+    }
+    try {
+        auto taken = session_->takeSettlement(*settlementRecoveryId_);
+        if (!taken || !*taken)
+            return;
+        auto reply = std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+        if (reply->buffer) {
+            if (!tryReturnSettlementBuffer(reply->buffer) && !recoveredSettlementBuffer_)
+                recoveredSettlementBuffer_.emplace(std::move(*reply->buffer));
+        }
+        if (reply->error)
+            recoveredSettlementError_ = *reply->error;
+        const auto id = *settlementRecoveryId_;
+        settlementRecoveryId_.reset();
+        settlementRecoveryAttempts_ = 0;
+        try {
+            if (!session_->acknowledge(id))
+                settlementAckRetryId_ = id;
+        } catch (...) {
+            settlementAckRetryId_ = id;
+        }
+    } catch (...) {
+    }
+}
+auto ExecutionHost::settlementCommand(playback::detail::GameplaySettlementCommand& command)
+    -> std::shared_ptr<playback::detail::SessionSettlementReply> {
+    drainSettlementRecovery();
+    auto restoreOnThrow = [&] { restoreSettlementBuffer(std::move(command.buffer)); };
+    if (recoveredSettlementError_) {
+        const auto failure = *recoveredSettlementError_;
+        recoveredSettlementError_.reset();
+        restoreOnThrow();
+        throw Failure{failure};
+    }
+    if (settlementRecoveryExhausted_) {
+        restoreOnThrow();
+        throw Failure{
+            core::Error{"host.rpa.control_pending", "Settlement recovery limit exceeded"}};
+    }
+    if (settlementRecoveryId_ || settlementAckRetryId_) {
+        restoreOnThrow();
+        throw Failure{error("control_pending")};
+    }
+    if (sessionJob_) {
+        restoreOnThrow();
+        throw Failure{error("control_pending")};
+    }
+    auto posted = session_->postSettlement(command);
+    if (!posted) {
+        settlementBuffer_.emplace(std::move(command.buffer));
+        throw Failure{posted.error()};
+    }
+    sessionJob_ = *posted;
+    sessionDeadline_ = replyDeadline();
+    try {
+        return awaitSettlement();
+    } catch (...) {
+        recoverSettlementJob();
+        throw;
+    }
+}
+auto ExecutionHost::awaitSettlement() -> std::shared_ptr<playback::detail::SessionSettlementReply> {
+    if (!sessionJob_)
+        throw Failure{error("control_pending")};
+    const auto deadline = closePhase_ == ExecutionClosePhase::idle
+                              ? sessionDeadline_
+                              : std::min(sessionDeadline_, closeDeadline_);
+    for (;;) {
+        auto projected = session_->pollProjected(*sessionJob_);
+        if (!projected) {
+            const auto failure = projected.error();
+            recoverSettlementJob();
+            throw Failure{failure};
+        }
+        if (projected->terminal) {
+            auto published = session_->poll(*sessionJob_);
+            if (!published) {
+                const auto failure = published.error();
+                recoverSettlementJob();
+                throw Failure{failure};
+            }
+            if (*published) {
+                if (!**published) {
+                    const auto failure = (**published).error();
+                    recoverSettlementJob();
+                    throw Failure{failure};
+                }
+                auto taken = session_->takeSettlement(*sessionJob_);
+                if (!taken) {
+                    const auto failure = taken.error();
+                    recoverSettlementJob();
+                    throw Failure{failure};
+                }
+                if (!*taken) {
+                    recoverSettlementJob();
+                    throw Failure{error("capacity_exceeded")};
+                }
+                auto reply =
+                    std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+                auto acknowledged = session_->acknowledge(*sessionJob_);
+                if (!acknowledged) {
+                    settlementAckRetryId_ = *sessionJob_;
+                    sessionJob_.reset();
+                    if (reply->buffer && !tryReturnSettlementBuffer(reply->buffer) &&
+                        !recoveredSettlementBuffer_) {
+                        recoveredSettlementBuffer_.emplace(std::move(*reply->buffer));
+                    }
+                    throw Failure{acknowledged.error()};
+                }
+                sessionJob_.reset();
+                return reply;
+            }
+        }
+        if (closeNow() >= deadline) {
+            pump(deadline);
+            recoverSettlementJob();
+            throw Failure{error("control_pending")};
+        }
+        pump(deadline);
+        if (closePhase_ == ExecutionClosePhase::idle && options_.deviceWaitUnbounded &&
+            session_->exited()) {
+            recoverSettlementJob();
+            throw Failure{error("control_pending")};
+        }
+    }
+}
+void ExecutionHost::consumeSettlementOutcome(
+    const playback::GameplayAdvanceOutcome& outcome) noexcept {
+    capturedSealedOutcome_ = outcome;
+    deliverSettlementRun(outcome);
+}
+void ExecutionHost::deliverSettlementRun(const playback::GameplayAdvanceOutcome& outcome) noexcept {
+    const auto value = playback::detail::completedRunFromOutcome(outcome.run, outcome);
+    if (!value)
+        return;
+    if (!runRail_) {
+        if (!ports_.onRunFinished)
+            return;
+        runRail_.emplace([this](playback::detail::CompletedRun&& run) {
+            if (ports_.onRunFinished)
+                ports_.onRunFinished(std::move(run));
+        });
+    }
+    if (runRail_->delivered() || resultDelivered_)
+        return;
+    resultDelivered_ = true;
+    if (!runRail_->deliver(*value))
+        resultDelivered_ = false;
+}
+#endif
 auto ExecutionHost::audio(AudioWorkerCommand command) -> AudioWorkerReply {
     if (!audio_ || audioJob_)
         throw Failure{error("control_pending")};

@@ -100,6 +100,8 @@ struct ExecutionHostPorts final {
     // throw or rewind. A running Close keeps using `closeNow` above.
     std::function<std::chrono::steady_clock::time_point()> now;
 };
+struct HostSettlementTestAccess;
+
 class ExecutionHost final {
   public:
     using ClockSource =
@@ -219,6 +221,8 @@ class ExecutionHost final {
 #endif
 
   private:
+    // Test-only owner-slot probe; app-internal, never installed or exported.
+    friend struct HostSettlementTestAccess;
     ExecutionHost(presentation_renderer::IPresentationRenderer&, ExecutionHostOptions,
                   ExecutionHostPorts, std::unique_ptr<playback::detail::SessionWorker>);
     // Materialize the command variant in a short-lived dispatch frame. Large proof-bearing
@@ -232,6 +236,20 @@ class ExecutionHost final {
     [[nodiscard]] auto sessionCommand(playback::detail::SessionCommand, bool control)
         -> playback::detail::SessionReply;
     [[nodiscard]] auto awaitSession() -> playback::detail::SessionReply;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    [[nodiscard]] auto settlementCommand(playback::detail::GameplaySettlementCommand&)
+        -> std::shared_ptr<playback::detail::SessionSettlementReply>;
+    [[nodiscard]] auto awaitSettlement()
+        -> std::shared_ptr<playback::detail::SessionSettlementReply>;
+    [[nodiscard]] auto takeSettlementBuffer() -> playback::GameplaySettlementBuffer;
+    bool tryReturnSettlementBuffer(std::shared_ptr<playback::GameplaySettlementBuffer>) noexcept;
+    void restoreSettlementBuffer(playback::GameplaySettlementBuffer&&) noexcept;
+    void returnSettlementBuffer(std::shared_ptr<playback::GameplaySettlementBuffer>);
+    void recoverSettlementJob() noexcept;
+    void drainSettlementRecovery() noexcept;
+    void consumeSettlementOutcome(const playback::GameplayAdvanceOutcome&) noexcept;
+    void deliverSettlementRun(const playback::GameplayAdvanceOutcome&) noexcept;
+#endif
     template <class Command>
     [[nodiscard]] auto closeSession(Command&& command) -> playback::detail::SessionReply {
         return sessionJob_ ? awaitSession() : session(std::forward<Command>(command));
@@ -264,6 +282,8 @@ class ExecutionHost final {
     // Consumes a capture-triggered advance reply before the capture delivery is acknowledged.
     // A completed decision for the still waiting advance is retained for the next advance call.
     void consumeCaptureReply(playback::detail::SessionReply&&);
+    auto captureSettlementDecisionError(const playback::detail::SessionSettlementReply& settled,
+                                        bool hasWaitingAdvance) const -> std::optional<core::Error>;
     void cleanup();
     void finishTail(const playback::TailClockTransition&, playback::TailProfile);
     [[nodiscard]] auto proof() -> playback::ControlReceipt;
@@ -336,6 +356,20 @@ class ExecutionHost final {
     // capture-triggered reply that the next advance call hands to the caller.
     std::optional<playback::GameplayAdvanceRequest> waitingRequest_;
     std::optional<playback::GameplayAdvanceDecision> capturedSealedAdvance_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // The controller's P slot. It moves into exactly one settlement envelope at a time and comes
+    // back from the reply only after the worker seals or rejects that attempt.
+    std::optional<playback::GameplaySettlementBuffer> settlementBuffer_;
+    std::optional<playback::GameplayAdvanceOutcome> capturedSealedOutcome_;
+    // Settlement jobs whose worker reply was still non-terminal at timeout. Their owning buffer
+    // remains in the worker until a later drain can take it; never acknowledged or dropped here.
+    std::optional<std::uint64_t> settlementRecoveryId_;
+    std::optional<std::uint64_t> settlementAckRetryId_;
+    std::optional<playback::GameplaySettlementBuffer> recoveredSettlementBuffer_;
+    std::optional<core::Error> recoveredSettlementError_;
+    std::uint32_t settlementRecoveryAttempts_{};
+    bool settlementRecoveryExhausted_{};
+#endif
     std::uint64_t command_{}, operation_{1}, advanceId_{1}, frameId_{1}, projectionScope_{1},
         reconciliationOrdinal_{}, pauseEpoch_{}, softwareGeneration_{}, audioGeneration_{},
         pumpCount_{};

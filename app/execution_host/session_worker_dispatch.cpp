@@ -86,6 +86,17 @@ using namespace worker_detail;
                 if (started) {
                     realtime = job;
                     coherent = std::move(reserved);
+                    // A compiled v5 session binds the v3 runtime owner and hands its unique
+                    // owning buffer to the controller. A legacy session keeps the historical
+                    // monostate reply so its realtime path does not regress.
+                    auto prepared = experimental::prepareGameplaySettlementBuffer(session);
+                    if (prepared) {
+                        return SessionReply{SessionRealtimeStarted{
+                            std::make_shared<GameplaySettlementBuffer>(std::move(*prepared))}};
+                    }
+                    if (prepared.error().code() != "session.mutation_rejected" &&
+                        prepared.error().code() != "judgement.session.operation_state_invalid")
+                        return core::unexpected(prepared.error());
                 }
                 return reply(std::move(started));
             } else if constexpr (std::is_same_v<T, SessionCaptureDelivery>) {
@@ -95,6 +106,13 @@ using namespace worker_detail;
                     return core::unexpected(
                         workerError("context_stale", "Settlement envelope is empty"));
                 const auto actualNow = now();
+                auto failedSettlement = [&](core::Error cause) -> core::Result<SessionReply> {
+                    auto settlement = std::make_shared<SessionSettlementReply>();
+                    settlement->buffer =
+                        std::make_shared<GameplaySettlementBuffer>(std::move(job->buffer));
+                    settlement->error = std::move(cause);
+                    return SessionReply{std::move(settlement)};
+                };
                 GameplaySealedSettlement sealed;
                 std::optional<GameplayAdvanceDecision> advance;
                 GameplayExecutionContext originContext;
@@ -102,16 +120,24 @@ using namespace worker_detail;
                     auto delivered = experimental::captureGameplayDelivery(
                         session, capture->delivery, capture->clock, actualNow, job->buffer);
                     if (!delivered)
-                        return core::unexpected(delivered.error());
-                    if (delivered->settlement)
+                        return failedSettlement(delivered.error());
+                    if (delivered->settlement) {
                         sealed = *delivered->settlement;
+                        // The capture reply must carry the original waiting request's terminal
+                        // decision, not only the sealed outcome; the host consumes the decision
+                        // while the owning settlement value stays in this reply.
+                        auto decision = session.queryGameplayAdvance(sealed.requestId);
+                        if (!decision)
+                            return failedSettlement(decision.error());
+                        advance = *decision;
+                    }
                     originContext = capture->delivery.context;
                 } else {
                     auto& request = std::get<SessionCoherentAdvance>(job->operation);
                     auto mapped =
                         HostCoordinationAccess::mapRealtimeClock(session, request.clock, actualNow);
                     if (!mapped)
-                        return core::unexpected(mapped.error());
+                        return failedSettlement(mapped.error());
                     auto advanced = experimental::requestGameplayAdvanceSettlement(
                         session,
                         {request.context,
@@ -120,7 +146,7 @@ using namespace worker_detail;
                          {mapped->horizon}},
                         request.clock, actualNow, job->buffer);
                     if (!advanced)
-                        return core::unexpected(advanced.error());
+                        return failedSettlement(advanced.error());
                     advance = advanced->decision;
                     if (advanced->settlement)
                         sealed = *advanced->settlement;

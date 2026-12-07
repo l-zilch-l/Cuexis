@@ -542,12 +542,17 @@ auto PlaybackSession::executionOwnerState() const -> core::Result<ExecutionOwner
         const auto& end = *state_->executionScheduler->pendingEpochEnd();
         value.pendingEpochEnd = GameplayEpochEnd{{end.inclusiveTick.value()}, end.pauseEpoch};
     }
-    if (state_->gameplay) {
+    if (state_->gameplay && !state_->compiledRealtime) {
         auto query = state_->gameplay->query();
         if (!query)
             return core::unexpected(query.error());
         if (query->kernelView().rpa)
             value.reconciliationOrdinal = query->kernelView().rpa->nextControlOrdinal;
+    } else if (state_->compiledRealtime) {
+        // The v3 runtime owns no legacy RPA logical state (the scheduler/kernel own run identity),
+        // and compiled Pause/Resume controls are explicitly rejected. Its control ordinal therefore
+        // stays at the initial value; hosts must not treat this as a legacy RPA continuation.
+        value.reconciliationOrdinal = std::uint64_t{0};
     }
     return value;
 } catch (...) {
@@ -556,6 +561,21 @@ auto PlaybackSession::executionOwnerState() const -> core::Result<ExecutionOwner
 auto PlaybackSession::executionStepEffects() const -> core::Result<StepEffects> {
     if (!state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("execution_effects"));
+    if (state_->compiledRealtime) {
+        // The compiled runtime owner exposes replay cursors through the narrow T-13 accessor;
+        // the legacy JudgementProjection entry is not bound in runtime mode. `factCursor` is the
+        // kernel's settled-fact cursor (settled_.size()), not the settlement-event count.
+        auto replay = judgement::detail::SessionAccess::replay(*state_->gameplay);
+        if (!replay)
+            return core::unexpected(replay.error());
+        StepEffects effects;
+        effects.generation = state_->generation;
+        effects.sealedFactCursor = replay->factCursor;
+        effects.foldedFactCursor = replay->factCursor;
+        if (replay->frontier)
+            effects.position = replay->frontier->value();
+        return effects;
+    }
     auto query = queryGameplay();
     if (!query)
         return core::unexpected(query.error());

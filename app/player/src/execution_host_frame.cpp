@@ -25,6 +25,16 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
     Busy operation{busy_};
     if (host_)
         throw Failure{error("control_pending")};
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    settlementBuffer_.reset();
+    capturedSealedOutcome_.reset();
+    settlementRecoveryId_.reset();
+    settlementAckRetryId_.reset();
+    recoveredSettlementBuffer_.reset();
+    recoveredSettlementError_.reset();
+    settlementRecoveryAttempts_ = 0;
+    settlementRecoveryExhausted_ = false;
+#endif
     SessionPrepareSource request;
     // This application supplies RuntimeFrame time, including its independent audio owner.
     request.mode = options_.sourceMode;
@@ -89,7 +99,14 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
     if (options_.realtime) {
         auto start = *options_.realtime;
         start.context = {context_.sessionScope, context_.clockSegment, context_.runEpoch};
-        static_cast<void>(session(start));
+        auto started = session(start);
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        if (auto* payload = std::get_if<playback::detail::SessionRealtimeStarted>(&started)) {
+            if (!payload->buffer)
+                throw Failure{error("capacity_exceeded")};
+            settlementBuffer_.emplace(std::move(*payload->buffer));
+        }
+#endif
         clock_.emplace(take(RealtimeClock::create(start.profile, start.mapping,
                                                   start.monotonicDomain, context_.clockSegment)));
         capture_.emplace(take(CaptureRouteOwner::create(start.context, options_.captureCapacity,
@@ -141,6 +158,33 @@ void ExecutionHost::flush(const ClockObservation& clock, bool normalPrefix) {
     }
     auto deliveries = take(capture_->pending());
     for (const auto& delivery : deliveries) {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        if (settlementBuffer_ && closePhase_ == ExecutionClosePhase::idle) {
+            playback::detail::GameplaySettlementCommand command{
+                takeSettlementBuffer(), playback::detail::SessionCaptureDelivery{delivery, clock}};
+            auto settled = settlementCommand(command);
+            returnSettlementBuffer(settled->buffer);
+            if (settled->error) {
+                const auto failure = *settled->error;
+                try {
+                    take(capture_->acknowledge(delivery.context, delivery.deliverySequence));
+                } catch (...) {
+                }
+                throw Failure{failure};
+            }
+            if (settled->outcome)
+                consumeSettlementOutcome(*settled->outcome);
+            if (const auto missing =
+                    captureSettlementDecisionError(*settled, waitingAdvance_.has_value()))
+                throw Failure{*missing};
+            playback::detail::SessionReply reply =
+                settled->advance ? playback::detail::SessionReply{*settled->advance}
+                                 : playback::detail::SessionReply{std::monostate{}};
+            consumeCaptureReply(std::move(reply));
+            take(capture_->acknowledge(delivery.context, delivery.deliverySequence));
+            continue;
+        }
+#endif
         auto reply = closePhase_ != ExecutionClosePhase::idle
                          ? closeSession(SessionCaptureDelivery{delivery, clock})
                          : session(SessionCaptureDelivery{delivery, clock}, false);
@@ -149,6 +193,14 @@ void ExecutionHost::flush(const ClockObservation& clock, bool normalPrefix) {
         consumeCaptureReply(std::move(reply));
         take(capture_->acknowledge(delivery.context, delivery.deliverySequence));
     }
+}
+auto ExecutionHost::captureSettlementDecisionError(
+    const playback::detail::SessionSettlementReply& settled, bool hasWaitingAdvance) const
+    -> std::optional<core::Error> {
+    if (!hasWaitingAdvance || !settled.outcome || settled.outcome->run.sessionScope == 0 ||
+        settled.advance)
+        return std::nullopt;
+    return core::Error{"host.rpa.control_pending", "Capture settlement missing decision"};
 }
 void ExecutionHost::consumeCaptureReply(SessionReply&& reply) {
     auto* decision = std::get_if<GameplayAdvanceDecision>(&reply);
@@ -231,6 +283,21 @@ auto ExecutionHost::advance(const ClockObservation& observation)
     Busy operation{busy_};
     if (suspended_ || state() != HostState::running || !clock_ || !capture_)
         throw Failure{error("control_pending")};
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // A timed-out settlement job may still become terminal; reclaim its owning buffer before
+    // deciding between the v3 settlement path and the legacy advance path.
+    drainSettlementRecovery();
+    if (recoveredSettlementError_) {
+        const auto failure = *recoveredSettlementError_;
+        recoveredSettlementError_.reset();
+        throw Failure{failure};
+    }
+    if (settlementRecoveryExhausted_)
+        throw Failure{
+            core::Error{"host.rpa.control_pending", "Settlement recovery limit exceeded"}};
+    if (settlementRecoveryId_ || settlementAckRetryId_)
+        throw Failure{error("control_pending")};
+#endif
     const auto ticks = take(inputTicks(observation));
     lastObservation_ = observation;
     lastObservedTick_ = ticks.observationTick;
@@ -254,12 +321,35 @@ auto ExecutionHost::advance(const ClockObservation& observation)
     }
     if (advanceId_ == UINT64_MAX || command_ == UINT64_MAX)
         throw Failure{error("capacity_exceeded")};
-    auto result = value<GameplayAdvanceDecision>(session(
-        SessionCoherentAdvance{{context_.sessionScope, context_.clockSegment, context_.runEpoch},
-                               advanceId_,
-                               command_,
-                               observation},
-        false));
+    auto result = [&]() -> playback::GameplayAdvanceDecision {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        if (settlementBuffer_) {
+            playback::detail::GameplaySettlementCommand command{
+                takeSettlementBuffer(),
+                playback::detail::SessionCoherentAdvance{
+                    {context_.sessionScope, context_.clockSegment, context_.runEpoch},
+                    advanceId_,
+                    command_,
+                    observation}};
+            auto settled = settlementCommand(command);
+            returnSettlementBuffer(settled->buffer);
+            if (settled->error)
+                throw Failure{*settled->error};
+            if (settled->outcome)
+                consumeSettlementOutcome(*settled->outcome);
+            if (!settled->advance)
+                throw Failure{error("capacity_exceeded")};
+            return *settled->advance;
+        }
+#endif
+        return value<playback::GameplayAdvanceDecision>(session(
+            playback::detail::SessionCoherentAdvance{
+                {context_.sessionScope, context_.clockSegment, context_.runEpoch},
+                advanceId_,
+                command_,
+                observation},
+            false));
+    }();
     if (result.disposition != GameplayAdvanceDisposition::BusyNotAccepted) {
         if (result.disposition == GameplayAdvanceDisposition::Waiting) {
             waitingAdvance_ = advanceId_;
@@ -449,14 +539,17 @@ auto ExecutionHost::stop(playback::GameplayTick cutoff) -> core::Result<void> tr
                     ports_.onRunFinished(std::move(run));
             });
         }
-        // Close the host latch before the rail callback; the rail/receipt helper closes its own
-        // latches before invoking the same callback. A rejected delivery rolls the host latch back.
-        if (resultDelivered_)
-            throw Failure{error("control_pending")};
-        resultDelivered_ = true;
-        if (!playback::detail::deliverCompletedRunFromStop(*runRail_, *receipt)) {
-            resultDelivered_ = false;
-            throw Failure{error("control_pending")};
+        if (!runRail_->delivered()) {
+            // Close the host latch before the rail callback; the rail/receipt helper closes its own
+            // latches before invoking the same callback. A rejected delivery rolls the host latch
+            // back. A run already delivered by an advance/capture terminal is not delivered twice.
+            if (resultDelivered_)
+                throw Failure{error("control_pending")};
+            resultDelivered_ = true;
+            if (!playback::detail::deliverCompletedRunFromStop(*runRail_, *receipt)) {
+                resultDelivered_ = false;
+                throw Failure{error("control_pending")};
+            }
         }
     }
     cut_ = cutoff.value;

@@ -5,12 +5,18 @@
 // Frame binding, presentation membership, coherent advance retention and the software ledger.
 
 namespace cuexis::playback::detail {
-
+namespace {
+auto makeSession(const SessionWorkerConfiguration& config) -> PlaybackSession {
+    if (config.capabilities)
+        return PlaybackSession{*config.capabilities};
+    return PlaybackSession{};
+}
+} // namespace
 using namespace worker_detail;
 
 SessionOwner::SessionOwner(SessionWorkerConfiguration& config,
                            std::shared_ptr<FrameDelivery> frameDelivery)
-    : configuration(config), delivery(std::move(frameDelivery)) {}
+    : session(makeSession(config)), configuration(config), delivery(std::move(frameDelivery)) {}
 
 [[nodiscard]] auto SessionOwner::bindFrames(const HostContext& context, std::uint64_t scope)
     -> core::Result<void> {

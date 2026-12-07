@@ -26,6 +26,19 @@ auto ExecutionHost::close() -> core::Result<void> try {
     Busy operation{busy_};
     const bool first = closePhase_ == ExecutionClosePhase::idle;
     if (first) {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        // Best effort before the worker is asked to exit: take any finished settlement reply and
+        // retry a pending ACK so a close does not deliberately abandon an admitted job.
+        drainSettlementRecovery();
+        settlementBuffer_.reset();
+        capturedSealedOutcome_.reset();
+        settlementRecoveryId_.reset();
+        settlementAckRetryId_.reset();
+        recoveredSettlementBuffer_.reset();
+        recoveredSettlementError_.reset();
+        settlementRecoveryAttempts_ = 0;
+        settlementRecoveryExhausted_ = false;
+#endif
         const auto realStart = std::chrono::steady_clock::now();
         const auto start = ports_.closeNow ? ports_.closeNow() : realStart;
         // Translate an already-running transport deadline once; keep its remaining interval,

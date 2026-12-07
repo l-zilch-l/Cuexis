@@ -211,6 +211,11 @@ struct SessionInspection final {
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 struct GameplaySettlementCommand;
 struct SessionSettlementReply;
+// The controller-owned P slot delivered by the realtime start terminal. Legacy realtime keeps the
+// historical monostate reply because it has no v3 runtime owner to bind.
+struct SessionRealtimeStarted final {
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+};
 #endif
 using SessionCommand = std::variant<
     SessionInspect, SessionGameplayResult, SessionPrepareSource, SessionAcceptControl,
@@ -241,7 +246,7 @@ using SessionReply =
                  std::vector<experimental::FrameFraming>
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
                  ,
-                 SessionStopResult, std::shared_ptr<SessionSettlementReply>
+                 SessionStopResult, std::shared_ptr<SessionSettlementReply>, SessionRealtimeStarted
 #endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
                  ,
@@ -271,6 +276,9 @@ struct SessionSettlementReply final {
     std::variant<std::monostate, RealtimeAdvanceOrigin, StepKey> origin;
     std::optional<GameplayAdvanceDecision> advance;
     std::optional<StepReceipt> step;
+    // Original dispatch failure, when the worker could not seal/reject through the normal reply.
+    // The owning buffer is still returned so the controller can retain/reuse its P slot.
+    std::optional<core::Error> error;
 };
 // The fixed-size re-read projection of a delivered settlement reply.
 struct SessionSettlementStatus final {
@@ -292,6 +300,9 @@ struct SessionWorkerConfiguration final {
     // Optional test-only command gate; called on the session owner before dispatch.
     std::function<void(std::uint64_t, const SessionCommand&)> beforeDispatch;
     std::function<void(std::uint64_t)> replyAcknowledged;
+    // Explicit Playback capability set for the session owned by this worker. When absent the
+    // historical default PlaybackSession construction (stable release capability set) is kept.
+    std::optional<playback::PlaybackCapabilitySet> capabilities;
 };
 class SessionWorker final {
   public:
@@ -302,9 +313,9 @@ class SessionWorker final {
     auto operator=(const SessionWorker&) -> SessionWorker& = delete;
     [[nodiscard]] auto post(SessionCommand, bool control = false) -> core::Result<std::uint64_t>;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    // Moves the owning settlement envelope into one SessionCommand; a rejected post leaves the
-    // caller's buffer in place.
-    [[nodiscard]] auto postSettlement(GameplaySettlementCommand command)
+    // Moves the owning settlement envelope into one SessionCommand only after the channel accepts
+    // the post; a rejected post leaves the caller's buffer in place.
+    [[nodiscard]] auto postSettlement(GameplaySettlementCommand& command)
         -> core::Result<std::uint64_t>;
     // Terminal-state re-read projection: never copies the owning buffer. `taken` becomes true after
     // takeSettlement; repeated polls stay readable until acknowledge.
