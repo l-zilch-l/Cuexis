@@ -1,10 +1,14 @@
 add_executable(cuexis_player_diagnostics_tests
     frame_diagnostics_tests.cpp
-    compiled_clock_mapping_tests.cpp
     "${PROJECT_SOURCE_DIR}/app/player/src/frame_diagnostics.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_state_name.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/snapshot_scene.cpp"
 )
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    # compiled_clock_mapping.cpp is a candidate-only playback implementation unit; the helper it
+    # exercises does not exist in the default library closure.
+    target_sources(cuexis_player_diagnostics_tests PRIVATE compiled_clock_mapping_tests.cpp)
+endif()
 
 target_compile_features(cuexis_player_diagnostics_tests PRIVATE cxx_std_20)
 target_include_directories(cuexis_player_diagnostics_tests
