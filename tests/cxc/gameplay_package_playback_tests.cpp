@@ -6,11 +6,15 @@
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
 #include <cuexis/gameplay_packed/detail/compiled_payload_wire.hpp>
 #include <cuexis/json/parse.hpp>
+#include <cuexis/playback/experimental/gameplay.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
 
 #include <array>
 #include <chrono>
+#include <cstdlib>
+#include <fstream>
+#include <string>
 
 namespace {
 using namespace cuexis;
@@ -53,15 +57,35 @@ auto field(Value& root, std::string_view path) -> Value& {
     }
     return *value;
 }
-auto configuration() -> pb::GameplayConfiguration {
+auto configuration(bool rpa = false) -> pb::GameplayConfiguration {
     pb::GameplayConfiguration result{};
-    result.engine[4] = "gameplay.execution.beat-us.v1";
+    result.engine[4] = rpa ? "gameplay.execution.t4-k4.rpa.v1" : "gameplay.execution.beat-us.v1";
     result.engine[5] = "late.window.batch.v1";
     result.session[2] = "gameplay.normalization.beat-us.v1";
-    for (const auto& capability : take(pb::gameplayCapabilities()))
-        result.enabledCapabilities.push_back(capability.id);
+    if (rpa) {
+        result.engine[1] = "fact.semantic.rpa.v1";
+        result.enabledCapabilities = {"cuexis.gameplay.rpa.v1"};
+    } else {
+        for (const auto& capability : take(pb::gameplayCapabilities()))
+            result.enabledCapabilities.push_back(capability.id);
+    }
     result.testOnly = true;
     return result;
+}
+
+auto rpaConfiguration() -> pb::GameplayConfiguration {
+    auto result = configuration(true);
+    result.calibration = take(pb::RealtimeClock::calibrationIdentity(
+        pb::ClockMappingConfiguration{{0, 1}, {0, 1}, {0, 1}, {1, 1}}));
+    return result;
+}
+
+auto candidateCapabilities() -> pb::PlaybackCapabilitySet {
+    return pb::PlaybackCapabilitySet{1,
+                                     {"cuexis.chart.v5", "cuexis.behavior.event.v2",
+                                      "cuexis.animation.clip.v2", "cuexis.animation.layers.v1",
+                                      "cuexis.material.snapshot.v1", "cuexis.render.visibility.v1",
+                                      "cuexis.source.cxc.v1", "cuexis.gameplay.rpa.v1"}};
 }
 auto admission(const pb::GameplayConfiguration& c) -> gp::CompiledDecodeContext {
     gp::CompiledDecodeContext result{};
@@ -126,8 +150,10 @@ struct Fixture {
         const auto ctx = admission(c);
         return gp::compilePreparedArtifact(source, {ctx, documents, assets, {}}, limits());
     }
-    auto carriers(std::string source, std::string_view path) const -> std::array<Carrier, 3> {
-        const auto compiled = take(compile(source));
+    auto carriers(std::string source, std::string_view path,
+                  const pb::GameplayConfiguration& c = configuration()) const
+        -> std::array<Carrier, 3> {
+        const auto compiled = take(compile(source, c));
         const auto capsule = take(gp::encodeCompiledCapsule(compiled, limits()));
         const auto graph = support::bytesFromText(
             take(gp::encodeCompiledGraph(compiled, {1 << 22, 1 << 20, 1 << 18, true}, limits())));
@@ -152,6 +178,23 @@ struct Fixture {
              {graphPath, cxc::GameplayEncoding::graph2,
               take(tools::compiledDirectoryRow(compiled, limits(), graphPath, true, graph)), graph,
               compiled.compiledDigest}}};
+    }
+    auto playbackAssets() const -> std::vector<pb::PlaybackAssetDescriptor> {
+        std::vector<pb::PlaybackAssetDescriptor> result;
+        for (const auto& asset : assets)
+            result.push_back({asset.id, static_cast<pb::PlaybackAssetType>(asset.type),
+                              asset.rootId, asset.logicalSource, asset.dependencies});
+        return result;
+    }
+    auto assetProvider() const -> std::shared_ptr<content::IContentProvider> {
+        std::vector<content::MemoryContentEntry> files;
+        for (const auto& asset : assets)
+            files.push_back({"main", asset.logicalSource,
+                             support::readBytes(support::sourceRoot() /
+                                                "tests/fixtures/chart_format_update/"
+                                                "cfu_f_reference_project/assets" /
+                                                asset.logicalSource)});
+        return take(content::MemoryContentProvider::create(std::move(files)));
     }
     auto second() const -> std::array<Carrier, 3> {
         auto source = parse(support::textFromBytes(first[0].bytes));
@@ -498,5 +541,113 @@ TEST_CASE("rr_cxc_gameplay_normal_entry_budget", "[cxc][gameplay][playback][cand
                     CHECK(context(rejected.error(), "reason") == "limit_exceeded");
                     CHECK(context(rejected.error(), "fieldPath") == "/entry/budget");
                 }
+}
+
+// Test-only generator for the S2 process carrier. The compiled capsule is produced by the real
+// T-13 compile + Writer path; no production API or acceptance set is changed.
+TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
+    const char* output = std::getenv("CUEXIS_S2_CARRIER_DIR");
+    if (output == nullptr || *output == '\0')
+        SKIP("CUEXIS_S2_CARRIER_DIR is not set");
+    auto rpa = configuration(true);
+    rpa.calibration = take(pb::RealtimeClock::calibrationIdentity(
+        pb::ClockMappingConfiguration{{0, 1}, {0, 1}, {0, 1}, {1, 1}}));
+    const auto source =
+        support::readText(support::sourceRoot() /
+                          "tests/gameplay_packed/fixtures/presentation_source_twin.chart.json");
+    const auto carriers = packageFixture().carriers(source, std::string{firstPath}, rpa);
+    const auto& capsule = carriers[1];
+    REQUIRE(capsule.metadata.find("encoding")->string() != nullptr);
+    CHECK(*capsule.metadata.find("encoding")->string() == "capsule.5");
+    CHECK(*capsule.metadata.find("compiledSemanticIdentity")->string() ==
+          cxc::detail::sha256Hex(capsule.digest));
+
+    const NormalEntries entries{packageFixture().request({capsule}, std::string{capsule.path})};
+    const auto root = std::filesystem::path{output};
+    std::filesystem::create_directories(root);
+    support::writeBytes(root / "gameplay.capsule.5", capsule.bytes);
+    support::writeBytes(root / "gameplay-packed.capsule.5", capsule.bytes);
+    support::writeBytes(root / "candidate.cxc", entries.bytes);
+
+    auto encoded = take(pb::encodeGameplayConfiguration(rpa));
+    std::ofstream configurationFile{root / "gameplay-configuration.json",
+                                    std::ios::binary | std::ios::trunc};
+    REQUIRE(configurationFile.good());
+    configurationFile << encoded;
+    configurationFile.close();
+    REQUIRE(configurationFile.good());
+
+    std::ofstream hashes{root / "hashes.txt", std::ios::binary | std::ios::trunc};
+    REQUIRE(hashes.good());
+    hashes << "gameplay.capsule.5 " << cxc::detail::sha256Hex(capsule.bytes) << "\n";
+    hashes << "candidate.cxc " << cxc::detail::sha256Hex(entries.bytes) << "\n";
+    hashes << "gameplay-configuration.json "
+           << cxc::detail::sha256Hex(support::bytesFromText(encoded)) << "\n";
+
+    // Library-level process smoke: the generated CXC must prepare and enter the runtime v3
+    // realtime path with an explicit candidate capability set. This is the same facade the
+    // Player calls; it isolates carrier validity from the Player's default capability set.
+    const pb::PlaybackCapabilitySet capabilities{
+        1,
+        {"cuexis.chart.v5", "cuexis.behavior.event.v2", "cuexis.animation.clip.v2",
+         "cuexis.animation.layers.v1", "cuexis.material.snapshot.v1", "cuexis.render.visibility.v1",
+         "cuexis.source.cxc.v1", "cuexis.gameplay.rpa.v1"}};
+    pb::PlaybackSession session{capabilities};
+    auto candidateSource = take(pb::PlaybackSource::fromGameplayPacked(
+        "s2-carrier", "compiled/gameplay.packed", capsule.bytes, rpa,
+        packageFixture().playbackAssets(), packageFixture().assetProvider(),
+        pb::GameplayPrepareIntent::Presentation));
+    auto pending = session.prepareLoad(std::move(candidateSource), pb::PlaybackMode::ChartClock);
+    if (!pending) {
+        for (const auto& item : take(session.lastOperationDiagnostics()).items())
+            UNSCOPED_INFO(item.code() << " " << item.fieldPath() << " " << item.message());
+    }
+    REQUIRE(pending);
+    REQUIRE(session.commit(std::move(*pending)));
+    const pb::ClockMappingConfiguration mapping{{0, 1}, {0, 1}, {0, 1}, {1, 1}};
+    auto started = session.beginRealtimeGameplay(
+        {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
+    if (!started)
+        UNSCOPED_INFO(started.error().code() << " " << started.error().message());
+    REQUIRE(started);
+    CHECK(take(pb::experimental::queryGameplayStopCut(session)).run.sessionScope != 0);
+
+    // The CXC gameplay-entry.v2 route loads and prepares; the selected compiled entry must also
+    // retain the realtime configuration and enter the same realtime path as the packed carrier.
+    pb::PlaybackSession cxcSession{candidateCapabilities()};
+    auto cxcSource = take(entries.load(1, capsule.path, rpa));
+    auto cxcPending = cxcSession.prepareLoad(std::move(cxcSource), pb::PlaybackMode::ChartClock);
+    REQUIRE(cxcPending);
+    REQUIRE(cxcSession.commit(std::move(*cxcPending)));
+    auto cxcStarted = cxcSession.beginRealtimeGameplay(
+        {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
+    REQUIRE(cxcStarted);
+    CHECK(take(pb::experimental::queryGameplayStopCut(cxcSession)).run.sessionScope != 0);
+}
+
+TEST_CASE("rr_cxc_gameplay_selected_compiled_entry_begins_realtime",
+          "[cxc][gameplay][playback][candidate]") {
+    const auto rpa = rpaConfiguration();
+    const auto source =
+        support::readText(support::sourceRoot() /
+                          "tests/gameplay_packed/fixtures/presentation_source_twin.chart.json");
+    const auto carriers = packageFixture().carriers(source, std::string{firstPath}, rpa);
+    for (const auto carrier : std::span{carriers}.subspan(1)) {
+        DYNAMIC_SECTION("selected " << carrier.path) {
+            const NormalEntries entries{
+                packageFixture().request({carrier}, std::string{carrier.path})};
+            pb::PlaybackSession session{candidateCapabilities()};
+            auto selected = take(entries.load(1, carrier.path, rpa));
+            auto pending = session.prepareLoad(std::move(selected), pb::PlaybackMode::ChartClock);
+            REQUIRE(pending);
+            REQUIRE(session.commit(std::move(*pending)));
+            const pb::ClockMappingConfiguration mapping{{0, 1}, {0, 1}, {0, 1}, {1, 1}};
+            auto started =
+                session.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping,
+                                              pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
+            REQUIRE(started);
+            CHECK(take(pb::experimental::queryGameplayStopCut(session)).run.sessionScope != 0);
+        }
+    }
 }
 } // namespace

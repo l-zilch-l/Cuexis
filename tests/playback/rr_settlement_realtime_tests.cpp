@@ -447,3 +447,17 @@ TEST_CASE("rr_s4_3_realtime_worker_post_rejection_keeps_owner_buffer",
     static_cast<void>(worker->acknowledge(*advancePosted));
     worker->requestShutdown();
 }
+
+TEST_CASE("compiled realtime first presentation sample uses settlement history",
+          "[playback][gameplay][settlement][compiled][sample]") {
+    CompiledRealtimeFixture fixture;
+    pb::PlaybackSession session{fixture.caps()};
+    startSession(session, fixture);
+    auto sampled = session.sampleGameplayPresentation(pb::GameplayPresentationTick{0},
+                                                      pb::RuntimeFrame{0.0, 0.0, 0});
+    if (!sampled)
+        UNSCOPED_INFO(sampled.error().code() << ": " << sampled.error().message());
+    REQUIRE(sampled);
+    auto source = session.presentationSource();
+    REQUIRE(source);
+}

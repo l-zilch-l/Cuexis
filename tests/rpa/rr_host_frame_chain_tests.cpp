@@ -10,11 +10,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 
 using namespace cuexis;
@@ -419,4 +421,73 @@ TEST_CASE("T-06 retained layout keeps the framing selection that produced it",
     (*sameSelection)->payload.reset();
     first->payload.reset();
     REQUIRE(host.close());
+}
+
+TEST_CASE("t14_s2_try_sample_control_pending_with_real_pending_job_then_progress",
+          "[rpa][host][try-sample][control-pending][s2]") {
+    std::int64_t clock = 1000;
+    auto settings = options([&] { return clock; }, std::chrono::milliseconds{100});
+    LayoutProbeRenderer renderer;
+    auto made = player::ExecutionHost::create(renderer, settings, {});
+    REQUIRE(made);
+    auto& host = **made;
+    REQUIRE(host.load(test_support::presentation()));
+    auto frame = host.sample(0, {0, 0, host.context().clockSegment}, false);
+    REQUIRE(frame);
+    REQUIRE(host.present(*frame));
+    frame->payload.reset();
+
+    REQUIRE(host.testPostPendingObservation());
+    CHECK(host.testHasPendingSessionJob());
+    const auto observed = host.trySample(1, {}, false);
+    REQUIRE_FALSE(observed);
+    CHECK(observed.error().code() == "host.rpa.control_pending");
+    CHECK_FALSE(host.failedUnrecovered());
+    CHECK_FALSE(host.testHasPendingSessionJob());
+
+    const auto progressed = host.trySample(2, {}, false);
+    REQUIRE(progressed);
+    CHECK_FALSE(host.failedUnrecovered());
+    static_cast<void>(host.close());
+}
+
+TEST_CASE("t14_s2_try_sample_control_pending_with_stuck_job_ends_with_explicit_terminal_error",
+          "[rpa][host][try-sample][control-pending][s2]") {
+    std::int64_t clock = 1000;
+    std::atomic<bool> hold{false};
+    std::atomic<bool> release{false};
+    auto settings = options([&] { return clock; }, std::chrono::milliseconds{1500});
+    settings.session.beforeDispatch = [&](std::uint64_t, const SessionCommand&) {
+        if (hold.load())
+            while (!release.load())
+                std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    };
+    LayoutProbeRenderer renderer;
+    auto made = player::ExecutionHost::create(renderer, settings, {});
+    REQUIRE(made);
+    auto& host = **made;
+    REQUIRE(host.load(test_support::presentation()));
+    auto frame = host.sample(0, {0, 0, host.context().clockSegment}, false);
+    REQUIRE(frame);
+    REQUIRE(host.present(*frame));
+    frame->payload.reset();
+
+    hold = true;
+    REQUIRE(host.testPostPendingObservation());
+    std::optional<core::Error> terminal;
+    for (int attempt = 0; attempt != 12; ++attempt) {
+        const auto sampled = host.trySample(attempt + 1, {}, false);
+        if (sampled)
+            continue;
+        if (sampled.error().code() == "host.rpa.control_pending")
+            continue;
+        terminal = sampled.error();
+        break;
+    }
+    REQUIRE(terminal.has_value());
+    CHECK(terminal->code() == "host.rpa.control_pending_exhausted");
+    CHECK(host.failedUnrecovered());
+    release = true;
+    hold = false;
+    static_cast<void>(host.close());
 }

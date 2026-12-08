@@ -16,6 +16,7 @@
 #include <cuexis_internal/presentation_metrics.hpp>
 #include <cuexis_internal/sha256.hpp>
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include "compiled_clock_mapping.hpp"
 #include "gameplay_internal.hpp"
 #include "playback_candidate_internal.hpp"
 #include "presentation_projection.hpp"
@@ -114,6 +115,8 @@ struct PreparedOwnerLease final {
 struct CompiledRealtimeBinding final {
     GameplayConfiguration configuration;
     judgement::runtime::PreparedGameplay prepared;
+    // Copied from the compiled timing/product at prepare; begin fills the run and clock mapping.
+    detail::PreparedClockMapping clockMapping;
 };
 #endif
 
@@ -303,6 +306,7 @@ struct PlaybackSession::State final {
     // Transfer only across explicit state replacement; the active scheduler owns the frontier.
     std::optional<std::uint64_t> pendingRetiredRequestFloor;
     std::optional<RealtimeClock> realtimeClock;
+    std::optional<detail::PreparedClockMapping> compiledClockMapping;
     std::optional<GameplayExecutionContext> executionContext;
     std::optional<ClockMappingConfiguration> executionMapping;
     std::optional<TailClockTransition> tailTransition;
@@ -334,6 +338,16 @@ struct PlaybackSession::State final {
         if (gameplayState != previous)
             bumpGeneration();
         return {};
+    }
+    auto sampleClock(const ClockObservation& observation, std::int64_t now)
+        -> core::Result<ClockTicks> {
+        if (compiledClockMapping)
+            return detail::sampleCompiledClock(*compiledClockMapping, compiledClockMapping->run,
+                                               observation, now);
+        if (realtimeClock)
+            return realtimeClock->sample(observation, now);
+        return core::unexpected(
+            core::Error{"host.rpa.clock_invalid", "Realtime clock is not started"});
     }
     std::optional<GameplayAdvanceReceipt> gameplayReceipt;
     detail::PreparedProjection gameplayProjectionIndex;

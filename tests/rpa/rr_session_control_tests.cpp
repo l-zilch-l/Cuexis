@@ -171,3 +171,110 @@ TEST_CASE("rr_session_control Stop without a completed-run port is refused befor
     CHECK(stopped.error().code() == "host.rpa.result_port_missing");
     REQUIRE(host->close());
 }
+
+TEST_CASE("rr_session_control keeps the NEXT run key and rejects stale resume contexts",
+          "[rpa][rr-session-control][resume][b3]") {
+    HostContext previous{4, 3, 7, 5, 1, 1, {}};
+    const auto requestFor = [&](ResumeEpochPolicy policy, std::uint64_t segment,
+                                std::uint64_t epoch, std::uint64_t scope = 4) {
+        ControlRequest request;
+        request.context = previous;
+        request.context.controlSequence = previous.controlSequence + 1;
+        request.context.clockSegment = 3;
+        request.context.runEpoch = 7;
+        request.operationId = 1;
+        request.commandOrdinal = 0;
+        request.kind = ControlKind::resume;
+        request.target.context = request.context;
+        auto next = request.context;
+        next.sessionScope = scope;
+        next.clockSegment = segment;
+        next.runEpoch = epoch;
+        request.target.nextContext = next;
+        return request;
+    };
+
+    auto keep = HostCoordinator::create(previous, 8, 0, ResumeEpochPolicy::keepRun);
+    REQUIRE(keep);
+    auto accepted = keep->accept(requestFor(ResumeEpochPolicy::keepRun, 4, 7), 1);
+    REQUIRE(accepted);
+    CHECK(accepted->status == ControlStatus::preparing);
+    CHECK(accepted->request.context.runEpoch == 7);
+    CHECK(accepted->request.target.nextContext->runEpoch == 7);
+    CHECK(accepted->request.target.nextContext->clockSegment == 4);
+
+    auto badEpoch = HostCoordinator::create(previous, 8, 0, ResumeEpochPolicy::keepRun);
+    REQUIRE(badEpoch);
+    auto rejectedEpoch = badEpoch->accept(requestFor(ResumeEpochPolicy::keepRun, 4, 8), 1);
+    REQUIRE_FALSE(rejectedEpoch);
+    CHECK(rejectedEpoch.error().code() == "host.rpa.context_stale");
+
+    auto badSegment = HostCoordinator::create(previous, 8, 0, ResumeEpochPolicy::keepRun);
+    REQUIRE(badSegment);
+    auto rejectedSegment = badSegment->accept(requestFor(ResumeEpochPolicy::keepRun, 3, 7), 1);
+    REQUIRE_FALSE(rejectedSegment);
+    CHECK(rejectedSegment.error().code() == "host.rpa.context_stale");
+
+    auto badScope = HostCoordinator::create(previous, 8, 0, ResumeEpochPolicy::keepRun);
+    REQUIRE(badScope);
+    auto rejectedScope = badScope->accept(requestFor(ResumeEpochPolicy::keepRun, 4, 7, 5), 1);
+    REQUIRE_FALSE(rejectedScope);
+    CHECK(rejectedScope.error().code() == "host.rpa.context_stale");
+
+    // Legacy mode still requires a new run epoch.
+    auto legacy = HostCoordinator::create(previous, 8, 0, ResumeEpochPolicy::legacyNewRun);
+    REQUIRE(legacy);
+    auto legacyAccepted = legacy->accept(requestFor(ResumeEpochPolicy::legacyNewRun, 4, 8), 1);
+    REQUIRE(legacyAccepted);
+    CHECK(legacyAccepted->request.target.nextContext->runEpoch == 8);
+    auto legacyRejected = legacy->accept(requestFor(ResumeEpochPolicy::legacyNewRun, 4, 7), 2);
+    REQUIRE_FALSE(legacyRejected);
+
+    // A repeated old operation after the first accepted Resume cannot be replayed.
+    auto oldRequest = requestFor(ResumeEpochPolicy::keepRun, 4, 7);
+    oldRequest.operationId = 0;
+    auto oldOperation = keep->accept(oldRequest, 2);
+    REQUIRE_FALSE(oldOperation);
+    CHECK(oldOperation.error().code() == "host.rpa.context_stale");
+}
+TEST_CASE("rr_session_control capture route keeps the NEXT epoch and advances the segment",
+          "[rpa][rr-session-control][resume][capture][b3]") {
+    const GameplayExecutionContext execution{4, 3, 7};
+    auto route = CaptureRouteOwner::create(execution, 16, 4, 0, ResumeEpochPolicy::keepRun);
+    REQUIRE(route);
+    REQUIRE(route->capture(test_support::input()));
+    StepRequest cut;
+    cut.key = {execution.sessionScope, 1, Participant::capture, StepPhase::cut, 0};
+    cut.target.context = HostContext{4, 3, 7, 1, 0, 0, {}};
+    cut.target.tick = 5;
+    cut.target.pauseEpoch = 1;
+    auto cutReceipt = route->cut(cut);
+    if (!cutReceipt)
+        UNSCOPED_INFO(cutReceipt.error().code() << ": " << cutReceipt.error().message());
+    REQUIRE(cutReceipt);
+    CHECK(cutReceipt->status == StepStatus::applied);
+    auto pending = route->pending();
+    REQUIRE(pending);
+    REQUIRE_FALSE(pending->empty());
+    REQUIRE(route->acknowledge(execution, pending->back().deliverySequence));
+
+    auto resume = [&](std::uint64_t segment, std::uint64_t epoch) {
+        StepRequest request;
+        request.key = {execution.sessionScope, 2, Participant::capture, StepPhase::resumeRoute, 0};
+        request.target.context = cut.target.context;
+        request.target.nextContext = cut.target.context;
+        request.target.nextContext->clockSegment = segment;
+        request.target.nextContext->runEpoch = epoch;
+        return request;
+    };
+    auto rejected = route->resumeRoute(resume(3, 7), {4, 3, 7});
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().code() == "host.rpa.capture_gap");
+
+    auto accepted = route->resumeRoute(resume(4, 7), {4, 4, 7});
+    if (!accepted) {
+        UNSCOPED_INFO(accepted.error().code() << ": " << accepted.error().message());
+    }
+    REQUIRE(accepted);
+    CHECK(accepted->status == StepStatus::applied);
+}

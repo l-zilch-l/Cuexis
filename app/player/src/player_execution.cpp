@@ -5,8 +5,11 @@
 #include "player_gameplay.hpp"
 #include "player_realtime_owner.hpp"
 #include "scripted_playback_trace.hpp"
+#include <SDL3/SDL.h>
+
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <cuexis/audio_sdl/sdl_audio.hpp>
 #include <cuexis/audio_sdl/wav_decoder.hpp>
 #include <deque>
@@ -37,6 +40,24 @@ auto nowUs() noexcept -> std::int64_t {
 auto error(const char* text) -> core::Error {
     return {"player.execution.test_only", text};
 }
+#if defined(CUEXIS_PLAYER_TEST_HOOKS)
+// Debug/candidate-only process-test seam: inject a real SDL key-down at a frame number. Release
+// builds compile this out, so the production CLI and behavior surface do not grow.
+auto testHookFrame(const char* name) -> std::optional<std::uint32_t> {
+    std::size_t length = 0;
+    if (getenv_s(&length, nullptr, 0, name) != 0 || length == 0)
+        return std::nullopt;
+    std::string text(length, '\0');
+    if (getenv_s(&length, text.data(), text.size(), name) != 0 || length == 0)
+        return std::nullopt;
+    text.resize(length - 1);
+    std::uint32_t value = 0;
+    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size())
+        return std::nullopt;
+    return value;
+}
+#endif
 class SdlDevice final : public OwnedAudioDevice {
   public:
     SdlDevice(audio_sdl::SdlAudioSubsystem subsystem, audio_sdl::SdlAudioTransport transport)
@@ -105,8 +126,9 @@ auto makeExecutionAudioFactory(const player_support::AudioDeviceProfile& profile
     };
 }
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppConfigLoad& app,
-                        PlayerLogger& logger) -> core::Result<void> try {
+auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppConfigLoad& app,
+                       PlayerLogger& logger, RealtimePlayerDevices devices)
+    -> core::Result<void> try {
     if (!options.executionTestOnly)
         return core::unexpected(error("Production budgets are unaccepted"));
     auto profile = take(readPlayerGameplay(options));
@@ -121,15 +143,12 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
             error("Gameplay calibration does not match the explicit test clock"));
     logger.info("player.execution", "testOnly: capacities are provisional; error bound 20ms, "
                                     "validity 500ms; no production budget acceptance");
-    auto runtime = take(createPlayerRuntime(logger));
-    auto window = take(createPlayerWindow(runtime, app.app.requested));
-    std::optional<render_opengl::OpenGlBackend> backend;
-    backend.emplace(take(createPlayerBackend(runtime, window, app.app.requested.vsync,
-                                             options.shaderCacheDirectory, logger)));
-    std::vector<std::uint32_t> keyCodes;
-    for (const auto& key : profile.keys)
-        keyCodes.push_back(key.scanCode);
-    auto surface = makePlayerSurface(window, std::move(keyCodes));
+    auto& runtime = devices.runtime;
+    auto& window = devices.window;
+    auto& backend = devices.backend;
+    auto surface = std::move(devices.surface);
+    if (!surface)
+        return core::unexpected(error("Realtime window has no surface"));
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
     ScriptedPlaybackTrace pd5Trace;
 #endif
@@ -141,6 +160,15 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
     hostOptions.sourceMode = options.clock == PlayerClockOption::Audio ? PlaybackMode::HostClock
                                                                        : PlaybackMode::ChartClock;
     hostOptions.session = {128, 32, 4096, 128, 4096, 4096, true, nowUs};
+    // The candidate realtime session consumes compiled chart v5/gameplay capsules; the historical
+    // stable Playback capability set does not include those candidate capabilities, so the host
+    // session would reject the source during preflight.
+    hostOptions.session.capabilities = playback::PlaybackCapabilitySet{
+        .version = 1,
+        .ids = {std::string{playback::capabilityBehaviorEventV2}, "cuexis.chart.v5",
+                "cuexis.animation.clip.v2", "cuexis.animation.layers.v1",
+                "cuexis.material.snapshot.v1", "cuexis.render.visibility.v1",
+                "cuexis.source.cxt.v2", "cuexis.source.cxc.v1", "cuexis.gameplay.rpa.v1"}};
     hostOptions.session.delivery = {8, 8, 64U * 1024U * 1024U, 32};
     hostOptions.session.observation = {8U * 1024U * 1024U, 128, 8, 4096, 60'000'000, 5'000'000};
     hostOptions.audio.sessionScope = 1;
@@ -157,6 +185,12 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
     hostOptions.viewport = {static_cast<std::uint32_t>(drawable.width),
                             static_cast<std::uint32_t>(drawable.height)};
     hostOptions.realtime = SessionRealtimeStart{scheduling, mapping, {1, 1, 1}, "steady.us"};
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // A compiled gameplay source is the NEXT v3 run: Resume keeps its RunKey. The legacy path
+    // (no compiled gameplay) keeps incrementing runEpoch.
+    if (options.gameplayPacked)
+        hostOptions.resumePolicy = playback::detail::ResumeEpochPolicy::keepRun;
+#endif
     std::unique_ptr<PlayerRealtimeOwner> owner;
     ExecutionHost* host = nullptr;
     std::optional<RealtimeClock> captureClock;
@@ -177,7 +211,7 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
     std::uint32_t backendRate = 0;
     auto observation = [&](const HostContext& context) -> core::Result<ClockObservation> {
         try {
-            ClockObservation value;
+            ClockObservation value{};
             value.monotonicDomain = "steady.us";
             value.segment = context.clockSegment;
             if (host->hasAudio()) {
@@ -368,8 +402,19 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
     auto load = [&]() {
         hostOptions.frameLayout = makePlayerFrameLayoutBinding(*backend);
         owner = std::make_unique<PlayerRealtimeOwner>(*backend, hostOptions, ports);
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        if (const char* failClose = std::getenv("CUEXIS_PLAYER_TEST_CLOSE_FAIL");
+            failClose != nullptr && *failClose != '\0') {
+            owner->testSetCloseAttempt([]() -> core::Result<void> {
+                return core::unexpected(
+                    core::Error{"player.realtime.close_injected", "Injected close failure"});
+            });
+        }
+#endif
         std::optional<GameplayContent> gameplay;
-        if (options.gameplayPacked)
+        // A compiled gameplay-entry.v2 record is already the prepared source; attaching the
+        // --gameplay-packed bytes as well would require a second prepared runtime owner.
+        if (options.gameplayPacked && !candidateSelectsCompiledGameplayEntry(options))
             gameplay.emplace(
                 take(readPlayerGameplayContent(*options.gameplayPacked, profile.configuration)));
         take(owner->start(take(openConfiguredPlaybackSource(options)), std::move(gameplay)));
@@ -415,6 +460,27 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
             host->waitFor(std::chrono::milliseconds{1});
         }
     };
+    // Closes the owner on every exit (including exceptions) before the caller closes its backend.
+    // A close failure on the exception path cannot replace the in-flight failure, so it is logged
+    // instead of being silently discarded; the normal return path closes explicitly below and
+    // returns the error (D-16).
+    struct OwnerCloseGuard final {
+        std::unique_ptr<PlayerRealtimeOwner>& owner;
+        PlayerLogger& logger;
+        ~OwnerCloseGuard() {
+            if (!owner || owner->closed())
+                return;
+            try {
+                auto closed = owner->close();
+                if (!closed)
+                    logger.warn("player.realtime.close",
+                                std::string{"Owner close on unwind failed: "} +
+                                    std::string{closed.error().message()});
+            } catch (...) {
+                logger.warn("player.realtime.close", "Owner close on unwind threw");
+            }
+        }
+    } ownerCloseGuard{owner, logger};
     load();
     const auto pause = [&] {
         take(host->pause(observation));
@@ -431,13 +497,49 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
         }
     };
     bool terminalExecuted{};
+#if defined(CUEXIS_PLAYER_TEST_HOOKS)
+    const auto testEscapeFrame = testHookFrame("CUEXIS_PLAYER_TEST_PRESS_ESCAPE_AFTER_FRAMES");
+    const auto testStopHoldMs = testHookFrame("CUEXIS_PLAYER_TEST_STOP_HOLD_MS").value_or(0);
+    const auto testStopFrame = testHookFrame("CUEXIS_PLAYER_TEST_PRESS_S_AFTER_FRAMES");
+    const auto testRetryFrame = testHookFrame("CUEXIS_PLAYER_TEST_PRESS_R_AFTER_FRAMES");
+    const SDL_WindowID testWindowId =
+        SDL_GetWindowID(static_cast<SDL_Window*>(window.lease().nativeHandle()));
+    const auto pushTestKey = [testWindowId](SDL_Scancode scanCode) {
+        SDL_Event event{};
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.windowID = testWindowId;
+        event.key.scancode = scanCode;
+        event.key.key = SDL_GetKeyFromScancode(scanCode, SDL_KMOD_NONE, false);
+        event.key.down = true;
+        static_cast<void>(SDL_PushEvent(&event));
+    };
+    std::uint64_t realtimeFrameCount = 0;
+    bool testEscapeSent = false, testStopSent = false, testRetrySent = false;
+#endif
     while (!quitting && !faulted && !overflow) {
+#if defined(CUEXIS_PLAYER_TEST_HOOKS)
+        ++realtimeFrameCount;
+        if (testEscapeFrame && !testEscapeSent && realtimeFrameCount >= *testEscapeFrame) {
+            pushTestKey(SDL_SCANCODE_ESCAPE);
+            testEscapeSent = true;
+        }
+        if (testStopFrame && !testStopSent && realtimeFrameCount >= *testStopFrame) {
+            pushTestKey(SDL_SCANCODE_S);
+            testStopSent = true;
+        }
+        if (testRetryFrame && !testRetrySent && realtimeFrameCount >= *testRetryFrame) {
+            pushTestKey(SDL_SCANCODE_R);
+            testRetrySent = true;
+        }
+#endif
         take(pumpMain());
         if (faulted || overflow || quitting)
             break;
         if (stopped) {
             // Stop is a run terminal, not a process terminal: keep pumping the window and input
             // loop until an explicit Quit, without advancing or settling the run again.
+            if (testStopHoldMs != 0)
+                std::this_thread::sleep_for(std::chrono::milliseconds{testStopHoldMs});
             continue;
         }
         const auto currentDrawable = take(surface->drawableSize());
@@ -649,11 +751,28 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
         pd5ReplayEqual = replay.evidenceValid && take(expected.sameResult(replay.result));
     }
 #endif
+#if defined(CUEXIS_PLAYER_TEST_HOOKS)
+    if (owner->exitCode() != 0)
+        logger.warn("player.realtime.exit_predicate_before_close",
+                    "owner failed=" + std::string{owner->failed() ? "1" : "0"} +
+                        " hostFailed=" + std::string{host->failedUnrecovered() ? "1" : "0"});
+#endif
     auto closed = owner->close();
     if (!closed)
         return core::unexpected(std::move(closed.error()));
-    if (owner->exitCode() != 0)
+    if (owner->exitCode() != 0) {
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        const auto& firstClose = owner->testFirstCloseError();
+        std::string detail{"owner exit=1; closeAttempts="};
+        detail += std::to_string(owner->testCloseAttempts());
+        detail += " firstClose=";
+        detail += firstClose ? firstClose->code() : "none";
+        detail += " ";
+        detail += firstClose ? firstClose->message() : "";
+        logger.warn("player.realtime.exit_predicate", detail);
+#endif
         return core::unexpected(error("Realtime owner exited with a Failed run"));
+    }
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
     pd5Trace.finish(pd5HadAudio, pd5ReplayEqual);
 #endif

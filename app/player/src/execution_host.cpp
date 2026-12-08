@@ -111,6 +111,9 @@ auto ExecutionHost::sessionCommand(SessionCommand command, bool control) -> Sess
     if (sessionJob_)
         throw Failure{error("control_pending")};
     sessionJob_ = take(session_->post(std::move(command), control));
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    settlementJobPending_ = false;
+#endif
     sessionDeadline_ = replyDeadline();
     return awaitSession();
 }
@@ -144,9 +147,19 @@ auto ExecutionHost::awaitSession() -> SessionReply {
             if (closePhase_ == ExecutionClosePhase::awaitAcceptance)
                 closeBoundary(ExecutionClosePhase::acceptReplyReady);
             take(session_->acknowledge(*sessionJob_));
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            settlementJobPending_ = false;
+#endif
             sessionJob_.reset();
             if (!*result)
                 pendingControlAccept_ = false;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            if (testFailDrainReplyAfterAck_) {
+                testFailDrainReplyAfterAck_ = false;
+                throw Failure{core::Error{"host.rpa.control_pending",
+                                          "Injected drain reply failure after ACK"}};
+            }
+#endif
             return take(std::move(*result));
         }
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
@@ -249,6 +262,9 @@ void ExecutionHost::recoverSettlementJob() noexcept {
             } catch (...) {
                 settlementAckRetryId_ = id;
             }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            settlementJobPending_ = false;
+#endif
             sessionJob_.reset();
             return;
         }
@@ -258,6 +274,9 @@ void ExecutionHost::recoverSettlementJob() noexcept {
     } catch (...) {
         settlementRecoveryId_ = id;
     }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    settlementJobPending_ = false;
+#endif
     sessionJob_.reset();
 }
 void ExecutionHost::drainSettlementRecovery() noexcept {
@@ -339,6 +358,9 @@ auto ExecutionHost::settlementCommand(playback::detail::GameplaySettlementComman
         throw Failure{posted.error()};
     }
     sessionJob_ = *posted;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    settlementJobPending_ = true;
+#endif
     sessionDeadline_ = replyDeadline();
     try {
         return awaitSettlement();
@@ -388,6 +410,9 @@ auto ExecutionHost::awaitSettlement() -> std::shared_ptr<playback::detail::Sessi
                 auto acknowledged = session_->acknowledge(*sessionJob_);
                 if (!acknowledged) {
                     settlementAckRetryId_ = *sessionJob_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                    settlementJobPending_ = false;
+#endif
                     sessionJob_.reset();
                     if (reply->buffer && !tryReturnSettlementBuffer(reply->buffer) &&
                         !recoveredSettlementBuffer_) {
@@ -395,6 +420,9 @@ auto ExecutionHost::awaitSettlement() -> std::shared_ptr<playback::detail::Sessi
                     }
                     throw Failure{acknowledged.error()};
                 }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                settlementJobPending_ = false;
+#endif
                 sessionJob_.reset();
                 return reply;
             }

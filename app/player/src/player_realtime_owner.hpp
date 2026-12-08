@@ -71,6 +71,12 @@ class PlayerRealtimeOwner final {
     void testSetCloseAttempt(std::function<core::Result<void>()> attempt) {
         closeAttemptForTest_ = std::move(attempt);
     }
+    [[nodiscard]] auto testFirstCloseError() const noexcept -> const std::optional<core::Error>& {
+        return firstCloseError_;
+    }
+    [[nodiscard]] auto testCloseAttempts() const noexcept -> std::uint32_t {
+        return closeAttempts_;
+    }
 #endif
     [[nodiscard]] auto completedRun() const -> const std::optional<playback::detail::CompletedRun>&;
 

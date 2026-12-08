@@ -62,6 +62,9 @@ struct ExecutionHostOptions final {
     // bounded cleanup budget.
     bool deviceWaitUnbounded{};
     std::optional<playback::detail::SessionRealtimeStart> realtime;
+    // App-internal policy selected by the prepared content binding; the default keeps legacy.
+    playback::detail::ResumeEpochPolicy resumePolicy{
+        playback::detail::ResumeEpochPolicy::legacyNewRun};
     playback::FrameViewport viewport{};
     // Installed by the Player assembly on its final OpenGlBackend instance. When present, sampled
     // requests carry the current laid-out target and present dispatches through the binding.
@@ -204,6 +207,17 @@ class ExecutionHost final {
     [[nodiscard]] auto failedUnrecovered() const noexcept -> bool {
         return failedUnrecovered_;
     }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // App-internal seam: post a real ordinary session job and leave it pending, so tests can
+    // exercise the existing awaitSession drain path without faking control_pending.
+    [[nodiscard]] auto testPostPendingObservation() -> core::Result<void>;
+    [[nodiscard]] auto testHasPendingSessionJob() const noexcept -> bool {
+        return sessionJob_.has_value();
+    }
+    void testFailNextDrainReplyAfterAck() {
+        testFailDrainReplyAfterAck_ = true;
+    }
+#endif
     [[nodiscard]] auto pausedCut() const noexcept -> std::optional<std::int64_t> {
         return cut_;
     }
@@ -305,6 +319,11 @@ class ExecutionHost final {
     [[nodiscard]] auto step(playback::Participant, playback::StepPhase) const
         -> playback::StepRequest;
     void failed() noexcept;
+    // Bounded wall-clock no-progress budget shared by advance/sample control_pending catches.
+    [[nodiscard]] auto
+    controlPendingBudget(std::uint32_t& run,
+                         std::optional<std::chrono::steady_clock::time_point>& since)
+        -> std::optional<core::Error>;
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     void rpaMark(cuexis::internal::execution_diagnostics::rpa::CloseStage) noexcept;
     void rpaCause(cuexis::internal::execution_diagnostics::rpa::Reason,
@@ -336,6 +355,13 @@ class ExecutionHost final {
     playback::HostContext context_;
     playback::ControlRequest control_;
     std::optional<std::uint64_t> sessionJob_, audioJob_;
+    std::uint32_t advanceControlPendingRun_{}, sampleControlPendingRun_{};
+    std::optional<std::chrono::steady_clock::time_point> advanceControlPendingSince_,
+        sampleControlPendingSince_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    bool settlementJobPending_{};
+    bool testFailDrainReplyAfterAck_{};
+#endif
     std::chrono::steady_clock::time_point sessionDeadline_{}, audioDeadline_{}, closeDeadline_{};
     std::optional<std::chrono::steady_clock::time_point> closeOldSessionDeadline_,
         closeOldAudioDeadline_;
@@ -376,6 +402,8 @@ class ExecutionHost final {
     // The controller's P slot. It moves into exactly one settlement envelope at a time and comes
     // back from the reply only after the worker seals or rejects that attempt.
     std::optional<playback::GameplaySettlementBuffer> settlementBuffer_;
+    // The settled outcome drained by the compiled Pause route, retained for owner inspection.
+    std::optional<playback::GameplayAdvanceOutcome> pauseSettlement_;
     std::optional<playback::GameplayAdvanceOutcome> capturedSealedOutcome_;
     // Settlement jobs whose worker reply was still non-terminal at timeout. Their owning buffer
     // remains in the worker until a later drain can take it; never acknowledged or dropped here.
@@ -393,6 +421,8 @@ class ExecutionHost final {
     std::optional<std::int64_t> cut_;
     bool busy_{}, closed_{}, suspended_{}, routePaused_{}, gpuTouched_{}, pendingControlAccept_{},
         resultDelivered_{}, failedUnrecovered_{};
+    playback::detail::ResumeEpochPolicy resumePolicy_{
+        playback::detail::ResumeEpochPolicy::legacyNewRun};
 };
 
 // Declare after all objects captured by the host callbacks. It drains on the original owner

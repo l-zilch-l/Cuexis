@@ -39,7 +39,8 @@ class CaptureCloseEvidence final {
 class CaptureRouteOwner final {
   public:
     [[nodiscard]] static auto create(GameplayExecutionContext, std::size_t capacity,
-                                     std::size_t controlReserve, std::size_t dataControlReserve = 0)
+                                     std::size_t controlReserve, std::size_t dataControlReserve = 0,
+                                     ResumeEpochPolicy policy = ResumeEpochPolicy::legacyNewRun)
         -> core::Result<CaptureRouteOwner>;
     CaptureRouteOwner(CaptureRouteOwner&&) noexcept = default;
     CaptureRouteOwner(const CaptureRouteOwner&) = delete;
@@ -70,7 +71,8 @@ class CaptureRouteOwner final {
     }
 
   private:
-    CaptureRouteOwner(GameplayExecutionContext, std::size_t, OwnerStepLedger, std::size_t);
+    CaptureRouteOwner(GameplayExecutionContext, std::size_t, OwnerStepLedger, std::size_t,
+                      ResumeEpochPolicy);
     [[nodiscard]] auto closeBatch(GameplayTick observed, bool terminated) -> core::Result<void>;
     [[nodiscard]] auto enqueue(GameplayCaptureDelivery, bool control = false) -> core::Result<void>;
     [[nodiscard]] auto readiness(const StepRequest&, StepPhase) -> core::Result<StepReceipt>;
@@ -85,6 +87,7 @@ class CaptureRouteOwner final {
     std::vector<GameplayCaptureDelivery> pending_;
     std::optional<GameplayTick> lastTick_, cutTick_;
     std::uint64_t sequence_{}, captured_{}, cutCaptured_{}, pauseEpoch_{}, batchId_{};
+    ResumeEpochPolicy resumePolicy_{ResumeEpochPolicy::legacyNewRun};
     bool paused_{}, ordinaryAllowed_{true}, terminated_{}, closed_{};
     mutable FaultSlot fault_;
 };

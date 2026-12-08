@@ -119,6 +119,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         rr_compiled_host_settlement_tests.cpp
         rr_player_realtime_owner_tests.cpp
         "${PROJECT_SOURCE_DIR}/app/player/src/player_realtime_owner.cpp"
+        ../player/compiled_clock_mapping_tests.cpp
         rr_t17_session_tests.cpp
         rr_session_unload_lifecycle_tests.cpp
         ../judgement/execution_reference.cpp
@@ -132,6 +133,8 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
             CUEXIS_ENABLE_CHART_V5_CANDIDATE=1
             CUEXIS_S7A78_FIXTURE_DIR="${PROJECT_BINARY_DIR}/s7a78-public-fixture"
     )
+    add_test(NAME cuexis_rr_compiled_clock_contract
+             COMMAND $<TARGET_FILE:cuexis_playback_tests> "[compiled-clock]")
     # The post-seal projection window is measured with the F135 allocation probe. The probe
     # replaces the replaceable global allocation functions process-wide, so it joins only this
     # executable and only in static builds: a shared Playback DLL allocates outside the probe

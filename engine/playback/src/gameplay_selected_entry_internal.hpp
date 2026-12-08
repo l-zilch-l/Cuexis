@@ -548,9 +548,12 @@ fromSelected(std::string sourceId, const cxc::GameplayEntry& entry,
         if (auto field = difference(metadataValue, expected, "/entry"))
             return core::unexpected(invalid(std::move(*field)));
     }
-    return detail::CompiledSourceAccess::fromArtifact(std::move(sourceId), entry.path,
-                                                      std::move(*artifact), std::move(assets),
-                                                      std::move(provider), intent);
+    return detail::CompiledSourceAccess::fromArtifact(
+        std::move(sourceId), entry.path, std::move(*artifact), std::move(assets),
+        std::move(provider), intent,
+        entry.encoding == cxc::GameplayEncoding::sourceJson
+            ? std::optional<GameplayConfiguration>{}
+            : std::optional<GameplayConfiguration>{configuration});
 } catch (Rejection& rejected) {
     return core::unexpected(std::move(rejected.error));
 } catch (...) {

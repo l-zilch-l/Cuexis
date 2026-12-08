@@ -8,6 +8,7 @@
 #include <atomic>
 #include <chrono>
 #include <optional>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -304,5 +305,146 @@ TEST_CASE("t14_s1_realtime_owner_advance_failure_sets_exit_predicate",
     CHECK_FALSE(advanced);
     CHECK(owner.failed());
     CHECK(owner.exitCode() != 0);
+    static_cast<void>(owner.close());
+}
+
+TEST_CASE("t14_s2_control_pending_with_real_pending_job_then_progress_does_not_latch_failure",
+          "[player][realtime][owner][control-pending][s2]") {
+    CompiledRealtimeFixture fixture;
+    OwnerRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    auto settings = options();
+    settings.session.monotonicNow = nowUs;
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
+    auto source = ok(PlaybackSource::fromGameplayPacked(
+        "owner.control-pending-progress", "gameplay/realtime", fixture.realtimeBytes,
+        fixture.configuration, fixture.descriptors, fixture.provider,
+        GameplayPrepareIntent::Presentation));
+    REQUIRE(owner.start(std::move(source)));
+    auto clock = fixture.clock();
+    clock.segment = owner.host().context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+
+    // A real ordinary session job is posted and left pending; the next advance observes
+    // control_pending and lets the existing awaitSession drain it instead of latching.
+    REQUIRE(owner.host().testPostPendingObservation());
+    CHECK(owner.host().testHasPendingSessionJob());
+    const auto observed = owner.tick(clock);
+    REQUIRE_FALSE(observed);
+    CHECK(observed.error().code() == "host.rpa.control_pending");
+    CHECK_FALSE(owner.host().failedUnrecovered());
+    CHECK_FALSE(owner.failed());
+    CHECK_FALSE(owner.host().testHasPendingSessionJob());
+
+    const auto progressed = owner.tick(clock);
+    REQUIRE(progressed);
+    CHECK_FALSE(owner.host().failedUnrecovered());
+    CHECK_FALSE(owner.failed());
+    CHECK(owner.exitCode() == 0);
+    static_cast<void>(owner.close());
+}
+
+TEST_CASE("t14_s2_control_pending_with_stuck_job_ends_with_explicit_terminal_error",
+          "[player][realtime][owner][control-pending][s2]") {
+    CompiledRealtimeFixture fixture;
+    OwnerRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    std::atomic<bool> hold{false};
+    std::atomic<bool> release{false};
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    auto settings = options();
+    settings.replyDeadline = std::chrono::milliseconds{1500};
+    settings.session.monotonicNow = nowUs;
+    settings.session.capabilities = fixture.caps();
+    settings.session.beforeDispatch = [&](std::uint64_t, const detail::SessionCommand&) {
+        if (hold.load())
+            while (!release.load())
+                std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    };
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
+    auto source = ok(PlaybackSource::fromGameplayPacked(
+        "owner.control-pending-stuck", "gameplay/realtime", fixture.realtimeBytes,
+        fixture.configuration, fixture.descriptors, fixture.provider,
+        GameplayPrepareIntent::Presentation));
+    REQUIRE(owner.start(std::move(source)));
+    auto clock = fixture.clock();
+    clock.segment = owner.host().context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+
+    hold = true;
+    REQUIRE(owner.host().testPostPendingObservation());
+    std::optional<core::Error> terminal;
+    for (int attempt = 0; attempt != 12; ++attempt) {
+        const auto advanced = owner.tick(clock);
+        if (advanced)
+            continue;
+        if (advanced.error().code() == "host.rpa.control_pending")
+            continue;
+        terminal = advanced.error();
+        break;
+    }
+    REQUIRE(terminal.has_value());
+    CHECK(terminal->code() == "host.rpa.control_pending_exhausted");
+    CHECK(owner.host().failedUnrecovered());
+    CHECK(owner.exitCode() != 0);
+    release = true;
+    hold = false;
+    static_cast<void>(owner.close());
+}
+
+TEST_CASE("t14_s2_control_pending_drain_reply_failure_after_ack_does_not_latch_or_exhaust",
+          "[player][realtime][owner][control-pending][s2]") {
+    CompiledRealtimeFixture fixture;
+    OwnerRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    auto settings = options();
+    settings.session.monotonicNow = nowUs;
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
+    auto source = ok(PlaybackSource::fromGameplayPacked(
+        "owner.control-pending-drain-failure", "gameplay/realtime", fixture.realtimeBytes,
+        fixture.configuration, fixture.descriptors, fixture.provider,
+        GameplayPrepareIntent::Presentation));
+    REQUIRE(owner.start(std::move(source)));
+    auto clock = fixture.clock();
+    clock.segment = owner.host().context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+
+    // The reply is polled, acknowledged and the job slot cleared, but the drain still throws.
+    // The job being empty means progress happened: it must not count toward exhaustion.
+    owner.host().testFailNextDrainReplyAfterAck();
+    REQUIRE(owner.host().testPostPendingObservation());
+    const auto observed = owner.tick(clock);
+    REQUIRE_FALSE(observed);
+    CHECK(observed.error().code() == "host.rpa.control_pending");
+    CHECK_FALSE(owner.host().testHasPendingSessionJob());
+    CHECK_FALSE(owner.host().failedUnrecovered());
+    CHECK_FALSE(owner.failed());
+
+    const auto progressed = owner.tick(clock);
+    REQUIRE(progressed);
+    CHECK_FALSE(owner.host().failedUnrecovered());
+    CHECK(owner.exitCode() == 0);
     static_cast<void>(owner.close());
 }

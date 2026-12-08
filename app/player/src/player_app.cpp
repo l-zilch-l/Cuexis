@@ -405,8 +405,51 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
                                      std::to_string(appConfig->app.requested.gain));
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    if (options.executionTestOnly)
-        return runExecutionPlayer(options, *appConfig, logger);
+    if (options.executionTestOnly) {
+        // Realtime is the only legal candidate entry and it selects its own stack: the same
+        // production window/runtime/surface/backend factories as the legacy path, then the
+        // app-internal PlayerRealtimeOwner inside runRealtimePlayer. There is exactly one frame
+        // loop for this run and exactly one owner; no device or loop is created twice.
+        auto profile = readPlayerGameplay(options);
+        if (!profile) {
+            return core::unexpected(std::move(profile.error()));
+        }
+        std::vector<std::uint32_t> gameplayKeys;
+        for (const auto& key : profile->keys) {
+            gameplayKeys.push_back(key.scanCode);
+        }
+
+        auto runtime = createPlayerRuntime(logger);
+        if (!runtime) {
+            return core::unexpected(std::move(runtime.error()));
+        }
+        auto window = createPlayerWindow(*runtime, appConfig->app.requested);
+        if (!window) {
+            return core::unexpected(std::move(window.error()));
+        }
+        auto surface = makePlayerSurface(*window, std::move(gameplayKeys));
+        auto backend = createPlayerBackend(*runtime, *window, appConfig->app.requested.vsync,
+                                           options.shaderCacheDirectory, logger);
+        if (!backend) {
+            return core::unexpected(std::move(backend.error()));
+        }
+        std::optional<render_opengl::OpenGlBackend> backendHolder{std::move(*backend)};
+        auto realtimeResult = runRealtimePlayer(
+            options, *appConfig, logger,
+            RealtimePlayerDevices{*runtime, *window, backendHolder, std::move(surface)});
+        // Close order: the owner was closed inside runRealtimePlayer (including on errors); the
+        // backend closes next, before the window/runtime destructors. A close failure keeps the
+        // run's exit predicate non-zero even if the frame loop itself returned success.
+        auto backendClosed = backendHolder->close();
+        if (!backendClosed) {
+            if (realtimeResult) {
+                return core::unexpected(std::move(backendClosed.error()));
+            }
+            logger.warn("player.realtime.close", std::string{"The backend close also failed: "} +
+                                                     std::string{backendClosed.error().message()});
+        }
+        return realtimeResult;
+    }
 #endif
 
     StartupTestHooks testHooks = parseStartupTestHooks();

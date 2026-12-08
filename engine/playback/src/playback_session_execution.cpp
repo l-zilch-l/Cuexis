@@ -516,6 +516,11 @@ auto PlaybackSession::sampleGameplayPresentation(GameplayPresentationTick tick,
     auto& session = *this;
     if (auto guard = session.gameplayWriteGuard(); !guard)
         return guard;
+    // A compiled v3 realtime owner has no legacy kernel projection: its publication is the
+    // settlement history carried by the owning buffer, projected by `update`. Route sampling
+    // through that path instead of `PublicationAccess::scope`, which rejects runtime sessions.
+    if (session.state_->compiledRealtime)
+        return session.update(frame);
     SessionOperation operation{session.state_->operationActive};
     // Obtain the immutable kernel result without advancing the scheduler.
     if (!session.state_->gameplay)

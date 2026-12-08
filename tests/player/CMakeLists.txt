@@ -4,9 +4,6 @@ add_executable(cuexis_player_diagnostics_tests
     "${PROJECT_SOURCE_DIR}/app/player/src/frame_diagnostics.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_state_name.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/snapshot_scene.cpp"
-    # The private compiled-clock helper has no installed or exported surface yet; the unit keeps
-    # its own translation unit until the Playback runtime transaction consumes it.
-    "${PROJECT_SOURCE_DIR}/engine/playback/src/compiled_clock_mapping.cpp"
 )
 
 target_compile_features(cuexis_player_diagnostics_tests PRIVATE cxx_std_20)
@@ -174,5 +171,52 @@ if(TARGET cuexis_player)
             set_tests_properties(rr_player_startup_${probe_case} PROPERTIES
                 SKIP_REGULAR_EXPRESSION "skipped \\(helper unavailable\\)")
         endif()
+    endforeach()
+endif()
+
+# S2 production entry selection: the candidate realtime branch must keep its explicit admission
+# diagnostics, open only one window/backend stack, and never silently fall back to the legacy
+# controller. Positive Stop/Quit process coverage needs a Player-admissible compiled (capsule.5)
+# RPA source carrier; the current source-json practice pipeline produces capsule.3 and the beat-us
+# publish path cannot yet produce a project the Player loader accepts (see the T-15 S2 evidence
+# notes), so these cases cover only the failures that are executable today.
+if(TARGET cuexis_player AND CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    foreach(realtime_case IN ITEMS requires_config missing_config profile_rejected)
+        add_test(
+            NAME rr_player_realtime_${realtime_case}
+            COMMAND "${CMAKE_COMMAND}"
+                "-DCUEXIS_PLAYER=$<TARGET_FILE:cuexis_player>"
+                "-DCUEXIS_CASE=${realtime_case}"
+                "-DCUEXIS_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
+                "-DCUEXIS_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/run_player_realtime.cmake"
+        )
+        set_tests_properties(rr_player_realtime_${realtime_case} PROPERTIES
+            LABELS "player;realtime;process"
+            TIMEOUT 240
+            RESOURCE_LOCK cuexis_external_consumer
+        )
+    endforeach()
+    set_tests_properties(rr_player_realtime_profile_rejected PROPERTIES
+        SKIP_REGULAR_EXPRESSION "skipped \\(no usable display\\)")
+endif()
+
+# S2 positive process evidence over the real candidate Player: the compiled RPA carrier exercises
+# the production window/owner/host route and the Debug/candidate-only key hooks. The close-failure
+# case proves the D-16 exit predicate reaches the process exit code.
+if(WIN32 AND TARGET cuexis_player AND CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    foreach(positive_case IN ITEMS stop_quit quit_only stop_retry_ignored close_failure)
+        add_test(
+            NAME rr_player_realtime_positive_${positive_case}
+            COMMAND pwsh -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/run_player_positive_realtime.ps1"
+                -Player "$<TARGET_FILE:cuexis_player>"
+                -Fixture "${PROJECT_SOURCE_DIR}/tests/player/fixtures/realtime-carrier"
+                -Case "${positive_case}"
+                -LogPath "${CMAKE_CURRENT_BINARY_DIR}/realtime-positive-${positive_case}.log")
+        set_tests_properties(rr_player_realtime_positive_${positive_case} PROPERTIES
+            LABELS "player;realtime;process;positive"
+            TIMEOUT 240
+            RESOURCE_LOCK cuexis_external_consumer
+            SKIP_REGULAR_EXPRESSION "skipped \(no usable display\)")
     endforeach()
 endif()

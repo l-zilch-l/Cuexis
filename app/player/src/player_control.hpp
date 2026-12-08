@@ -326,6 +326,10 @@ struct PlayerFrameLoop final {
 [[nodiscard]] auto openConfiguredPlaybackSource(const PlayerOptions& options)
     -> core::Result<playback::PlaybackSource>;
 
+// True when --candidate-entry selects a compiled gameplay-entry.v2 record (capsule.5 or graph.2).
+// Such a record is its own compiled source: --gameplay-packed must not be read or attached.
+[[nodiscard]] auto candidateSelectsCompiledGameplayEntry(const PlayerOptions& options) -> bool;
+
 //  Stable reference-Player projection for a validated pure-source successor CXC entry. The
 //  Playback SDK still compiles the source in a candidate build; the reference Player has no
 //  release support row for it, so startup reports this code without decoding or falling back.

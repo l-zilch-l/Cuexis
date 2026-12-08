@@ -70,10 +70,29 @@ auto unsupportedSourceEncodingError(std::string_view entryPath, std::string_view
         .withContext("releaseId", std::string{releaseId});
 }
 
+auto candidateSelectsCompiledGameplayEntry(const PlayerOptions& options) -> bool {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    if (!options.gameplayConfiguration || !options.cxcPath || !options.candidateEntry)
+        return false;
+    const auto package = cxc::loadGameplayPackageFile(*options.cxcPath);
+    if (!package.package)
+        return false;
+    const auto selected = package.package->select(*options.candidateEntry);
+    if (!selected)
+        return false;
+    return selected->encoding == cxc::GameplayEncoding::capsule5 ||
+           selected->encoding == cxc::GameplayEncoding::graph2;
+#else
+    static_cast<void>(options);
+    return false;
+#endif
+}
+
 auto openConfiguredPlaybackSource(const PlayerOptions& options)
     -> core::Result<playback::PlaybackSource> {
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    if (options.gameplayConfiguration && !options.gameplayPacked) {
+    if (options.gameplayConfiguration) {
+        const bool compiledGameplayEntry = candidateSelectsCompiledGameplayEntry(options);
         auto profile = readPlayerGameplay(options);
         if (!profile)
             return core::unexpected(std::move(profile.error()));
@@ -85,25 +104,31 @@ auto openConfiguredPlaybackSource(const PlayerOptions& options)
                                                         b.maxContainerElements,
                                                         b.maxContainerElements,
                                                         b.maxStringBytes};
-        if (options.cxcPath && options.candidateEntry) {
-            //  The reference Player has no release support row for source-only successor CXC
-            //  entries. Validate the package and selection first, then report the stable
-            //  encoding projection without compiling or trying another entry.
-            const auto package = cxc::loadGameplayPackageFile(*options.cxcPath);
-            if (package.package) {
-                const auto entry = package.package->select(*options.candidateEntry);
-                if (entry && entry->encoding == cxc::GameplayEncoding::sourceJson)
-                    return core::unexpected(unsupportedSourceEncodingError(
-                        entry->path, "source-json", "reference-player"));
+        if (compiledGameplayEntry)
+            return playback::PlaybackSource::fromCxcFileGameplayEntry(
+                *options.cxcPath, *options.candidateEntry, profile->configuration, b, graph,
+                playback::GameplayPrepareIntent::Presentation);
+        if (!options.gameplayPacked) {
+            if (options.cxcPath && options.candidateEntry) {
+                //  The reference Player has no release support row for source-only successor CXC
+                //  entries. Validate the package and selection first, then report the stable
+                //  encoding projection without compiling or trying another entry.
+                const auto package = cxc::loadGameplayPackageFile(*options.cxcPath);
+                if (package.package) {
+                    const auto entry = package.package->select(*options.candidateEntry);
+                    if (entry && entry->encoding == cxc::GameplayEncoding::sourceJson)
+                        return core::unexpected(unsupportedSourceEncodingError(
+                            entry->path, "source-json", "reference-player"));
+                }
             }
+            return options.cxcPath
+                       ? playback::PlaybackSource::fromCxcFileGameplayEntry(
+                             *options.cxcPath, *options.candidateEntry, profile->configuration, b,
+                             graph, playback::GameplayPrepareIntent::Presentation)
+                       : playback::PlaybackSource::fromFilesystemGameplayEntry(
+                             *options.projectPath, *options.candidateEntry, profile->configuration,
+                             b, graph, playback::GameplayPrepareIntent::Presentation);
         }
-        return options.cxcPath
-                   ? playback::PlaybackSource::fromCxcFileGameplayEntry(
-                         *options.cxcPath, *options.candidateEntry, profile->configuration, b,
-                         graph, playback::GameplayPrepareIntent::Presentation)
-                   : playback::PlaybackSource::fromFilesystemGameplayEntry(
-                         *options.projectPath, *options.candidateEntry, profile->configuration, b,
-                         graph, playback::GameplayPrepareIntent::Presentation);
     }
 #endif
     if (options.cxcPath) {

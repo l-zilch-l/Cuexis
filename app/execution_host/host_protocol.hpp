@@ -104,11 +104,15 @@ enum class HostState : std::uint8_t {
     closing,
     closed
 };
+// Which context a Resume may adopt. The mode is selected by the owning session at prepare time;
+// commands, clock samples and clients cannot choose it.
+enum class ResumeEpochPolicy : std::uint8_t { legacyNewRun = 0, keepRun = 1 };
 // Explicit coordinator drive: acknowledgements are evidence, never inferred from timeout.
 class HostCoordinator final {
   public:
     [[nodiscard]] static auto create(HostContext, std::size_t capacity,
-                                     std::uint64_t firstCommand = 0)
+                                     std::uint64_t firstCommand = 0,
+                                     ResumeEpochPolicy policy = ResumeEpochPolicy::legacyNewRun)
         -> core::Result<HostCoordinator>;
     HostCoordinator(HostCoordinator&&) noexcept = default;
     HostCoordinator(const HostCoordinator&) = delete;
@@ -133,7 +137,8 @@ class HostCoordinator final {
     }
 
   private:
-    HostCoordinator(HostContext, std::vector<std::optional<ControlReceipt>>, std::uint64_t);
+    HostCoordinator(HostContext, std::vector<std::optional<ControlReceipt>>, std::uint64_t,
+                    ResumeEpochPolicy);
     void reportAllocationFailure(std::optional<StepKey> = {}) const noexcept;
     core::ThreadChecker owner_;
     HostContext context_;
@@ -142,6 +147,7 @@ class HostCoordinator final {
     std::optional<std::size_t> active_;
     std::uint64_t nextOperation_{1}, nextCommand_{};
     std::optional<std::uint64_t> lastDecision_;
+    ResumeEpochPolicy resumePolicy_{ResumeEpochPolicy::legacyNewRun};
     bool resumeTerminated_{};
     mutable FaultSlot fault_;
     // Prebuilt interned error: copying it in a catch path never allocates.

@@ -540,8 +540,19 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
             // source has no such declarations and therefore cannot enter realtime mode. The
             // binding shares the same owning prepared handle as the kernel, not a second run.
             if (sourceState.compiledConfiguration) {
+                detail::PreparedClockMapping clockMapping;
+                clockMapping.run = {prepared->ownerToken, prepared->candidateGeneration};
+                clockMapping.preparedIdentity = std::string{compiledArtifact->gameplay.identity()};
+                clockMapping.timebaseIdentity =
+                    std::string{compiledArtifact->gameplay.records().timebase.identity};
+                const auto& configuration = *sourceState.compiledConfiguration;
+                clockMapping.calibrationIdentity = configuration.calibration;
+                clockMapping.chartOffsetUs = compiledArtifact->timing.chartOffsetUs;
+                if (clockMapping.preparedIdentity.empty() || clockMapping.timebaseIdentity.empty())
+                    return core::unexpected(gameplayError(
+                        "Compiled clock mapping lacks prepared or timebase identity"));
                 prepared->compiledRealtime.emplace(CompiledRealtimeBinding{
-                    *sourceState.compiledConfiguration, compiledArtifact->gameplay});
+                    configuration, compiledArtifact->gameplay, std::move(clockMapping)});
             }
             if (!gameplayOnly && !compiledArtifact->resources.bindings.empty()) {
                 auto index = prepareCompiledProjection(

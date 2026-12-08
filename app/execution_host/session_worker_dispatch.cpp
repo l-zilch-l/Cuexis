@@ -600,6 +600,27 @@ using namespace worker_detail;
                         return core::unexpected(entered.error());
                     return reply(
                         HostCoordinationAccess::applyPause(session, *software, job.request, now()));
+                } else if constexpr (std::is_same_v<T, SessionPauseSettlement>) {
+                    auto old = software->query(job.request.key);
+                    if (old && old->status != StepStatus::pending) {
+                        SessionPauseResult replay;
+                        replay.receipt = *old;
+                        replay.buffer = std::move(job.buffer);
+                        return SessionReply{std::move(replay)};
+                    }
+                    auto entered = fence(job.proof);
+                    if (!entered)
+                        return core::unexpected(entered.error());
+                    std::optional<GameplayStepSettlement> settlement;
+                    auto receipt = HostCoordinationAccess::applyPauseSettlement(
+                        session, *software, job.request, now(), *job.buffer, settlement);
+                    if (!receipt)
+                        return core::unexpected(receipt.error());
+                    SessionPauseResult result;
+                    result.receipt = std::move(*receipt);
+                    result.buffer = std::move(job.buffer);
+                    result.settlement = std::move(settlement);
+                    return SessionReply{std::move(result)};
                 } else if constexpr (std::is_same_v<T, SessionResume>) {
                     auto old = software->query(job.request.key);
                     if (old && old->status != StepStatus::pending)
@@ -612,6 +633,28 @@ using namespace worker_detail;
                     return reply(HostCoordinationAccess::applyResume(
                         session, *software, job.request, job.reconciliation, job.context, job.clock,
                         now(), &job.routeReceipt));
+                } else if constexpr (std::is_same_v<T, SessionResumeSettlement>) {
+                    auto old = software->query(job.request.key);
+                    if (old && old->status != StepStatus::pending) {
+                        SessionResumeResult replay;
+                        replay.receipt = *old;
+                        replay.buffer = std::move(job.buffer);
+                        return SessionReply{std::move(replay)};
+                    }
+                    auto entered = fence(job.proof);
+                    if (!entered)
+                        return core::unexpected(entered.error());
+                    std::optional<GameplayStepSettlement> settlement;
+                    auto receipt = HostCoordinationAccess::applyResumeSettlement(
+                        session, *software, job.request, job.reconciliation, job.context, job.clock,
+                        now(), &job.routeReceipt, job.tailResumeAt, *job.buffer, settlement);
+                    if (!receipt)
+                        return core::unexpected(receipt.error());
+                    SessionResumeResult result;
+                    result.receipt = std::move(*receipt);
+                    result.buffer = std::move(job.buffer);
+                    result.settlement = std::move(settlement);
+                    return SessionReply{std::move(result)};
                 } else if constexpr (std::is_same_v<T, SessionStop>) {
                     auto buffer = job.buffer;
                     auto reject = [&](core::Error cause) -> SessionReply {
@@ -635,6 +678,18 @@ using namespace worker_detail;
                         auto query = experimental::queryGameplayStopCut(session);
                         if (!query)
                             return reject(query.error());
+                        // The real owner-reported ingress upper bound must stay stable across the
+                        // pre-check and the StopCut transaction; never reconstruct it host-side.
+                        auto recheck = experimental::queryGameplayStopCut(session);
+                        if (!recheck)
+                            return reject(recheck.error());
+                        if (configuration.stopRecheckAcceptedThrough)
+                            configuration.stopRecheckAcceptedThrough(recheck->acceptedThrough);
+                        if (recheck->run != query->run ||
+                            recheck->acceptedThrough != query->acceptedThrough)
+                            return reject(
+                                workerError("clock_invalid",
+                                            "StopCut capture upper bound changed before advance"));
                         auto outcome = experimental::advanceGameplayStopCut(
                             session,
                             GameplayStopCut{query->run, query->acceptedThrough, job.cutoff},

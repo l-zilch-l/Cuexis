@@ -50,7 +50,8 @@ auto detail::CompiledSourceAccess::fromArtifact(std::string sourceId, std::strin
                                                 gameplay_packed::CompiledCapsule artifact,
                                                 std::vector<PlaybackAssetDescriptor> assets,
                                                 std::shared_ptr<content::IContentProvider> provider,
-                                                GameplayPrepareIntent intent)
+                                                GameplayPrepareIntent intent,
+                                                std::optional<GameplayConfiguration> configuration)
     -> core::Result<PlaybackSource> try {
     if (intent != GameplayPrepareIntent::Presentation &&
         intent != GameplayPrepareIntent::GameplayOnly)
@@ -127,6 +128,8 @@ auto detail::CompiledSourceAccess::fromArtifact(std::string sourceId, std::strin
     state->database = std::move(database);
     state->provider = std::move(*snapshot);
     state->compiledArtifact.emplace(std::move(artifact));
+    if (configuration)
+        state->compiledConfiguration = std::move(*configuration);
     state->gameplayIntent = intent;
     return PlaybackSource{std::move(state)};
 } catch (...) {
@@ -461,13 +464,9 @@ auto PlaybackSource::fromGameplayEncoded(
             return core::unexpected(std::move(capsule.error()));
         auto source = detail::CompiledSourceAccess::fromArtifact(
             std::move(sourceId), std::move(entryPath), std::move(*capsule), std::move(assets),
-            std::move(provider), intent);
+            std::move(provider), intent, configuration);
         if (!source)
             return source;
-        // `fromArtifact` also serves callers that already hold a typed artifact and have no public
-        // configuration. Only this packed-carrier entry can retain the declarations the realtime
-        // clock binding needs; the artifact itself remains the sole owner of the prepared run.
-        source->state_->compiledConfiguration = configuration;
         return source;
     }
 #endif

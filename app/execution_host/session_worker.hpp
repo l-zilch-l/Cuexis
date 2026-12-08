@@ -82,6 +82,34 @@ struct SessionPause final {
     StepRequest request;
     ControlReceipt proof;
 };
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+struct SessionPauseSettlement final {
+    StepRequest request;
+    ControlReceipt proof;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+};
+// The compiled Pause reply carries back the owning P slot and the drained terminal settlement.
+struct SessionPauseResult final {
+    StepReceipt receipt;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<GameplayStepSettlement> settlement;
+};
+struct SessionResumeSettlement final {
+    StepRequest request;
+    ControlReceipt proof;
+    GameplayReconciliation reconciliation;
+    GameplayExecutionContext context;
+    ClockObservation clock;
+    StepReceipt routeReceipt;
+    std::optional<std::int64_t> tailResumeAt;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+};
+struct SessionResumeResult final {
+    StepReceipt receipt;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<GameplayStepSettlement> settlement;
+};
+#endif
 struct SessionResume final {
     StepRequest request;
     ControlReceipt proof;
@@ -233,7 +261,8 @@ using SessionCommand = std::variant<
     SessionPreparedFramings
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     ,
-    SessionStop, std::shared_ptr<GameplaySettlementCommand>
+    SessionStop, SessionPauseSettlement, SessionResumeSettlement,
+    std::shared_ptr<GameplaySettlementCommand>
 #endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     ,
@@ -249,7 +278,8 @@ using SessionReply =
                  std::vector<experimental::FrameFraming>
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
                  ,
-                 SessionStopResult, std::shared_ptr<SessionSettlementReply>, SessionRealtimeStarted
+                 SessionStopResult, SessionPauseResult, SessionResumeResult,
+                 std::shared_ptr<SessionSettlementReply>, SessionRealtimeStarted
 #endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
                  ,
@@ -302,6 +332,9 @@ struct SessionWorkerConfiguration final {
     FrameObservationLedger::Limits observation;
     // App-internal fault injection for the StopCut query failure reply path.
     bool testFailStopQuery{};
+    // Test-only replacement of the re-check accepted upper bound, to prove the guard rejects a
+    // value that differs from the pre-check query.
+    std::function<void(std::optional<std::uint64_t>&)> stopRecheckAcceptedThrough;
     // Optional test-only command gate; called on the session owner before dispatch.
     std::function<void(std::uint64_t, const SessionCommand&)> beforeDispatch;
     std::function<void(std::uint64_t)> replyAcknowledged;

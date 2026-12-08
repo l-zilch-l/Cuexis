@@ -28,6 +28,7 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
     runRail_.reset();
     completedRun_.reset();
     resultDelivered_ = false;
+    resumePolicy_ = options_.resumePolicy;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     settlementBuffer_.reset();
     capturedSealedOutcome_.reset();
@@ -59,7 +60,7 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
         preparedFramings_ = value<std::vector<playback::experimental::FrameFraming>>(
             session(playback::detail::SessionPreparedFramings{}));
     softwareGeneration_ = candidate_->mutationGeneration;
-    host_.emplace(take(HostCoordinator::create(context_, options_.hostCapacity)));
+    host_.emplace(take(HostCoordinator::create(context_, options_.hostCapacity, 0, resumePolicy_)));
     rendererOwner_.emplace(take(RendererOwner<presentation_renderer::IPresentationRenderer>::create(
         context_.sessionScope, renderer_, options_.session.stepCapacity,
         options_.session.stepReserve)));
@@ -112,8 +113,8 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
 #endif
         clock_.emplace(take(RealtimeClock::create(start.profile, start.mapping,
                                                   start.monotonicDomain, context_.clockSegment)));
-        capture_.emplace(take(CaptureRouteOwner::create(start.context, options_.captureCapacity,
-                                                        options_.captureReserve, 2)));
+        capture_.emplace(take(CaptureRouteOwner::create(
+            start.context, options_.captureCapacity, options_.captureReserve, 2, resumePolicy_)));
     }
     registerRenderer();
     return {};
@@ -280,6 +281,70 @@ void ExecutionHost::finishTail(const TailClockTransition& transition, TailProfil
     pendingTailProfile_.reset();
 }
 
+namespace {
+constexpr auto kControlPendingWallBudget = std::chrono::seconds{1};
+constexpr std::uint32_t kControlPendingAttemptCap = 1024;
+} // namespace
+
+auto ExecutionHost::controlPendingBudget(
+    std::uint32_t& run, std::optional<std::chrono::steady_clock::time_point>& since)
+    -> std::optional<core::Error> {
+    const auto started = std::chrono::steady_clock::now();
+    if (!since)
+        since = started;
+    bool drained = false;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    if (settlementJobPending_) {
+        recoverSettlementJob();
+        drained = !sessionJob_;
+    } else
+#endif
+        if (sessionJob_) {
+        try {
+            static_cast<void>(awaitSession());
+        } catch (...) {
+        }
+        drained = !sessionJob_;
+    } else if (audioJob_) {
+        try {
+            static_cast<void>(awaitAudio());
+        } catch (...) {
+        }
+        drained = !audioJob_;
+    }
+    if (drained) {
+        run = 0;
+        since.reset();
+        return std::nullopt;
+    }
+    ++run;
+    if (std::chrono::steady_clock::now() - *since >= kControlPendingWallBudget ||
+        run > kControlPendingAttemptCap) {
+        failed();
+        return core::Error{"host.rpa.control_pending_exhausted",
+                           "control_pending made no progress across the wall-clock budget"};
+    }
+    return std::nullopt;
+}
+
+auto ExecutionHost::testPostPendingObservation() -> core::Result<void> {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    if (sessionJob_)
+        return core::unexpected(error("control_pending"));
+    try {
+        sessionJob_ = take(session_->post(playback::detail::SessionObservationQuery{}, false));
+        sessionDeadline_ = replyDeadline();
+        return {};
+    } catch (const Failure& failure) {
+        return core::unexpected(failure.error);
+    } catch (...) {
+        return core::unexpected(error("capacity_exceeded"));
+    }
+#else
+    return core::unexpected(error("unsupported"));
+#endif
+}
+
 auto ExecutionHost::advance(const ClockObservation& observation)
     -> core::Result<GameplayAdvanceDecision> try {
     checkOwner();
@@ -353,6 +418,8 @@ auto ExecutionHost::advance(const ClockObservation& observation)
                 observation},
             false));
     }();
+    advanceControlPendingRun_ = 0;
+    advanceControlPendingSince_.reset();
     if (result.disposition != GameplayAdvanceDisposition::BusyNotAccepted) {
         if (result.disposition == GameplayAdvanceDisposition::Waiting) {
             waitingAdvance_ = advanceId_;
@@ -365,8 +432,12 @@ auto ExecutionHost::advance(const ClockObservation& observation)
     }
     return result;
 } catch (const Failure& failure) {
-    if (failure.error.code() != "host.rpa.control_pending" || sessionJob_ || audioJob_)
+    if (failure.error.code() != "host.rpa.control_pending") {
         failed();
+    } else if (const auto terminal =
+                   controlPendingBudget(advanceControlPendingRun_, advanceControlPendingSince_)) {
+        return core::unexpected(*terminal);
+    }
     return core::unexpected(failure.error);
 } catch (...) {
     failed();
@@ -376,148 +447,203 @@ auto ExecutionHost::pause(const ClockObservation& observation) -> core::Result<v
     return pause(ClockSource{
         [&](const HostContext&) -> core::Result<ClockObservation> { return observation; }});
 }
-auto ExecutionHost::pause(const ClockSource& source) -> core::Result<void> try {
-    checkOwner();
-    Busy operation{busy_};
-    if (suspended_ || state() != HostState::running || !capture_ || !clock_ || !source)
-        throw Failure{error("control_pending")};
-    // Inspect may pump and capture additional input. Take q only after that await completes.
-    const auto inspection = value<SessionInspection>(session(SessionInspect{}));
-    const auto observation = tail_ ? tail_->eof : take(source(context_));
-    const auto ticks = take(inputTicks(observation));
-    lastObservation_ = observation;
-    lastObservedTick_ = ticks.observationTick;
-    if (pauseEpoch_ == UINT64_MAX)
-        throw Failure{error("capacity_exceeded")};
-    StepTarget target;
-    target.candidateId = candidate_->candidateId;
-    target.tick = ticks.observationTick;
-    target.pauseEpoch = ++pauseEpoch_;
-    if (tail_)
-        target.tailPauseAt = nowUs();
-    target.audioClip = clip_;
-    if (audio_)
-        target.audioPositionMs = take(audio_->publication()).clock.source.positionMs;
-    prepareControl(ControlKind::pause, std::move(target),
-                   {true, true, bool(audio_) && !tail_, true}, inspection.generation);
-    postControl();
-    if (tail_) {
-        take(clock_->pauseTail(*control_.target.tailPauseAt));
-        tailFrozen_ = true;
-    }
-    // No main pump between publishing K1 and the actual D1 boundary. Replies can arrive later.
-    earlyCut_ = take(capture_->cut(step(Participant::capture, StepPhase::cut)));
-    if (earlyCut_->status == StepStatus::applied) {
-        routePaused_ = true;
-        cut_ = ticks.observationTick;
-    }
-    confirmControl(value<std::uint64_t>(awaitSession()));
-    flush(observation, false);
-    audioStep(AudioWorkerCommandKind::fence, StepPhase::fence);
-    observed(take(rendererOwner_->fence(step(Participant::renderer, StepPhase::fence))));
-    observed(value<StepReceipt>(
-        session(SessionPause{step(Participant::software, StepPhase::softwareCommit), proof()})));
-    finish();
-    return {};
-} catch (const Failure& failure) {
-    failed();
-    return core::unexpected(failure.error);
-} catch (...) {
-    failed();
-    return core::unexpected(error("capacity_exceeded"));
-}
-auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> try {
-    checkOwner();
-    Busy operation{busy_};
-    if (suspended_ || state() != HostState::paused || !cut_ || !capture_ || !source)
-        throw Failure{error("control_pending")};
-    if (context_.clockSegment == UINT64_MAX || context_.runEpoch == UINT64_MAX)
-        throw Failure{error("capacity_exceeded")};
-    StepTarget target;
-    target.candidateId = candidate_->candidateId;
-    target.tick = *cut_;
-    target.pauseEpoch = pauseEpoch_;
-    target.reconciliationOrdinal = reconciliationOrdinal_;
-    const auto inspection = value<SessionInspection>(session(SessionInspect{}));
-    if (!inspection.reconciliationOrdinal)
-        throw Failure{error("context_stale")};
-    reconciliationOrdinal_ = *inspection.reconciliationOrdinal;
-    target.reconciliationOrdinal = reconciliationOrdinal_;
-    target.audioClip = clip_;
-    if (audio_)
-        target.audioPositionMs = take(audio_->publication()).clock.source.positionMs;
-    target.nextContext = context_;
-    ++target.nextContext->clockSegment;
-    ++target.nextContext->runEpoch;
-    ++target.nextContext->controlSequence;
-    begin(ControlKind::resume, std::move(target), {true, true, bool(audio_) && !tail_, true});
-    observed(take(rendererOwner_->fence(step(Participant::renderer, StepPhase::fence))));
-    // ResumeStarting is a real device stage. A subsequent R2 preparation failure must stop it.
-    audioStep(AudioWorkerCommandKind::activate, StepPhase::activate);
-    std::optional<std::int64_t> tailResumeAt;
-    if (tail_) {
-        if (*cut_ > INT64_MAX - tail_->closeThreshold)
+auto ExecutionHost::pause(const ClockSource& source) -> core::Result<void> {
+    std::shared_ptr<playback::GameplaySettlementBuffer> pauseFallback;
+    try {
+        checkOwner();
+        Busy operation{busy_};
+        if (suspended_ || state() != HostState::running || !capture_ || !clock_ || !source)
+            throw Failure{error("control_pending")};
+        // Inspect may pump and capture additional input. Take q only after that await completes.
+        const auto inspection = value<SessionInspection>(session(SessionInspect{}));
+        const auto observation = tail_ ? tail_->eof : take(source(context_));
+        const auto ticks = take(inputTicks(observation));
+        lastObservation_ = observation;
+        lastObservedTick_ = ticks.observationTick;
+        if (pauseEpoch_ == UINT64_MAX)
             throw Failure{error("capacity_exceeded")};
-        tailResumeAt = nowUs();
-        const auto minimum = *cut_ + tail_->closeThreshold;
-        tail_->terminalHorizon = std::max(tail_->terminalHorizon, minimum);
-        take(clock_->resumeTail(*tailResumeAt, control_.target.nextContext->clockSegment, minimum));
-        tailFrozen_ = false;
+        StepTarget target;
+        target.candidateId = candidate_->candidateId;
+        target.tick = ticks.observationTick;
+        target.pauseEpoch = ++pauseEpoch_;
+        if (tail_)
+            target.tailPauseAt = nowUs();
+        target.audioClip = clip_;
+        if (audio_)
+            target.audioPositionMs = take(audio_->publication()).clock.source.positionMs;
+        prepareControl(ControlKind::pause, std::move(target),
+                       {true, true, bool(audio_) && !tail_, true}, inspection.generation);
+        postControl();
+        if (tail_) {
+            take(clock_->pauseTail(*control_.target.tailPauseAt));
+            tailFrozen_ = true;
+        }
+        // No main pump between publishing K1 and the actual D1 boundary. Replies can arrive later.
+        earlyCut_ = take(capture_->cut(step(Participant::capture, StepPhase::cut)));
+        if (earlyCut_->status == StepStatus::applied) {
+            routePaused_ = true;
+            cut_ = ticks.observationTick;
+        }
+        confirmControl(value<std::uint64_t>(awaitSession()));
+        flush(observation, false);
+        audioStep(AudioWorkerCommandKind::fence, StepPhase::fence);
+        observed(take(rendererOwner_->fence(step(Participant::renderer, StepPhase::fence))));
+        if (resumePolicy_ == ResumeEpochPolicy::keepRun) {
+            if (!settlementBuffer_)
+                throw Failure{error("capacity_exceeded")};
+            auto pauseBuffer =
+                std::make_shared<playback::GameplaySettlementBuffer>(std::move(*settlementBuffer_));
+            settlementBuffer_.reset();
+            pauseFallback = pauseBuffer;
+            auto paused = value<SessionPauseResult>(session(
+                SessionPauseSettlement{step(Participant::software, StepPhase::softwareCommit),
+                                       proof(), std::move(pauseBuffer)}));
+            if (paused.buffer) {
+                pauseFallback.reset();
+                returnSettlementBuffer(std::move(paused.buffer));
+            }
+            observed(paused.receipt);
+            if (paused.settlement)
+                pauseSettlement_ = std::move(paused.settlement->outcome);
+        } else {
+            observed(value<StepReceipt>(session(
+                SessionPause{step(Participant::software, StepPhase::softwareCommit), proof()})));
+        }
+        finish();
+        return {};
+    } catch (const Failure& failure) {
+        if (pauseFallback)
+            returnSettlementBuffer(std::move(pauseFallback));
+        failed();
+        return core::unexpected(failure.error);
+    } catch (...) {
+        if (pauseFallback)
+            returnSettlementBuffer(std::move(pauseFallback));
+        failed();
+        return core::unexpected(error("capacity_exceeded"));
     }
-    auto observation = tail_ ? tail_->eof : take(source(*control_.target.nextContext));
-    // Resume waits for the device clock to pass the cut. That wait is Player policy too: an
-    // unbounded owner waits without a deadline, a bounded one uses its own reply deadline.
-    const auto deadline = options_.deviceWaitUnbounded
-                              ? std::chrono::steady_clock::time_point::max()
-                              : closeNow() + options_.replyDeadline;
-    for (;;) {
-        auto mapped = RealtimeClock::create(options_.realtime->profile, options_.realtime->mapping,
-                                            options_.realtime->monotonicDomain,
-                                            control_.target.nextContext->clockSegment);
-        auto ticks = tail_    ? clock_->sampleTail(nowUs())
-                     : mapped ? mapped->sample(observation, nowUs())
-                              : core::Result<ClockTicks>{core::unexpected(mapped.error())};
-        if (ticks && ticks->observationTick > *cut_)
-            break;
-        if (closeNow() >= deadline)
-            throw Failure{error("clock_invalid")};
-        pump();
-        observation = tail_ ? tail_->eof : take(source(*control_.target.nextContext));
+}
+auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
+    std::shared_ptr<playback::GameplaySettlementBuffer> resumeFallback;
+    try {
+        checkOwner();
+        Busy operation{busy_};
+        if (suspended_ || state() != HostState::paused || !cut_ || !capture_ || !source)
+            throw Failure{error("control_pending")};
+        if (context_.clockSegment == UINT64_MAX || context_.runEpoch == UINT64_MAX)
+            throw Failure{error("capacity_exceeded")};
+        StepTarget target;
+        target.candidateId = candidate_->candidateId;
+        target.tick = *cut_;
+        target.pauseEpoch = pauseEpoch_;
+        target.reconciliationOrdinal = reconciliationOrdinal_;
+        const auto inspection = value<SessionInspection>(session(SessionInspect{}));
+        if (!inspection.reconciliationOrdinal)
+            throw Failure{error("context_stale")};
+        reconciliationOrdinal_ = *inspection.reconciliationOrdinal;
+        target.reconciliationOrdinal = reconciliationOrdinal_;
+        target.audioClip = clip_;
+        if (audio_)
+            target.audioPositionMs = take(audio_->publication()).clock.source.positionMs;
+        target.nextContext = context_;
+        ++target.nextContext->clockSegment;
+        if (resumePolicy_ == ResumeEpochPolicy::legacyNewRun)
+            ++target.nextContext->runEpoch;
+        ++target.nextContext->controlSequence;
+        begin(ControlKind::resume, std::move(target), {true, true, bool(audio_) && !tail_, true});
+        observed(take(rendererOwner_->fence(step(Participant::renderer, StepPhase::fence))));
+        // ResumeStarting is a real device stage. A subsequent R2 preparation failure must stop it.
+        audioStep(AudioWorkerCommandKind::activate, StepPhase::activate);
+        std::optional<std::int64_t> tailResumeAt;
+        if (tail_) {
+            if (*cut_ > INT64_MAX - tail_->closeThreshold)
+                throw Failure{error("capacity_exceeded")};
+            tailResumeAt = nowUs();
+            const auto minimum = *cut_ + tail_->closeThreshold;
+            tail_->terminalHorizon = std::max(tail_->terminalHorizon, minimum);
+            take(clock_->resumeTail(*tailResumeAt, control_.target.nextContext->clockSegment,
+                                    minimum));
+            tailFrozen_ = false;
+        }
+        auto observation = tail_ ? tail_->eof : take(source(*control_.target.nextContext));
+        // Resume waits for the device clock to pass the cut. That wait is Player policy too: an
+        // unbounded owner waits without a deadline, a bounded one uses its own reply deadline.
+        const auto deadline = options_.deviceWaitUnbounded
+                                  ? std::chrono::steady_clock::time_point::max()
+                                  : closeNow() + options_.replyDeadline;
+        for (;;) {
+            auto mapped = RealtimeClock::create(
+                options_.realtime->profile, options_.realtime->mapping,
+                options_.realtime->monotonicDomain, control_.target.nextContext->clockSegment);
+            auto ticks = tail_    ? clock_->sampleTail(nowUs())
+                         : mapped ? mapped->sample(observation, nowUs())
+                                  : core::Result<ClockTicks>{core::unexpected(mapped.error())};
+            if (ticks && ticks->observationTick > *cut_)
+                break;
+            if (closeNow() >= deadline)
+                throw Failure{error("clock_invalid")};
+            pump();
+            observation = tail_ ? tail_->eof : take(source(*control_.target.nextContext));
+        }
+        const GameplayExecutionContext next{context_.sessionScope,
+                                            control_.target.nextContext->clockSegment,
+                                            control_.target.nextContext->runEpoch};
+        auto route =
+            take(capture_->resumeRoute(step(Participant::capture, StepPhase::resumeRoute), next));
+        observed(route);
+        routePaused_ = false;
+        auto reconciliation = take(capture_->trace(reconciliationOrdinal_));
+        auto request = step(Participant::software, StepPhase::softwareCommit);
+        if (!route.effects.cut || !route.effects.payloadIdentity)
+            throw Failure{error("message_conflict")};
+        request.resumeTrace =
+            ResumeTraceBinding{*route.effects.cut, *route.effects.payloadIdentity};
+        request.tailResumeAt = tailResumeAt;
+        if (resumePolicy_ == ResumeEpochPolicy::keepRun) {
+            if (!settlementBuffer_)
+                throw Failure{error("capacity_exceeded")};
+            auto resumeBuffer =
+                std::make_shared<playback::GameplaySettlementBuffer>(std::move(*settlementBuffer_));
+            settlementBuffer_.reset();
+            resumeFallback = resumeBuffer;
+            auto resumed = value<SessionResumeResult>(
+                session(SessionResumeSettlement{request, proof(), reconciliation, next, observation,
+                                                route, tailResumeAt, std::move(resumeBuffer)}));
+            if (resumed.buffer) {
+                resumeFallback.reset();
+                returnSettlementBuffer(std::move(resumed.buffer));
+            }
+            observed(resumed.receipt);
+            if (resumed.settlement)
+                pauseSettlement_ = std::move(resumed.settlement->outcome);
+        } else {
+            observed(value<StepReceipt>(session(
+                SessionResume{request, proof(), reconciliation, next, observation, route})));
+        }
+        observed(take(rendererOwner_->activate(step(Participant::renderer, StepPhase::activate))));
+        finish();
+        take(capture_->enableOrdinary(proof()));
+        if (!tail_)
+            take(clock_->startSegment(context_.clockSegment, observation, nowUs()));
+        lastObservation_ = observation;
+        ++reconciliationOrdinal_;
+        return {};
+    } catch (const Failure& failure) {
+        if (resumeFallback)
+            returnSettlementBuffer(std::move(resumeFallback));
+        if (capture_ && host_ && control_.kind == ControlKind::resume) {
+            auto result = host_->abortResume();
+            if (result)
+                capture_->abortResume();
+        }
+        failed();
+        return core::unexpected(failure.error);
+    } catch (...) {
+        if (resumeFallback)
+            returnSettlementBuffer(std::move(resumeFallback));
+        failed();
+        return core::unexpected(error("capacity_exceeded"));
     }
-    const GameplayExecutionContext next{context_.sessionScope,
-                                        control_.target.nextContext->clockSegment,
-                                        control_.target.nextContext->runEpoch};
-    auto route =
-        take(capture_->resumeRoute(step(Participant::capture, StepPhase::resumeRoute), next));
-    observed(route);
-    routePaused_ = false;
-    auto reconciliation = take(capture_->trace(reconciliationOrdinal_));
-    auto request = step(Participant::software, StepPhase::softwareCommit);
-    if (!route.effects.cut || !route.effects.payloadIdentity)
-        throw Failure{error("message_conflict")};
-    request.resumeTrace = ResumeTraceBinding{*route.effects.cut, *route.effects.payloadIdentity};
-    request.tailResumeAt = tailResumeAt;
-    observed(value<StepReceipt>(
-        session(SessionResume{request, proof(), reconciliation, next, observation, route})));
-    observed(take(rendererOwner_->activate(step(Participant::renderer, StepPhase::activate))));
-    finish();
-    take(capture_->enableOrdinary(proof()));
-    if (!tail_)
-        take(clock_->startSegment(context_.clockSegment, observation, nowUs()));
-    lastObservation_ = observation;
-    ++reconciliationOrdinal_;
-    return {};
-} catch (const Failure& failure) {
-    if (capture_ && host_ && control_.kind == ControlKind::resume) {
-        auto result = host_->abortResume();
-        if (result)
-            capture_->abortResume();
-    }
-    failed();
-    return core::unexpected(failure.error);
-} catch (...) {
-    failed();
-    return core::unexpected(error("capacity_exceeded"));
 }
 auto ExecutionHost::stop(playback::GameplayTick cutoff) -> core::Result<void> {
     return stop(cutoff, ClockSource{});
@@ -672,14 +798,22 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
     if (!frame) {
         deliveryStatus_ =
             take(session_->pollDelivery(request.consumerId, request.requestId)).status;
+        sampleControlPendingRun_ = 0;
+        sampleControlPendingSince_.reset();
         return std::optional<FrameEnvelope>{};
     }
     deliveryStatus_ = DeliveryStatus::transferred;
     pendingFrame_ = std::make_shared<const FrameEnvelope>(*frame);
+    sampleControlPendingRun_ = 0;
+    sampleControlPendingSince_.reset();
     return frame;
 } catch (const Failure& failure) {
-    if (failure.error.code() != "host.rpa.control_pending" || sessionJob_ || audioJob_)
+    if (failure.error.code() != "host.rpa.control_pending") {
         failed();
+    } else if (const auto terminal =
+                   controlPendingBudget(sampleControlPendingRun_, sampleControlPendingSince_)) {
+        return core::unexpected(*terminal);
+    }
     return core::unexpected(failure.error);
 } catch (...) {
     failed();
