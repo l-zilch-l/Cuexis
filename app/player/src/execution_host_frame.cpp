@@ -25,6 +25,9 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
     Busy operation{busy_};
     if (host_)
         throw Failure{error("control_pending")};
+    runRail_.reset();
+    completedRun_.reset();
+    resultDelivered_ = false;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     settlementBuffer_.reset();
     capturedSealedOutcome_.reset();
@@ -516,51 +519,97 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> try 
     failed();
     return core::unexpected(error("capacity_exceeded"));
 }
-auto ExecutionHost::stop(playback::GameplayTick cutoff) -> core::Result<void> try {
-    checkOwner();
-    Busy operation{busy_};
-    if (!ports_.onRunFinished)
-        throw Failure{error("result_port_missing")};
-    if (closed_ || suspended_ || !session_ || !candidate_)
-        throw Failure{error("control_pending")};
-    auto result =
-        value<playback::detail::SessionStopResult>(session(playback::detail::SessionStop{cutoff}));
-    if (!result.outcome)
-        throw Failure{error("control_pending")};
-    auto receipt = playback::detail::hostStopReceipt(result.proof, std::move(*result.outcome));
-    if (!receipt)
-        throw Failure{receipt.error()};
-    if (receipt->outcome.status == playback::GameplayAdvanceStatus::Faulted)
-        suspended_ = true;
-    if (completedRunFromStop(*receipt)) {
-        if (!runRail_) {
-            runRail_.emplace([this](playback::detail::CompletedRun&& run) {
-                if (ports_.onRunFinished)
-                    ports_.onRunFinished(std::move(run));
-            });
+auto ExecutionHost::stop(playback::GameplayTick cutoff) -> core::Result<void> {
+    return stop(cutoff, ClockSource{});
+}
+auto ExecutionHost::stop(playback::GameplayTick cutoff, const ClockSource& source)
+    -> core::Result<void> {
+    std::shared_ptr<playback::GameplaySettlementBuffer> stopBufferFallback;
+    try {
+        checkOwner();
+        Busy operation{busy_};
+        if (!ports_.onRunFinished)
+            throw Failure{error("result_port_missing")};
+        if (closed_ || suspended_ || !session_ || !candidate_)
+            throw Failure{error("control_pending")};
+        // Close the ordinary capture route before the kernel StopCut: seal the last closed batch
+        // and the epoch end through the owning P slot so the query below sees the real ingress
+        // cursor.
+        if (capture_ && !routePaused_ && source) {
+            const auto observation = tail_ ? tail_->eof : take(source(context_));
+            const auto ticks = take(inputTicks(observation));
+            lastObservation_ = observation;
+            lastObservedTick_ = ticks.observationTick;
+            auto cut = step(Participant::capture, StepPhase::cut);
+            cut.target.context = context_;
+            cut.target.tick = cutoff.value;
+            cut.target.pauseEpoch = pauseEpoch_ + 1;
+            const auto receipt = take(capture_->cut(cut));
+            if (receipt.status != playback::detail::StepStatus::applied)
+                throw Failure{error("context_stale")};
+            pauseEpoch_ = *cut.target.pauseEpoch;
+            routePaused_ = true;
+            cut_ = cutoff.value;
+            flush(observation, false);
         }
-        if (!runRail_->delivered()) {
-            // Close the host latch before the rail callback; the rail/receipt helper closes its own
-            // latches before invoking the same callback. A rejected delivery rolls the host latch
-            // back. A run already delivered by an advance/capture terminal is not delivered twice.
-            if (resultDelivered_)
-                throw Failure{error("control_pending")};
-            resultDelivered_ = true;
-            if (!playback::detail::deliverCompletedRunFromStop(*runRail_, *receipt)) {
-                resultDelivered_ = false;
-                throw Failure{error("control_pending")};
+        std::shared_ptr<playback::GameplaySettlementBuffer> stopBuffer;
+        if (settlementBuffer_) {
+            stopBuffer =
+                std::make_shared<playback::GameplaySettlementBuffer>(std::move(*settlementBuffer_));
+            settlementBuffer_.reset();
+        }
+        stopBufferFallback = stopBuffer;
+        auto result = value<playback::detail::SessionStopResult>(
+            session(playback::detail::SessionStop{cutoff, std::move(stopBuffer)}));
+        if (result.buffer) {
+            stopBufferFallback.reset();
+            returnSettlementBuffer(std::move(result.buffer));
+        }
+        if (result.error)
+            throw Failure{*result.error};
+        if (!result.outcome)
+            throw Failure{error("control_pending")};
+        auto receipt = playback::detail::hostStopReceipt(result.proof, std::move(*result.outcome));
+        if (!receipt)
+            throw Failure{receipt.error()};
+        if (receipt->outcome.status == playback::GameplayAdvanceStatus::Faulted)
+            suspended_ = true;
+        if (completedRunFromStop(*receipt)) {
+            if (!runRail_) {
+                runRail_.emplace([this](playback::detail::CompletedRun&& run) {
+                    completedRun_ = run;
+                    if (ports_.onRunFinished)
+                        ports_.onRunFinished(std::move(run));
+                });
+            }
+            if (!runRail_->delivered()) {
+                // Close the host latch before the rail callback; the rail/receipt helper closes its
+                // own latches before invoking the same callback. A rejected delivery rolls the host
+                // latch back. A run already delivered by an advance/capture terminal is not
+                // delivered twice.
+                if (resultDelivered_)
+                    throw Failure{error("control_pending")};
+                resultDelivered_ = true;
+                if (!playback::detail::deliverCompletedRunFromStop(*runRail_, *receipt)) {
+                    resultDelivered_ = false;
+                    throw Failure{error("control_pending")};
+                }
             }
         }
+        cut_ = cutoff.value;
+        suspended_ = true;
+        return {};
+    } catch (const Failure& failure) {
+        if (stopBufferFallback)
+            returnSettlementBuffer(std::move(stopBufferFallback));
+        failed();
+        return core::unexpected(failure.error);
+    } catch (...) {
+        if (stopBufferFallback)
+            returnSettlementBuffer(std::move(stopBufferFallback));
+        failed();
+        return core::unexpected(error("capacity_exceeded"));
     }
-    cut_ = cutoff.value;
-    suspended_ = true;
-    return {};
-} catch (const Failure& failure) {
-    failed();
-    return core::unexpected(failure.error);
-} catch (...) {
-    failed();
-    return core::unexpected(error("capacity_exceeded"));
 }
 
 auto ExecutionHost::sample(std::int64_t tick, RuntimeFrame runtime, bool frozen,

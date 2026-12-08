@@ -3,6 +3,7 @@
 #include "player_assembly.hpp"
 #include "player_control.hpp"
 #include "player_gameplay.hpp"
+#include "player_realtime_owner.hpp"
 #include "scripted_playback_trace.hpp"
 #include <charconv>
 #include <cmath>
@@ -156,10 +157,12 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
     hostOptions.viewport = {static_cast<std::uint32_t>(drawable.width),
                             static_cast<std::uint32_t>(drawable.height)};
     hostOptions.realtime = SessionRealtimeStart{scheduling, mapping, {1, 1, 1}, "steady.us"};
-    std::unique_ptr<ExecutionHost> host;
+    std::unique_ptr<PlayerRealtimeOwner> owner;
+    ExecutionHost* host = nullptr;
     std::optional<RealtimeClock> captureClock;
     std::deque<PlayerInputAction> actions;
-    bool quitting = false, overflow = false, faulted = false, focusPauseRequested = false;
+    bool quitting = false, stopped = false, overflow = false, faulted = false,
+         focusPauseRequested = false;
     std::optional<core::Error> fault;
     std::uint64_t inputSequence = 0, noAudioSequence = 0, captureSegment = 0;
     std::int64_t anchorUs = nowUs(), anchorPositionUs = 0;
@@ -351,19 +354,26 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
     ExecutionHostPorts ports{
         makeExecutionAudioFactory(app.profile, static_cast<float>(app.app.requested.gain)),
         audio_sdl::WavDecoder::decode, pumpMain, [&logger](playback::detail::CompletedRun&& run) {
-            (void)run;
-            logger.info("player.run.completed", "Gameplay run finished");
+            if (const auto* score = std::get_if<GameplayNormalizedScoreResult>(&run.result)) {
+                logger.info("player.run.completed",
+                            "Gameplay run finished; score=" + std::to_string(score->score) +
+                                " j=" + std::to_string(score->j) + "/" +
+                                std::to_string(score->jMax) + " c=" + std::to_string(score->c) +
+                                "/" + std::to_string(score->cMax));
+            } else {
+                logger.info("player.run.completed", "Gameplay run finished");
+            }
         }};
     // Close while the callbacks' local dependencies still exist during error unwinding.
-    ExecutionHostLifetime hostLifetime{host};
     auto load = [&]() {
         hostOptions.frameLayout = makePlayerFrameLayoutBinding(*backend);
-        host = take(ExecutionHost::create(*backend, hostOptions, ports));
+        owner = std::make_unique<PlayerRealtimeOwner>(*backend, hostOptions, ports);
         std::optional<GameplayContent> gameplay;
         if (options.gameplayPacked)
             gameplay.emplace(
                 take(readPlayerGameplayContent(*options.gameplayPacked, profile.configuration)));
-        take(host->load(take(openConfiguredPlaybackSource(options)), std::move(gameplay)));
+        take(owner->start(take(openConfiguredPlaybackSource(options)), std::move(gameplay)));
+        host = &owner->host();
         captureClock.emplace(take(
             RealtimeClock::create(scheduling, mapping, "steady.us", host->context().clockSegment)));
         captureSegment = host->context().clockSegment;
@@ -425,6 +435,11 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
         take(pumpMain());
         if (faulted || overflow || quitting)
             break;
+        if (stopped) {
+            // Stop is a run terminal, not a process terminal: keep pumping the window and input
+            // loop until an explicit Quit, without advancing or settling the run again.
+            continue;
+        }
         const auto currentDrawable = take(surface->drawableSize());
         if (currentDrawable.width > 0 && currentDrawable.height > 0 &&
             (currentDrawable.width != drawable.width ||
@@ -486,8 +501,9 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
                 pd5Trace.resumed();
 #endif
                 const bool keepPaused = host->state() == HostState::paused;
-                take(host->close());
-                host.reset();
+                take(owner->close());
+                owner.reset();
+                host = nullptr;
                 backend.reset();
                 backend.emplace(take(createPlayerBackend(runtime, window, app.app.requested.vsync,
                                                          options.shaderCacheDirectory, logger)));
@@ -498,7 +514,10 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
                             std::string{"RestartAtZero completed; state="} +
                                 (host->state() == HostState::paused ? "paused" : "running"));
             } else if (action == PlayerInputAction::Stop) {
-                break;
+                take(owner->stop([&](const HostContext& context) { return observation(context); }));
+                logger.info("player.execution.stop",
+                            "Gameplay Stop sealed the active run; window remains open");
+                stopped = true;
             } else if (action == PlayerInputAction::SeekBackward ||
                        action == PlayerInputAction::SeekForward) {
                 auto ticks = clock.playback == ClockPlaybackState::Paused
@@ -630,7 +649,11 @@ auto runExecutionPlayer(const PlayerOptions& options, const player_support::AppC
         pd5ReplayEqual = replay.evidenceValid && take(expected.sameResult(replay.result));
     }
 #endif
-    take(host->close());
+    auto closed = owner->close();
+    if (!closed)
+        return core::unexpected(std::move(closed.error()));
+    if (owner->exitCode() != 0)
+        return core::unexpected(error("Realtime owner exited with a Failed run"));
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
     pd5Trace.finish(pd5HadAudio, pd5ReplayEqual);
 #endif

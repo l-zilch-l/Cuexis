@@ -67,6 +67,11 @@ struct PlayerControlPorts final {
                                                        audio::AudioClipStore&)>
         prepareClip;
     PlayerAudioOpener openAudio;
+    // Production realtime owner seam. When supplied, a HostClock Stop is handled by the
+    // ExecutionHost owner (capture route cut/flush, StopCut, one CompletedRun) instead of the
+    // legacy PlaybackSession control call. The ChartClock path and the no-seam fallback stay on
+    // the legacy branch.
+    std::function<core::Result<void>()> stopExecution;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     std::optional<PlayerGameplayProfile> gameplay{};
 #endif

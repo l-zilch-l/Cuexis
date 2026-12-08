@@ -93,12 +93,15 @@ struct SessionResume final {
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 struct SessionStop final {
     GameplayTick cutoff;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
 };
 // The host-visible Stop result: the owner proof plus the sealed prefix. The host validates it
 // through hostStopReceipt and closes the receipt/rail latches before delivering the owning value.
 struct SessionStopResult final {
     HostStopProof proof;
     std::optional<GameplayAdvanceOutcome> outcome;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<core::Error> error;
 };
 #endif
 struct SessionConfirmControl final {
@@ -297,6 +300,8 @@ struct SessionWorkerConfiguration final {
     DeliveryLimits delivery{8, 8, 64U * 1024U * 1024U, 32};
     std::size_t maxFrameMembers{4096}, receiptCapacity{128};
     FrameObservationLedger::Limits observation;
+    // App-internal fault injection for the StopCut query failure reply path.
+    bool testFailStopQuery{};
     // Optional test-only command gate; called on the session owner before dispatch.
     std::function<void(std::uint64_t, const SessionCommand&)> beforeDispatch;
     std::function<void(std::uint64_t)> replyAcknowledged;

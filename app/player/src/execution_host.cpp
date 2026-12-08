@@ -425,6 +425,7 @@ void ExecutionHost::deliverSettlementRun(const playback::GameplayAdvanceOutcome&
         if (!ports_.onRunFinished)
             return;
         runRail_.emplace([this](playback::detail::CompletedRun&& run) {
+            completedRun_ = run;
             if (ports_.onRunFinished)
                 ports_.onRunFinished(std::move(run));
         });
@@ -629,6 +630,7 @@ auto ExecutionHost::revokeRetained() -> core::Result<void> try {
     return core::unexpected(error("capacity_exceeded"));
 }
 void ExecutionHost::failed() noexcept {
+    failedUnrecovered_ = true;
     if (closePhase_ != ExecutionClosePhase::idle)
         return;
     suspended_ = true;

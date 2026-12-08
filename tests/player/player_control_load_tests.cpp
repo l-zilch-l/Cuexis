@@ -725,3 +725,42 @@ TEST_CASE("PlayerController publishes Failed when a retry cannot start the new r
     CHECK(retried.error().code() == "audio.fake.service_failed");
     CHECK(fixture.controller->state() == PlayerAppState::Failed);
 }
+
+TEST_CASE("PlayerController HostClock Stop uses the injected realtime owner seam",
+          "[player][control][stop][realtime]") {
+    Fixture fixture;
+    fixture.sourceProject = std::string{audioProject};
+    REQUIRE(
+        fixture
+            .apply(PlayerCommand{.kind = PlayerCommandKind::Load, .mode = PlaybackMode::HostClock})
+            .has_value());
+    REQUIRE(fixture.play().has_value());
+    CHECK(fixture.stopExecutionCalls == 0);
+
+    REQUIRE(fixture.stop().has_value());
+    CHECK(fixture.stopExecutionCalls == 1);
+    CHECK(fixture.controller->state() == PlayerAppState::Stopped);
+    const auto again = fixture.stop();
+    REQUIRE_FALSE(again.has_value());
+    CHECK(again.error().code() == "player.command.duplicate");
+    CHECK(fixture.stopExecutionCalls == 1);
+
+    Fixture chart;
+    REQUIRE(chart.load(chartClockProject).has_value());
+    REQUIRE(chart.play().has_value());
+    REQUIRE(chart.stop().has_value());
+    CHECK(chart.stopExecutionCalls == 0);
+
+    Fixture failed;
+    failed.sourceProject = std::string{audioProject};
+    REQUIRE(
+        failed
+            .apply(PlayerCommand{.kind = PlayerCommandKind::Load, .mode = PlaybackMode::HostClock})
+            .has_value());
+    REQUIRE(failed.play().has_value());
+    failed.failStopExecution = true;
+    const auto rejected = failed.stop();
+    REQUIRE_FALSE(rejected.has_value());
+    CHECK(rejected.error().code() == "test.host_stop.failed");
+    CHECK(failed.stopExecutionCalls == 1);
+}

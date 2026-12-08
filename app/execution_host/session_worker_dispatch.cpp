@@ -613,26 +613,54 @@ using namespace worker_detail;
                         session, *software, job.request, job.reconciliation, job.context, job.clock,
                         now(), &job.routeReceipt));
                 } else if constexpr (std::is_same_v<T, SessionStop>) {
-                    auto buffer = experimental::prepareGameplaySettlementBuffer(session);
-                    if (!buffer)
-                        return core::unexpected(buffer.error());
-                    auto query = experimental::queryGameplayStopCut(session);
-                    if (!query)
-                        return core::unexpected(query.error());
-                    auto outcome = experimental::advanceGameplayStopCut(
-                        session, GameplayStopCut{query->run, query->acceptedThrough, job.cutoff},
-                        *buffer);
-                    if (!outcome)
-                        return core::unexpected(outcome.error());
-                    auto receipt = hostStopReceipt(
-                        HostStopProof{query->run, query->acceptedThrough, job.cutoff},
-                        std::move(*outcome));
-                    if (!receipt)
-                        return core::unexpected(receipt.error());
-                    SessionStopResult result;
-                    result.proof = receipt->proof;
-                    result.outcome = std::move(receipt->outcome);
-                    return SessionReply{std::move(result)};
+                    auto buffer = job.buffer;
+                    auto reject = [&](core::Error cause) -> SessionReply {
+                        SessionStopResult rejected;
+                        rejected.proof.cutoff = job.cutoff;
+                        rejected.buffer = std::move(buffer);
+                        rejected.error = std::move(cause);
+                        return SessionReply{std::move(rejected)};
+                    };
+                    try {
+                        if (!buffer) {
+                            auto prepared = experimental::prepareGameplaySettlementBuffer(session);
+                            if (!prepared)
+                                return reject(prepared.error());
+                            buffer =
+                                std::make_shared<GameplaySettlementBuffer>(std::move(*prepared));
+                        }
+                        if (configuration.testFailStopQuery)
+                            return reject(workerError("test.stop.query_failed",
+                                                      "Injected StopCut query failure"));
+                        auto query = experimental::queryGameplayStopCut(session);
+                        if (!query)
+                            return reject(query.error());
+                        auto outcome = experimental::advanceGameplayStopCut(
+                            session,
+                            GameplayStopCut{query->run, query->acceptedThrough, job.cutoff},
+                            *buffer);
+                        if (!outcome) {
+                            SessionStopResult rejected;
+                            rejected.proof =
+                                HostStopProof{query->run, query->acceptedThrough, job.cutoff};
+                            rejected.buffer = std::move(buffer);
+                            rejected.error = outcome.error();
+                            return SessionReply{std::move(rejected)};
+                        }
+                        auto receipt = hostStopReceipt(
+                            HostStopProof{query->run, query->acceptedThrough, job.cutoff},
+                            std::move(*outcome));
+                        if (!receipt)
+                            return reject(receipt.error());
+                        SessionStopResult result;
+                        result.proof = receipt->proof;
+                        result.outcome = std::move(receipt->outcome);
+                        result.buffer = std::move(buffer);
+                        return SessionReply{std::move(result)};
+                    } catch (...) {
+                        return reject(
+                            core::Error{"host.rpa.stop_exception", "Session Stop dispatch failed"});
+                    }
                 } else if constexpr (std::is_same_v<T, SessionSeek>) {
                     // Seek re-materialises execution state; bill it to the execution
                     // domain instead of the command envelope.

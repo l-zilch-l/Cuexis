@@ -129,10 +129,21 @@ class ExecutionHost final {
     [[nodiscard]] auto pause(const playback::ClockObservation&) -> core::Result<void>;
     [[nodiscard]] auto pause(const ClockSource&) -> core::Result<void>;
     [[nodiscard]] auto resume(const ClockSource&) -> core::Result<void>;
+    // The one owning completed-run value delivered for the active run, retained for the Player
+    // status surface. It is a snapshot copy; the callback still receives the owning value.
+    [[nodiscard]] auto completedRun() const noexcept
+        -> const std::optional<playback::detail::CompletedRun>& {
+        return completedRun_;
+    }
     // Serial Stop: query the kernel cursor, build HostStopReceipt from the scheduler StopCut
     // result, deliver the one CompletedRun through the rail, then let executor cleanup/Close
     // proceed. Repeated or post-fault calls stay refused.
     [[nodiscard]] auto stop(playback::GameplayTick cutoff) -> core::Result<void>;
+    // Player Stop samples the current clock so the capture route can seal the final batch before
+    // the kernel accepts the StopCut. The one-argument overload keeps legacy callers on the
+    // pre-flush path.
+    [[nodiscard]] auto stop(playback::GameplayTick cutoff, const ClockSource& source)
+        -> core::Result<void>;
     [[nodiscard]] auto seek(const playback::GameplayReplay&, const playback::GameplayReplayCut&,
                             playback::GameplayTick, const ClockSource&,
                             std::span<const playback::GameplayCheckpoint> checkpoints = {})
@@ -189,6 +200,10 @@ class ExecutionHost final {
     }
     [[nodiscard]] auto context() const noexcept -> const playback::HostContext&;
     [[nodiscard]] auto state() const noexcept -> playback::detail::HostState;
+    // App-internal D-16 predicate input: a host fault was recorded and no recovery path cleared it.
+    [[nodiscard]] auto failedUnrecovered() const noexcept -> bool {
+        return failedUnrecovered_;
+    }
     [[nodiscard]] auto pausedCut() const noexcept -> std::optional<std::int64_t> {
         return cut_;
     }
@@ -336,6 +351,7 @@ class ExecutionHost final {
     std::optional<playback::detail::CaptureCloseEvidence> closeEvidence_;
     std::optional<core::Error> closeDeliveryError_;
     std::optional<playback::detail::CompletedRunRail> runRail_;
+    std::optional<playback::detail::CompletedRun> completedRun_;
     std::optional<playback::GameplayReplay> retainedArchive_;
     std::optional<playback::ClockObservation> lastObservation_;
     std::optional<playback::TailClockTransition> tail_;
@@ -376,7 +392,7 @@ class ExecutionHost final {
     std::optional<audio::AudioClipHandle> clip_;
     std::optional<std::int64_t> cut_;
     bool busy_{}, closed_{}, suspended_{}, routePaused_{}, gpuTouched_{}, pendingControlAccept_{},
-        resultDelivered_{};
+        resultDelivered_{}, failedUnrecovered_{};
 };
 
 // Declare after all objects captured by the host callbacks. It drains on the original owner

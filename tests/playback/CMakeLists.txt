@@ -92,7 +92,8 @@ if(TARGET cuexis::cxc_candidate)
 endif()
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-    target_include_directories(cuexis_playback_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/judgement/internal)
+    target_include_directories(cuexis_playback_tests PRIVATE
+        ${PROJECT_SOURCE_DIR}/engine/judgement/internal ${PROJECT_SOURCE_DIR}/app/player/src)
     # The GP-03 contract case drives the runtime kernel's test-only seal/Fold failure points through
     # the real transaction; that internal seam is not installed and is not part of any public header.
     target_include_directories(cuexis_playback_tests PRIVATE ${PROJECT_SOURCE_DIR}/engine/judgement/src)
@@ -116,6 +117,8 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         rr_settlement_buffer_tests.cpp
         rr_settlement_realtime_tests.cpp
         rr_compiled_host_settlement_tests.cpp
+        rr_player_realtime_owner_tests.cpp
+        "${PROJECT_SOURCE_DIR}/app/player/src/player_realtime_owner.cpp"
         rr_t17_session_tests.cpp
         rr_session_unload_lifecycle_tests.cpp
         ../judgement/execution_reference.cpp

@@ -317,6 +317,14 @@ class Fixture final {
             }
             return seat;
         };
+        ports.stopExecution = [this]() -> Result<void> {
+            ++stopExecutionCalls;
+            if (failStopExecution) {
+                return unexpected(
+                    Error{"test.host_stop.failed", "Injected realtime owner stop failure"});
+            }
+            return {};
+        };
 
         controller.emplace(renderer, store, gain, profileCorrectionUs, std::move(ports), *logger);
     }
@@ -381,6 +389,8 @@ class Fixture final {
     bool failClipPreparation{false};
     bool stealPreparedCandidate{false};
     bool failSourceMake{false};
+    bool failStopExecution{false};
+    std::size_t stopExecutionCalls{};
     std::size_t clipPreparationCalls{};
     std::size_t sourceMakeCalls{};
     std::size_t lockedSourceOpenCalls{};

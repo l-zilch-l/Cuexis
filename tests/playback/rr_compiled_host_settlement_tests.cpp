@@ -598,3 +598,169 @@ TEST_CASE("rr_s4_3_realtime_host_capture_missing_decision_diagnostic",
     CHECK_FALSE(player::HostSettlementTestAccess::captureDecisionError(**host, missing, true));
     CHECK_FALSE(player::HostSettlementTestAccess::captureDecisionError(**host, missing, false));
 }
+TEST_CASE("t14_b2_realtime_host_stop_completes_once",
+          "[rpa][host][rr][settlement][s4-3][realtime][stop]") {
+    CompiledRealtimeFixture fixture;
+    CompiledCapabilityRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    std::optional<playback::detail::CompletedRun> completed;
+    int finished = 0;
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onRunFinished = [&](playback::detail::CompletedRun&& run) {
+        REQUIRE_FALSE(completed.has_value());
+        ++finished;
+        completed = std::move(run);
+    };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.stop", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
+        fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
+    REQUIRE((*host)->load(std::move(source)));
+    auto clock = fixture.clock();
+    clock.segment = (*host)->context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    auto first = (*host)->advance(clock);
+    REQUIRE(first);
+    CHECK(first->disposition == GameplayAdvanceDisposition::Waiting);
+
+    auto event = input();
+    event.observationTick = {4000000};
+    event.sequence = 1;
+    REQUIRE((*host)->capture(event));
+    const auto stopSource = [&](const playback::HostContext& context) {
+        auto value = fixture.clock();
+        value.segment = context.clockSegment;
+        value.publicationSequence = 2;
+        value.sampleMonotonicUs = nowUs();
+        value.validUntilMonotonicUs = value.sampleMonotonicUs + 1000000;
+        value.source = pb::ClockFramePosition{6000000, 1000000};
+        value.presented = value.source;
+        return core::Result<pb::ClockObservation>{value};
+    };
+    auto stopped = (*host)->stop(playback::GameplayTick{5000000}, stopSource);
+    if (!stopped) {
+        UNSCOPED_INFO(stopped.error().code() << ": " << stopped.error().message());
+        for (const auto& entry : stopped.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(stopped);
+    REQUIRE(completed);
+    CHECK(player::HostSettlementTestAccess::owns(**host));
+    REQUIRE((*host)->completedRun().has_value());
+    CHECK(completed->run.sessionScope != 0);
+    CHECK(std::holds_alternative<pb::GameplayNormalizedScoreResult>(completed->result));
+    if (std::holds_alternative<pb::GameplayNormalizedScoreResult>(completed->result)) {
+        const auto& score = std::get<pb::GameplayNormalizedScoreResult>(completed->result);
+        CHECK(score.mj + score.mc == 100);
+        CHECK(score.j <= score.jMax);
+        CHECK(score.c <= score.cMax);
+        CHECK(score.score == 0);
+    }
+    auto again = (*host)->stop(playback::GameplayTick{3000000});
+    CHECK_FALSE(again);
+    // A later EOF or advance cannot re-settle the completed run.
+    auto eof = clock;
+    eof.publicationSequence = clock.publicationSequence + 1;
+    eof.playback = pb::ClockPlaybackState::EndOfStream;
+    auto after = (*host)->advance(eof);
+    CHECK_FALSE(after);
+    CHECK((*host)->completedRun().has_value());
+    CHECK(finished == 1);
+    REQUIRE((*host)->completedRun().has_value());
+    REQUIRE((*host)->close());
+    CHECK(finished == 1);
+}
+
+TEST_CASE("t14_s1_host_stop_query_failure_restores_owning_p_slot",
+          "[rpa][host][rr][settlement][stop][s1]") {
+    CompiledRealtimeFixture fixture;
+    CompiledCapabilityRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.session.testFailStopQuery = true;
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.stop-query-failure", "gameplay/realtime", fixture.realtimeBytes,
+        fixture.configuration, fixture.descriptors, fixture.provider,
+        pb::GameplayPrepareIntent::Presentation));
+    REQUIRE((*host)->load(std::move(source)));
+    REQUIRE(player::HostSettlementTestAccess::owns(**host));
+
+    // The injected worker failure reaches the host as a SessionStopResult carrying the moved P
+    // buffer. The host must put it back rather than strand it with the rejected command.
+    auto stopped = (*host)->stop(pb::GameplayTick{4000000});
+    REQUIRE_FALSE(stopped);
+    CHECK(stopped.error().code() == "host.rpa.test.stop.query_failed");
+    CHECK(player::HostSettlementTestAccess::owns(**host));
+    CHECK_NOTHROW(player::HostSettlementTestAccess::take(**host));
+}
+TEST_CASE("t14_s1_host_stop_dispatch_exception_restores_owning_p_slot",
+          "[rpa][host][rr][settlement][stop][exception][s1]") {
+    CompiledRealtimeFixture fixture;
+    CompiledCapabilityRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.session.beforeDispatch = [](std::uint64_t,
+                                         const playback::detail::SessionCommand& command) {
+        if (std::holds_alternative<playback::detail::SessionStop>(command))
+            throw std::runtime_error{"Injected Stop dispatch exception"};
+    };
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.stop-dispatch-exception", "gameplay/realtime", fixture.realtimeBytes,
+        fixture.configuration, fixture.descriptors, fixture.provider,
+        pb::GameplayPrepareIntent::Presentation));
+    REQUIRE((*host)->load(std::move(source)));
+    REQUIRE(player::HostSettlementTestAccess::owns(**host));
+
+    // The command and its moved P buffer die in the worker dispatch exception path; the host's own
+    // fallback owner must return that buffer to the P slot instead of leaving it lost.
+    auto stopped = (*host)->stop(pb::GameplayTick{4000000});
+    REQUIRE_FALSE(stopped);
+    CHECK(stopped.error().code() == "host.rpa.capacity_exceeded");
+    CHECK(player::HostSettlementTestAccess::owns(**host));
+    CHECK_NOTHROW(player::HostSettlementTestAccess::take(**host));
+}

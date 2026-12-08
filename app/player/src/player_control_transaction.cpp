@@ -536,6 +536,19 @@ auto PlayerController::runPause() -> core::Result<void> {
 }
 
 auto PlayerController::runStop() -> core::Result<void> {
+    // Legacy compatibility window: PlayerController owns a PlaybackSession, not an ExecutionHost.
+    // The production realtime owner may inject stopExecution; that seam must be the only Stop
+    // sender on the HostClock path. ChartClock and callers without the seam keep the old branch.
+    if (ports_.stopExecution && activeMode_ == playback::PlaybackMode::HostClock) {
+        auto stopped = ports_.stopExecution();
+        if (!stopped) {
+            publishFailure("gameplay_stop_control", PlayerFailureKind::Run);
+            return core::unexpected(std::move(stopped.error()).withContext("command", "stop"));
+        }
+        if (gameplay_)
+            gameplay_->reset(true);
+        return {};
+    }
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     if (gameplay_) {
         if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_) {

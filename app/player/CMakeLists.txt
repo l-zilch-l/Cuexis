@@ -32,7 +32,7 @@ add_executable(
 find_package(spdlog CONFIG REQUIRED)
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-    target_sources(cuexis_player PRIVATE ${CUEXIS_EXECUTION_HOST_SOURCES} src/player_execution.cpp)
+    target_sources(cuexis_player PRIVATE ${CUEXIS_EXECUTION_HOST_SOURCES} src/player_realtime_owner.cpp src/player_execution.cpp)
     target_link_libraries(cuexis_player PRIVATE cuexis::execution_host_support cuexis::cxc_candidate)
 endif()
 if(CUEXIS_PLAYBACK_TRACE_HARNESS)
