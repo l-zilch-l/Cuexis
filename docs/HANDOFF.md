@@ -12,13 +12,13 @@ authority: owns
 
 ## 当前阶段与工作项
 
-2026-12-08 收尾快照：产品 HEAD `127b88f1`（42 笔，tree `e812de86`），docs HEAD `a591deec`（43 笔，tree `00e2299d`，版本 `26.12.7-1`）；push31 审批 `7490261503`、Version Gate `47878055553` rerun 后 success。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active。T-15 进程级启动/错误窗口已由 push27–push30 修复；P4-01 主要向量与 P4-02 峰值工作集已补，Stop/自然结束显式标记仍部分成立，剩余真实 surface/command、P4-06/08–10、D-14/F525、正式 keymap、真实音频/设备与 Release 全量 ctest。T-09 退场仍不成立（owner 接受、阴性复核、最终门禁未闭）；草稿报告见 [2026-12-08-exit-and-handoff.md](stage_reports/stages/stage-07-rr/handoffs/2026-12-08-exit-and-handoff.md)。设备 8 项：D-01 主项成立（`framebuffer_incomplete` 子项见 D-06，无法核实/部分成立）、D-03/D-04 成立，D-05 部分成立，D-07 成立（限 detach），D-08 部分成立，D-02/D-06/hosted GPU 无法核实。
+2026-12-08 收尾快照：产品 HEAD `127b88f1`（42 笔，tree `e812de86`），docs HEAD `a591deec`（43 笔，tree `00e2299d`，版本 `26.12.7-1`）；push31 审批 `7490261503`、Version Gate `47878055553` rerun 后 success。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-15 部分成立/active；T-14 B2/S0/S1 部分成立（S2 待接）。T-15 进程级启动/错误窗口已由 push27–push30 修复；P4-01 主要向量与 P4-02 峰值工作集已补，Stop/自然结束显式标记仍部分成立，剩余真实 surface/command、P4-06/08–10、D-14/F525、正式 keymap、真实音频/设备与 Release 全量 ctest。T-09 退场仍不成立（owner 接受、阴性复核、最终门禁未闭）；草稿报告见 [2026-12-08-exit-and-handoff.md](stage_reports/stages/stage-07-rr/handoffs/2026-12-08-exit-and-handoff.md)。设备 8 项：D-01 主项成立（`framebuffer_incomplete` 子项见 D-06，无法核实/部分成立）、D-03/D-04 成立，D-05 部分成立，D-07 成立（限 detach），D-08 部分成立，D-02/D-06/hosted GPU 无法核实。
 
 当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成；T-01/T-03/T-04 仍 active（T-03/T-04 历史验收成立，T-01 部分成立），波次 5 的 T-02/T-05/T-17 也仍 active。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
 
 ## 当前任务
 
-2026-12-08 当前任务：T-10/T-11 completed；T-13 剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受；T-14 补 S4-4/S5 与真实 fixture；T-15 已修复进程级启动/错误窗口并补 P4-01 主要向量/P4-02 峰值工作集；Stop/自然结束显式标记仍部分成立，补真实 surface/command、P4-06/08–10、D-14/F525、正式 keymap、真实音频/设备；A-04 仍部分成立（F306/F405/F510 owner）；T-16 completed、T-07 待 T-09 核实；T-09 退场仍不成立，报告草稿已生成。
+2026-12-08 当前任务：T-10/T-11 completed；T-13 剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受；T-14 B2/S0/S1 部分成立，S2 生产选栈/窗口 Stop 待接；补 S4-4/S5 与真实 fixture；T-15 已修复进程级启动/错误窗口并补 P4-01 主要向量/P4-02 峰值工作集；Stop/自然结束显式标记仍部分成立，补真实 surface/command、P4-06/08–10、D-14/F525、正式 keymap、真实音频/设备；A-04 仍部分成立（F306/F405/F510 owner）；T-16 completed、T-07 待 T-09 核实；T-09 退场仍不成立，报告草稿已生成。
 
 2026-12-04 T-13 已恢复推进。在途批次已提交并推送为 `287f8234`（PR 47）；审批评论 `7390273296`；Version Gate `47188728656` 成功。PA-05 正常入口默认变换修复已实施（`engine/runtime/src/chart_world_instantiator.cpp`、`tests/playback/rr_compiled_capsule_contract_tests.cpp` 为本批次工作改动），已双复核通过、owner 已接受跨路径统一语义，随本批次提交。本轮另修复 hosted CI 新增的两个红：`engine/gameplay_packed/src/compiled_capsule_read.cpp` 缺 `<cstring>`（GCC candidate 编译红）与 HANDOFF 指向 `out/` 的断链；`<cstring>` 已提交为 `fe7f9b91`，随本批次推送；HANDOFF 断链修复随本批次推送后复跑 hosted CI。当前 hosted CI 既有红：Windows MSVC/MinGW 的 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`）、GCC Shared Release 的 `reference_host_staging` 共享库缺失、vcpkg SSL 环境红、`cuexis_external_consumer_add_subdirectory_audio_sdl` 消费者红。
 
@@ -73,17 +73,19 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 1. T-08 补证已完成；按结果回填 A-04（仍部分成立，F306/F405/F510 owner 处置待定）并更新文档。
 2. T-10/T-11 已完成（completed）；T-13 的 PA-03/PA-05 已闭合，继续 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受材料。
 3. T-13：PA-03 已按 owner A 接受 test-only carrier，PA-05 Project 未选文件已闭合；重跑 A/B/C 与 full CTest，补齐 installed facade 同 build/prefix 记录后整理最终接受材料。
-4. T-14：补 S4-4 P4 全向量、S5 CLK-02/03 与 `cuexis_rr_compiled_clock_contract`、真实 realtime fixture；补窗口/音频/设备 smoke 后做卡级验收。
+4. T-14：B2/S0/S1 已落，S2 接生产 `player_app` 选栈/窗口 Stop；补 S4-4 P4 全向量、S5 CLK-02/03 与 `cuexis_rr_compiled_clock_contract`、真实 realtime fixture、release 预算、迟到输入 fact 与 owner 级 P 槽断言。
 5. T-15：push27–push30 修复进程级 startup/错误窗口；2026-12-08 补 P4-01 主要向量与 P4-02 峰值工作集（Stop/自然结束显式标记仍部分成立）。补真实 `SdlPlayerSurface`/`commandForAction`、P4-06/08–10、D-14/F525、正式 keymap/支持表、真实音频/设备与 Release 全量 ctest。
 6. T-07/T-09：T-09 逐项核实 T-07 20 个 ID；执行阴性复核与最终门禁。设备/发布按 `device-verification-checklist.md` 取得 R5/GL、Darwin、音频、实体设备/GPU 证据；owner 裁定 hosted/WSL、candidate Release、F306/F405/F510；最后请求阶段接受。
 
 ## 阻塞与待决
 
-2026-12-06 当前阻塞：A-04 仅剩 F306/F405/F510 owner 处置与 T-08 剩余观察（mutation A consumer/link 负例、20261203 导出冻结表重取、T11CandidateGates 未启用）；T-10/T-11 已完成（completed）；T-13 A/B-C 全量与 installed facade 同 build/prefix；T-14 S4-4/S5 与真实 fixture；T-15 剩余真实 surface/command 与设备；设备 8 项待 owner；hosted/WSL、candidate Release 待 owner；CI 已知红（4 frame/GL、GCC Shared Release `reference_host_staging`、startup_failure）；T-09 退场不成立。D-20 §51 已落位，F132 保留到旧路径退役。
+2026-12-06 当前阻塞：A-04 仅剩 F306/F405/F510 owner 处置与 T-08 剩余观察（mutation A consumer/link 负例、20261203 导出冻结表重取、T11CandidateGates 未启用）；T-10/T-11 已完成（completed）；T-13 A/B-C 全量与 installed facade 同 build/prefix；T-14 B2/S0/S1 部分成立、S2 待接；S4-4/S5 与真实 fixture；T-15 剩余真实 surface/command 与设备；设备 8 项待 owner；hosted/WSL、candidate Release 待 owner；CI 已知红（4 frame/GL、GCC Shared Release `reference_host_staging`、startup_failure）；T-09 退场不成立。D-20 §51 已落位，F132 保留到旧路径退役。
 
 F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。2026-12-05 D-20 已按 ADR 0048 在 findings §51 登记为“正式旧语料不适用、内部候选语料可回归”；旧代码退役前不关闭 F132/D-20 未核实项。
 
 ## 验证状态
+
+2026-12-08 T-14 B2/S0/S1：host Stop 收尾/controller `stopExecution` 最小接缝；`PlayerRealtimeOwner` 单创建点；Stop 保窗、Quit 无结果、bounded close/首错锁存、D-16 谓词与 P 槽回送。B2 测试 16/16、playback 222/40,342、execution host 78/51,602、player control 59/1,130；S0/S1 24/24、playback 230/40,403、execution host 78/52,118。S2 生产选栈/窗口 Stop、release 预算、迟到输入 fact、owner 级 P 槽断言未闭；卡级仍部分成立。
 
 2026-12-08 T-09 收尾：设备 D-01 主项成立（`framebuffer_incomplete` 子项见 D-06，无法核实/部分成立）、D-03/D-04 成立，D-05 部分成立，D-07 成立（限 detach），D-08 部分成立，D-02/D-06/hosted GPU 无法核实；T-15 push27–push30 修复进程级启动/错误窗口，P4-01 主要向量/P4-02 峰值工作集已补（Stop/自然结束仍部分成立）。T-09 退场仍不成立，缺 owner 接受、阴性复核与最终门禁。
 
@@ -157,6 +159,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-08：T-14 B2/S0/S1 落本地 patch/headless 证据（host Stop 收尾、controller 最小接缝、PlayerRealtimeOwner、Stop 保窗/Quit 无结果/bounded close/D-16 谓词）；owner 批准 S0–S4 分期与 5 项裁定；S2 与 S4-4/S5 仍未闭，卡级保持部分成立。
 
 2026-12-08：完成 T-09 退出材料只读审计并生成退出报告草稿；补记 T-15 push27–push30 进程级启动/错误窗口修复；设备 D-01–D-08 收口为 D-01 主项成立（子项见 D-06）、D-03/D-04 成立、D-05 部分、D-07 限范围成立、D-08 部分，D-02/D-06/hosted GPU 无法核实；T-09 退场仍不成立。
 
