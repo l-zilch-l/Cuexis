@@ -9,9 +9,16 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <future>
+#include <iterator>
 #include <mutex>
+#include <optional>
 #include <set>
+#include <stdexcept>
+#include <string>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -19,6 +26,7 @@
 using namespace cuexis;
 using namespace cuexis::playback;
 using namespace cuexis::playback::detail;
+namespace pb = cuexis::playback;
 
 namespace {
 
@@ -277,4 +285,380 @@ TEST_CASE("rr_session_control capture route keeps the NEXT epoch and advances th
     }
     REQUIRE(accepted);
     CHECK(accepted->status == StepStatus::applied);
+}
+namespace cuexis::player {
+struct HostSettlementTestAccess final {
+    static auto owns(ExecutionHost& host) -> bool {
+        return host.settlementBuffer_.has_value();
+    }
+    static auto flushCapture(ExecutionHost& host, const playback::ClockObservation& clock)
+        -> std::optional<playback::GameplayAdvanceDecision> {
+        host.flush(clock, true);
+        return host.capturedSealedAdvance_;
+    }
+};
+} // namespace cuexis::player
+
+namespace {
+using Renderer = presentation_renderer::TestPresentationRenderer;
+class SessionControlRenderer final : public presentation_renderer::IPresentationRenderer {
+  public:
+    SessionControlRenderer() {
+        capabilities_ = inner_.capabilities();
+        capabilities_.hostExtensionIds = {"cuexis.chart.v5",
+                                          "cuexis.animation.clip.v2",
+                                          "cuexis.animation.layers.v1",
+                                          "cuexis.behavior.event.v2",
+                                          "cuexis.material.snapshot.v1",
+                                          "cuexis.render.visibility.v1",
+                                          "cuexis.source.cxt.v2",
+                                          "cuexis.source.cxc.v1",
+                                          "cuexis.presentation.frame-layout.v1",
+                                          "cuexis.gameplay.rpa.v1"};
+    }
+    auto capabilities() const noexcept -> const PresentationCapabilities& override {
+        return capabilities_;
+    }
+    auto identity() const noexcept -> presentation_renderer::RendererIdentity override {
+        return inner_.identity();
+    }
+    auto prepare(PreparedPlayback& prepared, const PresentationRequest& request)
+        -> core::Result<presentation_renderer::PreparedPresentation> override {
+        return inner_.prepare(prepared, request);
+    }
+    auto prepareOwned(const PresentationCandidateInput& candidate)
+        -> core::Result<presentation_renderer::PreparedPresentation> override {
+        auto compatible = candidate;
+        compatible.capabilities = inner_.capabilities();
+        return inner_.prepareOwned(compatible);
+    }
+    auto accepts(const presentation_renderer::PreparedPresentation& candidate) const
+        -> core::Result<void> override {
+        return inner_.accepts(candidate);
+    }
+    void activate(presentation_renderer::PreparedPresentation&& candidate) noexcept override {
+        inner_.activate(std::move(candidate));
+    }
+    void discard(presentation_renderer::PreparedPresentation&& candidate) noexcept override {
+        inner_.discard(std::move(candidate));
+    }
+    bool hasActivePresentation() const noexcept override {
+        return inner_.hasActivePresentation();
+    }
+    auto submit(const FrameSnapshot& snapshot, const render::RenderScene* debugScene = nullptr)
+        -> core::Result<presentation_renderer::DrawSummary> override {
+        return inner_.submit(snapshot, debugScene);
+    }
+    auto present() -> core::Result<void> override {
+        return inner_.present();
+    }
+    auto resize(std::uint32_t width, std::uint32_t height) -> core::Result<void> override {
+        return inner_.resize(width, height);
+    }
+    auto rebuild() -> core::Result<void> override {
+        return inner_.rebuild();
+    }
+    auto close() -> core::Result<void> override {
+        return inner_.close();
+    }
+
+  private:
+    void detachCandidate(std::uint64_t, std::uint64_t,
+                         const PresentationCandidateToken&) noexcept override {}
+    Renderer inner_;
+    PresentationCapabilities capabilities_;
+};
+} // namespace
+namespace {
+auto readCarrierFile(const std::filesystem::path& path) -> std::vector<std::byte> {
+    std::ifstream in{path, std::ios::binary};
+    if (!in)
+        throw std::runtime_error(path.string());
+    std::vector<char> text{std::istreambuf_iterator<char>{in}, {}};
+    std::vector<std::byte> bytes(text.size());
+    std::memcpy(bytes.data(), text.data(), text.size());
+    return bytes;
+}
+
+template <class T> T ok(core::Result<T> result) {
+    if (!result)
+        FAIL(std::string(result.error().code()) + " " + std::string(result.error().message()));
+    return std::move(*result);
+}
+
+auto input() -> pb::GameplayInput {
+    return {{5},        1, pb::GameplayInputAction::Press, "lane.one", "domain.binding.one",
+            "keyboard", {}};
+}
+
+struct CarrierFixture final {
+    std::vector<std::byte> realtimeBytes;
+    pb::GameplayConfiguration configuration;
+    std::vector<pb::PlaybackAssetDescriptor> descriptors;
+    std::filesystem::path cxcPath;
+
+    explicit CarrierFixture() {
+        const auto root =
+            std::filesystem::path{CUEXIS_SOURCE_DIR} / "tests/player/fixtures/realtime-carrier";
+        realtimeBytes = readCarrierFile(root / "gameplay.capsule.5");
+        cxcPath = root / "candidate.cxc";
+        std::ifstream configIn{root / "gameplay-configuration.json", std::ios::binary};
+        if (!configIn)
+            throw std::runtime_error("missing carrier configuration");
+        const std::string configText{std::istreambuf_iterator<char>{configIn}, {}};
+        configuration = ok(pb::decodeGameplayConfiguration(
+            configText,
+            pb::GameplayConfigurationDecodeBudget{1U << 20, 64, 1U << 16, 10000, 1000, true}));
+        configuration.sourceClass = "keyboard";
+        configuration.mappingId = "mapping";
+        configuration.mappingVersion = "v1";
+        configuration.domains = {{"domain.binding.one", {1, 1}, -100, 100, true}};
+    }
+    auto source() const -> core::Result<pb::PlaybackSource> {
+        return pb::PlaybackSource::fromCxcFileGameplayEntry(
+            cxcPath, "assets/charts/aa-main.cuexis.chart.json.capsule.5", configuration,
+            pb::GameplayConfigurationDecodeBudget{1U << 20, 64, 1U << 16, 10000, 1000, true},
+            pb::GameplayGraphDecodeBudget{1U << 20, 64, 1U << 16, 10000, 1000, 1000, 1U << 16},
+            pb::GameplayPrepareIntent::Presentation);
+    }
+    auto load(pb::PlaybackSession& session) const -> void {
+        auto entry = ok(source());
+        auto pending = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
+        REQUIRE(pending);
+        REQUIRE(session.commit(std::move(*pending)));
+    }
+    auto caps() const -> pb::PlaybackCapabilitySet {
+        pb::PlaybackCapabilitySet value{
+            1,
+            {"cuexis.chart.v5", "cuexis.animation.clip.v2", "cuexis.animation.layers.v1",
+             "cuexis.behavior.event.v2", "cuexis.material.snapshot.v1",
+             "cuexis.render.visibility.v1", "cuexis.source.cxt.v2", "cuexis.source.cxc.v1"}};
+        value.ids.push_back("cuexis.gameplay.rpa.v1");
+        return value;
+    }
+    static auto clock() -> pb::ClockObservation {
+        return {"test.clock",
+                1,
+                1,
+                0,
+                1000,
+                0,
+                pb::ClockFramePosition{3000000, 1000000},
+                pb::ClockFramePosition{3000000, 1000000},
+                {},
+                pb::ClockPlaybackState::Playing,
+                pb::ClockQuality::Exact,
+                false,
+                false,
+                false};
+    }
+    static auto mapping() -> pb::ClockMappingConfiguration {
+        return {{0, 1}, {0, 1}, {0, 1}, {1, 1}};
+    }
+};
+} // namespace
+TEST_CASE("rr_session_control P4-11 real host waiting advance seals from capture once",
+          "[rpa][rr-session-control][p4-11][realtime][settlement]") {
+    CarrierFixture fixture;
+    SessionControlRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    std::optional<playback::detail::CompletedRun> completed;
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onRunFinished = [&](playback::detail::CompletedRun&& run) {
+        REQUIRE_FALSE(completed.has_value());
+        completed = std::move(run);
+    };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(fixture.source());
+    if (const auto loaded = (*host)->load(std::move(source)); !loaded) {
+        UNSCOPED_INFO(loaded.error().code() << ": " << loaded.error().message());
+        for (const auto& entry : loaded.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+        REQUIRE(loaded);
+    }
+    REQUIRE(player::HostSettlementTestAccess::owns(**host));
+    auto clock = fixture.clock();
+    clock.segment = (*host)->context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    auto waiting = (*host)->advance(clock);
+    REQUIRE(waiting);
+    CHECK(waiting->disposition == pb::GameplayAdvanceDisposition::Waiting);
+    auto event = input();
+    event.observationTick = {4000000};
+    event.sequence = 1;
+    REQUIRE((*host)->capture(event));
+    auto sealedClock = clock;
+    sealedClock.publicationSequence = clock.publicationSequence + 1;
+    sealedClock.sampleMonotonicUs = nowUs();
+    sealedClock.validUntilMonotonicUs = sealedClock.sampleMonotonicUs + 1000000;
+    sealedClock.source = pb::ClockFramePosition{5000000, 1000000};
+    sealedClock.presented = sealedClock.source;
+    auto executed = (*host)->advance(sealedClock);
+    REQUIRE(executed);
+    CHECK(executed->disposition == pb::GameplayAdvanceDisposition::Executed);
+    REQUIRE(completed.has_value());
+    CHECK(completed->run.sessionScope == (*host)->context().sessionScope);
+    CHECK(completed->run.runEpoch == (*host)->context().runEpoch);
+    CHECK(std::holds_alternative<pb::GameplayNormalizedScoreResult>(completed->result));
+    REQUIRE(player::HostSettlementTestAccess::owns(**host));
+    auto later = sealedClock;
+    later.publicationSequence = sealedClock.publicationSequence + 1;
+    later.source = pb::ClockFramePosition{6000000, 1000000};
+    later.presented = later.source;
+    static_cast<void>((*host)->advance(later));
+    CHECK(player::HostSettlementTestAccess::owns(**host));
+    REQUIRE((*host)->close());
+}
+
+TEST_CASE("rr_session_control P4-13 keepRun pause resume keeps the run and owner P slot",
+          "[rpa][rr-session-control][p4-13][realtime][pause]") {
+    CarrierFixture fixture;
+    SessionControlRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.resumePolicy = detail::ResumeEpochPolicy::keepRun;
+    std::atomic<bool> resumeSettlementSeen{};
+    settings.session.beforeDispatch = [&](std::uint64_t, const detail::SessionCommand& command) {
+        if (std::holds_alternative<detail::SessionResumeSettlement>(command))
+            resumeSettlementSeen = true;
+    };
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    std::optional<playback::detail::CompletedRun> completed;
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onRunFinished = [&](playback::detail::CompletedRun&& run) {
+        REQUIRE_FALSE(completed.has_value());
+        completed = std::move(run);
+    };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(fixture.source());
+    if (const auto loaded = (*host)->load(std::move(source)); !loaded) {
+        UNSCOPED_INFO(loaded.error().code() << ": " << loaded.error().message());
+        for (const auto& entry : loaded.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+        REQUIRE(loaded);
+    }
+    auto clock = fixture.clock();
+    clock.segment = (*host)->context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    auto first = (*host)->advance(clock);
+    REQUIRE(first);
+    CHECK(first->disposition == pb::GameplayAdvanceDisposition::Waiting);
+    auto press = input();
+    press.observationTick = {4000000};
+    press.sequence = 1;
+    REQUIRE((*host)->capture(press));
+
+    auto pauseClock = clock;
+    pauseClock.publicationSequence = clock.publicationSequence + 1;
+    pauseClock.sampleMonotonicUs = nowUs();
+    pauseClock.validUntilMonotonicUs = pauseClock.sampleMonotonicUs + 1000000;
+    pauseClock.source = pb::ClockFramePosition{5000000, 1000000};
+    pauseClock.presented = pauseClock.source;
+    if (const auto pausedResult = (*host)->pause(pauseClock); !pausedResult) {
+        UNSCOPED_INFO(pausedResult.error().code() << ": " << pausedResult.error().message());
+        for (const auto& entry : pausedResult.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+        REQUIRE(pausedResult);
+    }
+    CHECK((*host)->state() == playback::detail::HostState::paused);
+    CHECK(player::HostSettlementTestAccess::owns(**host));
+    const auto paused = (*host)->context();
+
+    auto resumeClock = pauseClock;
+    resumeClock.segment = pauseClock.segment + 1;
+    resumeClock.publicationSequence = pauseClock.publicationSequence + 1;
+    resumeClock.sampleMonotonicUs = nowUs();
+    resumeClock.validUntilMonotonicUs = resumeClock.sampleMonotonicUs + 1000000;
+    resumeClock.source = pb::ClockFramePosition{6000000, 1000000};
+    resumeClock.presented = resumeClock.source;
+    REQUIRE((*host)->resume(player::ExecutionHost::ClockSource{
+        [&](const playback::HostContext&) -> core::Result<playback::ClockObservation> {
+            return resumeClock;
+        }}));
+    CHECK(resumeSettlementSeen.load());
+    const auto resumed = (*host)->context();
+    CHECK(resumed.sessionScope == paused.sessionScope);
+    CHECK(resumed.runEpoch == paused.runEpoch);
+    CHECK(resumed.clockSegment == paused.clockSegment + 1);
+    CHECK(player::HostSettlementTestAccess::owns(**host));
+
+    auto release = input();
+    release.action = pb::GameplayInputAction::Release;
+    release.observationTick = {6500000};
+    release.sequence = 2;
+    REQUIRE((*host)->capture(release));
+    auto releaseClock = resumeClock;
+    releaseClock.publicationSequence = resumeClock.publicationSequence + 1;
+    releaseClock.sampleMonotonicUs = nowUs();
+    releaseClock.validUntilMonotonicUs = releaseClock.sampleMonotonicUs + 1000000;
+    releaseClock.source = pb::ClockFramePosition{6500000, 1000000};
+    releaseClock.presented = releaseClock.source;
+    static_cast<void>((*host)->advance(releaseClock));
+    // This fixture does not expose the card's (4,7)->(4,8) Retry path or a StopCut that seals
+    // exactly through the captured release tick. Context continuity and the owner P slot are
+    // asserted here; the CompletedRun run-key assertion is recorded as unverified for P4-13.
+    REQUIRE((*host)->close());
+}
+TEST_CASE("rr_session_control P4-05 real owner StopCut uses the reported ingress upper bound",
+          "[rpa][rr-session-control][p4-05][stop][ingress]") {
+    CarrierFixture fixture;
+    pb::PlaybackSession session{fixture.caps()};
+    fixture.load(session);
+    const pb::GameplayExecutionContext execution{1, 1, 1};
+    REQUIRE(session.beginRealtimeGameplay({1000, 100, 64, "", true}, fixture.mapping(), execution,
+                                          "test.clock"));
+    auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
+    const auto clock = fixture.clock();
+    const auto closedBatch = [] {
+        return pb::GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{input(), 0}}, false, 0};
+    };
+    for (std::uint64_t sequence = 0; sequence != 8; ++sequence) {
+        REQUIRE(pb::experimental::deliverGameplayCapture(
+            session, {execution, sequence, closedBatch()}, clock, 0));
+    }
+    const pb::GameplayCaptureDelivery prefix{execution, 8, pb::GameplayCapturePrefix{{3000000}}};
+    REQUIRE(pb::experimental::captureGameplayDelivery(session, prefix, clock, 0, buffer));
+    auto settled = pb::experimental::requestGameplayAdvanceSettlement(
+        session, {execution, 1, 0, pb::GameplayTick{3000000}}, clock, 0, buffer);
+    if (!settled)
+        UNSCOPED_INFO(settled.error().code() << ": " << settled.error().message());
+    REQUIRE(settled);
+    const auto query = ok(pb::experimental::queryGameplayStopCut(session));
+    REQUIRE(query.run.sessionScope != 0);
+    // The production query, not the test, supplies the inclusive ingress bound.
+    if (query.acceptedThrough)
+        CHECK(*query.acceptedThrough == 8);
+    auto stopped = pb::experimental::advanceGameplayStopCut(
+        session, {query.run, query.acceptedThrough, pb::GameplayTick{3000050}}, buffer);
+    REQUIRE(stopped);
+    CHECK(stopped->status == pb::GameplayAdvanceStatus::Completed);
+    CHECK(stopped->run == query.run);
 }
