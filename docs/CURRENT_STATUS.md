@@ -11,7 +11,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 状态：current
 
-更新日期：2026-12-08
+更新日期：2026-12-09
 
 当前任务、下一步与阻塞见 [交接页](HANDOFF.md)。
 
@@ -19,7 +19,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
-2026-12-08 收尾快照：产品 HEAD `127b88f1`（42 笔，tree `e812de86`），docs HEAD `a591deec`（43 笔，tree `00e2299d`，版本 `26.12.7-1`）；push31 审批 `7490261503`、Version Gate `47878055553` rerun 后 success。PR 47 open/base `43eb0c94`，未合并。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-15 部分成立/active；T-14 B2/S0/S1 部分成立（S2 待接）；T-08 补证完成；工程与证据收尾完成，正式阶段退场仍为**不成立**（缺 owner 接受、阴性复核与最终门禁）。T-15 的进程级启动/错误窗口已由 push27–push30 修复；P4-01 主要向量与 P4-02 峰值工作集已补，Stop/自然结束显式标记仍部分成立；剩余真实 SDL surface/command、P4-06/08–10、D-14/F525、正式 keymap/支持表、真实音频/设备与 Release 全量 ctest。T-09 草稿报告见 [2026-12-08-exit-and-handoff.md](stage_reports/stages/stage-07-rr/handoffs/2026-12-08-exit-and-handoff.md)。设备 8 项：D-01 主项成立（`framebuffer_incomplete` 子项见 D-06，无法核实/部分成立）、D-03/D-04 成立，D-05 部分成立，D-07 成立（限 detach），D-08 部分成立，D-02/D-06/hosted GPU 无法核实；等待 owner 实机验证与阶段接受。
+2026-12-09 收尾快照：远端/产品 HEAD `dee05ca7`（52 笔，tree `5e71b47f`，版本 `26.12.8-1`）；push37 审批 `7527299616`、Version Gate `48133516126` success；Windows 四 lane 只余既有 4 个 GL/frame 已知红，Linux 只余既有 GCC Shared Release `reference_host_staging` 红。PR 47 open/base `43eb0c94`，未合并。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active；T-09 退场不成立。T-15 S2 生产窗口选栈/Stop 保窗/Quit/D-16 与 24 项进程用例、T-14 B3/B4 与 control_pending 回收随 push36 入远端。下一步 B5 收敛、docs 收尾、设备复核与 owner 阶段接受；不写阶段接受。
 
 2026-12-03 PR 47 已按新指令转为仅本地工作。撤销前最后读回的 PR head 为日期提交 `d12e5d55`。批准助手留下草稿；该状态已于 2026-12-04 刷新：批次重新提交并推送为 `287f8234`，审批评论 `7390273296` 与 Version Gate `47188728656` 成功回执已取得。见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。
 
@@ -37,9 +37,9 @@ T-12 于 2026-12-03 按卡级 Gate 0 完成，终点 `ce9435148cb61e103d2fce6ab1
 
 T-13当前为**推进中/部分成立**。批次已提交并推送为`287f8234`（PR 47；审批评论`7390273296`；Version Gate`47188728656`成功）。PA-05 正常入口默认变换（normal-entry default Transform seam）已实施并双复核通过、owner 已接受跨路径统一语义，随本批次提交：对父关系参与者在缺少 authored transform 时补默认单位变换，显式声明不覆盖、非参与者不补，wire/ChartRuntime/Behavior 目标校验不变；证据登记见[T-13证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)的 2026-12-04 小节；实现第一版 `f6aeb605…` 每次 prepare 多一次堆分配（runtime 注入断言 10,941→10,964、PD3a 3,782→3,805），最终版改为零额外分配二次遍历（`f3aa5b33…`），runtime 恢复 10,941/57，归因证据在 `out/review/stage-07-rr/t-13-pa05-seam-20261204T040034/attribution/`，最终字节绑定证据在 `on-final-bytes/`（四份完整构建日志 runtime 118 步 98.8s、world 6 步 11.8s、playback 185 步 283.0s、cxc 35 步 52.9s 均 exit 0，`BINARY_BINDING_STABLE=True`；world 测试不链 runtime，作为不变量基线单独 clean 重建 623/30），复核与 owner 接受摘要见同目录 `reviews/`。PA-01/04+Reader封存33/33（新增合同2691 assertions、真实发布190），Playback工厂直达1/1、2219 assertions及既有投影18/18、1943通过；正常非首GameplayOnly九组合112 assertions通过。剩余T-13项：普通源RES1 binding lowering、完整BHV-event/ANI首轮TIM1锚键、三个候选schema、PA-01..06/TT/GP/R5/P5矩阵与T-10/T-11共同关闭点。CI已知红：4个frame/GL用例（hosted runner GL能力限制）、GCC Shared Release的`reference_host_staging`共享库缺失、vcpkg SSL环境、`cuexis_external_consumer_add_subdirectory_audio_sdl`消费者。旧frame/BPM137/材质及PA-04红据保留，旧Reader read archive已在PA-01/04冻结副本按原hash找到；历史31/31与本批33/33分轮。Darwin shared4/4、Miss@1024390、真实at变异和旧headless对照仍只认证各自局部窗口，同源全矩阵待最终冻结。Cicero与Darwin双审签核保留（对象为暂停报告冻结SHA `acc44098bc716967c0acae3827dfa281c7336f4e2e01e47061dd5b667ee84421`及同目录六文件清单，不覆盖其后字节）。
 
-T-14 当前为**部分成立/active**。B2 已落 host Stop 收尾（capture cut/P 槽 flush/`CompletedRun` 恰一次、重复 Stop/EOF 拒绝）与 controller `stopExecution` 最小接缝；S0 已抽取 `PlayerRealtimeOwner`（单创建点、窗口/设备由调用方提供）；S1 已落 Stop 保窗、Quit 无结果、bounded close/首错锁存、D-16 单一谓词与 P 槽回送；headless 证据见 `out/review/stage-07-rr/T-14/20261208-b2/`、`.../20261208-s0s1/`。owner 2026-12-08 已批准 S0–S4 分期与 5 项裁定。S2 生产 `player_app` 选栈/窗口级 Stop、release 预算（S3）、迟到输入 fact、owner 级 P 槽断言、S4 收敛仍未闭；不写 completed。
+T-14 当前为**部分成立/active**。B2/S0/S1 之后，B3 compiled Pause/Resume settlement（P 槽归还/异常 fallback、RunKey 不变 segment+1）、B4 CLK 生产采样与 CLK-02、control_pending 稳健回收（1s 墙钟 + 1,024 上限、先回收后计预算、`host.rpa.control_pending_exhausted`）已随 push36 `6cbdb144` 入远端；S2 生产选栈由 T-15 接入。held 相位 Hit 结果无法核实（fixture 仍 100 miss，未用 miss 冒充 held），Pause/Resume outcome 无 result rail、`queryGameplay` 对 compiled v3 仍拒绝 legacy projection；S4-4/S5、release 预算、迟到输入 fact、owner 级 P 槽断言未闭，卡级不写 completed。证据 `out/review/stage-07-rr/T-14/20261208-b3b4/`。
 
-T-15 当前为**部分成立/active**。push17 `04c82267` 已提交 CLI/键位/platform 骨架；push27–push30 `f1b95ecd`/`ee544eb2`/`25edbbd3`/`127b88f1` 已修复进程级启动/错误窗口；P4-01 主要向量已补（曾成功→失败未恢复 exit1；失败→F5 恢复静音零点 exit0；无参 Esc/help exit0；语法失败 exit1；合法缺能力 `player.project.load_failed` ← `assets.database.dependency_missing`；Empty 连续 F5 不记未恢复；13/13 startup ctest），P4-02 外部 50ms 采样 125 样本（切换前峰值 93,904 KB、全程 95,696 KB，Prepared 2→1，只记录不设阈）。Stop/自然结束仅“进程存活后真实 WM_CLOSE exit0”，无显式 Stop 日志，仍部分成立；仍缺真实 `SdlPlayerSurface`/`commandForAction` 全链、P4-06/08–10、D-14/F525、正式 keymap/支持表、真实音频/设备与 Release 全量 ctest。
+T-15 当前为**部分成立/active**。push36 `6cbdb144` 已接 S2 生产窗口选栈：`runRealtimePlayer` 单 owner/单循环、Stop 保窗、Quit 不合成结果、D-16 退出谓词、close 顺序；candidate `--execution-test-only` 载体路径/capability 集与 Debug/candidate-only S/R/Escape/close-fail 钩子已接；24/24 进程用例（含 4 条正向）、stop_quit 30/30、playback 40,567/245、execution host 82/51,711、player control 59/1,130、CLK 8/8。仍缺正式 release 实时预算/S3、真实音频/显示设备、全量 CTest/Release、D-16 真实关闭失败路径与 audio pending 注入 seam；Stop/自然结束显式标记仍部分成立。证据 `out/review/stage-07-rr/T-15/20261208-s2-integration/`。
 
 T-07 当前为**部分成立/active**，三批 16 文件已随 push18 提交 `c2511c30`；20 ID 处置见 `T-07/T-07-dispositions.md`，负向链接 0→1→0；CHART_FORMAT 一段暂缓；待 T-09 逐项核实。
 
@@ -55,7 +55,7 @@ T-16（候选 Writer 与损失报告）S1–S8 已提交并推送（push15–pus
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品 HEAD `127b88f1`（42 笔，tree `e812de86`），docs HEAD `a591deec`；T-10/T-11 completed，T-13 部分成立（PA-03/PA-05 已闭合，A/B/C 全量与最终接受待补），T-14 S4-4/S5，T-15 进程级启动/错误窗口已修、剩余 surface/设备，设备与 owner 接受待定 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品/远端 HEAD `dee05ca7`（52 笔，tree `5e71b47f`，版本 `26.12.8-1`）；T-10/T-11 completed，T-13 部分成立（A/B/C 全量与最终接受待补），T-14 B3/B4 已入、held/S4-4/S5 未闭，T-15 S2 已入、release/设备未闭，设备与 owner 接受待定；下一步 B5、docs、设备与阶段接受 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 
