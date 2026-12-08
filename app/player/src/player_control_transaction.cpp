@@ -545,8 +545,10 @@ auto PlayerController::runStop() -> core::Result<void> {
             publishFailure("gameplay_stop_control", PlayerFailureKind::Run);
             return core::unexpected(std::move(stopped.error()).withContext("command", "stop"));
         }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
         if (gameplay_)
             gameplay_->reset(true);
+#endif
         return {};
     }
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
