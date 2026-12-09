@@ -1794,6 +1794,153 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         CHECK(rejected.error().message().find("parallel to GPR0") != std::string::npos);
         CHECK(rejected.error().context().back().value == "/GPR0");
     }
+    SECTION("ordinary source JSON lowers RES1 FactBinding rows without prepared-row fixtures") {
+        using V = json::Value;
+        using O = V::Object;
+        using A = V::Array;
+
+        auto chart = jsonValue(sourceText);
+        auto* gameplay = chart.find("gameplay");
+        REQUIRE(gameplay != nullptr);
+        auto* common = gameplay->find("common");
+        REQUIRE(common != nullptr);
+        common->object()->insert_or_assign("factBindings",
+                                           V{A{V{"source.binding"}}});
+        const std::string targetId = "019c0000-0000-5abc-8def-000000000002";
+        auto bindings = jsonValue(R"([{
+            "bindingId":"source.binding",
+            "source":{
+                "chartEntryId":"chart.entry.one",
+                "invocationId":"core.bind",
+                "moduleId":"module.one",
+                "exportId":"export.one",
+                "emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}],
+                "requirementLocalId":"req.one"
+            },
+            "phase":"tap","outcome":"hit","timing":"any",
+            "target":"019c0000-0000-5abc-8def-000000000002",
+            "visible":false,"start":123456,"end":null,
+            "aggregation":"any","groupMembers":[]
+        }])");
+        common->object()->insert_or_assign("presentationBindings", std::move(bindings));
+
+        const auto hasTargetIdentity = [](const V& requirement) {
+            const auto* identity = requirement.find("identity");
+            const auto* chartEntry = identity == nullptr ? nullptr : identity->find("chartEntryId");
+            const auto* invocation = identity == nullptr ? nullptr : identity->find("invocationId");
+            const auto* moduleId = identity == nullptr ? nullptr : identity->find("moduleId");
+            const auto* exportId = identity == nullptr ? nullptr : identity->find("exportId");
+            const auto* localId = identity == nullptr ? nullptr : identity->find("requirementLocalId");
+            const auto* emissionPath = identity == nullptr ? nullptr : identity->find("emissionPath");
+            if (chartEntry == nullptr || chartEntry->string() == nullptr ||
+                *chartEntry->string() != "chart.entry.one" || invocation == nullptr ||
+                invocation->string() == nullptr || *invocation->string() != "core.bind" ||
+                moduleId == nullptr || moduleId->string() == nullptr ||
+                *moduleId->string() != "module.one" || exportId == nullptr ||
+                exportId->string() == nullptr || *exportId->string() != "export.one" ||
+                localId == nullptr || localId->string() == nullptr ||
+                *localId->string() != "req.one" || emissionPath == nullptr ||
+                emissionPath->array() == nullptr || emissionPath->array()->size() != 1)
+                return false;
+            const auto& step = emissionPath->array()->front();
+            const auto* node = step.find("nodeId");
+            const auto* repeat = step.find("repeatIndex");
+            return node != nullptr && node->string() != nullptr &&
+                   *node->string() == "__direct__" && repeat != nullptr &&
+                   repeat->string() != nullptr && *repeat->string() == "0";
+        };
+
+        std::size_t patchedRequirementCount = 0;
+        std::vector<chart::ProjectDocument> authoredDocuments;
+        authoredDocuments.reserve(docs.size());
+        for (const auto& document : docs) {
+            auto module = ok(json::parse(document.utf8Text,
+                                         json::ParseLimits{1U << 22, 128, 1U << 20}));
+            auto* extensions = module.find("extensions");
+            auto* gameplayExtension = extensions == nullptr
+                                          ? nullptr
+                                          : extensions->find("cuexis.gameplay.v3");
+            auto* requirements = gameplayExtension == nullptr
+                                     ? nullptr
+                                     : gameplayExtension->find("requirements");
+            if (requirements != nullptr && requirements->array() != nullptr) {
+                for (auto& requirement : *requirements->array()) {
+                    if (!hasTargetIdentity(requirement))
+                        continue;
+                    requirement.object()->insert_or_assign(
+                        "factBindingRefs", V{A{V{"source.binding"}}});
+                    ++patchedRequirementCount;
+                }
+            }
+            authoredDocuments.push_back({document.path, ok(json::serialize(module))});
+        }
+        REQUIRE(patchedRequirementCount == 1);
+
+        auto artifact = compile(ok(json::serialize(chart)), authoredDocuments);
+        REQUIRE(artifact.resources.bindings.size() == 1);
+        const auto& lowered = artifact.resources.bindings.front();
+        CHECK(lowered.id == "source.binding");
+        CHECK(lowered.phase == 0);
+        CHECK(lowered.outcome == 0);
+        CHECK(lowered.timing == 0);
+        CHECK(lowered.visible == false);
+        CHECK(lowered.start == 123456);
+        CHECK_FALSE(lowered.end.has_value());
+        CHECK(lowered.aggregation == 0);
+        CHECK(lowered.groupMembers.empty());
+
+        const auto target = std::ranges::find_if(
+            artifact.chart.entities, [&](const auto& entity) {
+                return chart::candidateExecutionId(entity.identity) == targetId;
+            });
+        REQUIRE(target != artifact.chart.entities.end());
+        CHECK(lowered.target ==
+              static_cast<std::uint32_t>(target - artifact.chart.entities.begin()));
+
+        const auto owner = std::ranges::find_if(artifact.owners, [](const auto& candidate) {
+            const auto& identity = candidate.requirement;
+            return identity.chartEntryId == "chart.entry.one" &&
+                   identity.invocationId == "core.bind" && identity.moduleId == "module.one" &&
+                   identity.exportId == "export.one" &&
+                   identity.emissionPath ==
+                       std::vector<judgement::EmissionPathStep>{{"__direct__", 0}} &&
+                   identity.requirementLocalId == "req.one";
+        });
+        REQUIRE(owner != artifact.owners.end());
+        CHECK(lowered.requirement == static_cast<std::uint32_t>(owner - artifact.owners.begin()));
+        REQUIRE(artifact.rows.grc0FactBindings.size() == 1);
+        const auto& factBindingRow = artifact.rows.grc0FactBindings.front();
+        const auto factBindingId = std::ranges::find_if(factBindingRow, [](const auto& atom) {
+            return std::holds_alternative<std::string>(atom);
+        });
+        REQUIRE(factBindingId != factBindingRow.end());
+        CHECK(std::get<std::string>(*factBindingId) == "source.binding");
+
+        std::size_t factBindingReferenceCount = 0;
+        for (const auto& document : authoredDocuments) {
+            const auto module = ok(json::parse(document.utf8Text,
+                                                json::ParseLimits{1U << 22, 128, 1U << 20}));
+            const auto* extension = module.find("extensions");
+            const auto* gameplayExtension = extension == nullptr
+                                                ? nullptr
+                                                : extension->find("cuexis.gameplay.v3");
+            const auto* requirements = gameplayExtension == nullptr
+                                           ? nullptr
+                                           : gameplayExtension->find("requirements");
+            if (requirements == nullptr || requirements->array() == nullptr)
+                continue;
+            factBindingReferenceCount += std::ranges::count_if(
+                *requirements->array(), [&](const auto& requirement) {
+                    const auto* refs = requirement.find("factBindingRefs");
+                    return hasTargetIdentity(requirement) && refs != nullptr &&
+                           refs->array() != nullptr && refs->array()->size() == 1 &&
+                           refs->array()->front().string() != nullptr &&
+                           *refs->array()->front().string() == "source.binding";
+                });
+        }
+        CHECK(factBindingReferenceCount == 1);
+    }
+
     SECTION("PA-05 non-empty authored bindings are carrier stable") {
         auto base = compile(sourceText, docs);
         REQUIRE(base.owners.size() >= 2);
