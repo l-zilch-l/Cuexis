@@ -12,13 +12,13 @@ authority: owns
 
 ## 当前阶段与工作项
 
-2026-12-09 收尾快照：远端/产品 HEAD `dee05ca7`（52 笔，tree `5e71b47f`，版本 `26.12.8-1`）；push37 审批 `7527299616`、Version Gate `48133516126` success；Windows 四 lane 只余既有 4 个 GL/frame 已知红，Linux 只余既有 GCC Shared Release `reference_host_staging` 红。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active。T-15 S2 生产窗口选栈/Stop 保窗/Quit/D-16/24 项进程用例与 T-14 B3/B4/control_pending 回收随 push36 入远端；T-14 held 相位仍无法核实，T-15 release/真实设备未闭。T-09 退场仍不成立；下一步 B5、docs、设备与阶段接受。
+2026-12-09 收尾快照：远端/产品 HEAD `3c1d7191`（54 笔，tree `2460fa1e`，版本 `26.12.8-1`）；push38 审批 `7529167799`、Version Gate `48146341188` success；push39 审批 `7531130127`、Version Gate `48160308401` success；CI 无新红，Windows 仅既有 4 个 GL/frame 红、Linux 仅既有 GCC Shared Release staging 红。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active。T-14 B5 P4 真实向量已入 push39（P4-03/05/11/13 部分成立、P4-07 无法核实）；T-15 S2 与 T-14 B3/B4 仍在。T-09 退场仍不成立；下一步 docs 收尾、设备复核、B6 归属与阶段接受准备。
 
 当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成；T-01/T-03/T-04 仍 active（T-03/T-04 历史验收成立，T-01 部分成立），波次 5 的 T-02/T-05/T-17 也仍 active。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
 
 ## 当前任务
 
-2026-12-09 当前任务：T-10/T-11 completed；T-13 剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受；T-14 B3/B4 已入远端，held 相位无法核实、Pause/Resume outcome 无 result rail、S4-4/S5 与 release 预算/迟到输入 fact/owner 级 P 槽断言未闭；T-15 S2 生产选栈已入，正式 release 实时预算/S3、真实音频/显示设备、全量 CTest/Release、D-16 真实关闭失败与 audio pending seam 未闭。下一步 B5 收敛、docs 收尾、设备复核与阶段接受准备；T-09 退场仍不成立。
+2026-12-09 当前任务：T-10/T-11 completed；T-13 剩余 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受；T-14 B5 已入，P4-03/05/11/13 部分成立、P4-07 无法核实，P4-05 acceptedThrough 为空、P4-07 设备 seam、held 相位、S4-4/S5、release 预算、迟到输入 fact 与 owner 级 P 槽断言未闭；T-15 S2 已入，正式 release 实时预算/S3、真实音频/显示设备、全量 CTest/Release、D-16 真实关闭失败与 audio pending seam 未闭。下一步 docs 收尾、设备复核、B6 归属与阶段接受准备；T-09 退场仍不成立。工作区保留 `E:\Cuexis`、主 worktree、`out/local-commits`、`out/sources/r4/prepd-original`；归档 `out/review/worktree-audit-20261209/`、`out/review/stage-07-rr/worktree-archive-20261209/`、`out/review/stage-07-rr/cd-builds-archive-20261209/`。
 
 2026-12-04 T-13 已恢复推进。在途批次已提交并推送为 `287f8234`（PR 47）；审批评论 `7390273296`；Version Gate `47188728656` 成功。PA-05 正常入口默认变换修复已实施（`engine/runtime/src/chart_world_instantiator.cpp`、`tests/playback/rr_compiled_capsule_contract_tests.cpp` 为本批次工作改动），已双复核通过、owner 已接受跨路径统一语义，随本批次提交。本轮另修复 hosted CI 新增的两个红：`engine/gameplay_packed/src/compiled_capsule_read.cpp` 缺 `<cstring>`（GCC candidate 编译红）与 HANDOFF 指向 `out/` 的断链；`<cstring>` 已提交为 `fe7f9b91`，随本批次推送；HANDOFF 断链修复随本批次推送后复跑 hosted CI。当前 hosted CI 既有红：Windows MSVC/MinGW 的 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`）、GCC Shared Release 的 `reference_host_staging` 共享库缺失、vcpkg SSL 环境红、`cuexis_external_consumer_add_subdirectory_audio_sdl` 消费者红。
 
@@ -73,17 +73,19 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 1. T-08 补证已完成；按结果回填 A-04（仍部分成立，F306/F405/F510 owner 处置待定）并更新文档。
 2. T-10/T-11 已完成（completed）；T-13 的 PA-03/PA-05 已闭合，继续 A/B/C 全量、installed facade 同 build/prefix、R5/hosted/Release 与最终接受材料。
 3. T-13：PA-03 已按 owner A 接受 test-only carrier，PA-05 Project 未选文件已闭合；重跑 A/B/C 与 full CTest，补齐 installed facade 同 build/prefix 记录后整理最终接受材料。
-4. T-14：B3/B4 已入；继续 B5 收敛、held 相位 fixture、Pause/Resume result rail、S4-4/S5、release 预算、迟到输入 fact 与 owner 级 P 槽断言。
+4. T-14：B5 已入；继续 P4-03/07/11/13 精确载体与设备 seam、P4-05 acceptedThrough、held fixture、S4-4/S5、release 预算、迟到输入 fact、owner 级 P 槽断言与 B6 归属。
 5. T-15：S2 已入；补正式 release 实时预算/S3、真实音频/显示设备、全量 CTest/Release、D-16 真实关闭失败路径与 audio pending 注入 seam；保持部分成立。
 6. T-07/T-09：T-09 逐项核实 T-07 20 个 ID；执行阴性复核与最终门禁。设备/发布按 `device-verification-checklist.md` 取得 R5/GL、Darwin、音频、实体设备/GPU 证据；owner 裁定 hosted/WSL、candidate Release、F306/F405/F510；最后请求阶段接受。
 
 ## 阻塞与待决
 
-2026-12-09 当前阻塞：A-04 仅剩 F306/F405/F510 owner 处置与 T-08 剩余观察；T-13 A/B-C 全量与 installed facade 同 build/prefix；T-14 B3/B4 已入、held 相位/S4-4/S5/release 预算与 owner 级 P 槽断言；T-15 S2 已入、release 实时预算/真实设备/全量 CTest/D-16 真实关闭失败与 audio pending seam；设备 8 项待 owner；hosted/WSL、candidate Release 待 owner；CI 已知红（4 frame/GL、GCC Shared Release `reference_host_staging`、startup_failure）；T-09 退场不成立。D-20 §51 已落位，F132 保留到旧路径退役。
+2026-12-09 当前阻塞：A-04 仅剩 F306/F405/F510 owner 处置与 T-08 剩余观察；T-13 A/B-C 全量与 installed facade 同 build/prefix；T-14 B5 已入、P4-03/05/11/13 部分、P4-07 无法核实、P4-05 acceptedThrough/设备 seam/held/S4-4/S5/release 预算/owner 级 P 槽断言；T-15 S2 已入、release 实时预算/真实设备/全量 CTest/D-16 真实关闭失败与 audio pending seam；设备 8 项待 owner；hosted/WSL、candidate Release 待 owner；CI 已知红（4 frame/GL、GCC Shared Release `reference_host_staging`、startup_failure）；T-09 退场不成立。D-20 §51 已落位，F132 保留到旧路径退役。
 
 F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。2026-12-05 D-20 已按 ADR 0048 在 findings §51 登记为“正式旧语料不适用、内部候选语料可回归”；旧代码退役前不关闭 F132/D-20 未核实项。
 
 ## 验证状态
+
+2026-12-09 push39 快照：T-14 B5 P4 真实向量 3/46；`cuexis_execution_host_tests` 85 cases/51,554 assertions（约 51.5k；回执 51,539）、playback 245/40,567、`rr_session_control*` 8/114；P4-03/05/11/13 部分成立、P4-07 无法核实；`player_control` 10 红未定位、未做基线对照、不计通过（需另行基线对照）。push38/39 审批与 Version Gate 成功；CI 无新红，Windows 仅既有 4 GL/frame、Linux 仅既有 GCC Shared Release staging。
 
 2026-12-09 push37 快照：T-15 S2 进程用例 24/24（20 process + 4 positive，连续两轮）、stop_quit 30/30；playback 40,567/245、execution host 82/51,711、player control 59/1,130、session-control 5/68、CLK 8/8。T-14 B3/B4：playback 242/40,532、execution host 80/51,872、diagnostics 10/146、session-control 5/68、CLK 1/1；held 相位仍为 100 miss，无法核实。CI：Windows 四 lane 只余既有 4 GL/frame 红，Linux 只余 GCC Shared Release staging 红。
 
@@ -161,6 +163,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-09：更新到 push39 `3c1d7191`/54 笔/`26.12.8-1`；T-14 B5 P4-03/05/11/13 部分成立、P4-07 无法核实，记录 85/约 51.5k、245/40,567、8/114 与未闭项；T-15 S2/T-13 carrier 口径保持；记录工作区保留与归档路径，下一步 docs 收尾、设备复核、B6 归属与阶段接受准备。
 
 2026-12-09：push36/37 后刷新 T-15 S2、T-14 B3/B4 与 T-13 carrier 联动；记录远端 dee05ca7/52 笔/26.12.8-1、24 项进程证据、control_pending 回收与 held 无法核实；下一步 B5、docs、设备与阶段接受。
 
