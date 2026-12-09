@@ -19,7 +19,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
-2026-12-09 收尾快照：远端/产品 HEAD `3c1d7191`（54 笔，tree `2460fa1e`，版本 `26.12.8-1`）；push38 审批 `7529167799`、Version Gate `48146341188` success；push39 审批 `7531130127`、Version Gate `48160308401` success；CI 无新红，Windows 仅既有 4 个 GL/frame 红、Linux 仅既有 GCC Shared Release staging 红。PR 47 open/base `43eb0c94`，未合并。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active；T-09 退场不成立。T-14 B5 P4 真实向量已入 push39，P4-03/05/11/13 部分成立、P4-07 无法核实；下一步 docs 收尾、设备复核、B6 归属与 owner 阶段接受准备；不写阶段接受。
+2026-12-09 收尾快照：远端/产品 HEAD `33648480`（55 笔，tree `b5e0f3ce`，版本 `26.12.9-1`）；push40 审批 `7538834779`、Version Gate `48217790109` success。CI：Windows 4 lane 仅既有 4 个 GL/frame 已知红（Build 成功进入 Test，MSVC PR 1337 tests/4 fail），Linux 仅既有 GCC Shared Release staging；无新红。PR 47 open/base `43eb0c94`，未合并。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active；T-09 退场不成立。T-14 B5 P4-03/05/11/13 部分成立、P4-07 无法核实；下一步 docs 收尾（push41）、设备复核、B6 归属、T-13/T-14/T-15 阶段接受与 T-09 退场；不写阶段接受。
 
 2026-12-03 PR 47 已按新指令转为仅本地工作。撤销前最后读回的 PR head 为日期提交 `d12e5d55`。批准助手留下草稿；该状态已于 2026-12-04 刷新：批次重新提交并推送为 `287f8234`，审批评论 `7390273296` 与 Version Gate `47188728656` 成功回执已取得。见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。
 
@@ -55,7 +55,7 @@ T-16（候选 Writer 与损失报告）S1–S8 已提交并推送（push15–pus
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品/远端 HEAD `3c1d7191`（54 笔，tree `2460fa1e`，版本 `26.12.8-1`）；T-10/T-11 completed，T-13 部分成立（A/B/C 全量与最终接受待补），T-14 B5 已入、P4-03/05/11/13 部分成立/P4-07 无法核实，T-15 S2 已入、release/设备未闭，设备与 owner 接受待定；下一步 docs 收尾、设备复核、B6 归属与阶段接受准备 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品/远端 HEAD `33648480`（55 笔，tree `b5e0f3ce`，版本 `26.12.9-1`）；T-10/T-11 completed，T-13 部分成立（A/B/C 全量与最终接受待补），T-14 B5 已入、P4-03/05/11/13 部分成立/P4-07 无法核实，T-15 S2 已入、release/设备未闭，设备与 owner 接受待定；下一步 docs 收尾（push41）、设备复核、B6 归属、T-13/T-14/T-15 阶段接受与 T-09 退场；不写阶段接受。 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 
