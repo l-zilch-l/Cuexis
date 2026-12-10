@@ -363,8 +363,12 @@ auto PlayerSmokeBinding::notePresented(const PlayerPresentedFrame& presented)
     -> core::Result<void> {
     const auto borrowed = std::exchange(borrowedProbe_, std::nullopt);
     const auto* frame = std::exchange(probedFrame_, nullptr);
-    if (!borrowed) {
+    if (presented.renderedFrames != 1) {
         return {};
+    }
+    if (!borrowed || frame == nullptr) {
+        return core::unexpected(core::Error{"player.smoke_test.borrowed_probe_missing",
+                                            "Smoke frame 1 requires both borrowed probes"});
     }
     if (presented.laidOutFrame != frame) {
         return core::unexpected(core::Error{"player.smoke_test.frame_mismatch",
