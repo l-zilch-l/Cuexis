@@ -76,7 +76,23 @@ struct SentinelState final {
     std::int32_t frontFace{};
     std::int32_t polygonMode{};
     std::int32_t activeTexture{};
+
+    auto operator==(const SentinelState&) const -> bool = default;
 };
+
+struct ReadbackState final {
+    std::int32_t framebuffer{};
+    std::int32_t readBuffer{};
+    std::int32_t packBuffer{};
+    std::array<std::int32_t, 4> pack{};
+
+    auto operator==(const ReadbackState&) const -> bool = default;
+};
+
+[[nodiscard]] auto captureReadbackState() -> ReadbackState;
+void setReadbackState(const ReadbackState& state);
+[[nodiscard]] auto currentProbeAttachments(bool reading) -> Framebuffer;
+[[nodiscard]] auto probeObjectsReleased(const Framebuffer& framebuffer) -> bool;
 
 // Owns every GL handle a test creates and releases them in one place.
 class GlObjectPool final {

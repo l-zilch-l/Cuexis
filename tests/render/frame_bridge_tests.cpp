@@ -7,6 +7,7 @@
 #include "lifecycle_probe_entry.hpp"
 #include "presentation_fixture.hpp"
 #include <cuexis/playback/frame_layout_access.hpp>
+#include <cuexis_internal/pixel_probe.hpp>
 
 #include <cuexis/platform_sdl/sdl_runtime.hpp>
 #include <cuexis/platform_sdl/sdl_window.hpp>
@@ -16,6 +17,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -24,10 +26,12 @@
 #include <filesystem>
 #include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -59,6 +63,7 @@ struct GlFixtureCreation final {
     std::string stage;
     std::string error;
     bool videoUnavailable{};
+    std::string code;
 };
 
 auto createGlFixture() -> GlFixtureCreation {
@@ -66,11 +71,13 @@ auto createGlFixture() -> GlFixtureCreation {
     auto runtime = cuexis::platform_sdl::SdlRuntime::create();
     if (!runtime) {
         const bool videoUnavailable = runtime.error().code() == "platform.sdl.init_failed";
-        return {nullptr, "sdl_video", std::string{runtime.error().message()}, videoUnavailable};
+        return {nullptr, "sdl_video", std::string{runtime.error().message()}, videoUnavailable,
+                std::string{runtime.error().code()}};
     }
     auto configuration = cuexis::render_opengl::configureOpenGlContext(*runtime);
     if (!configuration) {
-        return {nullptr, "opengl_context", std::string{configuration.error().message()}, false};
+        return {nullptr, "opengl_context", std::string{configuration.error().message()}, false,
+                std::string{configuration.error().code()}};
     }
     cuexis::platform_sdl::WindowConfig windowConfig;
     windowConfig.title = "Cuexis frame bridge probe";
@@ -81,17 +88,20 @@ auto createGlFixture() -> GlFixtureCreation {
     windowConfig.openGl = true;
     auto window = cuexis::platform_sdl::SdlWindow::create(*runtime, windowConfig);
     if (!window) {
-        return {nullptr, "opengl_window", std::string{window.error().message()}, false};
+        return {nullptr, "opengl_window", std::string{window.error().message()}, false,
+                std::string{window.error().code()}};
     }
     auto backend = cuexis::render_opengl::OpenGlBackend::create(*window, std::move(*configuration));
     if (!backend) {
-        return {nullptr, "opengl_backend", std::string{backend.error().message()}, false};
+        return {nullptr, "opengl_backend", std::string{backend.error().message()}, false,
+                std::string{backend.error().code()}};
     }
     return {std::make_unique<GlFixture>(
                 GlFixture{std::move(*runtime), std::move(*window), std::move(*backend)}),
             {},
             {},
-            false};
+            false,
+            {}};
 }
 
 [[noreturn]] void rejectGlFixture(const GlFixtureCreation& creation) {
@@ -322,6 +332,292 @@ TEST_CASE("rr_frame_layout_gl_bridge", "[render][opengl][frame-layout][bridge]")
     const auto routesAfter = cuexis::render_opengl::test_support::drawRoutes();
     CHECK(routesAfter == routesBefore);
     cuexis::render_opengl::test_support::bindFramebuffer(0);
+}
+
+namespace {
+
+namespace gl_support = cuexis::render_opengl::test_support;
+using cuexis::playback::experimental::LaidOutFrame;
+using cuexis::presentation_renderer::summaryDigest;
+using cuexis::render_opengl::detail::BorrowedProbeHooks;
+using cuexis::render_opengl::detail::BorrowedProbePhase;
+using cuexis::render_opengl::detail::OpenGlDiagnosticsAccess;
+
+struct BorrowedProbeTrace final {
+    struct Visit final {
+        BorrowedProbePhase phase;
+        const LaidOutFrame* frame;
+        gl_support::Framebuffer fbo;
+        std::array<std::int32_t, 2> pixel;
+        std::array<std::int32_t, 4> viewport;
+    };
+    std::vector<Visit> visits;
+    std::optional<BorrowedProbePhase> failure;
+
+    auto hooks() -> BorrowedProbeHooks {
+        return {this,
+                [](void* context, BorrowedProbePhase phase, const LaidOutFrame& frame,
+                   std::uint32_t name,
+                   std::array<std::int32_t, 2> pixel) -> cuexis::core::Result<void> {
+                    auto& trace = *static_cast<BorrowedProbeTrace*>(context);
+                    const bool reading = phase == BorrowedProbePhase::ReadOmitted ||
+                                         phase == BorrowedProbePhase::ReadEmpty;
+                    const auto fbo = gl_support::currentProbeAttachments(reading);
+                    CHECK(fbo.name == name);
+                    CHECK(fbo.color != 0);
+                    CHECK(fbo.depth != 0);
+                    trace.visits.push_back(
+                        {phase, &frame, fbo, pixel, gl_support::captureSentinelState().viewport});
+                    if (phase == trace.failure) {
+                        return cuexis::core::unexpected(cuexis::core::Error{
+                            "test.borrowed_probe.failure", "Injected second probe failure"});
+                    }
+                    return {};
+                }};
+    }
+};
+
+constexpr std::array probePhases{BorrowedProbePhase::DrawOmitted, BorrowedProbePhase::ReadOmitted,
+                                 BorrowedProbePhase::DrawEmpty, BorrowedProbePhase::ReadEmpty};
+constexpr gl_support::Pixel cyan{0, 255, 255, 255};
+constexpr gl_support::Pixel magenta{255, 0, 255, 255};
+
+void checkBorrowedVisits(const BorrowedProbeTrace& trace, std::size_t expectedVisits,
+                         const LaidOutFrame& frame) {
+    REQUIRE(trace.visits.size() == expectedVisits);
+    const auto& fbo = trace.visits.front().fbo;
+    for (std::size_t i = 0; i < trace.visits.size(); ++i) {
+        const auto& visit = trace.visits[i];
+        CHECK(visit.phase == probePhases[i]);
+        CHECK(visit.frame == &frame);
+        CHECK(visit.fbo.name == fbo.name);
+        CHECK(visit.fbo.color == fbo.color);
+        CHECK(visit.fbo.depth == fbo.depth);
+        CHECK(visit.pixel == std::array<std::int32_t, 2>{4, 4});
+        if (visit.phase == BorrowedProbePhase::DrawOmitted ||
+            visit.phase == BorrowedProbePhase::DrawEmpty) {
+            CHECK(visit.viewport == std::array<std::int32_t, 4>{2, 2, 4, 4});
+        }
+    }
+    CHECK(gl_support::probeObjectsReleased(fbo));
+}
+
+} // namespace
+
+TEST_CASE("rr_borrowed_gl_owner_probe", "[render][opengl][frame-layout][borrowed-probe]") {
+    auto creation = createGlFixture();
+    if (!creation.fixture) {
+        const auto detail = creation.stage + ": " + creation.code + " / " + creation.error;
+        if (creation.code == "render.opengl.version_unsupported" ||
+            creation.code == "render.opengl.profile_unsupported" ||
+            (creation.videoUnavailable && creation.error == "No available video device")) {
+            SKIP("OpenGL owner probe unverified: " << detail);
+        }
+        FAIL(detail);
+    }
+    auto& fixture = *creation.fixture;
+    auto& backend = fixture.backend;
+    std::printf("GL owner probe context: %s\n", gl_support::contextSummary().c_str());
+
+    cuexis::playback::PlaybackSession session;
+    auto source = cuexis::playback::PlaybackSource::fromChartText(R"({
+        "format":"cuexis.chart","version":3,"chartId":"01a00000-0000-7abc-8def-000000000f43",
+        "metadata":{},"timing":{"offsetMs":0,"defaultBpm":120,"tempoEvents":[],"stops":[]},
+        "camera":{"type":"perspective","fovY":60,"near":0.1,"far":1000},
+        "templates":[],"behaviors":[],"objects":[],"requiredExtensions":[],"extensions":{}
+    })");
+    REQUIRE(source.has_value());
+    auto prepared =
+        session.prepareLoad(std::move(*source), cuexis::playback::PlaybackMode::ChartClock);
+    REQUIRE(prepared.has_value());
+    auto input = prepared->materializePresentation(
+        backend.capabilities(), {}, backend.identity().instance, backend.identity().generation, 1);
+    REQUIRE(input.has_value());
+    const std::array framings{FrameFraming{AspectRatio{1, 1}, 1.0}};
+    REQUIRE(cuexis::playback::detail::FrameLayoutAccess::attachFramings(*prepared, framings));
+    auto gpu = cuexis::render_opengl::experimental::prepareLaidOutOwned(backend, *input, framings);
+    REQUIRE(gpu.has_value());
+    REQUIRE(backend.accepts(*gpu));
+    REQUIRE(session.commit(std::move(*prepared)));
+    backend.activate(std::move(*gpu));
+    REQUIRE(OpenGlDiagnosticsAccess::setPixelReadback(backend, true));
+
+    std::size_t extractions{};
+    const auto extract = [&](const FrameTarget& target, gl_support::Pixel color) -> LaidOutFrame {
+        ++extractions;
+        auto result = cuexis::playback::experimental::extractLaidOutFrame(session, target);
+        REQUIRE(result.has_value());
+        REQUIRE(result->has_value());
+        auto frame = std::move(**result);
+        REQUIRE(frame.snapshot().objects.empty());
+        // The fixture owns a mutable frame. Override the materializer's fixed clear color.
+        auto& snapshot = const_cast<cuexis::playback::FrameSnapshot&>(frame.snapshot());
+        snapshot.clearRed = static_cast<float>(color[0]) / 255.0F;
+        snapshot.clearGreen = static_cast<float>(color[1]) / 255.0F;
+        snapshot.clearBlue = static_cast<float>(color[2]) / 255.0F;
+        snapshot.clearAlpha = static_cast<float>(color[3]) / 255.0F;
+        return frame;
+    };
+    const auto drawable = fixture.window.drawableSize();
+    REQUIRE(drawable.has_value());
+    REQUIRE(drawable->width >= 8);
+    REQUIRE(drawable->height >= 8);
+    const auto width = static_cast<std::uint32_t>(drawable->width);
+    const auto height = static_cast<std::uint32_t>(drawable->height);
+    // Anchor the formal leg to the same absolute GL rectangle on the native drawable.
+    const FrameTarget windowTarget{{width, height}, {1, height - 6, 6, 4}, FrameRotation::Deg0};
+    constexpr FrameTarget pixelTarget{{8, 8}, {1, 2, 6, 4}, FrameRotation::Deg0};
+    const auto submit = [&](const LaidOutFrame& frame) {
+        auto summary =
+            cuexis::render_opengl::experimental::submitLaidOut(backend, frame, windowTarget);
+        if (!summary) {
+            INFO(summary.error().code() << " / " << summary.error().message());
+            REQUIRE(summary.has_value());
+        }
+        return summaryDigest(*summary);
+    };
+    const auto requireNoPresent = [&] {
+        CHECK_FALSE(OpenGlDiagnosticsAccess::hasPendingPresent(backend));
+        const auto result = backend.present();
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error().code() == "presentation.renderer.frame.not_submitted");
+    };
+    const auto sentinelFrame = extract(windowTarget, magenta);
+    submit(sentinelFrame);
+    const auto sentinel = backend.lastPixelProbe();
+    REQUIRE(sentinel.rgba == magenta);
+    CHECK_FALSE(sentinel.presentationDrawn);
+    REQUIRE(OpenGlDiagnosticsAccess::hasPendingPresent(backend));
+
+    GlObjectPool objects;
+    const auto cleanDraw = gl_support::captureSentinelState();
+    const auto cleanRead = gl_support::captureReadbackState();
+    auto dirtyDraw = gl_support::makeSentinelState();
+    const auto drawFbo = objects.completeColorDepthFramebuffer(16, 16);
+    const auto readFbo = objects.completeColorDepthFramebuffer(16, 16);
+    dirtyDraw.framebuffer = drawFbo.name;
+    dirtyDraw.renderbuffer = drawFbo.depth;
+    gl_support::createSentinelObjects(objects, dirtyDraw);
+    gl_support::setSentinelState(dirtyDraw);
+    auto dirtyRead = cleanRead;
+    dirtyRead.framebuffer = static_cast<std::int32_t>(readFbo.name);
+    dirtyRead.readBuffer = static_cast<std::int32_t>(gl_support::noAttachment);
+    dirtyRead.packBuffer = static_cast<std::int32_t>(objects.buffer());
+    dirtyRead.pack = {8, 7, 2, 1};
+    gl_support::setReadbackState(dirtyRead);
+    const auto expectedDraw = gl_support::captureSentinelState();
+    const auto checkRestored = [&] {
+        CHECK(gl_support::captureSentinelState() == expectedDraw);
+        CHECK(gl_support::captureReadbackState() == dirtyRead);
+        const auto probe = backend.lastPixelProbe();
+        CHECK(probe.rgba == sentinel.rgba);
+        CHECK(probe.presentationDrawn == sentinel.presentationDrawn);
+    };
+    const auto restoreClean = [&] {
+        gl_support::setSentinelState(cleanDraw);
+        gl_support::setReadbackState(cleanRead);
+    };
+    const auto setDirty = [&] {
+        gl_support::setSentinelState(dirtyDraw);
+        gl_support::setReadbackState(dirtyRead);
+    };
+    const auto probe = [&](const LaidOutFrame& frame, BorrowedProbeTrace& trace) {
+        const auto hooks = trace.hooks();
+        return OpenGlDiagnosticsAccess::probeBorrowedFramePair(backend, frame,
+                                                               frame.layout().target, &hooks);
+    };
+    const auto checkPair = [&](const auto& pair) {
+        if (!pair) {
+            INFO(pair.error().code() << " / " << pair.error().message());
+            REQUIRE(pair.has_value());
+        }
+        CHECK(pair->omitted.rgba == cyan);
+        CHECK(pair->empty.rgba == cyan);
+        CHECK(summaryDigest(pair->omitted.summary) == summaryDigest(pair->empty.summary));
+    };
+
+    const auto exactFrame = extract(pixelTarget, cyan);
+    BorrowedProbeTrace exactTrace;
+    auto exactPair = probe(exactFrame, exactTrace);
+    checkPair(exactPair);
+    checkBorrowedVisits(exactTrace, 4, exactFrame);
+    checkRestored();
+    CHECK(OpenGlDiagnosticsAccess::hasPendingPresent(backend));
+    restoreClean();
+    REQUIRE(backend.present());
+    requireNoPresent();
+    std::puts("GL 8x8 host=(1,2,6,4) content=(2,2,4,4) pixel=(4,4) "
+              "omitted=0,255,255,255 empty=0,255,255,255");
+
+    setDirty();
+    const auto beforeExtraction = extractions;
+    const auto frame = extract(windowTarget, cyan);
+    BorrowedProbeTrace trace;
+    auto result = probe(frame, trace);
+    checkPair(result);
+    auto borrowed = std::optional{std::move(*result)};
+    checkBorrowedVisits(trace, 4, frame);
+    checkRestored();
+    requireNoPresent();
+
+    SECTION("formal commit and disabled-hook control") {
+        restoreClean();
+        const LaidOutFrame& formalFrame = frame;
+        CHECK(&formalFrame == trace.visits[0].frame);
+        CHECK(&formalFrame == trace.visits[2].frame);
+        const auto formalDigest = submit(formalFrame);
+        const auto formal = backend.lastPixelProbe();
+        CHECK(formal.rgba == cyan);
+        CHECK(formalDigest == summaryDigest(borrowed->omitted.summary));
+        CHECK(formalDigest == summaryDigest(borrowed->empty.summary));
+        CHECK(extractions - beforeExtraction == 1);
+        REQUIRE(OpenGlDiagnosticsAccess::hasPendingPresent(backend));
+        REQUIRE(backend.present());
+        requireNoPresent();
+
+        const auto reference = extract(windowTarget, cyan);
+        const auto referenceDigest = submit(reference);
+        const auto referenceProbe = backend.lastPixelProbe();
+        CHECK(referenceDigest == formalDigest);
+        CHECK(referenceProbe.rgba == formal.rgba);
+        CHECK(referenceProbe.presentationDrawn == formal.presentationDrawn);
+        REQUIRE(backend.present());
+        requireNoPresent();
+        std::printf("GL borrowed-omitted=%p borrowed-empty=%p formal=%p extractions=1 "
+                    "formal-and-disabled-hook digest=%llu rgba=0,255,255,255 one-present-each\n",
+                    static_cast<const void*>(trace.visits[0].frame),
+                    static_cast<const void*>(trace.visits[2].frame),
+                    static_cast<const void*>(&formalFrame),
+                    static_cast<unsigned long long>(formalDigest));
+    }
+
+    const auto checkFailure = [&](BorrowedProbePhase phase, const char* stage, std::size_t visits) {
+        borrowed.reset(); // Each attempt owns its result, including the absence of a pair.
+        const auto next = extract(windowTarget, cyan);
+        BorrowedProbeTrace failureTrace;
+        failureTrace.failure = phase;
+        const auto result = probe(next, failureTrace);
+        REQUIRE_FALSE(result.has_value());
+        CHECK(result.error().code() == "test.borrowed_probe.failure");
+        CHECK(result.error().message() == "Injected second probe failure");
+        CHECK(std::ranges::any_of(result.error().context(), [&](const auto& context) {
+            return context.key == "probe_stage" && context.value == stage;
+        }));
+        CHECK_FALSE(borrowed.has_value());
+        checkBorrowedVisits(failureTrace, visits, next);
+        checkRestored();
+        requireNoPresent();
+        restoreClean();
+        std::printf("GL %s cause preserved visits=%zu no-pair no-present state-restored "
+                    "FBO-and-attachments-released\n",
+                    stage, visits);
+    };
+    SECTION("independent second draw failure") {
+        checkFailure(BorrowedProbePhase::DrawEmpty, "draw_empty", 3);
+    }
+    SECTION("independent second readback failure") {
+        checkFailure(BorrowedProbePhase::ReadEmpty, "read_empty", 4);
+    }
 }
 
 TEST_CASE("rr_frame_capabilities_initialization", "[render][opengl][capabilities]") {

@@ -29,6 +29,7 @@ if(TARGET cuexis_render_opengl)
             ${PROJECT_SOURCE_DIR}/engine/playback/experimental_include
             ${PROJECT_SOURCE_DIR}/engine/playback/internal
             ${PROJECT_SOURCE_DIR}/engine/playback/src
+            ${PROJECT_SOURCE_DIR}/engine/render_opengl/internal
             ${PROJECT_SOURCE_DIR}/engine/render_opengl/src
             ${PROJECT_SOURCE_DIR}/engine/shader/include
             ${PROJECT_SOURCE_DIR}/tests/playback

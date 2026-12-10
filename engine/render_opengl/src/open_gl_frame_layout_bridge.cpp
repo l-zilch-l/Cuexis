@@ -9,6 +9,7 @@
 #include <cuexis/render_opengl/open_gl_backend.hpp>
 
 #include "../internal/cuexis_internal/gpu_storage_observer.hpp"
+#include "../internal/cuexis_internal/pixel_probe.hpp"
 
 #include <SDL3/SDL.h>
 #include <glad/glad.h>
@@ -30,6 +31,20 @@
 namespace cuexis::render_opengl {
 
 namespace detail {
+struct BorrowedProbeCall final {
+    const BorrowedProbeHooks* hooks;
+    BorrowedProbePhase phase;
+    const playback::experimental::LaidOutFrame& frame;
+    std::uint32_t framebuffer;
+    std::array<std::int32_t, 2> pixel;
+
+    [[nodiscard]] auto visit() const -> core::Result<void> {
+        if (hooks != nullptr && hooks->visit != nullptr) {
+            return hooks->visit(hooks->object, phase, frame, framebuffer, pixel);
+        }
+        return {};
+    }
+};
 // The experimental frame bridge needs owner-private access to the backend cache. The source-only
 // header keeps this seam as a forward declaration so installed/source consumers do not include the
 // playback experimental header.
@@ -37,11 +52,11 @@ struct OpenGlFrameLayoutAccess final {
     [[nodiscard]] static auto prepare(OpenGlBackend&, const playback::PresentationCandidateInput&,
                                       std::span<const playback::experimental::FrameFraming>)
         -> core::Result<presentation_renderer::PreparedPresentation>;
-    [[nodiscard]] static auto submit(OpenGlBackend&, const playback::experimental::LaidOutFrame&,
-                                     const playback::experimental::FrameTarget& currentTarget,
-                                     const render::RenderScene* debugScene, bool borrowed,
-                                     std::uint32_t borrowedName,
-                                     playback::FrameViewport borrowedExtent)
+    [[nodiscard]] static auto
+    submit(OpenGlBackend&, const playback::experimental::LaidOutFrame&,
+           const playback::experimental::FrameTarget& currentTarget,
+           const render::RenderScene* debugScene, bool borrowed, std::uint32_t borrowedName,
+           playback::FrameViewport borrowedExtent, const BorrowedProbeCall* probe = nullptr)
         -> core::Result<presentation_renderer::DrawSummary>;
 };
 } // namespace detail
@@ -178,13 +193,137 @@ struct BorrowedDrawState final {
     std::uint32_t debugVertexBuffer{};
     std::int32_t viewProjectionLocation{};
     presentation_renderer::DrawSummary summary{};
+    const detail::BorrowedProbeCall* probe{};
 };
 
 auto borrowedDraw(void* context) -> core::Result<void> {
     auto& state = *static_cast<BorrowedDrawState*>(context);
+    if (state.probe != nullptr) {
+        if (auto traced = state.probe->visit(); !traced) {
+            return traced;
+        }
+    }
     return drawLaidOutContent(*state.snapshot, *state.active, *state.pipeline, state.debugScene,
                               state.debugProgram, state.debugVertexArray, state.debugVertexBuffer,
                               state.viewProjectionLocation, state.summary);
+}
+
+[[nodiscard]] auto glContentRect(const playback::experimental::FrameLayout& layout) noexcept
+    -> detail::GlRect {
+    const auto& target = layout.target;
+    return detail::toGlRect({target.host.x + layout.content.x, target.host.y + layout.content.y,
+                             layout.content.width, layout.content.height},
+                            target.extent);
+}
+
+struct ProbeFramebuffer final {
+    GLuint fbo{};
+    GLuint color{};
+    GLuint depth{};
+
+    ProbeFramebuffer() = default;
+    ProbeFramebuffer(const ProbeFramebuffer&) = delete;
+    auto operator=(const ProbeFramebuffer&) -> ProbeFramebuffer& = delete;
+
+    ~ProbeFramebuffer() {
+        glDeleteFramebuffers(1, &fbo);
+        glDeleteRenderbuffers(1, &color);
+        glDeleteRenderbuffers(1, &depth);
+    }
+
+    [[nodiscard]] auto allocate(playback::FrameViewport extent) -> core::Result<void> {
+        struct RestoreBindings final {
+            GLint draw{};
+            GLint renderbuffer{};
+            ~RestoreBindings() {
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(draw));
+                glBindRenderbuffer(GL_RENDERBUFFER, static_cast<GLuint>(renderbuffer));
+            }
+        } saved;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &saved.draw);
+        glGetIntegerv(GL_RENDERBUFFER_BINDING, &saved.renderbuffer);
+        glGenFramebuffers(1, &fbo);
+        glGenRenderbuffers(1, &color);
+        glGenRenderbuffers(1, &depth);
+        if (!fbo || !color || !depth) {
+            return core::unexpected(core::Error{"render.opengl.framebuffer.incomplete",
+                                                "Unable to allocate the borrowed probe FBO"});
+        }
+        const auto width = static_cast<GLsizei>(extent.width);
+        const auto height = static_cast<GLsizei>(extent.height);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+        glBindRenderbuffer(GL_RENDERBUFFER, color);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, width, height);
+        glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+                                  color);
+        glBindRenderbuffer(GL_RENDERBUFFER, depth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+        glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+        const auto status = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
+        const auto error = glGetError();
+        if (status != GL_FRAMEBUFFER_COMPLETE || error != GL_NO_ERROR) {
+            return core::unexpected(core::Error{"render.opengl.framebuffer.incomplete",
+                                                "The borrowed probe framebuffer is incomplete"}
+                                        .withContext("gl_status", std::to_string(status))
+                                        .withContext("gl_error", std::to_string(error)));
+        }
+        return {};
+    }
+};
+
+class ProbeReadbackState final {
+  public:
+    explicit ProbeReadbackState(GLuint fbo) {
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &fbo_);
+        glGetIntegerv(GL_READ_BUFFER, &readBuffer_);
+        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &packBuffer_);
+        for (std::size_t i = 0; i < pack_.size(); ++i) {
+            glGetIntegerv(packNames[i], &pack_[i]);
+        }
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
+        glReadBuffer(GL_COLOR_ATTACHMENT0);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        for (std::size_t i = 0; i < pack_.size(); ++i) {
+            glPixelStorei(packNames[i], i == 0 ? 1 : 0);
+        }
+    }
+
+    ~ProbeReadbackState() {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(fbo_));
+        glReadBuffer(static_cast<GLenum>(readBuffer_));
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, static_cast<GLuint>(packBuffer_));
+        for (std::size_t i = 0; i < pack_.size(); ++i) {
+            glPixelStorei(packNames[i], pack_[i]);
+        }
+    }
+
+    ProbeReadbackState(const ProbeReadbackState&) = delete;
+    auto operator=(const ProbeReadbackState&) -> ProbeReadbackState& = delete;
+
+  private:
+    static constexpr std::array<GLenum, 4> packNames{GL_PACK_ALIGNMENT, GL_PACK_ROW_LENGTH,
+                                                     GL_PACK_SKIP_ROWS, GL_PACK_SKIP_PIXELS};
+    std::array<GLint, packNames.size()> pack_{};
+    GLint fbo_{};
+    GLint readBuffer_{};
+    GLint packBuffer_{};
+};
+
+[[nodiscard]] auto readProbePixel(const detail::BorrowedProbeCall& call)
+    -> core::Result<std::array<std::uint8_t, 4>> {
+    const ProbeReadbackState saved{call.framebuffer};
+    if (auto traced = call.visit(); !traced) {
+        return core::unexpected(std::move(traced.error()));
+    }
+    std::array<std::uint8_t, 4> rgba{};
+    glReadPixels(call.pixel[0], call.pixel[1], 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    const auto error = glGetError();
+    if (error != GL_NO_ERROR) {
+        return core::unexpected(
+            core::Error{"render.opengl.readback_failed", "Unable to read the borrowed probe pixel"}
+                .withContext("gl_error", std::to_string(error)));
+    }
+    return rgba;
 }
 
 } // namespace
@@ -295,8 +434,14 @@ auto detail::OpenGlFrameLayoutAccess::prepare(
 auto detail::OpenGlFrameLayoutAccess::submit(
     OpenGlBackend& backend, const playback::experimental::LaidOutFrame& frame,
     const playback::experimental::FrameTarget& currentTarget, const render::RenderScene* debugScene,
-    bool borrowed, std::uint32_t borrowedName, playback::FrameViewport borrowedExtent)
+    bool borrowed, std::uint32_t borrowedName, playback::FrameViewport borrowedExtent,
+    const BorrowedProbeCall* borrowedProbe)
     -> core::Result<presentation_renderer::DrawSummary> try {
+    if (!SDL_IsMainThread() || !backend.ownerThread_.isCurrent()) {
+        return core::unexpected(core::Error{"render.opengl.not_main_thread",
+                                            "The OpenGL backend belongs to another thread"}
+                                    .withContext("operation", "submit_laid_out"));
+    }
     if (backend.deviceLost_) {
         return core::unexpected(core::Error{"presentation.renderer.surface.lost",
                                             "The presentation surface is lost until rebuild"});
@@ -345,6 +490,10 @@ auto detail::OpenGlFrameLayoutAccess::submit(
     }
 
     if (borrowed) {
+        if (backend.context_ == nullptr || SDL_GL_GetCurrentContext() != backend.context_) {
+            return core::unexpected(core::Error{"render.opengl.context_current_failed",
+                                                "Borrowed drawing requires the backend context"});
+        }
         const detail::BorrowedGlFramebuffer targetFbo{borrowedName, borrowedExtent};
         detail::FrameClearValues clear;
         clear.color = {frame.snapshot().clearRed, frame.snapshot().clearGreen,
@@ -356,7 +505,9 @@ auto detail::OpenGlFrameLayoutAccess::submit(
                                 backend.debugProgram_,
                                 backend.debugVertexArray_,
                                 backend.debugVertexBuffer_,
-                                backend.viewProjectionLocation_};
+                                backend.viewProjectionLocation_,
+                                {},
+                                borrowedProbe};
         auto drawn =
             detail::drawBorrowedFrame(targetFbo, frame.layout(), clear, &borrowedDraw, &state);
         if (!drawn) {
@@ -396,10 +547,7 @@ auto detail::OpenGlFrameLayoutAccess::submit(
     }
 
     const auto host = detail::toGlRect(target.host, target.extent);
-    const auto absoluteContent = playback::experimental::PixelRect{
-        target.host.x + frame.layout().content.x, target.host.y + frame.layout().content.y,
-        frame.layout().content.width, frame.layout().content.height};
-    const auto content = detail::toGlRect(absoluteContent, target.extent);
+    const auto content = glContentRect(frame.layout());
 
     presentation_renderer::DrawSummary summary{};
     {
@@ -449,6 +597,89 @@ auto detail::OpenGlFrameLayoutAccess::submit(
 } catch (...) {
     return core::unexpected(
         core::Error{"render.opengl.presentation.draw_failed", "OpenGL laid-out frame failed"});
+}
+
+auto detail::OpenGlDiagnosticsAccess::hasPendingPresent(const OpenGlBackend& backend) noexcept
+    -> bool {
+    backend.ownerThread_.assertCurrent();
+    return backend.frameSubmitted_;
+}
+
+auto detail::OpenGlDiagnosticsAccess::probeBorrowedFramePair(
+    OpenGlBackend& backend, const playback::experimental::LaidOutFrame& frame,
+    const playback::experimental::FrameTarget& currentTarget, const BorrowedProbeHooks* hooks)
+    -> core::Result<BorrowedFrameProbePair> try {
+    if (!SDL_IsMainThread() || !backend.ownerThread_.isCurrent()) {
+        return core::unexpected(core::Error{"render.opengl.not_main_thread",
+                                            "The borrowed probe belongs to the GL owner"});
+    }
+    if (!sameTarget(frame.layout().target, currentTarget)) {
+        return core::unexpected(
+            layoutMismatch("frame_target_changed", frame.layout().target, currentTarget));
+    }
+    constexpr auto maxSize = static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max());
+    const auto extent = currentTarget.extent;
+    if (!extent.width || !extent.height || extent.width > maxSize || extent.height > maxSize) {
+        return core::unexpected(core::Error{"render.opengl.presentation.target_mismatch",
+                                            "The probe extent does not fit OpenGL"});
+    }
+    if (backend.context_ == nullptr || SDL_GL_GetCurrentContext() != backend.context_) {
+        return core::unexpected(core::Error{"render.opengl.context_current_failed",
+                                            "Borrowed probing requires the backend context"}
+                                    .withContext("probe_stage", "create"));
+    }
+    ProbeFramebuffer storage;
+    if (auto allocated = storage.allocate(extent); !allocated) {
+        return core::unexpected(std::move(allocated.error()).withContext("probe_stage", "create"));
+    }
+    const experimental::BorrowedGlFramebuffer fbo{storage.fbo, extent};
+    const auto content = glContentRect(frame.layout());
+    const std::array<std::int32_t, 2> pixel{content.x + content.width / 2,
+                                            content.y + content.height / 2};
+    const auto probe = [&](const render::RenderScene* scene) -> core::Result<BorrowedFrameProbe> {
+        const auto call = BorrowedProbeCall{
+            hooks, scene ? BorrowedProbePhase::DrawEmpty : BorrowedProbePhase::DrawOmitted, frame,
+            fbo.name, pixel};
+        auto summary =
+            hooks != nullptr
+                ? OpenGlFrameLayoutAccess::submit(backend, frame, currentTarget, scene, true,
+                                                  fbo.name, fbo.extent, &call)
+                : experimental::submitLaidOut(backend, frame, currentTarget, scene, &fbo);
+        if (!summary) {
+            return core::unexpected(
+                std::move(summary.error())
+                    .withContext("probe_stage", scene ? "draw_empty" : "draw_omitted"));
+        }
+        const auto drawError = glGetError();
+        if (drawError != GL_NO_ERROR) {
+            return core::unexpected(
+                core::Error{"render.opengl.draw_failed", "Borrowed probe draw failed"}
+                    .withContext("gl_error", std::to_string(drawError))
+                    .withContext("probe_stage", scene ? "draw_empty" : "draw_omitted"));
+        }
+        auto rgba = readProbePixel(BorrowedProbeCall{
+            hooks, scene ? BorrowedProbePhase::ReadEmpty : BorrowedProbePhase::ReadOmitted, frame,
+            fbo.name, pixel});
+        if (!rgba) {
+            return core::unexpected(
+                std::move(rgba.error())
+                    .withContext("probe_stage", scene ? "read_empty" : "read_omitted"));
+        }
+        return BorrowedFrameProbe{std::move(*summary), *rgba};
+    };
+    auto omitted = probe(nullptr);
+    if (!omitted) {
+        return core::unexpected(std::move(omitted.error()));
+    }
+    const render::RenderScene emptyScene;
+    auto empty = probe(&emptyScene);
+    if (!empty) {
+        return core::unexpected(std::move(empty.error()));
+    }
+    return BorrowedFrameProbePair{std::move(*omitted), std::move(*empty)};
+} catch (...) {
+    return core::unexpected(
+        core::Error{"render.opengl.readback_failed", "Borrowed probe could not complete"});
 }
 
 } // namespace cuexis::render_opengl

@@ -1,5 +1,4 @@
 #include "player_smoke.hpp"
-#include <cuexis_internal/pixel_probe.hpp>
 
 #include "player_log.hpp"
 #include "snapshot_scene.hpp"
@@ -46,9 +45,13 @@ auto PlayerSmokeBinding::hooks() -> PlayerHooks {
         };
     }
     if (smokeTest_) {
-        bound.beforeSubmit = [this](const playback::FrameSnapshot& snapshot,
-                                    std::uint32_t renderedFrames) {
-            return beforeSubmit(snapshot, renderedFrames);
+        bound.beforeSubmit = [this](const playback::FrameSnapshot&, std::uint32_t) {
+            return beforeSubmit();
+        };
+        bound.beforeLaidOutSubmit = [this](const playback::experimental::LaidOutFrame& frame,
+                                           const playback::experimental::FrameTarget& target,
+                                           std::uint32_t renderedFrames) {
+            return beforeLaidOutSubmit(frame, target, renderedFrames);
         };
         bound.notePresented = [this](const PlayerPresentedFrame& presented) {
             return notePresented(presented);
@@ -334,42 +337,45 @@ auto PlayerSmokeBinding::afterTimelineAdvance(PlayerClockContext& context) -> co
     return {};
 }
 
-auto PlayerSmokeBinding::beforeSubmit(const playback::FrameSnapshot& snapshot,
-                                      std::uint32_t renderedFrames) -> core::Result<void> {
-    if (auto enabled =
-            render_opengl::detail::OpenGlDiagnosticsAccess::setPixelReadback(backend_, true);
-        !enabled)
-        return core::unexpected(std::move(enabled.error()));
+auto PlayerSmokeBinding::beforeSubmit() -> core::Result<void> {
+    borrowedProbe_.reset();
+    probedFrame_ = nullptr;
+    return render_opengl::detail::OpenGlDiagnosticsAccess::setPixelReadback(backend_, true);
+}
+
+auto PlayerSmokeBinding::beforeLaidOutSubmit(const playback::experimental::LaidOutFrame& frame,
+                                             const playback::experimental::FrameTarget& target,
+                                             std::uint32_t renderedFrames) -> core::Result<void> {
     if (renderedFrames != 1) {
         return {};
     }
-    omittedDebugSummary_.emplace();
-    if (auto result = backend_.renderPresentationFrame(snapshot, nullptr, &*omittedDebugSummary_);
-        !result) {
-        return core::unexpected(
-            std::move(result.error()).withContext("operation", "debug_summary_omitted"));
+    auto probed = render_opengl::detail::OpenGlDiagnosticsAccess::probeBorrowedFramePair(
+        backend_, frame, target);
+    if (!probed) {
+        return core::unexpected(std::move(probed.error()));
     }
-    render::RenderScene emptyScene;
-    emptyDebugSummary_.emplace();
-    if (auto result = backend_.renderPresentationFrame(snapshot, &emptyScene, &*emptyDebugSummary_);
-        !result) {
-        return core::unexpected(
-            std::move(result.error()).withContext("operation", "debug_summary_empty"));
-    }
+    borrowedProbe_ = std::move(*probed);
+    probedFrame_ = &frame;
     return {};
 }
 
 auto PlayerSmokeBinding::notePresented(const PlayerPresentedFrame& presented)
     -> core::Result<void> {
-    if (!omittedDebugSummary_ || !emptyDebugSummary_) {
+    const auto borrowed = std::exchange(borrowedProbe_, std::nullopt);
+    const auto* frame = std::exchange(probedFrame_, nullptr);
+    if (!borrowed) {
         return {};
     }
+    if (presented.laidOutFrame != frame) {
+        return core::unexpected(core::Error{"player.smoke_test.frame_mismatch",
+                                            "Borrowed probes did not observe the presented frame"});
+    }
     const auto& drawSummary = presented.summary;
-    const auto omittedDigest = presentation_renderer::summaryDigest(*omittedDebugSummary_);
-    const auto emptyDigest = presentation_renderer::summaryDigest(*emptyDebugSummary_);
+    const auto omittedDigest = presentation_renderer::summaryDigest(borrowed->omitted.summary);
+    const auto emptyDigest = presentation_renderer::summaryDigest(borrowed->empty.summary);
     const auto populatedDigest = presentation_renderer::summaryDigest(drawSummary);
-    if (omittedDebugSummary_->debugPassEnabled != emptyDebugSummary_->debugPassEnabled ||
-        omittedDebugSummary_->debugPassEnabled != drawSummary.debugPassEnabled ||
+    if (borrowed->omitted.summary.debugPassEnabled != borrowed->empty.summary.debugPassEnabled ||
+        borrowed->omitted.summary.debugPassEnabled != drawSummary.debugPassEnabled ||
         omittedDigest != emptyDigest || omittedDigest != populatedDigest) {
         return core::unexpected(
             core::Error{"player.smoke_test.debug_summary_mismatch",
@@ -380,8 +386,6 @@ auto PlayerSmokeBinding::notePresented(const PlayerPresentedFrame& presented)
     }
     logger_.info("player.smoke_test",
                  "Debug summary parity held for omitted, empty, and populated scenes");
-    omittedDebugSummary_.reset();
-    emptyDebugSummary_.reset();
     return {};
 }
 

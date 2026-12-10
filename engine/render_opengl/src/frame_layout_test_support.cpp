@@ -374,35 +374,42 @@ auto makeSentinelState() -> SentinelState {
 }
 
 void setSentinelState(const SentinelState& state) {
+    const auto setEnabled = [](GLenum capability, bool enabled) {
+        if (enabled) {
+            glEnable(capability);
+        } else {
+            glDisable(capability);
+        }
+    };
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, static_cast<GLuint>(state.framebuffer));
     glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(state.framebuffer));
     glBindRenderbuffer(GL_RENDERBUFFER, static_cast<GLuint>(state.renderbuffer));
     glViewport(state.viewport[0], state.viewport[1], state.viewport[2], state.viewport[3]);
     glScissor(state.scissorBox[0], state.scissorBox[1], state.scissorBox[2], state.scissorBox[3]);
-    glDisable(GL_SCISSOR_TEST);
+    setEnabled(GL_SCISSOR_TEST, state.scissorTest);
     glClearColor(state.clearColor[0], state.clearColor[1], state.clearColor[2],
                  state.clearColor[3]);
     glClearDepth(static_cast<GLdouble>(state.clearDepth));
     glClearStencil(0);
     glColorMask(state.colorMask[0], state.colorMask[1], state.colorMask[2], state.colorMask[3]);
     glDepthMask(state.depthMask ? GL_TRUE : GL_FALSE);
-    glEnable(GL_DEPTH_TEST);
+    setEnabled(GL_DEPTH_TEST, state.depthTest);
     glDepthFunc(static_cast<GLenum>(state.depthFunc));
-    glEnable(GL_BLEND);
+    setEnabled(GL_BLEND, state.blend);
     glBlendFuncSeparate(static_cast<GLenum>(state.blendSourceRgb),
                         static_cast<GLenum>(state.blendDestinationRgb),
                         static_cast<GLenum>(state.blendSourceAlpha),
                         static_cast<GLenum>(state.blendDestinationAlpha));
     glBlendEquationSeparate(static_cast<GLenum>(state.blendEquationRgb),
                             static_cast<GLenum>(state.blendEquationAlpha));
-    glEnable(GL_CULL_FACE);
+    setEnabled(GL_CULL_FACE, state.cullFace);
     glCullFace(static_cast<GLenum>(state.cullMode));
     glFrontFace(static_cast<GLenum>(state.frontFace));
-    glEnable(GL_STENCIL_TEST);
-    glEnable(GL_RASTERIZER_DISCARD);
-    glEnable(GL_COLOR_LOGIC_OP);
+    setEnabled(GL_STENCIL_TEST, state.stencilTest);
+    setEnabled(GL_RASTERIZER_DISCARD, state.rasterizerDiscard);
+    setEnabled(GL_COLOR_LOGIC_OP, state.colorLogicOp);
     glLogicOp(static_cast<GLenum>(state.logicOp));
-    glEnable(GL_FRAMEBUFFER_SRGB);
+    setEnabled(GL_FRAMEBUFFER_SRGB, state.framebufferSrgb);
     glPolygonMode(GL_FRONT_AND_BACK, static_cast<GLenum>(state.polygonMode));
     glDepthRange(static_cast<GLdouble>(state.depthRange[0]),
                  static_cast<GLdouble>(state.depthRange[1]));
@@ -477,6 +484,52 @@ auto captureSentinelState() -> SentinelState {
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &value);
     state.readFramebuffer = static_cast<std::uint32_t>(value);
     return state;
+}
+
+namespace {
+constexpr std::array<GLenum, 4> pixelPackParameters{GL_PACK_ALIGNMENT, GL_PACK_ROW_LENGTH,
+                                                    GL_PACK_SKIP_ROWS, GL_PACK_SKIP_PIXELS};
+}
+
+auto captureReadbackState() -> ReadbackState {
+    ReadbackState state;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &state.framebuffer);
+    glGetIntegerv(GL_READ_BUFFER, &state.readBuffer);
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &state.packBuffer);
+    for (std::size_t i = 0; i < state.pack.size(); ++i) {
+        glGetIntegerv(pixelPackParameters[i], &state.pack[i]);
+    }
+    return state;
+}
+
+void setReadbackState(const ReadbackState& state) {
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(state.framebuffer));
+    glReadBuffer(static_cast<GLenum>(state.readBuffer));
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, static_cast<GLuint>(state.packBuffer));
+    for (std::size_t i = 0; i < state.pack.size(); ++i) {
+        glPixelStorei(pixelPackParameters[i], state.pack[i]);
+    }
+}
+
+auto currentProbeAttachments(bool reading) -> Framebuffer {
+    const GLenum binding = reading ? GL_READ_FRAMEBUFFER_BINDING : GL_DRAW_FRAMEBUFFER_BINDING;
+    const GLenum target = reading ? GL_READ_FRAMEBUFFER : GL_DRAW_FRAMEBUFFER;
+    GLint framebuffer{};
+    GLint color{};
+    GLint depth{};
+    glGetIntegerv(binding, &framebuffer);
+    glGetFramebufferAttachmentParameteriv(target, GL_COLOR_ATTACHMENT0,
+                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &color);
+    glGetFramebufferAttachmentParameteriv(target, GL_DEPTH_ATTACHMENT,
+                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &depth);
+    return {static_cast<GLuint>(framebuffer), static_cast<GLuint>(color),
+            static_cast<GLuint>(depth)};
+}
+
+auto probeObjectsReleased(const Framebuffer& framebuffer) -> bool {
+    return glIsFramebuffer(framebuffer.name) == GL_FALSE &&
+           glIsRenderbuffer(framebuffer.color) == GL_FALSE &&
+           glIsRenderbuffer(framebuffer.depth) == GL_FALSE;
 }
 
 } // namespace cuexis::render_opengl::test_support
