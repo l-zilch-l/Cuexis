@@ -51,6 +51,7 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-10 | [T-13 方案一双 Debug 验证回执](verification/2026-12-10-t-13-option1-frozen-debug.md) | `4bfcbce1`。Headless 注册 1,534、通过 1,532、失败 0、跳过 2、未运行 0、退出 0。Shared 注册 1,679、通过 1,672、失败 0、跳过 7、未运行 0、退出 0。同构建安装具名核证覆盖 Headless、Shared。RR-F548 已核实／已修。 |
 | 2026-12-10 | [T-13 两套候选 Debug 全量测试和安装验证](verification/2026-12-10-t-13-frozen-debug.md) | 同提交 Headless 和 Shared 全量及同构建 installed facade 回执。两套安装成立，Source profile 准入 RR-F548 开放 |
 | 2026-12-03 | [T-10 安装 facade 续记](verification/2026-12-03-t-10-installed-facade-continuation.md) | 旧 4/4 与历史静态/动态结果保留；新安装 public facade 在 prepare/commit 后返回无绑定 v3，任务重开为部分成立；列 T-13 三路内容与共同关闭点 |
 | 2026-12-03 | [T-12 卡级覆盖与缺项](evidence/t-12/2026-12-03/card-coverage.txt)、[早期 timing 红据与 selector 复验](evidence/t-12/2026-12-03/timing-current-red-summary.txt) | `36d6f506` timing/Chart 12,529/356，`b426e835` 生产接缝 12,529/374。随后独立复跑 TT-01/02 及完整夹具 TT-03 均通过，旧红据按时点保留，Gate 0 开放 |
