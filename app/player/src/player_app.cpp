@@ -438,15 +438,17 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
             options, *appConfig, logger,
             RealtimePlayerDevices{*runtime, *window, backendHolder, std::move(surface)});
         // Close order: the owner was closed inside runRealtimePlayer (including on errors); the
-        // backend closes next, before the window/runtime destructors. A close failure keeps the
-        // run's exit predicate non-zero even if the frame loop itself returned success.
-        auto backendClosed = backendHolder->close();
-        if (!backendClosed) {
-            if (realtimeResult) {
-                return core::unexpected(std::move(backendClosed.error()));
+        // remaining backend closes before the window/runtime destructors. The worker may have
+        // released it while waiting for the drawable to recover.
+        if (backendHolder) {
+            if (auto backendClosed = backendHolder->close(); !backendClosed) {
+                if (realtimeResult) {
+                    return core::unexpected(std::move(backendClosed.error()));
+                }
+                logger.warn("player.realtime.close",
+                            std::string{"The backend close also failed: "} +
+                                std::string{backendClosed.error().message()});
             }
-            logger.warn("player.realtime.close", std::string{"The backend close also failed: "} +
-                                                     std::string{backendClosed.error().message()});
         }
         return realtimeResult;
     }
