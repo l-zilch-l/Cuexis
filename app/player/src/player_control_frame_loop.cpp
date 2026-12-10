@@ -1,5 +1,6 @@
 #include "player_control.hpp"
 
+#include "../../execution_host/frame_observation.hpp"
 #include "frame_diagnostics.hpp"
 #include "player_log.hpp"
 #include "snapshot_scene.hpp"
@@ -78,6 +79,36 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
     std::optional<playback::experimental::LaidOutFrame> laidOutFrame;
     render::RenderScene scene;
     auto& controller = input.controller;
+    using playback::detail::describeFrameTarget;
+    using playback::detail::sameFrameTarget;
+    using playback::experimental::FrameTarget;
+    const bool layoutPath = input.layoutBinding != nullptr && input.layoutBinding->valid();
+    if (layoutPath && input.layoutBinding->renderer != &input.renderer) {
+        return core::unexpected(playback::detail::layoutUnsupported("renderer_mismatch"));
+    }
+    const auto readTarget = [&]() -> core::Result<FrameTarget> {
+        if (layoutPath && input.readFrameTarget) {
+            return input.readFrameTarget();
+        }
+        auto drawable = input.surface.drawableSize();
+        if (!drawable) {
+            return core::unexpected(
+                std::move(drawable.error()).withContext("operation", "query_drawable_size"));
+        }
+        const auto width = static_cast<std::uint32_t>(std::max(drawable->width, 0));
+        const auto height = static_cast<std::uint32_t>(std::max(drawable->height, 0));
+        return FrameTarget{
+            {width, height}, {0, 0, width, height}, playback::experimental::FrameRotation::Deg0};
+    };
+    const auto targetChanged = [&](const FrameTarget& requested, const FrameTarget& current) {
+        if (sameFrameTarget(requested, current)) {
+            return false;
+        }
+        input.logger.info("host.rpa.context_stale",
+                          "frame_target_changed requested=" + describeFrameTarget(requested) +
+                              " current=" + describeFrameTarget(current));
+        return true;
+    };
 
     // Samples the active clock and advances the timeline. Called once per frame, and again when a
     // command inside a hook replaced the active bundle.
@@ -296,15 +327,13 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
             if (auto result = controller.session().update(runtimeFrame); !result)
             return core::unexpected(std::move(result.error()));
 
-        auto drawableSizeResult = input.surface.drawableSize();
+        auto frameTarget = readTarget();
         if (traceReloadFrame)
             input.logger.info("player.reload.frame", "Runtime update returned");
-        if (!drawableSizeResult) {
-            return core::unexpected(std::move(drawableSizeResult.error())
-                                        .withContext("operation", "query_drawable_size"));
+        if (!frameTarget) {
+            return core::unexpected(std::move(frameTarget.error()));
         }
-        const auto width = static_cast<std::uint32_t>(std::max(drawableSizeResult->width, 0));
-        const auto height = static_cast<std::uint32_t>(std::max(drawableSizeResult->height, 0));
+        const auto [width, height] = frameTarget->extent;
         if (auto resized = input.renderer.resize(width, height); !resized) {
             return core::unexpected(
                 std::move(resized.error()).withContext("operation", "resize_presentation"));
@@ -313,15 +342,10 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
         if (input.measurementTrace)
             input.measurementTrace->confirmed("resize");
 #endif
-        const bool layoutPath = input.layoutBinding != nullptr && input.layoutBinding->valid();
-        const playback::experimental::FrameTarget frameTarget{
-            {width, height}, {0, 0, width, height}, playback::experimental::FrameRotation::Deg0};
         laidOutFrame.reset();
         if (layoutPath) {
-            // The target and the committed laid-out frame are taken from the same owner round; the
-            // ordinary loop submits this value immediately, so there is no stale attempt to drop.
             auto extracted =
-                playback::experimental::extractLaidOutFrame(controller.session(), frameTarget);
+                playback::experimental::extractLaidOutFrame(controller.session(), *frameTarget);
             if (!extracted) {
                 return core::unexpected(std::move(extracted.error()));
             }
@@ -365,9 +389,37 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
         if (input.showFps)
             if (auto overlay = appendFpsOverlay(frameSnapshot, fpsMeter.reading(), scene); !overlay)
                 return overlay;
+        if (layoutPath) {
+            auto currentTarget = readTarget();
+            if (!currentTarget) {
+                return core::unexpected(std::move(currentTarget.error()));
+            }
+            if (targetChanged(laidOutFrame->layout().target, *currentTarget)) {
+                laidOutFrame.reset();
+                continue;
+            }
+            if (input.hooks.beforeLaidOutSubmit) {
+                if (auto probed = input.hooks.beforeLaidOutSubmit(*laidOutFrame, *currentTarget,
+                                                                  renderedFrames);
+                    !probed) {
+                    return core::unexpected(std::move(probed.error()));
+                }
+                // The smoke hook may run GL or other owner code. Re-read after it so the final
+                // comparison and formal submit are adjacent on the owner.
+                currentTarget = readTarget();
+                if (!currentTarget) {
+                    return core::unexpected(std::move(currentTarget.error()));
+                }
+                if (targetChanged(laidOutFrame->layout().target, *currentTarget)) {
+                    laidOutFrame.reset();
+                    continue;
+                }
+            }
+            frameTarget = std::move(currentTarget);
+        }
         auto submitted = layoutPath
                              ? input.layoutBinding->submit(input.layoutBinding->object,
-                                                           *laidOutFrame, frameTarget, &scene)
+                                                           *laidOutFrame, *frameTarget, &scene)
                              : input.renderer.submit(snapshot, &scene);
         if (traceReloadFrame)
             input.logger.info("player.reload.frame", "Renderer submit returned");
@@ -397,7 +449,8 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
                                                std::chrono::steady_clock::now() - renderStarted)
                                                .count(),
                                        .renderer = input.renderer,
-                                       .controller = controller};
+                                       .controller = controller,
+                                       .laidOutFrame = laidOutFrame ? &*laidOutFrame : nullptr};
         if (input.showFps)
             fpsMeter.notePresented();
         if (input.hooks.notePresented) {

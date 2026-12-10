@@ -7,6 +7,9 @@
 #include "player_control_fixture.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include "../../app/execution_host/frame_observation.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -15,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -219,4 +223,116 @@ TEST_CASE("rr_frame_diagnostics", "[player][control][frame][diagnostics]") {
         CHECK(fixture.renderer.submits == probe.notedMicroseconds.size());
         CHECK(fixture.renderer.presents == probe.notedMicroseconds.size());
     }
+}
+
+TEST_CASE("ordinary Player discards changed physical layout before submit and recovers",
+          "[player][control][frame][frame-layout]") {
+    using cuexis::playback::detail::FrameLayoutRendererBinding;
+    using cuexis::playback::detail::sameFrameTarget;
+    using cuexis::playback::experimental::FrameFraming;
+    using cuexis::playback::experimental::FrameRotation;
+    using cuexis::playback::experimental::FrameTarget;
+    using cuexis::playback::experimental::LaidOutFrame;
+    const std::string_view changedField =
+        GENERATE("host.x", "host.y", "host.width", "host.height", "rotation", "extent", "empty");
+    CAPTURE(changedField);
+    const FrameTarget original{{1600, 1000}, {100, 50, 1280, 721}, FrameRotation::Deg0};
+    FrameTarget next = original;
+    if (changedField == "host.x")
+        next.host.x = 200;
+    if (changedField == "host.y")
+        next.host.y = 80;
+    if (changedField == "host.width")
+        next.host.width = 1279;
+    if (changedField == "host.height")
+        next.host.height = 720;
+    if (changedField == "rotation")
+        next.rotation = FrameRotation::Deg90;
+    if (changedField == "extent")
+        next.extent.width = 1700;
+    if (changedField == "empty")
+        next = FrameTarget{{0, 0}, {0, 0, 0, 0}, FrameRotation::Deg0};
+
+    DiagnosticFixture fixture{std::chrono::microseconds{0}};
+    auto& controller = *fixture.controller;
+    REQUIRE(controller.apply({.kind = cuexis::player_support::PlayerCommandKind::Load}));
+    REQUIRE(controller.apply({.kind = cuexis::player_support::PlayerCommandKind::Play}));
+    struct SubmissionProbe final {
+        SlowRenderer& renderer;
+        std::vector<FrameTarget> targets;
+        const LaidOutFrame* submitted{};
+    } submissions{fixture.renderer, {}, nullptr};
+    const FrameLayoutRendererBinding binding{
+        &fixture.renderer, &submissions,
+        [](void* state, const cuexis::playback::PresentationCandidateInput& candidate,
+           std::span<const FrameFraming>) -> Result<PreparedPresentation> {
+            return static_cast<SubmissionProbe*>(state)->renderer.prepareOwned(candidate);
+        },
+        [](void* state, const LaidOutFrame& frame, const FrameTarget& current,
+           const cuexis::render::RenderScene* scene)
+            -> Result<cuexis::presentation_renderer::DrawSummary> {
+            auto& probe = *static_cast<SubmissionProbe*>(state);
+            CHECK(sameFrameTarget(frame.layout().target, current));
+            probe.targets.push_back(current);
+            probe.submitted = &frame;
+            return probe.renderer.submit(frame.snapshot(), scene);
+        }};
+    const bool empty = changedField == "empty";
+    ScriptedSurface surface{std::vector<std::vector<PlayerInputAction>>(empty ? 4 : 3)};
+    FrameTarget ownerTarget = original;
+    std::size_t rounds = 0;
+    std::size_t receipts = 0;
+    std::size_t reads = 0;
+    const LaidOutFrame* observed{};
+    PlayerHooks hooks;
+    hooks.beforeAudioService = [&](std::uint32_t rendered) -> Result<void> {
+        ++rounds;
+        if (rounds == 3 || (empty && rounds == 4)) {
+            // The old attempt performed neither submit nor present, even for a valid target
+            // with the same extent. An empty attempt also produces no successful receipt.
+            CHECK(fixture.renderer.submits == 1);
+            CHECK(fixture.renderer.presents == 1);
+            CHECK(rendered == 1);
+            CHECK(receipts == 1);
+            CHECK(controller.state() == cuexis::player_support::PlayerAppState::Playing);
+        }
+        if (empty && rounds == 4) {
+            ownerTarget = original;
+        }
+        return {};
+    };
+    hooks.beforeLaidOutSubmit = [&](const LaidOutFrame& frame, const FrameTarget& current,
+                                    std::uint32_t) -> Result<void> {
+        CHECK(sameFrameTarget(frame.layout().target, current));
+        observed = &frame;
+        if (rounds == 2) {
+            // This hook runs after the FPS overlay, immediately before the final target read.
+            ownerTarget = next;
+        }
+        return {};
+    };
+    hooks.notePresented = [&](const PlayerPresentedFrame& presented) -> Result<void> {
+        ++receipts;
+        CHECK(presented.laidOutFrame == observed);
+        CHECK(presented.laidOutFrame == submissions.submitted);
+        return {};
+    };
+    PlayerFrameLoop loop{.controller = controller,
+                         .renderer = fixture.renderer,
+                         .surface = surface,
+                         .showFps = true,
+                         .layoutBinding = &binding,
+                         .readFrameTarget = [&]() -> Result<FrameTarget> {
+                             ++reads;
+                             return ownerTarget;
+                         },
+                         .hooks = std::move(hooks),
+                         .logger = *fixture.logger};
+    REQUIRE(runPlayerFrameLoop(loop));
+    REQUIRE(submissions.targets.size() == 2);
+    CHECK(sameFrameTarget(submissions.targets[0], original));
+    CHECK(sameFrameTarget(submissions.targets[1], empty ? original : next));
+    CHECK(fixture.renderer.presents == 2);
+    CHECK(receipts == 2);
+    CHECK(reads == (empty ? 10 : 9));
 }

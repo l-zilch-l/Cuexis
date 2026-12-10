@@ -129,6 +129,15 @@ struct PresentReceipt final {
     return core::Error{"host.rpa.context_stale", "The frame attempt is no longer current"}
         .withContext("reason", std::string{reason});
 }
+[[nodiscard]] inline auto describeFrameTarget(const experimental::FrameTarget& target)
+    -> std::string {
+    const auto& extent = target.extent;
+    const auto& host = target.host;
+    return std::to_string(extent.width) + "x" + std::to_string(extent.height) + " host=(" +
+           std::to_string(host.x) + "," + std::to_string(host.y) + "," +
+           std::to_string(host.width) + "," + std::to_string(host.height) +
+           ") rotation=" + std::to_string(static_cast<std::uint16_t>(target.rotation));
+}
 [[nodiscard]] inline auto layoutUnsupported(std::string_view reason) -> core::Error {
     return core::Error{"playback.presentation.layout.unsupported",
                        "This renderer path cannot submit a laid-out frame"}
@@ -168,7 +177,11 @@ template <typename Renderer, typename MonotonicNow>
             }
             if (!sameFrameTarget(laidOut->layout().target, *currentTarget)) {
                 receipt.status = PresentStatus::dropped;
-                receipt.cause = staleAttempt("frame_target_changed");
+                receipt.cause =
+                    staleAttempt("frame_target_changed")
+                        .withContext("requested_target",
+                                     describeFrameTarget(laidOut->layout().target))
+                        .withContext("current_target", describeFrameTarget(*currentTarget));
                 return receipt;
             }
             if constexpr (requires { renderer.submitLaidOut(*laidOut, *currentTarget); }) {

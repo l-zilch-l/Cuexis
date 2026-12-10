@@ -195,8 +195,13 @@ TEST_CASE("T-06 host drops a deadline-expired attempt before any device call",
     // At the exact deadline the attempt ends as a non-fault stale drop: zero submit, zero
     // present, no renderer failure, and the previous retained presentation stays valid.
     clock = 2'000'000;
-    auto expired = host.sample(1, {0, 0, host.context().clockSegment}, false);
+    auto expired = host.sample(1, {0, 0, host.context().clockSegment}, true);
     REQUIRE(expired);
+    CHECK(expired->payload == inside->payload);
+    REQUIRE(inside->dispatch);
+    REQUIRE(expired->dispatch);
+    CHECK(expired->dispatch->deadlineMonotonicUs == 3'000'000);
+    CHECK(expired->dispatch->deadlineMonotonicUs != inside->dispatch->deadlineMonotonicUs);
     clock = 3'000'000;
     auto dropped = host.present(*expired);
     REQUIRE(dropped);
@@ -210,6 +215,17 @@ TEST_CASE("T-06 host drops a deadline-expired attempt before any device call",
     CHECK(host.state() == HostState::running);
     CHECK(host.deliveryStatus() == DeliveryStatus::expiredRequest);
 
+    auto recovery = host.sample(2, {0, 0, host.context().clockSegment}, true);
+    REQUIRE(recovery);
+    CHECK(recovery->payload == inside->payload);
+    REQUIRE(recovery->dispatch);
+    CHECK(recovery->dispatch->deadlineMonotonicUs == 4'000'000);
+    clock = 3'999'999;
+    auto recovered = host.present(*recovery);
+    REQUIRE(recovered);
+    CHECK(recovered->status == PresentStatus::succeeded);
+    CHECK(renderer.layoutSubmits == 2);
+    CHECK(renderer.presents == 2);
     REQUIRE(host.close());
 }
 

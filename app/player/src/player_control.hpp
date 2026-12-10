@@ -288,6 +288,7 @@ struct PlayerPresentedFrame final {
     double renderMicroseconds{};
     presentation_renderer::IPresentationRenderer& renderer;
     PlayerController& controller;
+    const playback::experimental::LaidOutFrame* laidOutFrame{};
 };
 
 struct PlayerHooks final {
@@ -296,6 +297,9 @@ struct PlayerHooks final {
     std::function<core::Result<void>(const playback::FrameSnapshot& snapshot,
                                      std::uint32_t renderedFrames)>
         beforeSubmit;
+    std::function<core::Result<void>(const playback::experimental::LaidOutFrame&,
+                                     const playback::experimental::FrameTarget&, std::uint32_t)>
+        beforeLaidOutSubmit;
     std::function<core::Result<void>(const PlayerPresentedFrame& presented)> notePresented;
     std::function<core::Result<void>(const PlayerPresentedFrame& presented)> validatePresented;
 };
@@ -316,6 +320,8 @@ struct PlayerFrameLoop final {
     // Optional laid-out submit bridge installed by the assembly on the same backend as `renderer`.
     // Without it the loop keeps the legacy snapshot path.
     const playback::detail::FrameLayoutRendererBinding* layoutBinding{};
+    // By default the physical drawable is the full host. An embedding owner can supply a target.
+    std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget;
     PlayerHooks hooks{};
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
     ScriptedPlaybackTrace* measurementTrace{};
