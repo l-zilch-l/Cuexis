@@ -11,7 +11,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 状态：current
 
-更新日期：2026-12-09
+更新日期：2026-12-11
 
 当前任务、下一步与阻塞见 [交接页](HANDOFF.md)。
 
@@ -43,7 +43,7 @@ T-15 当前为**部分成立/active**。push36 `6cbdb144` 已接 S2 生产窗口
 
 T-07 当前为**部分成立/active**，三批 16 文件已随 push18 提交 `c2511c30`；20 ID 处置见 `T-07/T-07-dispositions.md`，负向链接 0→1→0；CHART_FORMAT 一段暂缓；待 T-09 逐项核实。
 
-T-10/T-11 已完成（completed）：`127b88f1` 单快照矩阵已由 T-10/T-11 卡记录；T-11 关闭映射（801/1 + 2,865/1 + timing/ordinal）已完成。T-13 保持部分成立/active。PA-03 与 PA-05 Project 未选文件已有关闭记录。2026-12-10 的[方案一复验](stage_reports/stages/stage-07-rr/verification/2026-12-10-t-13-option1-frozen-debug.md)补齐两套候选 Debug 全量及同构建新前缀，RR-F548 已修。[RR-F549](stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 已核实／开放。R5-07/08 完整回执、额外 hosted/WSL、candidate Release 与最终接受沿 T-13 窗口。T-09 当前为**不成立/active**，详见 `out/review/stage-07-rr/T-09/exit-draft.md`。
+T-10/T-11 已完成（completed）：`127b88f1` 单快照矩阵已由 T-10/T-11 卡记录；T-11 关闭映射（801/1 + 2,865/1 + timing/ordinal）已完成。T-13 保持部分成立/active。PA-03 与 PA-05 Project 未选文件已有关闭记录。2026-12-10 的[方案一复验](stage_reports/stages/stage-07-rr/verification/2026-12-10-t-13-option1-frozen-debug.md)补齐两套候选 Debug 全量及同构建新前缀，RR-F548 已修。[RR-F549](stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 已核实／开放。2026-12-11 [方案 A 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md)记录 R5-07/08 的 Player 路径及本机真实 GL 向量。额外 hosted/WSL、candidate Release 与最终接受沿 T-13 窗口。T-09 当前为**不成立/active**，详见 `out/review/stage-07-rr/T-09/exit-draft.md`。
 
 2026-12-07 T-13 补记：A 组 12/12、B 组四前缀安装/ABI/export、C 组 PA-01/02/04/GP-01/TT-05/06、PA-06、D-20 §51、CXT2/画幅 2,865/1 已成立；PA-03 owner 选 A 接受 test-only carrier `compiled_hold_units.chart.json`（仅测试域，不扩展产品 API/稳定格式），PA-05 Project 未选文件闭合（CXC 17/1、13/1，Project 6/1，authored 11/1，coordinator 7/1）。T-13 仍为部分成立/active，剩余 A/B/C 全量、installed facade 同 build/prefix、R5/GL/Darwin/音频、candidate Release、hosted/WSL 与最终接受。
 
