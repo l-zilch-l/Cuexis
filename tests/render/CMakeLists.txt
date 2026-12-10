@@ -1,4 +1,6 @@
 if(TARGET cuexis_render_opengl)
+    find_package(SDL3 CONFIG REQUIRED)
+
     add_executable(cuexis_render_opengl_tests
         frame_bridge_tests.cpp
         test_main.cpp
@@ -13,6 +15,7 @@ if(TARGET cuexis_render_opengl)
             cuexis::playback
             cuexis::platform_sdl
             cuexis::render_opengl
+            SDL3::SDL3
             Catch2::Catch2
     )
 

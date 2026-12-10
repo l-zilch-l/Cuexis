@@ -15,6 +15,8 @@
 #include <cuexis/render_opengl/experimental/frame_layout.hpp>
 #include <cuexis/render_opengl/open_gl_backend.hpp>
 
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_video.h>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -489,7 +491,6 @@ TEST_CASE("rr_borrowed_gl_owner_probe", "[render][opengl][frame-layout][borrowed
     CHECK_FALSE(sentinel.presentationDrawn);
     REQUIRE(OpenGlDiagnosticsAccess::hasPendingPresent(backend));
 
-    std::unique_ptr<GlFixture> otherContext;
     GlObjectPool objects;
     const auto cleanDraw = gl_support::captureSentinelState();
     const auto cleanRead = gl_support::captureReadbackState();
@@ -538,19 +539,36 @@ TEST_CASE("rr_borrowed_gl_owner_probe", "[render][opengl][frame-layout][borrowed
     };
 
     const auto exactFrame = extract(pixelTarget, cyan);
-    auto other = createGlFixture();
-    INFO(other.stage << " / " << other.error);
-    REQUIRE(other.fixture != nullptr);
-    otherContext = std::move(other.fixture);
-    const cuexis::render_opengl::experimental::BorrowedGlFramebuffer foreignContextFbo{
-        drawFbo.name, pixelTarget.extent};
-    const auto rejected = cuexis::render_opengl::experimental::submitLaidOut(
-        backend, exactFrame, pixelTarget, nullptr, &foreignContextFbo);
-    REQUIRE_FALSE(rejected.has_value());
-    CHECK(rejected.error().code() == "render.opengl.context_current_failed");
-    // The private smoke sequence may reactivate its own window context before allocating a FBO.
     BorrowedProbeTrace exactTrace;
-    auto exactPair = probe(exactFrame, exactTrace);
+    auto exactPair = [&] {
+        auto* nativeWindow = SDL_GL_GetCurrentWindow();
+        const auto context = SDL_GL_GetCurrentContext();
+        REQUIRE(nativeWindow != nullptr);
+        REQUIRE(context != nullptr);
+        // Keep the sole window and restore its context before pool cleanup on a failed assertion.
+        struct RestoreContext final {
+            SDL_Window* window;
+            SDL_GLContext context;
+            ~RestoreContext() {
+                if (SDL_GL_GetCurrentContext() != context) {
+                    static_cast<void>(SDL_GL_MakeCurrent(window, context));
+                }
+            }
+        } restore{nativeWindow, context};
+        const bool detached = SDL_GL_MakeCurrent(nativeWindow, nullptr);
+        INFO(SDL_GetError());
+        REQUIRE(detached);
+        REQUIRE(SDL_GL_GetCurrentContext() == nullptr);
+        const cuexis::render_opengl::experimental::BorrowedGlFramebuffer borrowedFbo{
+            drawFbo.name, pixelTarget.extent};
+        const auto rejected = cuexis::render_opengl::experimental::submitLaidOut(
+            backend, exactFrame, pixelTarget, nullptr, &borrowedFbo);
+        REQUIRE_FALSE(rejected.has_value());
+        CHECK(rejected.error().code() == "render.opengl.context_current_failed");
+        auto pair = probe(exactFrame, exactTrace);
+        CHECK(SDL_GL_GetCurrentContext() == context);
+        return pair;
+    }();
     checkPair(exactPair);
     checkBorrowedVisits(exactTrace, 4, exactFrame);
     checkRestored();
@@ -559,7 +577,7 @@ TEST_CASE("rr_borrowed_gl_owner_probe", "[render][opengl][frame-layout][borrowed
     REQUIRE(backend.present());
     requireNoPresent();
     std::puts(
-        "GL private probe reactivated window context; public borrowing rejected wrong context");
+        "GL private probe reactivated window context; public borrowing rejected detached context");
     std::puts("GL 8x8 host=(1,2,6,4) content=(2,2,4,4) pixel=(4,4) "
               "omitted=0,255,255,255 empty=0,255,255,255");
 

@@ -1768,6 +1768,7 @@ if(CUEXIS_BUILD_TESTS)
                 cuexis::playback
                 cuexis::platform_sdl
                 cuexis::render_opengl
+                SDL3::SDL3
                 Catch2::Catch2
         )
     endif()
