@@ -2,7 +2,7 @@
 
 状态：active；登记原始发现、核验与处置，不代替修复证据或实施授权
 
-更新日期：2026-12-03
+更新日期：2026-12-10
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.findings
@@ -1014,6 +1014,13 @@ F207 因此记 `已核实 / 已修`；该处置只关闭本 finding，不把 T-0
 - **退役条件**：只有相关旧代码实际从所有受支持构建路径退役、且调用方清理有证据后，才能把对应专属测试按退役证据标不适用；此前旧代码仍编译或被调用时，其缺证、拒绝反例与失败继续登记并阻塞退出。不能以 ADR 0048 或本节登记直接删除测试、豁免失败或把未运行项写成通过。
 - **T-13 范围**：T-13 不为 D-20 新增旧支持组合；当前 Chart v5＋Gameplay v3 使用自身源、成品、显式版本和不支持版本拒绝 fixture 验收，验收口径见 [T-13 任务级验收](tasks/T-13.md#任务级验收)及卡面“D-20 旧官方语料…不再作为未来开发必交”段。旧公共 API/安装面仍按各自现行合同执行。
 - **登记结论**：D-20 后续按“正式旧语料不适用、内部候选语料可回归、现役旧路径保留原门禁”记录；这不是开发项，也不是阶段级完成声明。历史报告与登记册原文不改写。
+
+## 52. T-13 普通源入口的 profile 准入（2026-12-10）
+
+<!-- cuexis-findings: definitions -->
+| ID | 原始发现 | 原始依据 | 核验状态 | 处置状态 | 责任/任务 | 当前处置依据 |
+| --- | --- | --- | --- | --- | --- | --- |
+| RR-F548 | 原严重度：P1<br>普通源入口经 CXC 内存、CXC 文件或 Project 加载时，宿主 normalization 或 execution profile 与谱面不匹配仍获准。源编译把宿主声明写入 GPH0，随后选中条目的准入检查用同一宿主值与写入值作比较。 | 2026-12-10，`e095b49dfa86fc8f6973ddc677a18c787a6019fc`，Windows MSVC `candidate-headless-debug` 全量无筛选 CTest（退出码 8）。[rr_cxc_gameplay_normal_entry_tokens](../../../../tests/cxc/gameplay_package_playback_tests.cpp) 的 normalization/execution × CXC 内存/文件/Project 共六个源入口分支在 `REQUIRE_FALSE(rejected)` 失败，Packed/Graph 对应的十二个拒绝断言均通过。日志 `E:\cx13-evidence\headless-frozen\full-ctest.log`。 | 已核实 | 开放 | T-13 | 依据：[源输入与 lowering](contracts/prepared-artifact.md#源输入与-lowering)规定 Chart 决定最终值、CXT 同字段须与 Chart 一致，[身份终结](contracts/prepared-artifact.md#身份终结)规定宿主声明须匹配 GPH0，且不得改写 payload。普通作者源到 GPH0 的 execution profile 精确映射待 owner 裁定。<br>复核者：Tesla（独立运行结果复核）、Plato、Galileo（源码与合同复核）。<br>复核证据：`e095b49d` 的 [compiled_source.cpp](../../../../engine/gameplay_packed/src/compiled_source.cpp) 第 347–353 行在生成 GPH0 前以宿主声明覆盖两个 profile，[gameplay_selected_entry_internal.hpp](../../../../engine/playback/src/gameplay_selected_entry_internal.hpp) 读取 GPH0 后比较相同值。`255715fc` 的 headless 全量与 shared 定向 CTest 均复现六处失败，见 `E:\cx13-evidence\headless\full-ctest.log` 和 `E:\cx13-evidence\shared\18-followup-ctest.log`（shared 使用本地测试链接调整，见 `E:\cx13-evidence\shared\19-local-test-wiring.diff`）。 |
 
 ## 附录 处置记录（按日期保留，§12–§16）
 

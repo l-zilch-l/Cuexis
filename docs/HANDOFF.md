@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-09
+更新日期：2026-12-10
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -12,11 +12,15 @@ authority: owns
 
 ## 当前阶段与工作项
 
+2026-12-10 本地受验代码为 `e095b49d`，tree `45ee4c94`。工作项为 [T-13](stage_plans/active/stage-07-rr/tasks/T-13.md) 的候选 Debug 验证，仍为 active／部分成立。
+
 2026-12-09 最终交接快照：远端/本地 HEAD `8c1f2774`（56 笔，tree `263fa6df`，版本 `26.12.9-1`，SDK 0.10.0）。push40 第 55 笔 `33648480` 审批 `7538834779`、Version Gate `48217790109` success；push41 第 56 笔 `8c1f2774`（5 docs，+8/−8）审批 `7547191134`、Version Gate `48275575230` rerun success（首跑 approval_mismatch）。CI：push41 回执（2026-12-09T10:32Z）显示 Linux push `48275562564` failure 仅既有 GCC Shared Release staging，其余 5 个 Windows/Linux run（`48275562473`、`48275562433`、`48275575195`、`48275575224`、`48275575267`）仍 in_progress，最终状态待补；已完成的 Linux push 未发现新红。push40 已知红为 Windows 4 GL/frame、Linux staging。PR 47 保持 open/base `43eb0c94`，未合并。T-10/T-11 任务级 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active；T-09 退场不成立。工作树仅 `E:\Cuexis`、`E:\Cuexis-latest`、主 `E:\Cuexis-worktree`（`6ac3617b`，证据仓库）、`out/sources/r4/prepd-original`；最新工作树是 `E:\Cuexis-latest`。归档 `out/review/worktree-audit-20261209/`、`out/review/stage-07-rr/worktree-archive-20261209/`、`out/review/stage-07-rr/cd-builds-archive-20261209/`、`out/review/stage-07-rr/archives-20261209/`。
 
 当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成；T-01/T-03/T-04 仍 active（T-03/T-04 历史验收成立，T-01 部分成立），波次 5 的 T-02/T-05/T-17 也仍 active。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
 
 ## 当前任务
+
+2026-12-10 已在同一冻结提交跑完两套本地候选 Debug 的全量 CTest 与各自的 installed facade。两套安装均通过，普通 Source JSON profile 准入在两套 CTest 中复现，见[T-13 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-10-t-13-frozen-debug.md)。
 
 2026-12-09 当前任务：T-10/T-11 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active；T-09 退场不成立。剩余主项：B6 归属（F420/F406/F407，owner 裁定）；T-14 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽；T-15 release/S3/真实设备/全量 CTest/Release/D-16 真实关闭/audio seam；T-13 A/B/C/installed facade/R5/hosted/Release/最终接受；T-06/T-08/T-17 残项；设备/hosted/candidate Release/D-02/D-06/A-01/阶段接受。PR 47 保持 open。
 
@@ -68,6 +72,8 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
+1. 裁定普通作者 `gameplay.execution.t4-k4.v1` 到 GPH0 的映射。推荐保留现有成品 `gameplay.execution.beat-us.v1`，透传作者 normalization 和 RPA 声明，由宿主执行相等校验。裁定后实现并复核，先跑三入口的 profile 负例、RPA 开局和离线发布，再用同一修订跑两套全量 CTest 与 installed facade。
+
 2026-12-06 更新：
 
 1. T-08 补证已完成；按结果回填 A-04（仍部分成立，F306/F405/F510 owner 处置待定）并更新文档。
@@ -79,11 +85,15 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 阻塞与待决
 
+2026-12-10 [RR-F548](stage_plans/active/stage-07-rr/findings.md#52-t-13-普通源入口的-profile-准入2026-12-10) 已核实／开放。普通 execution profile 的精确映射待 owner 裁定。校验修订后才能补齐两套候选 Debug 的通过行。R5、真实设备、hosted/WSL、Release 与接受仍按 T-13 后续窗口。
+
 2026-12-09 当前阻塞：B6 归属（F420/F406/F407）待 owner 裁定；T-14 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽；T-15 release/S3/真实设备/全量 CTest/Release/D-16 真实关闭/audio seam；T-13 A/B/C/installed facade/R5/hosted/Release/最终接受；T-09 退场不成立，T-06/T-08/T-17 残项；设备、hosted/WSL、candidate Release、D-02/D-06、A-01 与阶段接受待 owner。PR 47 保持 open。CI：push41 回执（2026-12-09T10:32Z）显示 Linux push `48275562564` failure 仅既有 GCC Shared Release staging，其余 5 个 Windows/Linux run（`48275562473`、`48275562433`、`48275575195`、`48275575224`、`48275575267`）仍 in_progress，最终状态待补；已完成的 Linux push 未发现新红。push40 已知红为 Windows 4 GL/frame、Linux staging。未外推 push41。D-20 §51 已落位，F132 保留到旧路径退役。
 
 F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。2026-12-05 D-20 已按 ADR 0048 在 findings §51 登记为“正式旧语料不适用、内部候选语料可回归”；旧代码退役前不关闭 F132/D-20 未核实项。
 
 ## 验证状态
+
+2026-12-10 `e095b49d` 两套增量构建通过。Headless 1,528 通过、1 失败、2 跳过，Shared 1,668 通过、1 失败、7 跳过。唯一失败为 `rr_cxc_gameplay_normal_entry_tokens`，两边均为六条 Source 断言。两套同构建安装、14 进程 host matrix、reference-host staging、Playback 隔离和本地版本门禁通过，shared 私有 `prepareBuffer` 按预期拒绝链接。原始证据在 `E:\cx13-evidence\headless-frozen` 与 `E:\cx13-evidence\shared-frozen`。
 
 2026-12-09 最终交接：push41 Version Gate `48275575230` rerun success（candidate `8c1f2774`、utc 2026-12-09）；T-15 S2 24/24、T-14 B5 P4 3/46（85 cases/约 51.5k）、playback 245/40,567、`rr_session_control*` 8/114 保留；`player_control` 10 红未定位、未做基线对照、不计通过。push41 CI 回执快照：Linux push failure 仅既有 staging，其余 5 个 run in_progress，最终状态待补；push40 已知红为 Windows 4 个 GL/frame 与 Linux GCC Shared Release staging。
 
@@ -165,6 +175,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-10 `e095b49d` 补齐 candidate shared 两个测试目标的私有时钟实现链接。新增 RR-F548、T-13 验证报告和本交接。
 
 2026-12-09：写最终 HANDOFF 交接快照（`8c1f2774`/56 笔/tree `263fa6df`/`26.12.9-1`/SDK 0.10.0）；记录 push40/push41 审批与 Gate、push41 CI 状态待回执、四个 worktree 与四组归档路径；剩余 B6、T-14/T-15/T-13、T-09、设备/发布/阶段接受移交下一对话。
 
