@@ -846,8 +846,9 @@ auto ExecutionHost::establishInitialPresentation(
             if (receipt.status != PresentStatus::dropped) {
                 return core::unexpected(receipt.cause.value_or(error("device_failed")));
             }
-        } else if (deliveryStatus_ != DeliveryStatus::skippedEmptyLayout &&
-                   deliveryStatus_ != DeliveryStatus::expiredRequest) {
+        } else if (deliveryStatus_ == DeliveryStatus::skippedEmptyLayout) {
+            return false;
+        } else if (deliveryStatus_ != DeliveryStatus::expiredRequest) {
             return core::unexpected(error("context_stale"));
         }
         if (!take(waitForRetry())) {

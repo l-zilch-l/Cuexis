@@ -398,12 +398,14 @@ TEST_CASE("worker Player rechecks late physical resize and deadline after taking
     REQUIRE(host.close());
 }
 
-TEST_CASE("worker Player primes the replacement retained frame through stale and empty targets",
+TEST_CASE("worker Player retires empty priming and restores pause with a retained frame",
           "[rpa][t06][frame-chain]") {
     constexpr experimental::FrameTarget initial{
         {640, 480}, {0, 0, 640, 480}, experimental::FrameRotation::Deg0};
     constexpr experimental::FrameTarget larger{
         {800, 600}, {0, 0, 800, 600}, experimental::FrameRotation::Deg0};
+    constexpr experimental::FrameTarget moved{
+        {800, 600}, {40, 0, 760, 600}, experimental::FrameRotation::Deg0};
     constexpr experimental::FrameTarget restored{
         {960, 720}, {0, 0, 960, 720}, experimental::FrameRotation::Deg0};
     LayoutProbeRenderer renderer;
@@ -444,40 +446,66 @@ TEST_CASE("worker Player primes the replacement retained frame through stale and
         ++reads;
         CHECK(appliedWhileWaiting);
         if (reads == 2) {
-            // The first frame already carries the new extent. The window then minimizes between
-            // delivery and final submit, so the successful receipt still cannot be minted.
+            // The first frame already carries the new extent. Moving the host rectangle after
+            // delivery still drops that frame.
+            physical = moved;
+        } else if (reads == 3) {
             physical = {};
         }
         return physical;
     };
     auto made = player::ExecutionHost::create(renderer, settings, std::move(ports));
     REQUIRE(made);
-    auto& host = **made;
+    auto& provisional = **made;
     test_support::SessionTestContent gameplay;
     test_support::rpa(gameplay, mapping);
-    REQUIRE(host.load(test_support::presentation(), gameplay.content()));
+    REQUIRE(provisional.load(test_support::presentation(), gameplay.content()));
     gateNextUpdate = true;
     std::size_t waits = 0;
-    auto primed = host.establishInitialPresentation(
-        0, {0, 0, host.context().clockSegment}, [&]() -> core::Result<bool> {
+    const auto interrupted = provisional.establishInitialPresentation(
+        0, {0, 0, provisional.context().clockSegment}, [&]() -> core::Result<bool> {
             CHECK(renderer.layoutSubmits == 0);
             CHECK(renderer.presents == 0);
-            CHECK(host.state() == HostState::running);
-            if (++waits == 1) {
-                CHECK(sameFrameTarget(host.frameTarget(), larger));
-            } else {
-                CHECK(host.deliveryStatus() == DeliveryStatus::skippedEmptyLayout);
-                physical = restored;
-            }
-            REQUIRE(waits <= 2);
+            CHECK(provisional.state() == HostState::running);
+            REQUIRE(++waits == 1);
+            CHECK(sameFrameTarget(provisional.frameTarget(), larger));
             return true;
         });
+    REQUIRE(interrupted);
+    CHECK_FALSE(*interrupted);
+    CHECK(waits == 1);
+    CHECK(provisional.deliveryStatus() == DeliveryStatus::skippedEmptyLayout);
+    CHECK(renderer.layoutSubmits == 0);
+    CHECK(renderer.presents == 0);
+    REQUIRE(provisional.close());
+    CHECK(provisional.state() == HostState::closed);
+
+    // The Player waits for a drawable with no active owner, then starts a new run.
+    LayoutProbeRenderer replacementRenderer;
+    settings.viewport = restored.extent;
+    settings.frameLayout = replacementRenderer.binding();
+    settings.session.beforeDispatch = {};
+    player::ExecutionHostPorts replacementPorts;
+    replacementPorts.readFrameTarget = [restored]() -> core::Result<experimental::FrameTarget> {
+        return restored;
+    };
+    auto replacement =
+        player::ExecutionHost::create(replacementRenderer, settings, std::move(replacementPorts));
+    REQUIRE(replacement);
+    auto& host = **replacement;
+    REQUIRE(host.load(test_support::presentation(), gameplay.content()));
+    std::size_t restoredWaits = 0;
+    const auto primed = host.establishInitialPresentation(0, {0, 0, host.context().clockSegment},
+                                                          [&]() -> core::Result<bool> {
+                                                              ++restoredWaits;
+                                                              return false;
+                                                          });
     REQUIRE(primed);
     CHECK(*primed);
-    CHECK(waits == 2);
-    CHECK(renderer.layoutSubmits == 1);
-    CHECK(renderer.presents == 1);
-    CHECK(sameFrameTarget(renderer.lastTarget, restored));
+    CHECK(restoredWaits == 0);
+    CHECK(replacementRenderer.layoutSubmits == 1);
+    CHECK(replacementRenderer.presents == 1);
+    CHECK(sameFrameTarget(replacementRenderer.lastTarget, restored));
     // Reload restores pause only after this frame exists. The paused redraw uses that retained
     // frame, including its original serial, while the replacement stays paused.
     const auto now = monotonicUs();
