@@ -1,5 +1,6 @@
 #include <cuexis/gameplay_packed/detail/compiled_artifact_rows.hpp>
 
+#include "compiled_profile_validation.hpp"
 #include "compiled_sections.hpp"
 #include "compiled_static_identity.hpp"
 #include <cuexis/chart/canonical_semantic_chart.hpp>
@@ -52,8 +53,6 @@ using judgement::PreparedIdentityDeclarations;
             .withContext("expected", expected)
             .withContext("actual", actual));
 }
-
-constexpr std::size_t gph0NormalizationIndex = 4;
 
 [[nodiscard]] auto expectedCounts(const CanonicalGameplayRows& rows)
     -> std::array<std::uint32_t, 10> {
@@ -170,37 +169,42 @@ auto compiledDigest(const CompiledArtifactRows& rows, const CompiledArtifactLimi
 
 [[nodiscard]] auto validateGameplay(const CompiledArtifactRows& rows,
                                     const std::array<std::uint32_t, 10>& counts)
-    -> std::optional<std::string> {
+    -> core::Result<void> {
+    const auto gameplayError = [](std::string message) {
+        return core::unexpected(
+            core::Error{"packed.requirements.invalid", std::move(message)}.withContext("fieldPath",
+                                                                                       "/GPH0"));
+    };
     const auto& gph0 = rows.gameplay.rows.gph0;
     if (gph0.size() < 11) {
-        return "GPH0 row is too short to carry ten counts and the execution profile";
+        return gameplayError("GPH0 row is too short to carry ten counts and the execution profile");
     }
     const auto countBase = gph0.size() - 11;
     for (std::size_t i = 0; i < counts.size(); ++i) {
         const auto& atom = gph0[countBase + i];
         if (!std::holds_alternative<std::uint64_t>(atom) ||
             std::get<std::uint64_t>(atom) != counts[i]) {
-            return "GPH0 count " + std::to_string(i) + " differs from canonical row size";
+            return gameplayError("GPH0 count " + std::to_string(i) +
+                                 " differs from canonical row size");
         }
     }
-    if (!std::holds_alternative<std::string>(gph0[gph0NormalizationIndex])) {
-        return "GPH0 normalization profile atom is not a string";
-    }
-    if (!std::holds_alternative<std::string>(gph0.back())) {
-        return "GPH0 execution profile atom is not a string";
+    if (auto profiles = validateCompiledProfileTokens(gph0, "packed.requirements.invalid");
+        !profiles) {
+        return profiles;
     }
     if (rows.gameplay.requirements.size() != counts[0] ||
         rows.gameplay.beatKeys.size() != counts[0] || rows.owners.size() != counts[0]) {
-        return "GPR0 and runtime requirement/beat-key/owner tables are not parallel";
+        return gameplayError("GPR0 and runtime requirement/beat-key/owner tables are not parallel");
     }
     for (std::size_t i = 0; i < rows.gameplay.resources.size(); ++i) {
         const auto& indices = rows.gameplay.resources[i].requirementIndices;
         for (std::size_t j = 0; j < indices.size(); ++j) {
             if (indices[j] >= counts[0]) {
-                return "PreparedResource requirement index is dangling";
+                return gameplayError("PreparedResource requirement index is dangling");
             }
             if (j > 0 && !(indices[j - 1] < indices[j])) {
-                return "PreparedResource requirement indices are not strictly sorted";
+                return gameplayError(
+                    "PreparedResource requirement indices are not strictly sorted");
             }
         }
     }
@@ -208,10 +212,10 @@ auto compiledDigest(const CompiledArtifactRows& rows, const CompiledArtifactLimi
         const auto& relation = rows.gameplay.rows.grc0Relations[i];
         if (relation.size() < 2 || !std::holds_alternative<std::uint64_t>(relation[1]) ||
             std::get<std::uint64_t>(relation[1]) >= counts[5]) {
-            return "GRC0 relation resource ordinal is dangling";
+            return gameplayError("GRC0 relation resource ordinal is dangling");
         }
     }
-    return std::nullopt;
+    return {};
 }
 
 [[nodiscard]] auto sameDigest(const Digest& left, const std::array<std::uint8_t, 32>& right)
@@ -226,8 +230,8 @@ auto finalizeCompiledArtifact(CompiledArtifactRows&& rows, const CompiledDecodeC
     -> core::Result<CompiledCapsule> {
     try {
         const auto counts = expectedCounts(rows.gameplay.rows);
-        if (const auto problem = validateGameplay(rows, counts)) {
-            return invalid("packed.requirements.invalid", *problem, "/GPH0");
+        if (auto gameplay = validateGameplay(rows, counts); !gameplay) {
+            return core::unexpected(std::move(gameplay.error()));
         }
         if (const auto problem = validatePresentation(rows)) {
             return invalid("packed.requirements.invalid", *problem, "/presentation");
@@ -302,13 +306,12 @@ auto finalizeCompiledArtifact(CompiledArtifactRows&& rows, const CompiledDecodeC
         const auto& normalizationProfile = std::get<std::string>(gph0[gph0NormalizationIndex]);
         const auto& hostNormalization = context.identities.session.normalizationProfileToken;
         if (hostNormalization != normalizationProfile) {
-            return profileMismatch("/GPH0/normalizationProfileToken", normalizationProfile,
-                                   hostNormalization);
+            return profileMismatch(gph0NormalizationPath, normalizationProfile, hostNormalization);
         }
         const auto& executionProfile = std::get<std::string>(gph0.back());
         const auto& hostExecution = context.identities.engine.executionProfileToken;
         if (hostExecution && *hostExecution != executionProfile) {
-            return profileMismatch("/GPH0/executionProfile", executionProfile, *hostExecution);
+            return profileMismatch(gph0ExecutionPath, executionProfile, *hostExecution);
         }
 
         const judgement::runtime::PreparedTimebase timebase{"engine.tick.us.v1", 1, 1,

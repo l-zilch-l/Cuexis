@@ -1804,8 +1804,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         REQUIRE(gameplay != nullptr);
         auto* common = gameplay->find("common");
         REQUIRE(common != nullptr);
-        common->object()->insert_or_assign("factBindings",
-                                           V{A{V{"source.binding"}}});
+        common->object()->insert_or_assign("factBindings", V{A{V{"source.binding"}}});
         const std::string targetId = "019c0000-0000-5abc-8def-000000000002";
         auto bindings = jsonValue(R"([{
             "bindingId":"source.binding",
@@ -1830,8 +1829,10 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             const auto* invocation = identity == nullptr ? nullptr : identity->find("invocationId");
             const auto* moduleId = identity == nullptr ? nullptr : identity->find("moduleId");
             const auto* exportId = identity == nullptr ? nullptr : identity->find("exportId");
-            const auto* localId = identity == nullptr ? nullptr : identity->find("requirementLocalId");
-            const auto* emissionPath = identity == nullptr ? nullptr : identity->find("emissionPath");
+            const auto* localId =
+                identity == nullptr ? nullptr : identity->find("requirementLocalId");
+            const auto* emissionPath =
+                identity == nullptr ? nullptr : identity->find("emissionPath");
             if (chartEntry == nullptr || chartEntry->string() == nullptr ||
                 *chartEntry->string() != "chart.entry.one" || invocation == nullptr ||
                 invocation->string() == nullptr || *invocation->string() != "core.bind" ||
@@ -1854,21 +1855,19 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         std::vector<chart::ProjectDocument> authoredDocuments;
         authoredDocuments.reserve(docs.size());
         for (const auto& document : docs) {
-            auto module = ok(json::parse(document.utf8Text,
-                                         json::ParseLimits{1U << 22, 128, 1U << 20}));
+            auto module =
+                ok(json::parse(document.utf8Text, json::ParseLimits{1U << 22, 128, 1U << 20}));
             auto* extensions = module.find("extensions");
-            auto* gameplayExtension = extensions == nullptr
-                                          ? nullptr
-                                          : extensions->find("cuexis.gameplay.v3");
-            auto* requirements = gameplayExtension == nullptr
-                                     ? nullptr
-                                     : gameplayExtension->find("requirements");
+            auto* gameplayExtension =
+                extensions == nullptr ? nullptr : extensions->find("cuexis.gameplay.v3");
+            auto* requirements =
+                gameplayExtension == nullptr ? nullptr : gameplayExtension->find("requirements");
             if (requirements != nullptr && requirements->array() != nullptr) {
                 for (auto& requirement : *requirements->array()) {
                     if (!hasTargetIdentity(requirement))
                         continue;
-                    requirement.object()->insert_or_assign(
-                        "factBindingRefs", V{A{V{"source.binding"}}});
+                    requirement.object()->insert_or_assign("factBindingRefs",
+                                                           V{A{V{"source.binding"}}});
                     ++patchedRequirementCount;
                 }
             }
@@ -1889,10 +1888,9 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         CHECK(lowered.aggregation == 0);
         CHECK(lowered.groupMembers.empty());
 
-        const auto target = std::ranges::find_if(
-            artifact.chart.entities, [&](const auto& entity) {
-                return chart::candidateExecutionId(entity.identity) == targetId;
-            });
+        const auto target = std::ranges::find_if(artifact.chart.entities, [&](const auto& entity) {
+            return chart::candidateExecutionId(entity.identity) == targetId;
+        });
         REQUIRE(target != artifact.chart.entities.end());
         CHECK(lowered.target ==
               static_cast<std::uint32_t>(target - artifact.chart.entities.begin()));
@@ -1918,19 +1916,17 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
 
         std::size_t factBindingReferenceCount = 0;
         for (const auto& document : authoredDocuments) {
-            const auto module = ok(json::parse(document.utf8Text,
-                                                json::ParseLimits{1U << 22, 128, 1U << 20}));
+            const auto module =
+                ok(json::parse(document.utf8Text, json::ParseLimits{1U << 22, 128, 1U << 20}));
             const auto* extension = module.find("extensions");
-            const auto* gameplayExtension = extension == nullptr
-                                                ? nullptr
-                                                : extension->find("cuexis.gameplay.v3");
-            const auto* requirements = gameplayExtension == nullptr
-                                           ? nullptr
-                                           : gameplayExtension->find("requirements");
+            const auto* gameplayExtension =
+                extension == nullptr ? nullptr : extension->find("cuexis.gameplay.v3");
+            const auto* requirements =
+                gameplayExtension == nullptr ? nullptr : gameplayExtension->find("requirements");
             if (requirements == nullptr || requirements->array() == nullptr)
                 continue;
-            factBindingReferenceCount += std::ranges::count_if(
-                *requirements->array(), [&](const auto& requirement) {
+            factBindingReferenceCount +=
+                std::ranges::count_if(*requirements->array(), [&](const auto& requirement) {
                     const auto* refs = requirement.find("factBindingRefs");
                     return hasTargetIdentity(requirement) && refs != nullptr &&
                            refs->array() != nullptr && refs->array()->size() == 1 &&
@@ -2574,7 +2570,8 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         auto beatUsSource = jsonValue(realtimeText);
         *beatUsSource.find("gameplay")->find("common")->find("executionProfile") =
             json::Value{"gameplay.execution.t4-k4.v1"};
-        const auto beatUsArtifact = compileAdmitted(ok(json::serialize(beatUsSource)), docs, beatUsCtx);
+        const auto beatUsArtifact =
+            compileAdmitted(ok(json::serialize(beatUsSource)), docs, beatUsCtx);
         CHECK(beatUsArtifact.gameplay.records().executionProfile ==
               "gameplay.execution.beat-us.v1");
         auto beatUsBytes = ok(gp::encodeCompiledCapsule(beatUsArtifact, limits));

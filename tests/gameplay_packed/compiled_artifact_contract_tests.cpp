@@ -142,6 +142,16 @@ struct Carriers {
     Bytes capsule;
     std::string graph;
 };
+void replaceGraphMember(std::string& graph, std::string_view key, std::string_view value) {
+    const auto prefix = "\"" + std::string{key} + "\":\"";
+    const auto begin = graph.find(prefix);
+    REQUIRE(begin != std::string::npos);
+    const auto start = begin + prefix.size();
+    const auto end = graph.find('"', start);
+    REQUIRE(end != std::string::npos);
+    graph.replace(start, end - start, value);
+}
+
 auto replacePayload(const gp::CompiledCapsule& p, const Fixture& f, std::string_view tag,
                     Bytes bytes, bool refreshDigest = true, bool corruptDigest = false)
     -> Carriers {
@@ -156,17 +166,8 @@ auto replacePayload(const gp::CompiledCapsule& p, const Fixture& f, std::string_
         {"SCN1", "scenePayload"},  {"BHV1", "behaviorPayload"}, {"ANI1", "animationPayload"},
         {"TIM1", "timingPayload"}, {"JPR1", "preparedPayload"}, {"RES1", "resourcePayload"}};
     auto graph = f.graph;
-    const auto replace = [&](std::string_view key, const std::string& value) {
-        const auto prefix = "\"" + std::string{key} + "\":\"";
-        const auto begin = graph.find(prefix);
-        REQUIRE(begin != std::string::npos);
-        const auto start = begin + prefix.size();
-        const auto end = graph.find('"', start);
-        REQUIRE(end != std::string::npos);
-        graph.replace(start, end - start, value);
-    };
-    replace(names.at(tag), hex(bytes));
-    replace("semanticIdentity", core::detail::sha256Hex(digest));
+    replaceGraphMember(graph, names.at(tag), hex(bytes));
+    replaceGraphMember(graph, "semanticIdentity", core::detail::sha256Hex(digest));
     return {repack(f.capsule, tag, bytes, digest), std::move(graph)};
 }
 void checkRejected(const Fixture& f, const Carriers& carriers, std::string_view binaryCode,
@@ -181,6 +182,94 @@ void checkRejected(const Fixture& f, const Carriers& carriers, std::string_view 
     CHECK(graph.error().code() == graphCode);
     CHECK(contextValue(graph.error(), "reason") == reason);
     CHECK(contextValue(graph.error(), "fieldPath") == path);
+}
+
+enum class Gph0Profile { normalization, execution };
+constexpr std::string_view normalizationToken = "gameplay.normalization.beat-us.v1";
+constexpr std::string_view executionToken = "gameplay.execution.beat-us.v1";
+constexpr std::string_view normalizationProjection =
+    "cxgp2:042100000067616d65706c61792e6e6f726d616c697a6174696f6e2e626561742d75732e7631";
+// Kind 13, subdomain 4, followed by a zero u32 text length.
+constexpr auto emptyNormalizationProjection = "cxgp2:0400000000";
+
+void clearProfile(judgement::GraphRow& gph0, Gph0Profile profile) {
+    if (profile == Gph0Profile::normalization) {
+        gph0.at(4) = std::string{};
+        gph0.at(5) = judgement::GraphReference{13, emptyNormalizationProjection};
+    } else {
+        gph0.back() = std::string{};
+    }
+}
+
+auto capsuleSection(const Bytes& capsule, std::string_view tag) -> Bytes {
+    for (std::size_t i = 0; i < u32(capsule, 24); ++i) {
+        const auto d = 96 + i * 32;
+        const auto name = std::string_view{reinterpret_cast<const char*>(capsule.data() + d), 4};
+        if (name == tag) {
+            const auto offset = u32(capsule, d + 8), size = u32(capsule, d + 12);
+            REQUIRE(offset + size <= capsule.size());
+            return {capsule.begin() + offset, capsule.begin() + offset + size};
+        }
+    }
+    FAIL("Missing Capsule5 fixture section " << tag);
+}
+
+void clearCarrierProfile(Carriers& carriers, Gph0Profile profile, const gp::Digest& digest) {
+    auto gph0 = capsuleSection(carriers.capsule, "GPH0");
+    auto strings = capsuleSection(carriers.capsule, "STR0");
+    // The golden dictionary already has an empty STR0 entry at index zero. Both GPH0 token
+    // indices fit in a single ULEB byte, so the framed GPH0 length stays the same.
+    REQUIRE(u32(strings, 8) == 0);
+    REQUIRE(u32(strings, 12) == 0);
+    if (profile == Gph0Profile::normalization) {
+        constexpr std::size_t normalizationIndexOffset = 20;
+        REQUIRE(gph0.at(normalizationIndexOffset) == std::byte{27});
+        gph0[normalizationIndexOffset] = std::byte{0};
+
+        // Replace the text behind the existing kind-13/subdomain-4 REF0 entry. The subdomain
+        // keeps its sorted position, so the REF0 and STR0 indices stay unchanged.
+        constexpr std::size_t projectionIndex = 16;
+        const auto count = u32(strings, 0);
+        REQUIRE(count > projectionIndex);
+        const auto stringData = 8 + 4 * (static_cast<std::size_t>(count) + 1);
+        const auto first = stringData + u32(strings, 8 + 4 * projectionIndex);
+        const auto last = stringData + u32(strings, 12 + 4 * projectionIndex);
+        REQUIRE(first <= last);
+        REQUIRE(last <= strings.size());
+        REQUIRE(std::string_view(reinterpret_cast<const char*>(strings.data() + first),
+                                 last - first) == normalizationProjection);
+        const std::string_view emptyProjection = emptyNormalizationProjection;
+        const auto removed =
+            static_cast<std::uint32_t>(normalizationProjection.size() - emptyProjection.size());
+        std::ranges::copy(std::as_bytes(std::span{emptyProjection}), strings.begin() + first);
+        strings.erase(strings.begin() + last - removed, strings.begin() + last);
+        patch(strings, 4, u32(strings, 4) - removed);
+        for (std::size_t i = projectionIndex + 1; i <= count; ++i)
+            patch(strings, 8 + 4 * i, u32(strings, 8 + 4 * i) - removed);
+        carriers.capsule = repack(carriers.capsule, "STR0", strings, digest);
+    } else {
+        REQUIRE(gph0.back() == std::byte{26});
+        gph0.back() = std::byte{0};
+    }
+    carriers.capsule = repack(carriers.capsule, "GPH0", gph0, digest);
+
+    const auto replaceToken = [&](std::string_view token, std::string_view replacement) {
+        const auto quoted = "\"" + std::string{token} + "\"";
+        const auto start = carriers.graph.find("\"GPH0\":[");
+        const auto end = carriers.graph.find(']', start);
+        const auto at = carriers.graph.find(quoted, start);
+        REQUIRE(start != std::string::npos);
+        REQUIRE(end != std::string::npos);
+        REQUIRE(at < end);
+        carriers.graph.replace(at + 1, token.size(), replacement);
+    };
+    if (profile == Gph0Profile::normalization) {
+        replaceToken(normalizationToken, "");
+        replaceToken(normalizationProjection, emptyNormalizationProjection);
+    } else {
+        replaceToken(executionToken, "");
+    }
+    replaceGraphMember(carriers.graph, "semanticIdentity", core::detail::sha256Hex(digest));
 }
 
 struct SourceFixture {
@@ -397,6 +486,85 @@ TEST_CASE("compiled Readers compare host profiles with the authored GPH0",
             CHECK(take(gp::encodeCompiledGraph(loaded, f.graphWriter, f.limits)) == graph);
         }
     }
+}
+
+TEST_CASE("compiled Readers reject empty GPH0 profile tokens before digest and timing relations",
+          "[compiled-artifact][pa04]") {
+    Fixture f;
+    f.context.identities.engine.executionProfileToken = executionToken;
+    auto product = f.decode();
+    const auto originalDigest = product.compiledDigest;
+    CHECK(take(reader::decodeCompiledGraph(f.graph, f.context, f.graphReader, f.limits))
+              .compiledDigest == originalDigest);
+
+    auto profile = Gph0Profile::normalization;
+    std::string_view path = "/GPH0/normalizationProfileToken";
+    SECTION("normalization with a matching empty projection and host token") {
+        f.context.identities.session.normalizationProfileToken.clear();
+    }
+    SECTION("execution with a matching explicitly empty host token") {
+        profile = Gph0Profile::execution;
+        path = "/GPH0/executionProfile";
+        f.context.identities.engine.executionProfileToken = std::string{};
+    }
+
+    auto sections = payloads(product, f);
+    auto timingSection =
+        std::ranges::find(sections, std::string_view{"TIM1"}, &gp::detail::EncodedSection::tag);
+    REQUIRE(timingSection != sections.end());
+    auto timing = take(gp::detail::decodeTimingPayload(timingSection->bytes, f.limits));
+    timing.offsetUs += 1;
+    auto badTiming = take(gp::detail::encodeTimingPayload(timing, f.limits));
+    auto withTimingMismatch = replacePayload(product, f, "TIM1", badTiming);
+
+    clearProfile(product.rows.gph0, profile);
+    const auto digest = digestFor(product, f, sections);
+    REQUIRE(digest != originalDigest);
+    Carriers carriers{f.capsule, f.graph};
+    clearCarrierProfile(carriers, profile, digest);
+    for (const auto& expectedDigest : {digest, originalDigest}) {
+        CAPTURE(expectedDigest == digest);
+        f.context.expectedCompiledDigest = expectedDigest;
+        checkRejected(f, carriers, "packed.requirements.invalid", "graph.structure.invalid",
+                      "scalar_invalid", path);
+    }
+
+    INFO("TIM1 offset also differs from TIME");
+    timingSection->bytes = std::move(badTiming);
+    const auto combinedDigest = digestFor(product, f, sections);
+    clearCarrierProfile(withTimingMismatch, profile, combinedDigest);
+    f.context.expectedCompiledDigest = combinedDigest;
+    checkRejected(f, withTimingMismatch, "packed.requirements.invalid", "graph.structure.invalid",
+                  "scalar_invalid", path);
+}
+
+TEST_CASE("compiled Writers reject empty GPH0 profile tokens with an updated digest",
+          "[compiled-artifact][pa04]") {
+    Fixture f;
+    auto product = f.decode();
+    const auto originalDigest = product.compiledDigest;
+    auto profile = Gph0Profile::normalization;
+    std::string_view path = "/GPH0/normalizationProfileToken";
+    SECTION("normalization") {}
+    SECTION("execution") {
+        profile = Gph0Profile::execution;
+        path = "/GPH0/executionProfile";
+    }
+    clearProfile(product.rows.gph0, profile);
+    product.compiledDigest = digestFor(product, f, payloads(product, f));
+    REQUIRE(product.compiledDigest != originalDigest);
+
+    const auto check = [&](const auto& rejected, std::string_view code) {
+        CAPTURE(code);
+        CHECK_FALSE(rejected);
+        if (!rejected) {
+            CHECK(rejected.error().code() == code);
+            CHECK(contextValue(rejected.error(), "reason") == "scalar_invalid");
+            CHECK(contextValue(rejected.error(), "fieldPath") == path);
+        }
+    };
+    check(gp::encodeCompiledCapsule(product, f.limits), "packed.requirements.invalid");
+    check(gp::encodeCompiledGraph(product, f.graphWriter, f.limits), "graph.structure.invalid");
 }
 
 TEST_CASE("compiled Writers reject a stale held digest before emitting either carrier",

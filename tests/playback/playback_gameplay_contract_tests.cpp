@@ -414,6 +414,7 @@ TEST_CASE("Compiled GameplayOnly binds the verified RES1 identity without a pres
     const auto bytes = read("source.capsule");
     GameplayConfiguration configuration{};
     configuration.testOnly = true;
+    configuration.engine[4] = "gameplay.execution.beat-us.v1";
     configuration.session[2] = "gameplay.normalization.beat-us.v1";
     std::vector<PlaybackAssetDescriptor> descriptors;
     std::vector<content::MemoryContentEntry> entries;

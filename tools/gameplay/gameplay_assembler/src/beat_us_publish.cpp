@@ -40,9 +40,9 @@ auto authoredNormalization(std::string_view sourceText, const chart::ChartLimits
     if (!authored.hasValue()) {
         for (const auto& diagnostic : authored.diagnostics.items()) {
             if (diagnostic.severity() == core::DiagnosticSeverity::Error) {
-                throw Reject{core::Error{std::string{diagnostic.code()},
-                                        std::string{diagnostic.message()}}
-                                 .withContext("fieldPath", std::string{diagnostic.fieldPath()})};
+                throw Reject{
+                    core::Error{std::string{diagnostic.code()}, std::string{diagnostic.message()}}
+                        .withContext("fieldPath", std::string{diagnostic.fieldPath()})};
             }
         }
     }

@@ -193,10 +193,12 @@ TEST_CASE(
         auto goldenDocs = docs;
         auto goldenCore = ok(json::parse(goldenDocs.front().utf8Text, {1 << 20, 128, 1 << 16}));
         auto* chartCommon = goldenChart.find("gameplay")->find("common");
-        auto* coreCommon = goldenCore.find("extensions")->find("cuexis.gameplay.v3")->find("common");
+        auto* coreCommon =
+            goldenCore.find("extensions")->find("cuexis.gameplay.v3")->find("common");
         auto goldenCtx = ctx;
         goldenCtx.expectedCompiledDigest.reset();
-        goldenCtx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+        goldenCtx.identities.session.normalizationProfileToken =
+            "gameplay.normalization.beat-us.v1";
         for (auto* common : {chartCommon, coreCommon})
             *common->find("normalizationProfileToken") =
                 json::Value{goldenCtx.identities.session.normalizationProfileToken};

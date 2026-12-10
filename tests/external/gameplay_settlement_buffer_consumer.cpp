@@ -63,6 +63,7 @@ int main(int argc, char** argv) try {
 
     GameplayConfiguration configuration{};
     configuration.testOnly = true;
+    configuration.engine[4] = "gameplay.execution.beat-us.v1";
     configuration.session[2] = "gameplay.normalization.beat-us.v1";
     const auto content = take(GameplayContent::fromPacked(bytes, configuration));
     const auto root = std::filesystem::path{argv[1]}.parent_path();

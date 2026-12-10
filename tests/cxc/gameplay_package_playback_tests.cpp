@@ -655,8 +655,7 @@ TEST_CASE("rr_cxc_gameplay_selected_compiled_entry_begins_realtime",
     const auto& carriers = fixture.first;
     for (const auto carrier : std::span{carriers}.subspan(1)) {
         DYNAMIC_SECTION("selected " << carrier.path) {
-            const NormalEntries entries{
-                fixture.request({carrier}, std::string{carrier.path})};
+            const NormalEntries entries{fixture.request({carrier}, std::string{carrier.path})};
             pb::PlaybackSession session{candidateCapabilities()};
             auto selected = take(entries.load(1, carrier.path, rpa));
             auto pending = session.prepareLoad(std::move(selected), pb::PlaybackMode::ChartClock);

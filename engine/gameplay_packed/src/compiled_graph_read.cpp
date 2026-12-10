@@ -1,4 +1,5 @@
 #include "compiled_anchor_beats.hpp"
+#include "compiled_profile_validation.hpp"
 #include "compiled_sections.hpp"
 #include "compiled_wire_read_internal.hpp"
 #include <cuexis/chart/timing_source_adapter.hpp>
@@ -33,6 +34,9 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
         checked(detail::decodeBehaviorPayload(get("behaviorPayload"), limits)),
         checked(detail::decodeAnimationPayload(get("animationPayload"), limits))};
     auto timingData = checked(detail::decodeTimingPayload(get("timingPayload"), limits));
+    // Both carriers have projected GPH0 by this point. Reject invalid profile scalars before
+    // relations.
+    checked(detail::validateCompiledProfileTokens(wire.rows.gph0, "packed.requirements.invalid"));
     // TIM1.offsetUs must equal the once-quantised TIME.offsetMs. The two payloads are independent
     // wire values, so the Reader verifies the cross-carrier relation instead of trusting either.
     const auto expectedOffset =

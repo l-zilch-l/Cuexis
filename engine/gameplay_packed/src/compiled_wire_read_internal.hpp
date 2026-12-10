@@ -18,4 +18,4 @@ auto finishWire(capsule_detail::Model& model, detail::GraphWireRows& wire,
                 const CompiledDecodeContext& context, CompiledArtifactLimits limits,
                 std::optional<CapsuleDirectoryRecords> directoryRecords = std::nullopt)
     -> CompiledCapsule;
-}
+} // namespace cuexis::gameplay_packed::compiled_detail

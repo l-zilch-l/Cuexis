@@ -1,3 +1,4 @@
+#include "compiled_profile_validation.hpp"
 #include "compiled_sections.hpp"
 #include "compiled_static_identity.hpp"
 #include "gameplay_capsule_operations_internal.hpp"
@@ -163,8 +164,10 @@ auto payloadsFor(const CompiledCapsule& c, const CompiledArtifactLimits& limits)
                                                   c.gameplay.requirements(), c.beatKeys,
                                                   *view.normalizedScore, limits, {}));
 }
-void verifyDigest(const CompiledCapsule& c, std::span<const detail::EncodedSection> sections,
-                  const CompiledArtifactLimits& limits, bool graph) {
+void verifyForWrite(const CompiledCapsule& c, std::span<const detail::EncodedSection> sections,
+                    const CompiledArtifactLimits& limits, bool graph) {
+    checked(detail::validateCompiledProfileTokens(
+        c.rows.gph0, graph ? "graph.structure.invalid" : "packed.requirements.invalid"));
     std::vector<chart::CanonicalEntityIdentity> owners;
     for (const auto& owner : c.owners)
         owners.push_back(owner.entity);
@@ -212,7 +215,7 @@ auto binary(const CompiledCapsule& c, CompiledArtifactLimits limits) -> core::Re
         m.chart = c.chart;
         auto tables = compiledStaticTables(m, limits.packed);
         auto sections = payloadsFor(c, limits);
-        verifyDigest(c, sections, limits, false);
+        verifyForWrite(c, sections, limits, false);
         for (auto&& s : sections) {
             gp::Section section{};
             std::copy(s.tag.begin(), s.tag.end(), section.code.begin());
@@ -231,7 +234,7 @@ auto graph(const CompiledCapsule& c, GraphWriterLimits gl, CompiledArtifactLimit
             fail("capability.budget_insufficient",
                  "Explicit test-only Graph Writer bounds required");
         auto sections = payloadsFor(c, limits);
-        verifyDigest(c, sections, limits, true);
+        verifyForWrite(c, sections, limits, true);
         GraphText out{gl};
         out.object([&] {
             out.key("format");
