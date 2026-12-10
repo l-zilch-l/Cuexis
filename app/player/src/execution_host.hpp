@@ -104,7 +104,7 @@ struct ExecutionHostPorts final {
     std::function<std::chrono::steady_clock::time_point()> now;
     // The laid-out device owner reads its full physical target after the overlay. Embeddings
     // without this port use setFrameTarget to publish the target directly on the owner.
-    std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget;
+    std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget{};
 };
 struct HostSettlementTestAccess;
 

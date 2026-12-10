@@ -321,7 +321,7 @@ struct PlayerFrameLoop final {
     // Without it the loop keeps the legacy snapshot path.
     const playback::detail::FrameLayoutRendererBinding* layoutBinding{};
     // By default the physical drawable is the full host. An embedding owner can supply a target.
-    std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget;
+    std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget{};
     PlayerHooks hooks{};
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
     ScriptedPlaybackTrace* measurementTrace{};
