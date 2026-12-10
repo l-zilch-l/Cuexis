@@ -22,7 +22,7 @@ authority: owns
 
 当前为 Stage 7-RR，状态以 [CURRENT_STATUS](CURRENT_STATUS.md) 为准。[T-18 文档治理](stage_plans/active/stage-07-rr/tasks/T-18.md)、[T-01 基线、派单包与冷启动](stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-03 合同与诊断](stage_plans/active/stage-07-rr/tasks/T-03.md)与 [T-04 构建隔离](stage_plans/active/stage-07-rr/tasks/T-04.md)已完成；T-01/T-03/T-04 仍 active（T-03/T-04 历史验收成立，T-01 部分成立），波次 5 的 T-02/T-05/T-17 也仍 active。T-01 把实施基线固定在 `a22e255f`；T-03 订正 8 篇合同、追加四个 `rr2_contract_*` 用例与两条 RPA 对照；T-04 拆开候选与默认闭包、Chart 基础/codec/tools 源表，交付隔离门禁、五档安装消费者与五组阴性对照；T-02 对齐四篇状态事实，T-05 交付像素几何与 GL 边界，T-17 修复会话层 F501/F508/F509/F203。
 
-PR 47 的方案 A 线上回执路径为 `E:/cx13-evidence/option-a-r5/remote/remote-delivery.json`。前一轮回执保留于 `E:/cx13-evidence/option1-takeover/remote-delivery.json`。
+PR 47 的方案 A 交付采用可信 PR base 对应的 UTC 日期构建 `26.12.10-1`。交付提交的重建与定向验证见 `E:/cx13-evidence/option-a-r5/delivery-final-r5/`，commit、tree、审批及线上状态见 `E:/cx13-evidence/option-a-r5/remote/remote-delivery.json`。前一轮回执保留于 `E:/cx13-evidence/option1-takeover/remote-delivery.json`。
 
 ## 当前任务
 
