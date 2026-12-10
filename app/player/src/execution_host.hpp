@@ -102,6 +102,9 @@ struct ExecutionHostPorts final {
     // Optional injected monotonic clock for every ordinary wait and deadline decision. Must not
     // throw or rewind. A running Close keeps using `closeNow` above.
     std::function<std::chrono::steady_clock::time_point()> now;
+    // The laid-out device owner reads its full physical target after the overlay. Embeddings
+    // without this port use setFrameTarget to publish the target directly on the owner.
+    std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget;
 };
 struct HostSettlementTestAccess;
 

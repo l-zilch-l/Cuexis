@@ -343,13 +343,14 @@ void ExecutionHost::cleanup() {
 }
 auto ExecutionHost::resize(FrameViewport viewport) -> core::Result<void> try {
     checkOwner();
-    if (busy_ || suspended_ || !viewport.width || !viewport.height)
+    const bool laidOut = options_.frameLayout && options_.frameLayout->valid();
+    if (busy_ || suspended_ || (!laidOut && (!viewport.width || !viewport.height)))
         return core::unexpected(error("control_pending"));
     Busy operation{busy_};
     take(renderer_.resize(viewport.width, viewport.height));
     // The laid-out path keeps the transferred attempt so present can classify the changed target
     // as a non-fault stale drop. Legacy presentation keeps the old immediate invalidation.
-    if (!(options_.frameLayout && options_.frameLayout->valid()))
+    if (!laidOut)
         pendingFrame_.reset();
     options_.viewport = viewport;
     frameTarget_ = playback::experimental::FrameTarget{viewport,

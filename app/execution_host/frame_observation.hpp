@@ -162,20 +162,13 @@ template <typename Renderer, typename MonotonicNow>
             identity.generation != frame.context.rendererGeneration)
             return core::unexpected(core::Error{"host.rpa.context_stale",
                                                 "Frame does not belong to the active renderer"});
-        const auto entered = now();
-        receipt.callMonotonicUs = entered;
-        if (frame.dispatch && frame.dispatch->deadlineMonotonicUs &&
-            !(entered < frame.dispatch->deadlineMonotonicUs)) {
-            receipt.status = PresentStatus::dropped;
-            receipt.cause = staleAttempt("frame_deadline");
-            return receipt;
-        }
         const auto* laidOut = frame.laidOutView();
         if (laidOut != nullptr) {
             if (!currentTarget) {
                 return core::unexpected(layoutUnsupported("target_absent"));
             }
             if (!sameFrameTarget(laidOut->layout().target, *currentTarget)) {
+                receipt.callMonotonicUs = now();
                 receipt.status = PresentStatus::dropped;
                 receipt.cause =
                     staleAttempt("frame_target_changed")
@@ -184,6 +177,16 @@ template <typename Renderer, typename MonotonicNow>
                         .withContext("current_target", describeFrameTarget(*currentTarget));
                 return receipt;
             }
+        }
+        const auto entered = now();
+        receipt.callMonotonicUs = entered;
+        if (frame.dispatch && frame.dispatch->deadlineMonotonicUs &&
+            !(entered < frame.dispatch->deadlineMonotonicUs)) {
+            receipt.status = PresentStatus::dropped;
+            receipt.cause = staleAttempt("frame_deadline");
+            return receipt;
+        }
+        if (laidOut != nullptr) {
             if constexpr (requires { renderer.submitLaidOut(*laidOut, *currentTarget); }) {
                 auto submitted = renderer.submitLaidOut(*laidOut, *currentTarget);
                 if (!submitted) {

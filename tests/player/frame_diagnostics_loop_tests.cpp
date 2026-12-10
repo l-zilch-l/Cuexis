@@ -56,6 +56,7 @@ class SlowRenderer final : public IPresentationRenderer {
     [[nodiscard]] auto prepare(cuexis::playback::PreparedPlayback& prepared,
                                const cuexis::playback::PresentationRequest& request = {})
         -> Result<PreparedPresentation> override {
+        ++prepares;
         return inner_.prepare(prepared, request);
     }
     [[nodiscard]] auto prepareOwned(const cuexis::playback::PresentationCandidateInput& input)
@@ -97,7 +98,7 @@ class SlowRenderer final : public IPresentationRenderer {
         return inner_.close();
     }
 
-    std::size_t submits{}, presents{};
+    std::size_t prepares{}, submits{}, presents{};
 
   private:
     void burn() const {
@@ -257,6 +258,8 @@ TEST_CASE("ordinary Player discards changed physical layout before submit and re
     auto& controller = *fixture.controller;
     REQUIRE(controller.apply({.kind = cuexis::player_support::PlayerCommandKind::Load}));
     REQUIRE(controller.apply({.kind = cuexis::player_support::PlayerCommandKind::Play}));
+    REQUIRE(fixture.renderer.prepares == 1);
+    REQUIRE(fixture.renderer.hasActivePresentation());
     struct SubmissionProbe final {
         SlowRenderer& renderer;
         std::vector<FrameTarget> targets;
@@ -273,6 +276,8 @@ TEST_CASE("ordinary Player discards changed physical layout before submit and re
             -> Result<cuexis::presentation_renderer::DrawSummary> {
             auto& probe = *static_cast<SubmissionProbe*>(state);
             CHECK(sameFrameTarget(frame.layout().target, current));
+            CHECK(probe.renderer.prepares == 1);
+            CHECK(probe.renderer.hasActivePresentation());
             probe.targets.push_back(current);
             probe.submitted = &frame;
             return probe.renderer.submit(frame.snapshot(), scene);

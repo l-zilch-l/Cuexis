@@ -894,10 +894,10 @@ auto ExecutionHost::present(const FrameEnvelope& frame) -> core::Result<PresentR
         failed();
         return receipt;
     }
-    const auto currentTarget =
-        attempt->laidOutView() != nullptr
-            ? std::optional<playback::experimental::FrameTarget>{frameTarget_}
-            : std::optional<playback::experimental::FrameTarget>{};
+    std::optional<playback::experimental::FrameTarget> currentTarget;
+    if (attempt->laidOutView() != nullptr) {
+        currentTarget = ports_.readFrameTarget ? take(ports_.readFrameTarget()) : frameTarget_;
+    }
     auto receipt = take(presentOwnedFrame(
         *attempt, context_, projectionScope_, candidate_->rendererInstance, overlay,
         [this]() -> std::int64_t {

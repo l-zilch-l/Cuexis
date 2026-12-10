@@ -95,10 +95,7 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
             return core::unexpected(
                 std::move(drawable.error()).withContext("operation", "query_drawable_size"));
         }
-        const auto width = static_cast<std::uint32_t>(std::max(drawable->width, 0));
-        const auto height = static_cast<std::uint32_t>(std::max(drawable->height, 0));
-        return FrameTarget{
-            {width, height}, {0, 0, width, height}, playback::experimental::FrameRotation::Deg0};
+        return fullDrawableTarget(*drawable);
     };
     const auto targetChanged = [&](const FrameTarget& requested, const FrameTarget& current) {
         if (sameFrameTarget(requested, current)) {

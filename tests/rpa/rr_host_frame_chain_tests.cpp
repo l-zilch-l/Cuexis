@@ -8,6 +8,7 @@
 #include "../../app/player/src/execution_host.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 
 #include <atomic>
@@ -289,6 +290,112 @@ TEST_CASE("T-06 host drops a changed target and keeps the old retained frame",
     CHECK(renderer.lastTarget.host.x == 200);
     CHECK(renderer.lastTarget.host.width == 1280);
 
+    REQUIRE(host.close());
+}
+
+TEST_CASE("worker Player rechecks late physical resize and deadline after taking a frame",
+          "[rpa][t06][frame-chain]") {
+    enum class Change { Resize, Minimize, Deadline, ResizeAndDeadline };
+    const auto change =
+        GENERATE(Change::Resize, Change::Minimize, Change::Deadline, Change::ResizeAndDeadline);
+    const bool minimized = change == Change::Minimize;
+    const bool resized = change == Change::Resize || change == Change::ResizeAndDeadline;
+    const bool expires = change == Change::Deadline || change == Change::ResizeAndDeadline;
+    CAPTURE(minimized, resized, expires);
+    constexpr experimental::FrameTarget original{
+        {640, 480}, {0, 0, 640, 480}, experimental::FrameRotation::Deg0};
+    constexpr experimental::FrameTarget larger{
+        {800, 600}, {0, 0, 800, 600}, experimental::FrameRotation::Deg0};
+    const experimental::FrameTarget changed =
+        minimized ? experimental::FrameTarget{} : (resized ? larger : original);
+    LayoutProbeRenderer renderer;
+    std::int64_t clock = 1'000;
+    std::size_t targetReads{};
+    std::optional<std::int64_t> expireOnRead;
+    auto physicalTarget = original;
+    auto settings = options([&] { return clock; }, std::chrono::seconds{1});
+    settings.frameLayout = renderer.binding();
+    settings.showFps = true;
+    player::ExecutionHostPorts ports;
+    ports.readFrameTarget = [&]() -> core::Result<experimental::FrameTarget> {
+        ++targetReads;
+        if (expireOnRead) {
+            CHECK(clock < *expireOnRead);
+            clock = *expireOnRead;
+            expireOnRead.reset();
+        }
+        return physicalTarget;
+    };
+    auto made = player::ExecutionHost::create(renderer, settings, std::move(ports));
+    REQUIRE(made);
+    auto& host = **made;
+    REQUIRE(host.load(test_support::presentation()));
+
+    const auto first = host.sample(0, {0, 0, host.context().clockSegment}, false);
+    REQUIRE(first);
+    const auto accepted = host.present(*first);
+    REQUIRE(accepted);
+    REQUIRE(accepted->status == PresentStatus::succeeded);
+    REQUIRE(targetReads == 1);
+
+    auto attempt = host.sample(1, {0, 0, host.context().clockSegment}, true);
+    REQUIRE(attempt);
+    REQUIRE(attempt->dispatch);
+    CHECK(attempt->payload == first->payload);
+    CHECK(targetReads == 1);
+    REQUIRE(attempt->retainedSerial != 0);
+    const auto retainedSerial = attempt->retainedSerial;
+    CHECK(sameFrameTarget(host.frameTarget(), original));
+    physicalTarget = changed;
+    clock = attempt->dispatch->deadlineMonotonicUs - 1;
+    if (expires) {
+        // This callback is only entered after RendererConsumerGate::begin and the overlay.
+        expireOnRead = attempt->dispatch->deadlineMonotonicUs;
+    }
+    const auto dropped = host.present(*attempt);
+    REQUIRE(dropped);
+    REQUIRE(dropped->status == PresentStatus::dropped);
+    REQUIRE(dropped->cause);
+    const std::string_view reason =
+        minimized || resized ? "frame_target_changed" : "frame_deadline";
+    CHECK(hasReason(*dropped->cause, reason));
+    if (expires) {
+        CHECK(dropped->callMonotonicUs == attempt->dispatch->deadlineMonotonicUs);
+    }
+    CHECK(hasReason(*dropped->cause, "frame_deadline") ==
+          (host.deliveryStatus() == DeliveryStatus::expiredRequest));
+    CHECK(targetReads == 2);
+    CHECK(renderer.layoutSubmits == 1);
+    CHECK(renderer.plainSubmits == 0);
+    CHECK(renderer.presents == 1);
+    CHECK(host.state() == HostState::running);
+    CHECK(sameFrameTarget(host.frameTarget(), original));
+
+    // The owner applies the new drawable before requesting again. Even an empty drawable is
+    // applied, so the worker completes that request without dispatching a frame.
+    REQUIRE(host.resize(changed.extent));
+    if (minimized) {
+        auto empty = host.trySample(2, {}, false);
+        REQUIRE(empty);
+        CHECK_FALSE(*empty);
+        CHECK(host.deliveryStatus() == DeliveryStatus::skippedEmptyLayout);
+        CHECK(renderer.layoutSubmits == 1);
+        CHECK(renderer.presents == 1);
+        physicalTarget = original;
+        REQUIRE(host.resize(original.extent));
+    }
+    const auto recovered = host.sample(3, {0, 0, host.context().clockSegment}, true);
+    REQUIRE(recovered);
+    REQUIRE(recovered->layoutView());
+    CHECK(recovered->retainedSerial == retainedSerial);
+    CHECK(recovered->retainedFrameId == first->frameId);
+    CHECK(sameFrameTarget(recovered->layoutView()->target, physicalTarget));
+    const auto presented = host.present(*recovered);
+    REQUIRE(presented);
+    CHECK(presented->status == PresentStatus::succeeded);
+    CHECK(renderer.layoutSubmits == 2);
+    CHECK(renderer.presents == 2);
+    CHECK(sameFrameTarget(renderer.lastTarget, physicalTarget));
     REQUIRE(host.close());
 }
 

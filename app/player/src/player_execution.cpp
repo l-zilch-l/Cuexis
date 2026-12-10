@@ -181,9 +181,14 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
     hostOptions.captureCapacity = 4096;
     hostOptions.captureReserve = 128;
     hostOptions.replyDeadline = std::chrono::seconds{5};
-    auto drawable = take(surface->drawableSize());
-    hostOptions.viewport = {static_cast<std::uint32_t>(drawable.width),
-                            static_cast<std::uint32_t>(drawable.height)};
+    const auto readFrameTarget = [&]() -> core::Result<playback::experimental::FrameTarget> {
+        auto drawable = surface->drawableSize();
+        if (!drawable) {
+            return core::unexpected(std::move(drawable.error()));
+        }
+        return fullDrawableTarget(*drawable);
+    };
+    hostOptions.viewport = take(readFrameTarget()).extent;
     hostOptions.realtime = SessionRealtimeStart{scheduling, mapping, {1, 1, 1}, "steady.us"};
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     // A compiled gameplay source is the NEXT v3 run: Resume keeps its RunKey. The legacy path
@@ -398,6 +403,16 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                 logger.info("player.run.completed", "Gameplay run finished");
             }
         }};
+    ports.readFrameTarget = readFrameTarget;
+    const auto applyPhysicalTarget = [&] {
+        const auto currentTarget = take(readFrameTarget());
+        if (!sameFrameTarget(currentTarget, host->frameTarget())) {
+            take(host->resize(currentTarget.extent));
+#if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
+            pd5Trace.confirmed("resize");
+#endif
+        }
+    };
     // Close while the callbacks' local dependencies still exist during error unwinding.
     auto load = [&]() {
         hostOptions.frameLayout = makePlayerFrameLayoutBinding(*backend);
@@ -437,17 +452,24 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
             const auto decision = take(host->advance(clock));
             if (decision.disposition == GameplayAdvanceDisposition::Executed) {
                 const auto ticks = take(host->inputTicks(clock));
-                const auto frame =
-                    take(host->sample(ticks.presentationTick,
-                                      {static_cast<double>(ticks.presentationTick) / 1000.0, 0.0,
-                                       host->context().clockSegment},
-                                      false));
-                const auto receipt = take(host->present(frame));
-                if (receipt.status != PresentStatus::succeeded)
-                    throw Failure{error("Initial present was not confirmed")};
+                applyPhysicalTarget();
+                auto frame =
+                    take(host->trySample(ticks.presentationTick,
+                                         {static_cast<double>(ticks.presentationTick) / 1000.0, 0.0,
+                                          host->context().clockSegment},
+                                         false));
+                if (frame) {
+                    const auto receipt = take(host->present(*frame));
+                    if (receipt.status != PresentStatus::succeeded &&
+                        receipt.status != PresentStatus::dropped)
+                        throw Failure{error("Initial present was not confirmed")};
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
-                pd5Trace.firstPresent(host->hasAudio());
+                    if (receipt.status == PresentStatus::succeeded)
+                        pd5Trace.firstPresent(host->hasAudio());
 #endif
+                } else if (host->deliveryStatus() != DeliveryStatus::skippedEmptyLayout) {
+                    throw Failure{error("Initial frame was not delivered")};
+                }
                 previousPresentationTick = ticks.presentationTick;
                 previousPresentationSegment = host->context().clockSegment;
                 break;
@@ -542,17 +564,7 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                 std::this_thread::sleep_for(std::chrono::milliseconds{testStopHoldMs});
             continue;
         }
-        const auto currentDrawable = take(surface->drawableSize());
-        if (currentDrawable.width > 0 && currentDrawable.height > 0 &&
-            (currentDrawable.width != drawable.width ||
-             currentDrawable.height != drawable.height)) {
-            take(host->resize({static_cast<std::uint32_t>(currentDrawable.width),
-                               static_cast<std::uint32_t>(currentDrawable.height)}));
-#if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
-            pd5Trace.confirmed("resize");
-#endif
-            drawable = currentDrawable;
-        }
+        applyPhysicalTarget();
         auto clock = host->tail() ? host->tail()->eof : take(observation(host->context()));
         if (clock.playback == ClockPlaybackState::EndOfStream && !host->tail()) {
             if (!options.executionTailDeadline)

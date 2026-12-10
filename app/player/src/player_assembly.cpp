@@ -85,6 +85,13 @@ class SdlPlayerSurface final : public PlayerSurface {
     }
 
     [[nodiscard]] auto drawableSize() -> core::Result<PlayerDrawableSize> override {
+        auto minimized = window_.minimized();
+        if (!minimized) {
+            return core::unexpected(std::move(minimized.error()));
+        }
+        if (*minimized) {
+            return PlayerDrawableSize{};
+        }
         auto size = window_.drawableSize();
         if (!size) {
             return core::unexpected(std::move(size.error()));
