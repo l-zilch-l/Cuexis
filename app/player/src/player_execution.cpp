@@ -404,15 +404,6 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
             }
         }};
     ports.readFrameTarget = readFrameTarget;
-    const auto applyPhysicalTarget = [&] {
-        const auto currentTarget = take(readFrameTarget());
-        if (!sameFrameTarget(currentTarget, host->frameTarget())) {
-            take(host->resize(currentTarget.extent));
-#if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
-            pd5Trace.confirmed("resize");
-#endif
-        }
-    };
     // Close while the callbacks' local dependencies still exist during error unwinding.
     auto load = [&]() {
         hostOptions.frameLayout = makePlayerFrameLayoutBinding(*backend);
@@ -452,24 +443,26 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
             const auto decision = take(host->advance(clock));
             if (decision.disposition == GameplayAdvanceDisposition::Executed) {
                 const auto ticks = take(host->inputTicks(clock));
-                applyPhysicalTarget();
-                auto frame =
-                    take(host->trySample(ticks.presentationTick,
-                                         {static_cast<double>(ticks.presentationTick) / 1000.0, 0.0,
-                                          host->context().clockSegment},
-                                         false));
-                if (frame) {
-                    const auto receipt = take(host->present(*frame));
-                    if (receipt.status != PresentStatus::succeeded &&
-                        receipt.status != PresentStatus::dropped)
-                        throw Failure{error("Initial present was not confirmed")};
-#if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
-                    if (receipt.status == PresentStatus::succeeded)
-                        pd5Trace.firstPresent(host->hasAudio());
-#endif
-                } else if (host->deliveryStatus() != DeliveryStatus::skippedEmptyLayout) {
-                    throw Failure{error("Initial frame was not delivered")};
+                const bool primed = take(host->establishInitialPresentation(
+                    ticks.presentationTick,
+                    {static_cast<double>(ticks.presentationTick) / 1000.0, 0.0,
+                     host->context().clockSegment},
+                    [&]() -> core::Result<bool> {
+                        if (auto pumped = pumpMain(); !pumped) {
+                            return core::unexpected(std::move(pumped.error()));
+                        }
+                        if (quitting || faulted || overflow) {
+                            return false;
+                        }
+                        host->waitFor(std::chrono::milliseconds{1});
+                        return true;
+                    }));
+                if (!primed) {
+                    return;
                 }
+#if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
+                pd5Trace.firstPresent(host->hasAudio());
+#endif
                 previousPresentationTick = ticks.presentationTick;
                 previousPresentationSegment = host->context().clockSegment;
                 break;
@@ -564,7 +557,6 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                 std::this_thread::sleep_for(std::chrono::milliseconds{testStopHoldMs});
             continue;
         }
-        applyPhysicalTarget();
         auto clock = host->tail() ? host->tail()->eof : take(observation(host->context()));
         if (clock.playback == ClockPlaybackState::EndOfStream && !host->tail()) {
             if (!options.executionTailDeadline)
@@ -622,6 +614,8 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                 backend.emplace(take(createPlayerBackend(runtime, window, app.app.requested.vsync,
                                                          options.shaderCacheDirectory, logger)));
                 load();
+                if (quitting || faulted || overflow)
+                    continue;
                 if (keepPaused)
                     pause();
                 logger.info("player.execution.reload",
@@ -699,6 +693,7 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                 : 0.0;
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
         const auto pd5RequestStart = nowUs();
+        const auto previousTarget = host->frameTarget();
 #endif
         auto sampled = host->trySample(ticks.presentationTick,
                                        {static_cast<double>(ticks.presentationTick) / 1000.0, delta,
@@ -708,6 +703,11 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
             host->state() == HostState::running)
             continue;
         auto delivered = take(std::move(sampled));
+#if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
+        if (!sameFrameTarget(previousTarget, host->frameTarget())) {
+            pd5Trace.confirmed("resize");
+        }
+#endif
         // A successful request has already committed the logical update, even without delivery.
         previousPresentationTick = ticks.presentationTick;
         previousPresentationSegment = host->context().clockSegment;

@@ -1,6 +1,6 @@
 #include "player_control.hpp"
 
-#include "../../execution_host/frame_observation.hpp"
+#include "../../execution_host/frame_target.hpp"
 #include "frame_diagnostics.hpp"
 #include "player_log.hpp"
 #include "snapshot_scene.hpp"

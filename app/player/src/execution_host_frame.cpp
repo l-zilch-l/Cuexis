@@ -769,6 +769,19 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
         static_cast<void>(session(SessionUpdatePresentation{context_, projectionScope_, tick,
                                                             runtime, bool(options_.realtime)},
                                   false));
+    const bool usePhysicalTarget = !shape.target && !shape.legacyRequest && options_.frameLayout &&
+                                   options_.frameLayout->valid();
+    if (usePhysicalTarget && ports_.readFrameTarget) {
+        // The reliable update may pump window events. Read the current target after it returns
+        // and apply any new extent before locking the complete target into this request.
+        auto current = take(ports_.readFrameTarget());
+        if (current.extent.width != frameTarget_.extent.width ||
+            current.extent.height != frameTarget_.extent.height) {
+            take(renderer_.resize(current.extent.width, current.extent.height));
+            options_.viewport = current.extent;
+        }
+        frameTarget_ = current;
+    }
     FrameRequest request;
     request.context = context_;
     request.projectionScope = projectionScope_;
@@ -777,7 +790,7 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
     request.viewport = options_.viewport;
     if (shape.target)
         request.target = *shape.target;
-    else if (options_.frameLayout && options_.frameLayout->valid() && !shape.legacyRequest)
+    else if (usePhysicalTarget)
         request.target = frameTarget_;
     request.framing = shape.framing;
     request.frozen = frozen;
@@ -817,6 +830,33 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
     return core::unexpected(failure.error);
 } catch (...) {
     failed();
+    return core::unexpected(error("capacity_exceeded"));
+}
+
+auto ExecutionHost::establishInitialPresentation(
+    std::int64_t tick, RuntimeFrame runtime,
+    const std::function<core::Result<bool>()>& waitForRetry) -> core::Result<bool> try {
+    for (;;) {
+        auto frame = take(trySample(tick, runtime, false));
+        if (frame) {
+            auto receipt = take(present(*frame));
+            if (receipt.status == PresentStatus::succeeded) {
+                return true;
+            }
+            if (receipt.status != PresentStatus::dropped) {
+                return core::unexpected(receipt.cause.value_or(error("device_failed")));
+            }
+        } else if (deliveryStatus_ != DeliveryStatus::skippedEmptyLayout &&
+                   deliveryStatus_ != DeliveryStatus::expiredRequest) {
+            return core::unexpected(error("context_stale"));
+        }
+        if (!take(waitForRetry())) {
+            return false;
+        }
+    }
+} catch (const Failure& failure) {
+    return core::unexpected(failure.error);
+} catch (...) {
     return core::unexpected(error("capacity_exceeded"));
 }
 

@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
+#include <semaphore>
 #include <span>
 #include <string>
 #include <string_view>
@@ -336,13 +337,13 @@ TEST_CASE("worker Player rechecks late physical resize and deadline after taking
     const auto accepted = host.present(*first);
     REQUIRE(accepted);
     REQUIRE(accepted->status == PresentStatus::succeeded);
-    REQUIRE(targetReads == 1);
+    REQUIRE(targetReads == 2);
 
     auto attempt = host.sample(1, {0, 0, host.context().clockSegment}, true);
     REQUIRE(attempt);
     REQUIRE(attempt->dispatch);
     CHECK(attempt->payload == first->payload);
-    CHECK(targetReads == 1);
+    CHECK(targetReads == 3);
     REQUIRE(attempt->retainedSerial != 0);
     const auto retainedSerial = attempt->retainedSerial;
     CHECK(sameFrameTarget(host.frameTarget(), original));
@@ -364,7 +365,7 @@ TEST_CASE("worker Player rechecks late physical resize and deadline after taking
     }
     CHECK(hasReason(*dropped->cause, "frame_deadline") ==
           (host.deliveryStatus() == DeliveryStatus::expiredRequest));
-    CHECK(targetReads == 2);
+    CHECK(targetReads == 4);
     CHECK(renderer.layoutSubmits == 1);
     CHECK(renderer.plainSubmits == 0);
     CHECK(renderer.presents == 1);
@@ -373,7 +374,6 @@ TEST_CASE("worker Player rechecks late physical resize and deadline after taking
 
     // The owner applies the new drawable before requesting again. Even an empty drawable is
     // applied, so the worker completes that request without dispatching a frame.
-    REQUIRE(host.resize(changed.extent));
     if (minimized) {
         auto empty = host.trySample(2, {}, false);
         REQUIRE(empty);
@@ -382,7 +382,6 @@ TEST_CASE("worker Player rechecks late physical resize and deadline after taking
         CHECK(renderer.layoutSubmits == 1);
         CHECK(renderer.presents == 1);
         physicalTarget = original;
-        REQUIRE(host.resize(original.extent));
     }
     const auto recovered = host.sample(3, {0, 0, host.context().clockSegment}, true);
     REQUIRE(recovered);
@@ -396,6 +395,115 @@ TEST_CASE("worker Player rechecks late physical resize and deadline after taking
     CHECK(renderer.layoutSubmits == 2);
     CHECK(renderer.presents == 2);
     CHECK(sameFrameTarget(renderer.lastTarget, physicalTarget));
+    REQUIRE(host.close());
+}
+
+TEST_CASE("worker Player primes the replacement retained frame through stale and empty targets",
+          "[rpa][t06][frame-chain]") {
+    constexpr experimental::FrameTarget initial{
+        {640, 480}, {0, 0, 640, 480}, experimental::FrameRotation::Deg0};
+    constexpr experimental::FrameTarget larger{
+        {800, 600}, {0, 0, 800, 600}, experimental::FrameRotation::Deg0};
+    constexpr experimental::FrameTarget restored{
+        {960, 720}, {0, 0, 960, 720}, experimental::FrameRotation::Deg0};
+    LayoutProbeRenderer renderer;
+    const auto monotonicUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options(monotonicUs, std::chrono::seconds{1});
+    constexpr ClockMappingConfiguration mapping{{0, 1}, {0, 1}, {0, 1}, {1, 1000000}};
+    settings.realtime = SessionRealtimeStart{{1000000, 10, 128, "", true}, mapping, {}, "r5.prime"};
+    settings.frameLayout = renderer.binding();
+    experimental::FrameTarget physical = initial;
+    std::atomic<bool> gateNextUpdate{false};
+    std::atomic<bool> workerWaiting{false};
+    std::binary_semaphore releaseUpdate{0};
+    bool appliedWhileWaiting = false;
+    std::size_t reads = 0;
+    settings.session.beforeDispatch = [&](std::uint64_t, const SessionCommand& command) {
+        if (std::holds_alternative<SessionUpdatePresentation>(command) &&
+            gateNextUpdate.exchange(false)) {
+            workerWaiting = true;
+            if (!releaseUpdate.try_acquire_for(std::chrono::seconds{2})) {
+                throw std::runtime_error("Owner did not pump while awaiting the update");
+            }
+        }
+    };
+    player::ExecutionHostPorts ports;
+    ports.pumpMain = [&]() -> core::Result<void> {
+        if (workerWaiting.exchange(false)) {
+            physical = larger;
+            appliedWhileWaiting = true;
+            releaseUpdate.release();
+        }
+        return {};
+    };
+    ports.readFrameTarget = [&]() -> core::Result<experimental::FrameTarget> {
+        ++reads;
+        CHECK(appliedWhileWaiting);
+        if (reads == 2) {
+            // The first frame already carries the new extent. The window then minimizes between
+            // delivery and final submit, so the successful receipt still cannot be minted.
+            physical = {};
+        }
+        return physical;
+    };
+    auto made = player::ExecutionHost::create(renderer, settings, std::move(ports));
+    REQUIRE(made);
+    auto& host = **made;
+    test_support::SessionTestContent gameplay;
+    test_support::rpa(gameplay, mapping);
+    REQUIRE(host.load(test_support::presentation(), gameplay.content()));
+    gateNextUpdate = true;
+    std::size_t waits = 0;
+    auto primed = host.establishInitialPresentation(
+        0, {0, 0, host.context().clockSegment}, [&]() -> core::Result<bool> {
+            CHECK(renderer.layoutSubmits == 0);
+            CHECK(renderer.presents == 0);
+            CHECK(host.state() == HostState::running);
+            if (++waits == 1) {
+                CHECK(sameFrameTarget(host.frameTarget(), larger));
+            } else {
+                CHECK(host.deliveryStatus() == DeliveryStatus::skippedEmptyLayout);
+                physical = restored;
+            }
+            REQUIRE(waits <= 2);
+            return true;
+        });
+    REQUIRE(primed);
+    CHECK(*primed);
+    CHECK(waits == 2);
+    CHECK(renderer.layoutSubmits == 1);
+    CHECK(renderer.presents == 1);
+    CHECK(sameFrameTarget(renderer.lastTarget, restored));
+    // Reload restores pause only after this frame exists. The paused redraw uses that retained
+    // frame, including its original serial, while the replacement stays paused.
+    const auto now = monotonicUs();
+    const ClockObservation pauseAt{.monotonicDomain = "r5.prime",
+                                   .segment = host.context().clockSegment,
+                                   .publicationSequence = 1,
+                                   .sampleMonotonicUs = now,
+                                   .validUntilMonotonicUs = now + 1'000'000,
+                                   .source = ClockFramePosition{0, 1000000},
+                                   .presented = ClockFramePosition{0, 1000000},
+                                   .playback = ClockPlaybackState::Playing,
+                                   .quality = ClockQuality::Exact};
+    const auto paused = host.pause(pauseAt);
+    if (!paused) {
+        INFO(paused.error().code() << " / " << paused.error().message());
+        REQUIRE(paused);
+    }
+    CHECK(host.state() == HostState::paused);
+    const auto frozen = host.sample(0, {}, true);
+    REQUIRE(frozen);
+    CHECK(frozen->retainedSerial == 1);
+    REQUIRE(frozen->layoutView());
+    CHECK(sameFrameTarget(frozen->layoutView()->target, restored));
+    const auto presented = host.present(*frozen);
+    REQUIRE(presented);
+    CHECK(presented->status == PresentStatus::succeeded);
     REQUIRE(host.close());
 }
 

@@ -216,6 +216,15 @@ auto borrowedDraw(void* context) -> core::Result<void> {
                             target.extent);
 }
 
+[[nodiscard]] auto activateWindowContext(void* nativeHandle, void* context) -> core::Result<void> {
+    auto* window = static_cast<SDL_Window*>(nativeHandle);
+    if (window == nullptr || context == nullptr ||
+        !SDL_GL_MakeCurrent(window, static_cast<SDL_GLContext>(context))) {
+        return core::unexpected(core::Error{"render.opengl.context_current_failed", sdlError()});
+    }
+    return {};
+}
+
 struct ProbeFramebuffer final {
     GLuint fbo{};
     GLuint color{};
@@ -521,9 +530,8 @@ auto detail::OpenGlFrameLayoutAccess::submit(
                                             "The OpenGL presentation backend is unavailable"});
     }
     auto* nativeWindow = static_cast<SDL_Window*>(backend.window_.nativeHandle());
-    if (nativeWindow == nullptr ||
-        !SDL_GL_MakeCurrent(nativeWindow, static_cast<SDL_GLContext>(backend.context_))) {
-        return core::unexpected(core::Error{"render.opengl.context_current_failed", sdlError()});
+    if (auto activated = activateWindowContext(nativeWindow, backend.context_); !activated) {
+        return core::unexpected(std::move(activated.error()));
     }
     int drawableWidth = 0;
     int drawableHeight = 0;
@@ -623,10 +631,9 @@ auto detail::OpenGlDiagnosticsAccess::probeBorrowedFramePair(
         return core::unexpected(core::Error{"render.opengl.presentation.target_mismatch",
                                             "The probe extent does not fit OpenGL"});
     }
-    if (backend.context_ == nullptr || SDL_GL_GetCurrentContext() != backend.context_) {
-        return core::unexpected(core::Error{"render.opengl.context_current_failed",
-                                            "Borrowed probing requires the backend context"}
-                                    .withContext("probe_stage", "create"));
+    if (auto activated = activateWindowContext(backend.window_.nativeHandle(), backend.context_);
+        !activated) {
+        return core::unexpected(std::move(activated.error()).withContext("probe_stage", "create"));
     }
     ProbeFramebuffer storage;
     if (auto allocated = storage.allocate(extent); !allocated) {

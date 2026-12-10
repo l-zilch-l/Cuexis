@@ -1,5 +1,6 @@
 #pragma once
 #include "frame_storage.hpp"
+#include "frame_target.hpp"
 #include "host_protocol.hpp"
 #include <atomic>
 #include <cuexis/playback/experimental/frame_layout.hpp>
@@ -118,29 +119,8 @@ struct PresentReceipt final {
 // Copy the complete structured error into bounded owning storage; never retain a foreign cause
 // tree.
 [[nodiscard]] auto copyPresentReceipt(const PresentReceipt&) -> core::Result<PresentReceipt>;
-[[nodiscard]] inline auto sameFrameTarget(const experimental::FrameTarget& left,
-                                          const experimental::FrameTarget& right) noexcept -> bool {
-    return left.extent.width == right.extent.width && left.extent.height == right.extent.height &&
-           left.host.x == right.host.x && left.host.y == right.host.y &&
-           left.host.width == right.host.width && left.host.height == right.host.height &&
-           left.rotation == right.rotation;
-}
 [[nodiscard]] inline auto staleAttempt(std::string_view reason) -> core::Error {
     return core::Error{"host.rpa.context_stale", "The frame attempt is no longer current"}
-        .withContext("reason", std::string{reason});
-}
-[[nodiscard]] inline auto describeFrameTarget(const experimental::FrameTarget& target)
-    -> std::string {
-    const auto& extent = target.extent;
-    const auto& host = target.host;
-    return std::to_string(extent.width) + "x" + std::to_string(extent.height) + " host=(" +
-           std::to_string(host.x) + "," + std::to_string(host.y) + "," +
-           std::to_string(host.width) + "," + std::to_string(host.height) +
-           ") rotation=" + std::to_string(static_cast<std::uint16_t>(target.rotation));
-}
-[[nodiscard]] inline auto layoutUnsupported(std::string_view reason) -> core::Error {
-    return core::Error{"playback.presentation.layout.unsupported",
-                       "This renderer path cannot submit a laid-out frame"}
         .withContext("reason", std::string{reason});
 }
 // The renderer adapter owns this call. This bridge never advances Playback or Gameplay. The

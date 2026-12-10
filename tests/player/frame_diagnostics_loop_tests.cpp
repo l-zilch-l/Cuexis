@@ -9,7 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
-#include "../../app/execution_host/frame_observation.hpp"
+#include "../../app/execution_host/frame_target.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -340,4 +340,83 @@ TEST_CASE("ordinary Player discards changed physical layout before submit and re
     CHECK(fixture.renderer.presents == 2);
     CHECK(receipts == 2);
     CHECK(reads == (empty ? 10 : 9));
+}
+
+TEST_CASE("ordinary Player stops before formal submit when its laid-out hook fails",
+          "[player][control][frame][frame-layout]") {
+    using cuexis::playback::detail::FrameLayoutRendererBinding;
+    using cuexis::playback::experimental::FrameFraming;
+    using cuexis::playback::experimental::FrameTarget;
+    using cuexis::playback::experimental::LaidOutFrame;
+    const std::string_view failure = GENERATE("draw_empty", "read_empty");
+    const auto run = [&](bool enableHook) {
+        DiagnosticFixture fixture{std::chrono::microseconds{0}};
+        auto& controller = *fixture.controller;
+        REQUIRE(controller.apply({.kind = cuexis::player_support::PlayerCommandKind::Load}));
+        REQUIRE(controller.apply({.kind = cuexis::player_support::PlayerCommandKind::Play}));
+        const FrameLayoutRendererBinding binding{
+            &fixture.renderer, &fixture.renderer,
+            [](void* object, const cuexis::playback::PresentationCandidateInput& candidate,
+               std::span<const FrameFraming>) -> Result<PreparedPresentation> {
+                return static_cast<SlowRenderer*>(object)->prepareOwned(candidate);
+            },
+            [](void* object, const LaidOutFrame& frame, const FrameTarget&,
+               const cuexis::render::RenderScene* scene)
+                -> Result<cuexis::presentation_renderer::DrawSummary> {
+                return static_cast<SlowRenderer*>(object)->submit(frame.snapshot(), scene);
+            }};
+        ScriptedSurface surface{std::vector<std::vector<PlayerInputAction>>(enableHook ? 2 : 1)};
+        std::size_t receipts = 0;
+        std::size_t hookCalls = 0;
+        const LaidOutFrame* probed{};
+        PlayerHooks hooks;
+        if (enableHook) {
+            hooks.beforeLaidOutSubmit = [&](const LaidOutFrame& frame, const FrameTarget&,
+                                            std::uint32_t rendered) -> Result<void> {
+                ++hookCalls;
+                CHECK(fixture.renderer.submits == rendered);
+                CHECK(fixture.renderer.presents == rendered);
+                CHECK(receipts == rendered);
+                if (rendered == 1) {
+                    return unexpected(
+                        Error{"test.borrowed_probe.failure", "Injected probe failure"}.withContext(
+                            "probe_stage", std::string{failure}));
+                }
+                probed = &frame;
+                return {};
+            };
+        }
+        hooks.notePresented = [&](const PlayerPresentedFrame& frame) -> Result<void> {
+            if (enableHook) {
+                CHECK(frame.laidOutFrame == probed);
+            }
+            ++receipts;
+            return {};
+        };
+        PlayerFrameLoop loop{.controller = controller,
+                             .renderer = fixture.renderer,
+                             .surface = surface,
+                             .layoutBinding = &binding,
+                             .hooks = std::move(hooks),
+                             .logger = *fixture.logger};
+        const auto result = runPlayerFrameLoop(loop);
+        if (enableHook) {
+            REQUIRE_FALSE(result);
+            CHECK(result.error().code() == "test.borrowed_probe.failure");
+            CHECK(result.error().message() == "Injected probe failure");
+            REQUIRE(result.error().context().size() == 1);
+            CHECK(result.error().context()[0].key == "probe_stage");
+            CHECK(result.error().context()[0].value == failure);
+            CHECK(hookCalls == 2);
+        } else {
+            REQUIRE(result);
+        }
+        CHECK(fixture.renderer.prepares == 1);
+        CHECK(fixture.renderer.submits == 1);
+        CHECK(fixture.renderer.presents == 1);
+        CHECK(controller.state() == cuexis::player_support::PlayerAppState::Playing);
+        CHECK(receipts == 1);
+    };
+    run(true);
+    run(false);
 }

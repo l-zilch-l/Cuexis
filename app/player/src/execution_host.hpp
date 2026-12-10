@@ -160,6 +160,12 @@ class ExecutionHost final {
     [[nodiscard]] auto trySample(std::int64_t presentationTick, playback::RuntimeFrame, bool frozen,
                                  FrameSampleShape shape = {})
         -> core::Result<std::optional<playback::detail::FrameEnvelope>>;
+    // Start or replace a run with a drawable-backed retained frame. On a stale or empty
+    // attempt, the Player pumps events and retries the same initial presentation tick.
+    [[nodiscard]] auto
+    establishInitialPresentation(std::int64_t presentationTick, playback::RuntimeFrame,
+                                 const std::function<core::Result<bool>()>& waitForRetry)
+        -> core::Result<bool>;
     [[nodiscard]] auto revokeRetained() -> core::Result<void>;
     [[nodiscard]] auto deliveryStatus() const noexcept -> playback::detail::DeliveryStatus {
         return deliveryStatus_;
