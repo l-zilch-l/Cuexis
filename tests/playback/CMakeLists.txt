@@ -36,11 +36,11 @@ if(NOT CUEXIS_ENABLE_CHART_V5_CANDIDATE AND CUEXIS_LIBRARY_TYPE STREQUAL "STATIC
     target_sources(cuexis_playback_tests PRIVATE playback_candidate_hook_rejection.cpp)
 endif()
 
-# The Prepared-owner introspection seams are deliberately unexported. A candidate shared test
-# executable compiles the identical private-access definitions locally instead of importing them.
+# Candidate shared tests compile private Playback implementations locally.
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE AND CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
     target_sources(cuexis_playback_tests PRIVATE playback_candidate_metadata_access.cpp
-        "${PROJECT_SOURCE_DIR}/engine/playback/src/playback_source_author.cpp")
+        "${PROJECT_SOURCE_DIR}/engine/playback/src/playback_source_author.cpp"
+        "${PROJECT_SOURCE_DIR}/engine/playback/src/compiled_clock_mapping.cpp")
 endif()
 
 target_compile_definitions(cuexis_playback_tests

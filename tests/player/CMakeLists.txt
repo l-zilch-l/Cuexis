@@ -8,6 +8,11 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     # compiled_clock_mapping.cpp is a candidate-only playback implementation unit; the helper it
     # exercises does not exist in the default library closure.
     target_sources(cuexis_player_diagnostics_tests PRIVATE compiled_clock_mapping_tests.cpp)
+    if(CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
+        # The clock mapping helper is private to the Playback library.
+        target_sources(cuexis_player_diagnostics_tests PRIVATE
+            "${PROJECT_SOURCE_DIR}/engine/playback/src/compiled_clock_mapping.cpp")
+    endif()
 endif()
 
 target_compile_features(cuexis_player_diagnostics_tests PRIVATE cxx_std_20)
