@@ -529,7 +529,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         descriptors.push_back({row.id, type, row.rootId, row.logicalSource, row.dependencies});
     }
     gp::CompiledDecodeContext ctx{};
-    ctx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    ctx.identities.session.normalizationProfileToken = "normalization.one";
     gp::CompiledArtifactLimits limits{};
     limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
     limits.maxPropertyWritesPerFrame = 10000;
@@ -2213,10 +2213,13 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             std::vector<std::string> dictionary;
             std::vector<std::byte> scorePayload;
         };
+        auto holdCtx = ctx;
+        holdCtx.identities.session.normalizationProfileToken = "gameplay.normalization.v1";
         std::vector<HoldObservation> holdObservations;
         for (std::size_t carrier = 0; carrier < carriers.size(); ++carrier) {
             CAPTURE(carriers[carrier]);
-            auto artifact = throughCarrier(compile(holdSource, docs), carrier, ctx, limits);
+            auto artifact = throughCarrier(compileAdmitted(holdSource, docs, holdCtx), carrier,
+                                           holdCtx, limits);
             const auto view = artifact.gameplay.records();
             REQUIRE(view.normalizedScore != nullptr);
             HoldObservation observation;
@@ -2393,10 +2396,8 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
     }
 
     SECTION("real compiled v5 content binds the public realtime settlement facade") {
-        // The RPA identity is an admission input to the real T-13 compile, so GPH0, the prepared
-        // identity and the Writer digest are produced together. Nothing rewrites the encoded
-        // carrier or its prepared handle afterwards.
-        const auto beatUsCtx = ctx;
+        auto beatUsCtx = ctx;
+        beatUsCtx.identities.session.normalizationProfileToken = "gameplay.normalization.v1";
         auto realtimeCtx = beatUsCtx;
         realtimeCtx.identities.engine.executionProfileToken = "gameplay.execution.t4-k4.rpa.v1";
         realtimeCtx.identities.engine.lateAlgorithmToken = "late.window.batch.v1";
@@ -2570,7 +2571,10 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
 
         // A native beat-us carrier remains a valid compiled settlement artifact, but its realtime
         // request is rejected with the profile reason rather than being rewritten in prepare.
-        const auto beatUsArtifact = compileAdmitted(realtimeText, docs, beatUsCtx);
+        auto beatUsSource = jsonValue(realtimeText);
+        *beatUsSource.find("gameplay")->find("common")->find("executionProfile") =
+            json::Value{"gameplay.execution.t4-k4.v1"};
+        const auto beatUsArtifact = compileAdmitted(ok(json::serialize(beatUsSource)), docs, beatUsCtx);
         CHECK(beatUsArtifact.gameplay.records().executionProfile ==
               "gameplay.execution.beat-us.v1");
         auto beatUsBytes = ok(gp::encodeCompiledCapsule(beatUsArtifact, limits));
@@ -2598,25 +2602,15 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
 
         // The reverse declaration mismatch: an RPA configuration over a native beat-us carrier
         // must not be accepted merely because engine[4] names RPA.
-        auto mismatchCaps = caps;
-        mismatchCaps.ids.push_back("cuexis.gameplay.rpa.v1");
-        pb::PlaybackSession mismatchSession{std::move(mismatchCaps)};
-        auto mismatchEntry = ok(pb::PlaybackSource::fromGameplayPacked(
+        auto mismatchEntry = pb::PlaybackSource::fromGameplayPacked(
             "compiled.mismatch", "gameplay/mismatch", std::vector<std::byte>{beatUsBytes},
-            configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
-        auto mismatchPending =
-            mismatchSession.prepareLoad(std::move(mismatchEntry), pb::PlaybackMode::ChartClock);
-        REQUIRE(mismatchPending);
-        REQUIRE(mismatchSession.commit(std::move(*mismatchPending)));
-        auto mismatchStart = mismatchSession.beginRealtimeGameplay(
-            {1000, 100, 64, "", true}, mapping, execution, "test.clock");
-        REQUIRE_FALSE(mismatchStart);
-        CHECK(mismatchStart.error().code() == "playback.gameplay.invalid");
-        CHECK(reason(mismatchStart.error()) == "execution_profile_mismatch");
-        CHECK(contextValue(mismatchStart.error(), "declaredProfile") ==
-              "gameplay.execution.t4-k4.rpa.v1");
-        CHECK(contextValue(mismatchStart.error(), "preparedProfile") ==
-              "gameplay.execution.beat-us.v1");
+            configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation);
+        REQUIRE_FALSE(mismatchEntry);
+        CHECK(mismatchEntry.error().code() == "judgement.execution.relation_invalid");
+        CHECK(reason(mismatchEntry.error()) == "token_mismatch");
+        CHECK(contextValue(mismatchEntry.error(), "fieldPath") == "/GPH0/executionProfile");
+        CHECK(contextValue(mismatchEntry.error(), "actual") == "gameplay.execution.t4-k4.rpa.v1");
+        CHECK(contextValue(mismatchEntry.error(), "expected") == "gameplay.execution.beat-us.v1");
 
         // The same compiled content in the Waiting shape: the first advance has no sealed capture
         // frontier, and the capture that closes the window must publish the settlement instead.

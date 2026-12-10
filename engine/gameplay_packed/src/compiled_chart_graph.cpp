@@ -225,6 +225,11 @@ auto bindChartGraph(const CompiledChartScene& scene) -> core::Result<BoundChartG
     for (const auto& m : scene.source.coreGameplay)
         bind(m.gameplay, &m.moduleId);
     verify(graceById.empty(), "dangling_reference", "/gameplay/common/graceInputs");
+    out.executionProfile = common.executionProfile == "gameplay.execution.t4-k4.v1"
+                               ? "gameplay.execution.beat-us.v1"
+                               : common.executionProfile;
+    out.normalizationProfileToken = common.normalizationProfileToken;
+    out.coordinatorPolicyToken = common.coordinatorPolicy;
     return out;
 } catch (const g::Reject& e) {
     return core::unexpected(e.error);

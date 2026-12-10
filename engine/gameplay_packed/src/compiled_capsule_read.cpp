@@ -176,16 +176,11 @@ CompiledCapsule readBinary(std::span<const std::byte> bytes, const CompiledDecod
         auto data = sections.at(tag).bytes;
         wire.payloads[key].assign(data.begin(), data.end());
     }
+    const CapsuleDirectoryRecords directoryRecords{
+        sections.at("SCN1").rows, sections.at("BHV1").rows, sections.at("ANI1").rows,
+        sections.at("TIM1").rows, sections.at("RES1").rows, sections.at("JPR1").rows};
     std::memcpy(wire.carrier.data(), bytes.data() + 32, wire.carrier.size());
-    auto result = finishWire(m, wire, ctx, limits);
-    require(sections.at("SCN1").rows == result.presentation.scene.entities.size() &&
-                sections.at("BHV1").rows == result.presentation.behavior.definitions.size() &&
-                sections.at("ANI1").rows == result.presentation.animation.clips.size() &&
-                sections.at("TIM1").rows == 1 &&
-                sections.at("RES1").rows == result.resources.assets.size() &&
-                sections.at("JPR1").rows == result.rows.gpr0.size(),
-            "directory.records", "payload record count mismatch");
-    return result;
+    return finishWire(m, wire, ctx, limits, directoryRecords);
 }
 } // namespace
 } // namespace cuexis::gameplay_packed::compiled_detail

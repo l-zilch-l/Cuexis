@@ -217,7 +217,7 @@
       "graphRevision": "3",
       "normalizationProfileToken": "gameplay.normalization.v1",
       "coordinatorPolicy": "coordinator.policy.greedy_v1",
-      "executionProfile": "gameplay.execution.t4-k4.v1",
+      "executionProfile": "gameplay.execution.t4-k4.rpa.v1",
       "latePolicy": {
         "mode": "queue_next_tick",
         "finalizationWatermark": {

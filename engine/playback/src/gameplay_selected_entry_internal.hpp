@@ -21,7 +21,6 @@
 #include <map>
 #include <set>
 #include <span>
-#include <tuple>
 
 namespace cuexis::playback::selected_entry_internal {
 namespace gp = gameplay_packed;
@@ -529,20 +528,13 @@ fromSelected(std::string sourceId, const cxc::GameplayEntry& entry,
         return core::unexpected(std::move(error));
     }
     const auto global = globalMetadata(*artifact);
-    for (const auto& [host, content, path] :
-         {std::tuple{std::string_view{configuration.session[2]},
-                     std::string_view{global.normalization}, "/GPH0/normalizationProfileToken"},
-          std::tuple{std::string_view{configuration.engine[4]}, std::string_view{global.execution},
-                     "/GPH0/executionProfile"},
-          std::tuple{std::string_view{"coordinator.policy.greedy_v1"},
-                     std::string_view{global.coordinator}, "/GPH0/coordinatorPolicyToken"}})
-        if (host != content)
-            return core::unexpected(
-                core::Error{"judgement.execution.relation_invalid", "Host profile token mismatch"}
-                    .withContext("reason", "token_mismatch")
-                    .withContext("fieldPath", path)
-                    .withContext("expected", std::string{content})
-                    .withContext("actual", std::string{host}));
+    if (global.coordinator != "coordinator.policy.greedy_v1")
+        return core::unexpected(
+            core::Error{"judgement.execution.relation_invalid", "Host profile token mismatch"}
+                .withContext("reason", "token_mismatch")
+                .withContext("fieldPath", "/GPH0/coordinatorPolicyToken")
+                .withContext("expected", global.coordinator)
+                .withContext("actual", "coordinator.policy.greedy_v1"));
     if (entry.encoding != cxc::GameplayEncoding::sourceJson) {
         const auto expected = projection(*artifact, global, entry, budget);
         if (auto field = difference(metadataValue, expected, "/entry"))

@@ -61,7 +61,7 @@ auto configuration(bool rpa = false) -> pb::GameplayConfiguration {
     pb::GameplayConfiguration result{};
     result.engine[4] = rpa ? "gameplay.execution.t4-k4.rpa.v1" : "gameplay.execution.beat-us.v1";
     result.engine[5] = "late.window.batch.v1";
-    result.session[2] = "gameplay.normalization.beat-us.v1";
+    result.session[2] = "normalization.one";
     if (rpa) {
         result.engine[1] = "fact.semantic.rpa.v1";
         result.enabledCapabilities = {"cuexis.gameplay.rpa.v1"};
@@ -124,7 +124,7 @@ struct Fixture {
     std::vector<gp::CompiledAssetInput> assets;
     std::array<Carrier, 3> first{};
 
-    Fixture() {
+    explicit Fixture(bool rpa = false) {
         const auto twins = support::sourceRoot() / "tests/gameplay_packed/fixtures";
         documents = {
             {"templates/core.cxt", support::readText(twins / "core_twin_module.cxt.json")},
@@ -140,8 +140,18 @@ struct Fixture {
             assets.push_back({asset.id, type, "main", asset.source, asset.dependencies,
                               bytes.size(), cxc::detail::sha256(bytes)});
         }
-        first =
-            carriers(support::readText(twins / "presentation_source_twin.chart.json"), firstPath);
+        auto source = support::readText(twins / "presentation_source_twin.chart.json");
+        if (rpa) {
+            auto chart = parse(source);
+            field(chart, "gameplay/common/executionProfile") =
+                Value{"gameplay.execution.t4-k4.rpa.v1"};
+            source = text(chart);
+            auto module = parse(documents.front().utf8Text);
+            field(module, "extensions/cuexis.gameplay.v3/common/executionProfile") =
+                Value{"gameplay.execution.t4-k4.rpa.v1"};
+            documents.front().utf8Text = text(module);
+        }
+        first = carriers(std::move(source), firstPath, configuration(rpa));
     }
 
     auto compile(std::string_view source,
@@ -235,6 +245,10 @@ struct Fixture {
 
 auto packageFixture() -> const Fixture& {
     static const Fixture fixture;
+    return fixture;
+}
+auto realtimePackageFixture() -> const Fixture& {
+    static const Fixture fixture{true};
     return fixture;
 }
 auto secondCarriers() -> const std::array<Carrier, 3>& {
@@ -503,21 +517,32 @@ TEST_CASE("rr_cxc_gameplay_normal_entry_digest", "[cxc][gameplay][playback][cand
 TEST_CASE("rr_cxc_gameplay_normal_entry_tokens", "[cxc][gameplay][playback][candidate]") {
     const auto& fixture = packageFixture();
     for (const auto& carrier : secondCarriers())
-        for (const auto token : {"normalization", "execution"})
+        for (const std::string_view token : {"normalization", "execution", "rpa"})
             for (std::size_t route = 0; route < routes.size(); ++route)
                 DYNAMIC_SECTION(carrier.path << " " << token << " via " << routes[route]) {
                     const NormalEntries entries{
                         fixture.request({fixture.first[0], carrier}, firstPath)};
-                    auto c = configuration();
-                    if (std::string_view{token} == "normalization")
-                        c.session[2] = "forged";
-                    else
+                    auto c = token == "rpa" ? rpaConfiguration() : configuration();
+                    if (token == "normalization")
+                        c.session[2] = "gameplay.normalization.beat-us.v1";
+                    if (token == "execution")
                         c.engine[4] = "forged";
                     REQUIRE(entries.load(route, carrier.path));
                     auto rejected = entries.load(route, carrier.path, c);
-                    REQUIRE_FALSE(rejected); // Host tokens cannot overwrite the selected artifact.
+                    REQUIRE_FALSE(rejected);
                     CHECK(rejected.error().code() == "judgement.execution.relation_invalid");
-                    CHECK_FALSE(context(rejected.error(), "fieldPath").empty());
+                    CHECK(context(rejected.error(), "reason") == "token_mismatch");
+                    if (token == "normalization") {
+                        CHECK(context(rejected.error(), "fieldPath") ==
+                              "/GPH0/normalizationProfileToken");
+                        CHECK(context(rejected.error(), "expected") == "normalization.one");
+                        CHECK(context(rejected.error(), "actual") == c.session[2]);
+                    } else {
+                        CHECK(context(rejected.error(), "fieldPath") == "/GPH0/executionProfile");
+                        CHECK(context(rejected.error(), "expected") ==
+                              "gameplay.execution.beat-us.v1");
+                        CHECK(context(rejected.error(), "actual") == c.engine[4]);
+                    }
                 }
 }
 
@@ -552,17 +577,15 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
     auto rpa = configuration(true);
     rpa.calibration = take(pb::RealtimeClock::calibrationIdentity(
         pb::ClockMappingConfiguration{{0, 1}, {0, 1}, {0, 1}, {1, 1}}));
-    const auto source =
-        support::readText(support::sourceRoot() /
-                          "tests/gameplay_packed/fixtures/presentation_source_twin.chart.json");
-    const auto carriers = packageFixture().carriers(source, std::string{firstPath}, rpa);
+    const auto& fixture = realtimePackageFixture();
+    const auto& carriers = fixture.first;
     const auto& capsule = carriers[1];
     REQUIRE(capsule.metadata.find("encoding")->string() != nullptr);
     CHECK(*capsule.metadata.find("encoding")->string() == "capsule.5");
     CHECK(*capsule.metadata.find("compiledSemanticIdentity")->string() ==
           cxc::detail::sha256Hex(capsule.digest));
 
-    const NormalEntries entries{packageFixture().request({capsule}, std::string{capsule.path})};
+    const NormalEntries entries{fixture.request({capsule}, std::string{capsule.path})};
     const auto root = std::filesystem::path{output};
     std::filesystem::create_directories(root);
     support::writeBytes(root / "gameplay.capsule.5", capsule.bytes);
@@ -628,14 +651,12 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
 TEST_CASE("rr_cxc_gameplay_selected_compiled_entry_begins_realtime",
           "[cxc][gameplay][playback][candidate]") {
     const auto rpa = rpaConfiguration();
-    const auto source =
-        support::readText(support::sourceRoot() /
-                          "tests/gameplay_packed/fixtures/presentation_source_twin.chart.json");
-    const auto carriers = packageFixture().carriers(source, std::string{firstPath}, rpa);
+    const auto& fixture = realtimePackageFixture();
+    const auto& carriers = fixture.first;
     for (const auto carrier : std::span{carriers}.subspan(1)) {
         DYNAMIC_SECTION("selected " << carrier.path) {
             const NormalEntries entries{
-                packageFixture().request({carrier}, std::string{carrier.path})};
+                fixture.request({carrier}, std::string{carrier.path})};
             pb::PlaybackSession session{candidateCapabilities()};
             auto selected = take(entries.load(1, carrier.path, rpa));
             auto pending = session.prepareLoad(std::move(selected), pb::PlaybackMode::ChartClock);

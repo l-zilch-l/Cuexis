@@ -7,6 +7,7 @@
 #include <cuexis/gameplay_packed/compiled_source.hpp>
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
 #include <cuexis/gameplay_packed/prepared_binding_rows.hpp>
+#include <cuexis/json/parse.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
 #include <cuexis_internal/sha256.hpp>
 #include <filesystem>
@@ -133,7 +134,7 @@ TEST_CASE(
         REQUIRE(assets.size() == 4);
     }
     gp::CompiledDecodeContext ctx{};
-    ctx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    ctx.identities.session.normalizationProfileToken = "normalization.one";
     const std::vector<chart::ProjectDocument> docs{
         {"templates/core.cxt", file("core_twin_module.cxt.json")},
         {"templates/move-y.cxt", file("presentation_twin.cxt.json")}};
@@ -175,6 +176,10 @@ TEST_CASE(
     auto binary = ok(reader::decodeCompiledCapsule(bytes, ctx, limits));
     checkTwins(binary);
     auto graph = ok(reader::decodeCompiledGraph(text, ctx, gr, limits));
+    for (const auto* artifact : {&product, &binary, &graph}) {
+        CHECK(std::get<std::string>(artifact->rows.gph0.at(4)) == "normalization.one");
+        CHECK(artifact->gameplay.records().executionProfile == "gameplay.execution.beat-us.v1");
+    }
     checkTwins(graph);
     for (auto* decoded : {&binary, &graph}) {
         INFO("twin cross-carrier digest and bytes");
@@ -182,12 +187,31 @@ TEST_CASE(
                  ok(gp::encodeCompiledGraph(*decoded, gw, limits)) == text &&
                  ok(gp::encodeCompiledCapsule(*decoded, limits)) == bytes));
     }
-    REQUIRE(core::detail::sha256Hex(product.compiledDigest) ==
-            "0456acee22a8f403852a893f803bb5bbf16f88553a250358e8b6a7ad6d292ab4");
-    REQUIRE(core::detail::sha256Hex(core::detail::sha256(bytes)) ==
-            "11785136f5ef64fbb685d27558694bca15a3af62567f247c414b547756b06283");
-    REQUIRE(core::detail::sha256Hex(core::detail::sha256(std::as_bytes(std::span{text}))) ==
-            "5a292fa00f8961f1ac6fe23dc22ef91d48dde7132e430b4b7ac8c7df46d56be9");
+    {
+        INFO("published ordinary wire goldens with explicitly authored beat-us normalization");
+        auto goldenChart = ok(json::parse(chart, {1 << 20, 128, 1 << 16}));
+        auto goldenDocs = docs;
+        auto goldenCore = ok(json::parse(goldenDocs.front().utf8Text, {1 << 20, 128, 1 << 16}));
+        auto* chartCommon = goldenChart.find("gameplay")->find("common");
+        auto* coreCommon = goldenCore.find("extensions")->find("cuexis.gameplay.v3")->find("common");
+        auto goldenCtx = ctx;
+        goldenCtx.expectedCompiledDigest.reset();
+        goldenCtx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+        for (auto* common : {chartCommon, coreCommon})
+            *common->find("normalizationProfileToken") =
+                json::Value{goldenCtx.identities.session.normalizationProfileToken};
+        goldenDocs.front().utf8Text = ok(json::serialize(goldenCore));
+        const auto golden = ok(gp::compilePreparedArtifact(
+            ok(json::serialize(goldenChart)), {goldenCtx, goldenDocs, assets, {}}, limits));
+        const auto goldenBytes = ok(gp::encodeCompiledCapsule(golden, limits));
+        const auto goldenText = ok(gp::encodeCompiledGraph(golden, gw, limits));
+        CHECK(core::detail::sha256Hex(golden.compiledDigest) ==
+              "0456acee22a8f403852a893f803bb5bbf16f88553a250358e8b6a7ad6d292ab4");
+        CHECK(core::detail::sha256Hex(core::detail::sha256(goldenBytes)) ==
+              "11785136f5ef64fbb685d27558694bca15a3af62567f247c414b547756b06283");
+        CHECK(core::detail::sha256Hex(core::detail::sha256(std::as_bytes(std::span{goldenText}))) ==
+              "5a292fa00f8961f1ac6fe23dc22ef91d48dde7132e430b4b7ac8c7df46d56be9");
+    }
     auto writerBudget = gw;
     writerBudget.testOnly = false;
     auto noWriterBudget = gp::encodeCompiledGraph(product, writerBudget, limits);
@@ -264,7 +288,7 @@ TEST_CASE("source presentation bindings parse and lower to RES1 rows") {
     limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
     limits.maxPropertyWritesPerFrame = 10000;
     gp::CompiledDecodeContext ctx{};
-    ctx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    ctx.identities.session.normalizationProfileToken = "normalization.one";
     const auto assets = readAssets(fixtureRoot / "cfu_f_reference_project/assets", "main");
 
     SECTION("loader exposes the optional binding DTO with canonical string repeatIndex") {
@@ -450,7 +474,7 @@ TEST_CASE("source binding alias, group and cross-row conflicts are deterministic
     limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
     limits.maxPropertyWritesPerFrame = 10000;
     gp::CompiledDecodeContext ctx{};
-    ctx.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    ctx.identities.session.normalizationProfileToken = "normalization.one";
     const auto assets = readAssets(fixtureRoot / "cfu_f_reference_project/assets", "main");
     const auto compile = [&](std::string chart, std::string module) {
         const std::vector<chart::ProjectDocument> docs{

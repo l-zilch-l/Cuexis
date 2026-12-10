@@ -37,7 +37,7 @@ TEST_CASE("Source resolves explicit and twin Core requirement owners before fina
     auto game = parse("graph_explicit.gameplay.json");
     auto module = parse("core_module.cxt.json");
     bool twins = false;
-    std::string reason;
+    std::string reason, fieldPath;
     SECTION("explicit second entity") {}
     SECTION("unknown explicit UUID") {
         *game.find("requirements")->array()->front().find("identity")->find("invocationId") =
@@ -71,6 +71,22 @@ TEST_CASE("Source resolves explicit and twin Core requirement owners before fina
                 json::Value{"alien"};
             reason = "dangling_reference";
         }
+        SECTION("different authored execution profile") {
+            *module.find("extensions")
+                 ->find("cuexis.gameplay.v3")
+                 ->find("common")
+                 ->find("executionProfile") = json::Value{"gameplay.execution.t4-k4.rpa.v1"};
+            reason = "binding_conflict";
+            fieldPath = "/gameplay/common";
+        }
+        SECTION("different authored normalization profile") {
+            *module.find("extensions")
+                 ->find("cuexis.gameplay.v3")
+                 ->find("common")
+                 ->find("normalizationProfileToken") = json::Value{"normalization.other"};
+            reason = "binding_conflict";
+            fieldPath = "/gameplay/common";
+        }
         SECTION("different graph-wide policy") {
             *module.find("extensions")
                  ->find("cuexis.gameplay.v3")
@@ -98,6 +114,11 @@ TEST_CASE("Source resolves explicit and twin Core requirement owners before fina
         CHECK(std::ranges::any_of(bound.error().context(), [&](const auto& c) {
             return c.key == "reason" && c.value == reason;
         }));
+        if (!fieldPath.empty()) {
+            CHECK(std::ranges::any_of(bound.error().context(), [&](const auto& c) {
+                return c.key == "fieldPath" && c.value == fieldPath;
+            }));
+        }
         return;
     }
     if (!bound)
@@ -135,6 +156,8 @@ TEST_CASE("Source resolves explicit and twin Core requirement owners before fina
     judgement::CompileCapabilityContext caps{};
     judgement::ContentProfileLimits content{};
     judgement::PatternCompileBudget budget{};
+    CHECK(bound->executionProfile == "gameplay.execution.beat-us.v1");
+    CHECK(bound->normalizationProfileToken == "normalization.one");
     judgement::runtime::PrepareGameplayLimits prep{};
     auto product = std::move(*bound).compile({caps, content, budget, prep});
     if (!product) {
@@ -181,7 +204,7 @@ TEST_CASE("Source resolves explicit and twin Core requirement owners before fina
     //  parallel to GPR0 with empty masks and refs, and GRC0 owns no FactBinding IDs.
     rows.bindingSources.resize(rows.gameplay.requirements.size());
     gp::CompiledDecodeContext context{};
-    context.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    context.identities.session.normalizationProfileToken = "normalization.one";
     gp::CompiledArtifactLimits limits{};
     limits.resources = {1U << 20, 16U << 20, 16, 1000, 1000, 256, 1024};
     limits.maxPropertyWritesPerFrame = 10000;

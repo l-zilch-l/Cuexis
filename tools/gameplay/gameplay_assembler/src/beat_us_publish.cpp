@@ -1,8 +1,10 @@
 #include "beat_us_internal.hpp"
 #include "publish_fs_internal.hpp"
 #include <algorithm>
+#include <cuexis/chart/chart_v5_document.hpp>
 #include <cuexis/gameplay_packed/compiled_source.hpp>
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
+#include <cuexis/json/gameplay_author.hpp>
 #include <cuexis/tools/asset_publish.hpp>
 #include <cuexis_internal/sha256.hpp>
 #include <iostream>
@@ -31,6 +33,22 @@ Bytes bytes(std::string_view text) {
 }
 std::string_view text(std::span<const std::byte> data) {
     return {reinterpret_cast<const char*>(data.data()), data.size()};
+}
+auto authoredNormalization(std::string_view sourceText, const chart::ChartLimits& limits)
+    -> std::string {
+    const auto authored = chart::ChartV5Loader::load(sourceText, limits);
+    if (!authored.hasValue()) {
+        for (const auto& diagnostic : authored.diagnostics.items()) {
+            if (diagnostic.severity() == core::DiagnosticSeverity::Error) {
+                throw Reject{core::Error{std::string{diagnostic.code()},
+                                        std::string{diagnostic.message()}}
+                                 .withContext("fieldPath", std::string{diagnostic.fieldPath()})};
+            }
+        }
+    }
+    require(authored.hasValue() && authored.document->gameplay.graphFields,
+            "Chart v5 gameplay common could not be loaded");
+    return authored.document->gameplay.graphFields->common.normalizationProfileToken;
 }
 auto assets(const cxc::CxcPackage& package) {
     std::vector<gp::CompiledAssetInput> result;
@@ -103,15 +121,16 @@ void publishCxc(const cxc::CxcPackage& base, const std::filesystem::path& output
 auto publishBeatUs(const cxc::GameplayPackage& base, const cxc::GameplayEntry& source,
                    const std::filesystem::path& output, bool filesystem, bool capsule,
                    std::optional<gp::GraphReaderLimits> graph) -> core::Result<void> try {
-    gp::CompiledDecodeContext context{};
-    context.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+    const auto sourceText = text(base.package.entryBytes(source.path).value());
     gp::CompiledArtifactLimits limits{};
+    gp::CompiledDecodeContext context{};
+    context.identities.session.normalizationProfileToken =
+        authoredNormalization(sourceText, limits.chart);
     limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
     limits.maxPropertyWritesPerFrame = 10000;
     auto inputs = assets(base.package);
     auto product = take(gp::compilePreparedArtifact(
-        text(base.package.entryBytes(source.path).value()),
-        {context, base.package.projectDocuments(), inputs, {}}, limits));
+        sourceText, {context, base.package.projectDocuments(), inputs, {}}, limits));
     context.expectedCompiledDigest = product.compiledDigest;
     Value::Array rows;
     std::vector<cxc::CxcWriteEntry> files;

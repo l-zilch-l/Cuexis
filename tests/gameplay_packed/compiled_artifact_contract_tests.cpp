@@ -303,8 +303,9 @@ TEST_CASE("compiled Readers retain the carrier or external digest failure source
     REQUIRE(take(reader::decodeCompiledGraph(f.graph, f.context, f.graphReader, f.limits))
                 .compiledDigest == product.compiledDigest);
 
-    SECTION("correct carrier with wrong independent expected") {
+    SECTION("wrong independent expected digest precedes normalization mismatch") {
         f.context.expectedCompiledDigest = changed;
+        f.context.identities.session.normalizationProfileToken = "normalization.other";
         auto packed = reader::decodeCompiledCapsule(f.capsule, f.context, f.limits);
         REQUIRE_FALSE(packed);
         checkIdentityError(packed.error(), "packed.identity.mismatch", "/semanticIdentity");
@@ -313,8 +314,18 @@ TEST_CASE("compiled Readers retain the carrier or external digest failure source
         checkIdentityError(graph.error(), "graph.identity.mismatch",
                            "/entry/compiledSemanticIdentity");
     }
-    SECTION("correct expected with wrong carrier") {
-        f.context.expectedCompiledDigest = product.compiledDigest;
+    SECTION("wrong carrier digest precedes wrong expected digest and execution mismatch") {
+        auto wrongExpected = product.compiledDigest;
+        wrongExpected[1] ^= 1;
+        f.context.expectedCompiledDigest = wrongExpected;
+        f.context.identities.engine.executionProfileToken = "gameplay.execution.t4-k4.rpa.v1";
+        const auto sections = payloads(product, f);
+        const auto timing = std::ranges::find(sections, "TIM1", &gp::detail::EncodedSection::tag);
+        REQUIRE(timing != sections.end());
+        const auto carriers = replacePayload(product, f, "TIM1", timing->bytes, false, true);
+        auto packed = reader::decodeCompiledCapsule(carriers.capsule, f.context, f.limits);
+        REQUIRE_FALSE(packed);
+        checkIdentityError(packed.error(), "packed.identity.mismatch", "/header/semanticIdentity");
         const auto digest = core::detail::sha256Hex(product.compiledDigest);
         const auto offset = f.graph.find(digest);
         REQUIRE(offset != std::string::npos);
@@ -322,6 +333,69 @@ TEST_CASE("compiled Readers retain the carrier or external digest failure source
         auto graph = reader::decodeCompiledGraph(f.graph, f.context, f.graphReader, f.limits);
         REQUIRE_FALSE(graph);
         checkIdentityError(graph.error(), "graph.identity.mismatch", "/semanticIdentity");
+    }
+}
+
+TEST_CASE("compiled Readers compare host profiles with the authored GPH0",
+          "[compiled-artifact][pa06]") {
+    Fixture f;
+    SourceFixture source;
+    f.context.identities.session.normalizationProfileToken = "normalization.one";
+    f.context.identities.engine.executionProfileToken = "gameplay.execution.beat-us.v1";
+    const auto product = take(source.compile(f));
+    REQUIRE(std::get<std::string>(product.rows.gph0.at(4)) == "normalization.one");
+    REQUIRE(product.gameplay.records().executionProfile == "gameplay.execution.beat-us.v1");
+    const auto capsule = take(gp::encodeCompiledCapsule(product, f.limits));
+    const auto graph = take(gp::encodeCompiledGraph(product, f.graphWriter, f.limits));
+    f.context.expectedCompiledDigest = product.compiledDigest;
+
+    for (const bool binary : {true, false}) {
+        DYNAMIC_SECTION((binary ? "Capsule5" : "Graph2")) {
+            const auto read = [&](const gp::CompiledDecodeContext& ctx) {
+                return binary ? reader::decodeCompiledCapsule(capsule, ctx, f.limits)
+                              : reader::decodeCompiledGraph(graph, ctx, f.graphReader, f.limits);
+            };
+            const auto matching = take(read(f.context));
+            CHECK(matching.gameplay.identity() == product.gameplay.identity());
+            CHECK(std::get<std::string>(matching.rows.gph0.at(4)) == "normalization.one");
+            CHECK(matching.gameplay.records().executionProfile == "gameplay.execution.beat-us.v1");
+            const auto checkMismatch = [&](const auto& result, std::string_view path,
+                                           std::string_view expected, std::string_view actual) {
+                REQUIRE_FALSE(result);
+                CHECK(result.error().code() == "judgement.execution.relation_invalid");
+                CHECK(contextValue(result.error(), "reason") == "token_mismatch");
+                CHECK(contextValue(result.error(), "fieldPath") == path);
+                CHECK(contextValue(result.error(), "expected") == expected);
+                CHECK(contextValue(result.error(), "actual") == actual);
+            };
+            auto wrongNormalization = f.context;
+            wrongNormalization.identities.session.normalizationProfileToken =
+                "gameplay.normalization.beat-us.v1";
+            checkMismatch(read(wrongNormalization), "/GPH0/normalizationProfileToken",
+                          "normalization.one", "gameplay.normalization.beat-us.v1");
+            auto rpaHost = f.context;
+            rpaHost.identities.engine.executionProfileToken = "gameplay.execution.t4-k4.rpa.v1";
+            rpaHost.identities.engine.factSemanticRevision = "fact.semantic.rpa.v1";
+            rpaHost.identities.engine.lateAlgorithmToken = "late.window.batch.v1";
+            checkMismatch(read(rpaHost), "/GPH0/executionProfile", "gameplay.execution.beat-us.v1",
+                          "gameplay.execution.t4-k4.rpa.v1");
+
+            auto emptyExecution = f.context;
+            emptyExecution.identities.engine.executionProfileToken = std::string{};
+            checkMismatch(read(emptyExecution), "/GPH0/executionProfile",
+                          "gameplay.execution.beat-us.v1", "");
+
+            auto offline = f.context;
+            offline.identities.engine.executionProfileToken.reset();
+            REQUIRE(read(offline));
+            auto otherLoadout = f.context;
+            otherLoadout.identities.session.loadoutToken = "other-host-loadout";
+            const auto loaded = take(read(otherLoadout));
+            CHECK(loaded.gameplay.identity() != matching.gameplay.identity());
+            CHECK(loaded.compiledDigest == product.compiledDigest);
+            CHECK(take(gp::encodeCompiledCapsule(loaded, f.limits)) == capsule);
+            CHECK(take(gp::encodeCompiledGraph(loaded, f.graphWriter, f.limits)) == graph);
+        }
     }
 }
 
@@ -381,6 +455,27 @@ TEST_CASE("compiled Readers prioritize structural and relation failures over dig
             p, f, "TIM1", take(gp::detail::encodeTimingPayload(timing, f.limits)), true, true);
         checkRejected(f, carriers, "judgement.execution.relation_invalid",
                       "judgement.execution.relation_invalid", "anchor_missing", "/TIM1/anchors");
+    }
+    SECTION("Capsule5 TIM1 directory record count precedes explicit host mismatch") {
+        const auto count = u32(f.capsule, 24);
+        bool patched = false;
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto directoryOffset = 96 + 32 * i;
+            const auto* tag = reinterpret_cast<const char*>(f.capsule.data() + directoryOffset);
+            if (std::string_view{tag, 4} == "TIM1") {
+                REQUIRE(u32(f.capsule, directoryOffset + 20) == 1);
+                patch(f.capsule, directoryOffset + 20, 2);
+                patched = true;
+                break;
+            }
+        }
+        REQUIRE(patched);
+        f.context.identities.engine.executionProfileToken = "gameplay.execution.t4-k4.rpa.v1";
+        auto rejected = reader::decodeCompiledCapsule(f.capsule, f.context, f.limits);
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "packed.requirements.invalid");
+        CHECK(rejected.error().message() == "payload record count mismatch");
+        CHECK(contextValue(rejected.error(), "fieldPath") == "directory.records");
     }
     SECTION("valid content change reaches digest check") {
         auto scene = p.presentation.scene;
@@ -442,6 +537,7 @@ TEST_CASE("compiled logical IDs distinguish source truth from bare Reader consis
           "[compiled-artifact][pa04]") {
     Fixture f;
     SourceFixture source;
+    f.context.identities.session.normalizationProfileToken = "normalization.one";
     SECTION("source common A with K4 B is rejected") {
         auto module = take(json::parse(source.documents.front().utf8Text, {1 << 20, 128, 1 << 16}));
         *module.find("extensions")

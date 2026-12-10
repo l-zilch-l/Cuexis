@@ -26,15 +26,25 @@ def contents(path):
             for p in path.rglob('*')}
 
 
-def candidate_source_base(path, second_source=False):
+def candidate_source_base(path, second_source=False, execution_profile=None, normalization=None):
     root = CHART / 'cfu_f_reference_project'
     twin = FIXTURES.parent / 'gameplay_packed/fixtures'
     source_path = 'assets/charts/main.cuexis.chart.json'
     source = (twin / 'presentation_source_twin.chart.json').read_bytes()
+    module = (twin / 'core_twin_module.cxt.json').read_bytes()
+    if execution_profile is not None or normalization is not None:
+        chart, core = json.loads(source), json.loads(module)
+        for common in (chart['gameplay']['common'], core['extensions']['cuexis.gameplay.v3']['common']):
+            if execution_profile is not None:
+                common['executionProfile'] = execution_profile
+            if normalization is not None:
+                common['normalizationProfileToken'] = normalization
+        source = json.dumps(chart, separators=(',', ':')).encode()
+        module = json.dumps(core, separators=(',', ':')).encode()
     project = json.loads((root / 'cuexis.project.json').read_bytes())
     index = root / 'assets/cuexis.asset-index.json'
     entries = {'assets/cuexis.asset-index.json': index.read_bytes(),
-               'templates/core.cxt': (twin / 'core_twin_module.cxt.json').read_bytes(),
+               'templates/core.cxt': module,
                'templates/move-y.cxt': (twin / 'presentation_twin.cxt.json').read_bytes()}
     for asset in json.loads(index.read_bytes())['assets']:
         name = 'assets/' + asset['source']
@@ -139,7 +149,7 @@ def main(assembler, candidate, pack):
 
 
         base_v2 = work / 'candidate-source.cxc'
-        source_path = candidate_source_base(base_v2)
+        source_path = candidate_source_base(base_v2, normalization='gameplay.normalization.beat-us.v1')
         selected_output = work / 'selected-output.cxc'
         sentinel = b'preserve-before-writer'
         selected_output.write_bytes(sentinel)
@@ -189,6 +199,25 @@ def main(assembler, candidate, pack):
                 assert row['sourceOf']['documentIds'] == sorted(set(row['sourceOf']['documentIds']))
             for entry in json.loads(archive.read('cuexis.cxc.json'))['entries']:
                 assert hashlib.sha256(archive.read(entry['path'])).hexdigest() == entry['sha256']
+        for name, authored_execution, compiled_execution in (
+                ('ordinary', None, 'gameplay.execution.beat-us.v1'),
+                ('rpa', 'gameplay.execution.t4-k4.rpa.v1', 'gameplay.execution.t4-k4.rpa.v1')):
+            source_base = work / (name + '-source.cxc')
+            output = work / (name + '-output.cxc')
+            entry = candidate_source_base(source_base, execution_profile=authored_execution)
+            out, _ = run(assembler, ['beat-us', '--base', source_base, '--entry', entry,
+                                     '--output', output, '--publish', 'cxc', '--test-only', 'true',
+                                     '--encoding', 'both', '--graph-budget', budget], work, 0)
+            emitted = json.loads(out)['entries']
+            assert [row['encoding'] for row in emitted] == list(expected)
+            assert emitted[0]['compiledSemanticIdentity'] == emitted[1]['compiledSemanticIdentity']
+            assert emitted[0]['compiledSemanticIdentity'] != rows[0]['compiledSemanticIdentity']
+            with zipfile.ZipFile(output) as archive:
+                for row in emitted:
+                    assert hashlib.sha256(archive.read(row['path'])).hexdigest() == row['artifactIdentity']
+                graph = json.loads(archive.read(entry + '.graph.2'))
+                assert graph['GPH0'][4] == 'normalization.one'
+                assert graph['GPH0'][-1] == compiled_execution
         # Repackage the real process outputs as independent compiled-only bootstraps.
         for row in rows:
             with zipfile.ZipFile(selected_output) as archive:

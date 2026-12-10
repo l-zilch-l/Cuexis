@@ -24,9 +24,9 @@ struct BoundChartGraph final {
     judgement::LatePolicyParameters late;
     judgement::DeclaredCapabilitySet capabilities;
     judgement::FeatureClosure features;
-    std::string executionProfile{"gameplay.execution.beat-us.v1"};
-    std::string normalizationProfileToken{"gameplay.normalization.beat-us.v1"};
-    std::string coordinatorPolicyToken{"coordinator.policy.greedy_v1"};
+    std::string executionProfile;
+    std::string normalizationProfileToken;
+    std::string coordinatorPolicyToken;
 
     [[nodiscard]] auto compile(const judgement::GameplayCompileContext& limits,
                                const judgement::ClosureContributions& contributions =

@@ -344,13 +344,6 @@ auto compilePreparedArtifact(std::string_view text, const CompiledSourceContext&
     auto bound = bindChartGraph(scene);
     if (!bound)
         return core::unexpected(std::move(bound.error()));
-    // Profiles are compile inputs. Take the admitted identity declarations before any row is
-    // written so the GPH0 profile, prepared identity and compiled digest all describe the same
-    // execution profile.
-    if (const auto& executionProfile = a.identities.engine.executionProfileToken)
-        bound->executionProfile = *executionProfile;
-    if (!a.identities.session.normalizationProfileToken.empty())
-        bound->normalizationProfileToken = a.identities.session.normalizationProfileToken;
     auto game = std::move(*bound).compile(
         {a.capabilities, a.contentLimits, ctx.patternBudget, a.prepareLimits});
     if (!game)

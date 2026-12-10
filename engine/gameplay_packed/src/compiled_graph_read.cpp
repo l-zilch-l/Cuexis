@@ -14,7 +14,8 @@ namespace runtime = judgement::runtime;
 #include "compiled_runtime_projection.inc"
 } // namespace
 auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeContext& ctx,
-                CompiledArtifactLimits limits) -> CompiledCapsule {
+                CompiledArtifactLimits limits,
+                std::optional<CapsuleDirectoryRecords> directoryRecords) -> CompiledCapsule {
     auto get = [&](const char* key) { return std::span<const std::byte>{wire.payloads.at(key)}; };
     // The contract fixes the legacy GPH0 timebase frame to initialTempo absent with empty
     // tempo/stop sections. This decoder has no future-profile marker to distinguish another
@@ -51,6 +52,16 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
         get("preparedPayload"), limits,
         {m.indices.size(), phases, ceiling(ctx.prepareLimits.maxExpandedPatternNodes),
          ceiling(ctx.prepareLimits.maxAutomatonStates)}));
+    if (directoryRecords) {
+        require(directoryRecords->sceneEntities == presentation.scene.entities.size() &&
+                    directoryRecords->behaviorDefinitions ==
+                        presentation.behavior.definitions.size() &&
+                    directoryRecords->animationClips == presentation.animation.clips.size() &&
+                    directoryRecords->timing == 1 &&
+                    directoryRecords->assets == resources.assets.size() &&
+                    directoryRecords->requirements == wire.rows.gpr0.size(),
+                "directory.records", "payload record count mismatch");
+    }
     std::vector<timing::RationalBeat> anchors;
     for (const auto& r : prepared.requirements) {
         anchors.push_back(r.beats.end);

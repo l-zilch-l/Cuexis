@@ -110,7 +110,7 @@ struct CompiledRealtimeFixture final {
             descriptors.push_back({row.id, type, row.rootId, row.logicalSource, row.dependencies});
         }
         gp::CompiledDecodeContext decoded{};
-        decoded.identities.session.normalizationProfileToken = "gameplay.normalization.beat-us.v1";
+        decoded.identities.session.normalizationProfileToken = "gameplay.normalization.v1";
         gp::CompiledArtifactLimits limits{};
         limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
         limits.maxPropertyWritesPerFrame = 10000;

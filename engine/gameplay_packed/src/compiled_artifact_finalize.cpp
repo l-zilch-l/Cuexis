@@ -43,6 +43,18 @@ using judgement::PreparedIdentityDeclarations;
     return core::unexpected(std::move(error));
 }
 
+[[nodiscard]] auto profileMismatch(std::string_view path, const std::string& expected,
+                                   const std::string& actual) -> core::Result<CompiledCapsule> {
+    return core::unexpected(
+        core::Error{"judgement.execution.relation_invalid", "Host profile token mismatch"}
+            .withContext("reason", "token_mismatch")
+            .withContext("fieldPath", std::string{path})
+            .withContext("expected", expected)
+            .withContext("actual", actual));
+}
+
+constexpr std::size_t gph0NormalizationIndex = 4;
+
 [[nodiscard]] auto expectedCounts(const CanonicalGameplayRows& rows)
     -> std::array<std::uint32_t, 10> {
     return {static_cast<std::uint32_t>(rows.gpr0.size()),
@@ -171,6 +183,9 @@ auto compiledDigest(const CompiledArtifactRows& rows, const CompiledArtifactLimi
             return "GPH0 count " + std::to_string(i) + " differs from canonical row size";
         }
     }
+    if (!std::holds_alternative<std::string>(gph0[gph0NormalizationIndex])) {
+        return "GPH0 normalization profile atom is not a string";
+    }
     if (!std::holds_alternative<std::string>(gph0.back())) {
         return "GPH0 execution profile atom is not a string";
     }
@@ -283,6 +298,19 @@ auto finalizeCompiledArtifact(CompiledArtifactRows&& rows, const CompiledDecodeC
                            "compiled_digest_mismatch");
         }
 
+        const auto& gph0 = rows.gameplay.rows.gph0;
+        const auto& normalizationProfile = std::get<std::string>(gph0[gph0NormalizationIndex]);
+        const auto& hostNormalization = context.identities.session.normalizationProfileToken;
+        if (hostNormalization != normalizationProfile) {
+            return profileMismatch("/GPH0/normalizationProfileToken", normalizationProfile,
+                                   hostNormalization);
+        }
+        const auto& executionProfile = std::get<std::string>(gph0.back());
+        const auto& hostExecution = context.identities.engine.executionProfileToken;
+        if (hostExecution && *hostExecution != executionProfile) {
+            return profileMismatch("/GPH0/executionProfile", executionProfile, *hostExecution);
+        }
+
         const judgement::runtime::PreparedTimebase timebase{"engine.tick.us.v1", 1, 1,
                                                             judgement::Tick{0}};
         const auto contentIdentity = core::detail::sha256Hex(digest);
@@ -291,7 +319,6 @@ auto finalizeCompiledArtifact(CompiledArtifactRows&& rows, const CompiledDecodeC
         identity.writeText(contentIdentity);
         writePreparedSession(identity, context.identities);
         const auto preparedIdentity = core::detail::sha256Hex(identity.take());
-        const auto& executionProfile = std::get<std::string>(rows.gameplay.rows.gph0.back());
         const judgement::runtime::CompiledGameplayView view{
             timebase,
             rows.gameplay.latePolicy,
