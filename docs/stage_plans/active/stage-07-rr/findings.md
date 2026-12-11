@@ -1036,6 +1036,13 @@ F207 因此记 `已核实 / 已修`；该处置只关闭本 finding，不把 T-0
 | --- | --- | --- | --- | --- | --- | --- |
 | RR-F550 | 原严重度：P3<br>直接 Capsule5 和 Graph2 Reader 的部分结构错误没有 `encoding`、`severity`、`faulted`。 | 2026-12-10，Lorentz 在 Windows MSVC `candidate-headless-debug` 独立复核树用与 `4bfcbce1` 一致的 Reader 源码和临时观察探针运行两例。两载体的 GPH0 空 profile `scalar_invalid` 和 BHV1 版本 `invalid_enum` 均缺三项上下文。原日志 `E:/cx13-evidence/option1-takeover/diagnostic-context-probe-test.log`。 | 已核实 | 开放 | T-13 | 依据：[限额与稳定拒绝](contracts/prepared-artifact.md#限额与稳定拒绝)规定两种成品的错误上下文。<br>复核者：Avicenna（基线与转交链审查）、Lorentz（复现）、本轮 lead（原始日志核对）。<br>复核证据：`935a075f` 的共享 `wireError` 已缺三项；现行 Graph2 映射和 Playback 选中成品入口转交已有字段。冻结后复现保留两载体各自 code、`reason`、`fieldPath`。后续需在公共 Reader 边界统一验证结构诊断上下文。 |
 
+## 55. T-15 暂停重载首帧前混入非零音频（2026-12-11）
+
+<!-- cuexis-findings: definitions -->
+| ID | 原始发现 | 原始依据 | 核验状态 | 处置状态 | 责任/任务 | 当前处置依据 |
+| --- | --- | --- | --- | --- | --- | --- |
+| RR-F551 | 原严重度：P2<br>候选 Player 在暂停后最小化窗口，经 F5 重载并恢复窗口时，新音频流在首帧前混入非零样本。重载最终暂停。 | 2026-12-11，Wegener 在 `c36d01d4f77e3a2e932535c5e9a97b1dd12cb9fc` 的 Windows MSVC Candidate Debug 隔离树加临时探针，经真实 SDL 按键和窗口事件在 Senary Audio WASAPI 端点运行三次。零 target 等待期间无替代开流。恢复后首个非零 postmix 早于首次正式 present 调用 6.349–8.536 ms，三次运行退出 0。证据 `E:/cx13-evidence/wave11-closeout/paused-reload/`。 | 已核实 | 开放 | T-15 | 依据：[P4-02](contracts/render-player-writer.md#所有权暂停与收尾)要求 F5 重载以静音 Paused@0 收尾。<br>复核者：Wegener（独立设备实跑）、本轮 lead（原始日志、时间线及归档哈希复核）。<br>复核证据：[设备观测](../../../stage_reports/stages/stage-07-rr/verification/2026-12-11-paused-reload-wasapi.md#暂停-f5-重载的设备观测)记录测试专用 Capsule5、实际窗口恢复及 postmix 测点。正式入口、磁盘 A/B、端点回录和失败恢复仍待各自实测。 |
+
 ## 附录 处置记录（按日期保留，§12–§16）
 
 本附录保留各轮审查的处置记录，按当时时点成立，不改写结论；编号沿用历史顺序，故排在 §17 之后阅读。
