@@ -17,18 +17,36 @@ namespace {
 namespace runtime = judgement::runtime;
 #include "compiled_runtime_projection.inc"
 
-void checkResourceUseOrder(const ResourceRows& resources) {
+void checkResourceRowOrder(const ResourceRows& resources) {
+    const auto reject = [](std::string_view message, std::string path) {
+        throw Failure{core::Error{"packed.requirements.invalid", std::string{message}}
+                          .withContext("reason", "row_order")
+                          .withContext("fieldPath", std::move(path))};
+    };
     const auto& uses = resources.uses;
     const auto previous = std::ranges::adjacent_find(uses, [](const auto& left, const auto& right) {
         return !(std::tie(left.assetId, left.use) < std::tie(right.assetId, right.use));
     });
     if (previous != uses.end()) {
         const auto index = previous - uses.begin() + 1;
-        const auto field = previous->assetId == uses[index].assetId ? "/use" : "/assetId";
-        throw Failure{core::Error{"packed.requirements.invalid",
-                                  "RES1 uses are not strictly sorted by (assetId,use)"}
-                          .withContext("reason", "row_order")
-                          .withContext("fieldPath", "/RES1/uses/" + std::to_string(index) + field)};
+        const auto field = previous->assetId == (previous + 1)->assetId ? "/use" : "/assetId";
+        reject("RES1 uses are not strictly sorted by (assetId,use)",
+               "/RES1/uses/" + std::to_string(index) + field);
+    }
+    for (std::size_t i = 0; i < resources.assets.size(); ++i) {
+        const auto& asset = resources.assets[i];
+        if (i > 0 && !(resources.assets[i - 1].id < asset.id)) {
+            reject("RES1 asset ids are not strictly sorted",
+                   "/RES1/assets/" + std::to_string(i) + "/id");
+        }
+        const auto& dependencies = asset.dependencies;
+        const auto outOfOrder =
+            std::ranges::adjacent_find(dependencies, std::ranges::greater_equal{});
+        if (outOfOrder != dependencies.end()) {
+            const auto index = outOfOrder - dependencies.begin() + 1;
+            reject("RES1 asset dependencies are not strictly sorted",
+                   "/RES1/assets/" + std::to_string(i) + "/dependencies/" + std::to_string(index));
+        }
     }
 }
 } // namespace
@@ -56,7 +74,7 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
     // relations.
     checked(detail::validateCompiledProfileTokens(wire.rows.gph0, "packed.requirements.invalid"));
     auto resources = checked(detail::decodeResourcePayload(get("resourcePayload"), limits));
-    checkResourceUseOrder(resources);
+    checkResourceRowOrder(resources);
     size_t phases = 0;
     for (auto& r : m.graph.requirements)
         phases += r.phases.size();

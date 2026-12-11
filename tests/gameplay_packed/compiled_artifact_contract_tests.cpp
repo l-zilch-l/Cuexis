@@ -796,27 +796,71 @@ TEST_CASE("compiled Readers validate JPR1 framing before measured maxRequirement
                   "length_invalid", "/JPR1");
 }
 
-TEST_CASE("compiled Readers reject RES1 use order before measured maxRequirements",
+TEST_CASE("compiled Readers reject RES1 row order before measured maxRequirements",
           "[compiled-artifact][pa04][rr-f549][rr-f549-order]") {
     Fixture f;
     const auto product = f.decode();
     REQUIRE(product.gameplay.requirements().size() == 1);
     auto bytes = capsuleSection(f.capsule, "RES1");
-    REQUIRE(u32(bytes, 0) >= 2);
-    constexpr std::size_t first = 4;
-    const auto second = first + 4 + u32(bytes, first) + 1;
-    const auto afterSecond = second + 4 + u32(bytes, second) + 1;
-    REQUIRE(afterSecond <= bytes.size());
-    // Rotate two complete wire rows, keeping the count, IDs and enum bytes legal.
-    std::rotate(bytes.begin() + first, bytes.begin() + second, bytes.begin() + afterSecond);
-    const auto carriers = replacePayload(product, f, "RES1", std::move(bytes));
-
+    const auto stringEnd = [&](std::size_t at) { return at + 4 + u32(bytes, at); };
+    const auto useEnd = [&](std::size_t at) { return stringEnd(at) + 1; };
+    constexpr std::size_t firstUse = 4;
+    const auto useCount = u32(bytes, 0);
+    REQUIRE(useCount >= 2);
+    auto assetTable = firstUse;
+    for (std::size_t i = 0; i < useCount; ++i)
+        assetTable = useEnd(assetTable);
+    const auto firstAsset = assetTable + 4;
+    const auto dependencyTable = [&](std::size_t at) {
+        return stringEnd(stringEnd(stringEnd(at) + 1)); // id, type, rootId, logicalSource
+    };
+    const auto assetEnd = [&](std::size_t at) {
+        const auto deps = dependencyTable(at);
+        auto afterDeps = deps + 4;
+        for (std::size_t i = 0; i < u32(bytes, deps); ++i)
+            afterDeps = stringEnd(afterDeps);
+        return afterDeps + 8 + 32; // byteCount and SHA-256
+    };
+    const auto swapRows = [&](std::size_t first, std::size_t second, std::size_t end) {
+        REQUIRE(end <= bytes.size());
+        std::rotate(bytes.begin() + first, bytes.begin() + second, bytes.begin() + end);
+    };
     using RequirementLimit = decltype(f.context.prepareLimits.maxRequirements);
+    std::string_view path;
+    SECTION("uses") {
+        const auto secondUse = useEnd(firstUse);
+        swapRows(firstUse, secondUse, useEnd(secondUse));
+        path = "/RES1/uses/1/assetId";
+    }
+    SECTION("assets") {
+        REQUIRE(u32(bytes, assetTable) >= 2);
+        const auto secondAsset = assetEnd(firstAsset);
+        swapRows(firstAsset, secondAsset, assetEnd(secondAsset));
+        path = "/RES1/assets/1/id";
+    }
+    SECTION("dependencies") {
+        auto resources = product.resources;
+        REQUIRE(resources.assets.size() >= 3);
+        resources.assets[0].dependencies = {resources.assets[1].id, resources.assets[2].id};
+        // Add canonical dependencies in a valid control, then swap only their wire rows.
+        bytes = take(gp::detail::encodeResourcePayload(resources, f.limits));
+        const auto control = replacePayload(product, f, "RES1", bytes);
+        f.context.prepareLimits.maxRequirements = RequirementLimit::measured(1);
+        REQUIRE(reader::decodeCompiledCapsule(control.capsule, f.context, f.limits));
+        REQUIRE(reader::decodeCompiledGraph(control.graph, f.context, f.graphReader, f.limits));
+        const auto deps = dependencyTable(firstAsset);
+        REQUIRE(u32(bytes, deps) == 2);
+        const auto first = deps + 4;
+        const auto second = stringEnd(first);
+        swapRows(first, second, stringEnd(second));
+        path = "/RES1/assets/0/dependencies/1";
+    }
+    const auto carriers = replacePayload(product, f, "RES1", std::move(bytes));
     for (const auto cap : {1, 0}) {
         CAPTURE(cap);
         f.context.prepareLimits.maxRequirements = RequirementLimit::measured(cap);
         checkRejected(f, carriers, "packed.requirements.invalid", "graph.structure.invalid",
-                      "row_order", "/RES1/uses/1/assetId");
+                      "row_order", path);
     }
 }
 
