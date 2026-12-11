@@ -19,7 +19,7 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
-2026-12-11 波次 11 仍由 T-13 独占，任务为 active／部分成立。RR-F549、RR-F550 的 Reader 修订已进入本地产品检查点，两套候选 Debug 已通过构建和定向复验，登记册处置保持开放。新对话先收同一产品的双 Debug 全量、安装和定向验收，再向 PR #47 交付波次 11 本地提交。PR #47 保持 open，已交付 head `c36d01d4` 的 CI 已全部终态，失败仅既有已知红，受信 Version Gate 通过；见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。额外 hosted/WSL、candidate Release 与卡级接受仍由 owner 裁定。暂停位置见 [HANDOFF](HANDOFF.md#当前任务)，实测见 [Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)。
+2026-12-11 波次 11 由 T-13 独占，任务保持 active／部分成立。本机双 Debug 全量验收已完成：Shared 注册 1,689（实际执行通过 1,682、失败 0、跳过 7、退出 0），Headless 注册 1,541（通过 1,539、失败 0、跳过 2、退出 0）；同构建安装绑定、包运行 14 进程/41/41、PA-06 独立消费者 21/21 与 R5 定向 20/20（1,889 assertions）通过；RR-F549、RR-F550 已核实／已修。见[波次 11 验收报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md)。本批为 test-only 验收，复用同一 SHA 的既有 prepare 构建（未重建）。下一项为向 PR #47 的 `stage-7-rr` 分支交付波次 11 本地提交并核对 CI；owner 的 hosted/WSL、candidate Release、真实设备与卡级接受待定。PR #47 保持 open，已交付 head `c36d01d4` 的 CI 已全部终态，失败仅既有已知红，受信 Version Gate 通过；见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。暂停位置见 [HANDOFF](HANDOFF.md#当前任务)，Reader 检查点见[本地检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)。
 
 2026-12-09 的最终收尾快照与 push40/push41 回执见 [HANDOFF 历史快照](HANDOFF.md#当前阶段与工作项)；当前事实以本页「当前任务」「阶段状态」及 HANDOFF「验证状态」为准。
 
@@ -45,7 +45,7 @@ T-15 当前为**部分成立/active**。push36 `6cbdb144` 已接 S2 生产窗口
 
 T-07 当前为**部分成立/active**，三批 16 文件已随 push18 提交 `c2511c30`；20 ID 处置见 `T-07/T-07-dispositions.md`，负向链接 0→1→0；CHART_FORMAT 一段暂缓；待 T-09 逐项核实。
 
-T-10/T-11 已完成（completed）：`127b88f1` 单快照矩阵已由 T-10/T-11 卡记录；T-11 关闭映射（801/1 + 2,865/1 + timing/ordinal）已完成。T-13 保持部分成立/active。PA-03 与 PA-05 Project 未选文件已有关闭记录。2026-12-10 的[方案一复验](stage_reports/stages/stage-07-rr/verification/2026-12-10-t-13-option1-frozen-debug.md)补齐两套候选 Debug 全量及同构建新前缀，RR-F548 已修。[RR-F549](stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 已核实／开放。2026-12-11 [方案 A 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md)记录 R5-07/08 的 Player 路径及本机真实 GL 向量。额外 hosted/WSL、candidate Release 与最终接受沿 T-13 窗口。T-09 当前为**不成立/active**，详见 `out/review/stage-07-rr/T-09/exit-draft.md`。
+T-10/T-11 已完成（completed）：`127b88f1` 单快照矩阵已由 T-10/T-11 卡记录；T-11 关闭映射（801/1 + 2,865/1 + timing/ordinal）已完成。T-13 保持部分成立/active。PA-03 与 PA-05 Project 未选文件已有关闭记录。2026-12-10 的[方案一复验](stage_reports/stages/stage-07-rr/verification/2026-12-10-t-13-option1-frozen-debug.md)补齐两套候选 Debug 全量及同构建新前缀，RR-F548 已修。[RR-F549](stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10)、[RR-F550](stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 已核实／已修，见[波次 11 验收报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md)。2026-12-11 [方案 A 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md)记录 R5-07/08 的 Player 路径及本机真实 GL 向量。额外 hosted/WSL、candidate Release 与最终接受沿 T-13 窗口。T-09 当前为**不成立/active**，详见 `out/review/stage-07-rr/T-09/exit-draft.md`。
 
 2026-12-07 T-13 补记：A 组 12/12、B 组四前缀安装/ABI/export、C 组 PA-01/02/04/GP-01/TT-05/06、PA-06、D-20 §51、CXT2/画幅 2,865/1 已成立；PA-03 owner 选 A 接受 test-only carrier `compiled_hold_units.chart.json`（仅测试域，不扩展产品 API/稳定格式），PA-05 Project 未选文件闭合（CXC 17/1、13/1，Project 6/1，authored 11/1，coordinator 7/1）。T-13 仍为部分成立/active，剩余 A/B/C 全量、installed facade 同 build/prefix、R5/GL/Darwin/音频、candidate Release、hosted/WSL 与最终接受。
 
@@ -57,7 +57,7 @@ T-16（候选 Writer 与损失报告）S1–S8 已提交并推送（push15–pus
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品本地检查点 `336d8532`（tree `875afb6c`，版本 `26.12.11-1`），本地交接分支 `codex/t13-wave11-paused` 在该检查点之上、尚未推送（HEAD 以 git 为准），PR #47 远端 head 为 `c36d01d4`（tree `c3acf7a7`；此前交付时日期构建 `26.12.10-1`，UTC 2026-12-10）；T-10/T-11 completed，T-13 部分成立（波次 11 Reader 定向通过；双 Debug 全量、同构建安装、PA-06 与最终接受待补，RR-F549/F550 开放），T-14 B5 已入、P4-03/05/11/13 部分成立/P4-07 无法核实，T-15 S2 已入、RR-F551 已核实/开放、release/设备未闭，设备与 owner 接受待定；下一步 T-13 波次 11 验收、B6 归属、T-14/T-15/T-09、设备/发布/阶段接受 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品本地检查点 `336d8532`（tree `875afb6c`，版本 `26.12.11-1`），本地交接分支 `codex/t13-wave11-paused` 在该检查点之上、尚未推送（HEAD 以 git 为准），PR #47 远端 head 为 `c36d01d4`（tree `c3acf7a7`；此前交付时日期构建 `26.12.10-1`，UTC 2026-12-10）；T-10/T-11 completed，T-13 部分成立（波次 11 双 Debug 全量、同构建安装、PA-06 与 R5 定向通过；RR-F549/F550 已修；余 hosted/WSL、candidate Release、真实设备与卡级接受），T-14 B5 已入、P4-03/05/11/13 部分成立/P4-07 无法核实，T-15 S2 已入、RR-F551 已核实/开放、release/设备未闭，设备与 owner 接受待定；下一步波次 11 文档提交与 PR #47 交付、B6 归属、T-14/T-15/T-09、设备/发布/阶段接受 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 

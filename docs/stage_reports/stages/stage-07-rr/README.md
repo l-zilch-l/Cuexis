@@ -51,6 +51,7 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-11 | [T-13 波次 11 双 Debug 全量、安装与定向验收](verification/2026-12-11-t-13-wave-11-acceptance.md) | `336d8532` 双 Debug 全量（Shared 1,689、Headless 1,541 注册，0 失败）、同构建安装、包运行 41/41、PA-06 21/21 与 R5 20/20；RR-F549/F550 转已修。 |
 | 2026-12-11 | [候选 Player 暂停重载的 WASAPI 实测](verification/2026-12-11-paused-reload-wasapi.md) | 三次实机 F5 重载记录首帧前非零混音，登记 T-15 的 RR-F551。 |
 | 2026-12-11 | [T-13 波次 11 Reader 本地暂停检查点](verification/2026-12-11-t-13-wave-11-reader-checkpoint.md) | 双 Debug 同一产品快照构建、Reader 与 CXC 定向和暂停边界。 |
 | 2026-12-11 | [T-13 方案 A 的 R5-07 与 R5-08 验证](verification/2026-12-11-t-13-r5-option-a.md) | 普通 Player 与 worker 提交门禁，RTX 4060 同帧借用及故障路径，默认与候选 Debug 对照。 |

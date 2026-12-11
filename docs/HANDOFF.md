@@ -26,6 +26,8 @@ PR #47 已交付 head `c36d01d4`（tree `c3acf7a7`，审批评论 `7596138225`�
 
 ## 当前任务
 
+2026-12-11 波次 11 的 T-13 双 Debug 全量验收已完成。产品 `336d85323d139a6d10ed29a372a6970417f1922c`（tree `875afb6c4d6dc833319cb58abe53122af87a1771`）在 `E:/cx13close`（`candidate-shared-debug`）与 `E:/cx13h`（`candidate-headless-debug`）按 `-Action Test` 完成：Shared 注册 1,689、实际执行通过 1,682、失败 0、跳过 7、退出 0；Headless 注册 1,541、通过 1,539、失败 0、跳过 2、退出 0。同构建安装绑定（Shared DLL `DC764EC3…`、Headless 静态 facade `.lib` `17932C82…`）、包运行 14 进程与 41/41、PA-06 独立消费者 21/21、R5 定向 20/20（1,889 assertions）均通过。RR-F549、RR-F550 处置更新为已修。本轮未重建，构建来自 09:36–09:37 对同一 SHA 的 prepare。证据根为 `E:/cx13-evidence/wave11-closeout/acceptance-shared-20261211/` 与 `acceptance-headless-20261211/`，报告见[波次 11 验收](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md)。下一步为向 PR #47 的 `stage-7-rr` 分支交付波次 11 本地提交并核对 CI；hosted/WSL、candidate Release、真实设备与卡级接受仍待 owner。
+
 2026-12-11 波次 11 的 T-13 依 owner 指令暂停于本地 Reader 检查点。产品提交 `336d85323d139a6d10ed29a372a6970417f1922c`，tree `875afb6c4d6dc833319cb58abe53122af87a1771`。RR-F549、RR-F550 的实现、交叉复核与双 Debug 定向复验已收取。`E:/Cuexis-latest` 当前检出本地交接分支 `codex/t13-wave11-paused`，`E:/cx13close`（Shared）和 `E:/cx13h`（Headless）均停在受验产品提交。详见[本地 Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)与[独立设备报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-paused-reload-wasapi.md)。
 
 2026-12-11 方案 A 实施普通 Player overlay 后和提交前的完整 target 复查、worker 请求与提交的目标及期限复查，以及真实 GL 双借用与原子失败探针。设备证据见[方案 A 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md)。
@@ -84,8 +86,10 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
-1. 新对话从此页和 [T-13 最新证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)接手。在 `E:/cx13close` 和 `E:/cx13h` 核对产品 SHA、tracked 状态及构建缓存的 `CUEXIS_IMPLEMENTATION_SHA`，再用 `E:/cx13-evidence/wave11-closeout/run-t13-matrix.ps1` 分别以 `-Action Test`、`candidate-shared-debug` 和 `candidate-headless-debug` 跑全量 CTest、同构建新前缀安装和包运行核对。脚本收 JUnit、安装 SHA-256 和进程日志。缓存或二进制缺失时先在对应树用 `-Action Build` 重建。命令示例：`pwsh -File E:/cx13-evidence/wave11-closeout/run-t13-matrix.ps1 -Source E:/cx13close -ExpectedSha 336d85323d139a6d10ed29a372a6970417f1922c -Output <日志目录> -Preset candidate-shared-debug -Action Test`；Headless 对应 `-Source E:/cx13h -Preset candidate-headless-debug`（其余参数同上）。随后用同目录 `run-pa06.ps1` 收纯 Reader 独立消费者回执（必填 `-Source/-ExpectedSha/-Build/-Output`），并复跑方案 A 的 R5 定向向量（脚本 `E:/cx13-evidence/option-a-r5/run-validation.ps1`）。
-2. 验收证据齐备后，更新 RR-F549/RR-F550 处置、T-13 任务卡及状态，完成文档门禁，再交付至开放的 PR #47 并核对 CI。额外 hosted/WSL、candidate Release 与卡级接受由 owner 裁定。进入波次 12 前按调度核对 T-08、T-13、T-17。
+1. 发布 SDK 批准评论并把当前 HEAD 推送到 PR #47 的 head 分支 `stage-7-rr`（`git push origin HEAD:stage-7-rr`），随后只读回读 PR head、审批评论与 Version Gate 结论。验证方式：`gh` 只读查询 PR head/状态与 Gate run 结论，并写入回执。
+2. Version Gate 通过后观察 push 与 PR 的 CI，只允许既有已知红：Windows 4 个 frame/GL 用例（`F427 OpenGL candidate detach`、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`）、GCC Shared Release 的 `cuexis_reference_host_staging`、GCC Adapter Coverage 的 apt 安装失败（push 事件）、pull_request_target 的 Version Gate startup_failure；其他任何失败按新红处理，先定位根因。验证方式：逐 run/job 对照既有红清单。
+3. 回填交付与 CI 回执，更新 HANDOFF 和 CURRENT_STATUS 的观察结果。验证方式：run id、审批评论 id、Gate 结论与证据路径写入文档。
+4. owner 窗口：hosted/WSL、candidate Release、真实设备与 T-13 卡级接受；B6 归属（F420/F406/F407）；T-14 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽；T-15 release/S3/全量 CTest/Release/D-16 真实关闭/audio seam。验证方式：按对应任务卡取得回执后更新登记册与卡级状态。
 
 2026-12-06 更新：
 
@@ -98,23 +102,25 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 阻塞与待决
 
-后续验收由 owner 在新对话启动。RR-F549、RR-F550 保持开放，处置等待完整验收证据。暂停 F5 重载的提前混音登记为 RR-F551（已核实／开放），按 T-15 P4-02 跟踪。T-14 P4-07 的 Retry 双 Pause 独立验收仍有效。
+2026-12-11 波次 11 验收完成后，T-13 的 candidate Debug 双配置全量、同构建安装、PA-06 与 R5 定向已闭；剩余 hosted/WSL、candidate Release、真实设备与卡级接受（owner）。RR-F549、RR-F550 已核实／已修；RR-F551 保持已核实／开放（T-15 P4-02）。B6 归属（F420/F406/F407）与 T-14 的 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽、T-15 的 release/S3/全量 CTest/Release/D-16 真实关闭/audio seam 仍待各自窗口。PR #47 保持 open，本批交付与 CI 核对待执行。
 
-2026-12-11 owner 已授权方案 A 的本机设备及长任务。T-13 继续单独跟踪额外 hosted/WSL、candidate Release 与接受。真实 GL 夹具覆盖故障传播和资源归还。原生暂停重载已在 WASAPI 播放流取得三次独立观测，端点回录待验证。
+2026-12-11 owner 已授权方案 A 的本机设备及长任务。T-13 继续单独跟踪额外 hosted/WSL、candidate Release、真实设备与接受。真实 GL 夹具覆盖故障传播和资源归还。原生暂停重载已在 WASAPI 播放流取得三次独立观测，端点回录待验证。
 
 2026-12-10 [RR-F548](stage_plans/active/stage-07-rr/findings.md#52-t-13-普通源入口的-profile-准入2026-12-10) 已核实／已修。Banach 独立复核两套全量，本轮 lead 核对三入口匹配与失配诊断。普通入口用例在 Headless 和 Shared 各通过 436 条断言。R5、真实设备、hosted/WSL、Release 与接受按 T-13 后续窗口。
 
-[RR-F549](stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 独立开放。Lorentz 用与冻结 Reader 相关代码一致的复核树实测 `maxRequirements`。在 Capsule5/Graph2 中，TIM1/TIME 关系、坏 carrier digest 或宿主 execution 失配各自先于预算报错。基线已有前两条路径，方案一加入宿主镜像比较后也可先返回。八个探针用例中，六条合同首错断言如预期失败，Catch2 退出 42。两项仅预算对照还缺 `reason`、`budgetId`、`limit`、`requiredAtLeast`。原始证据 `E:/cx13-evidence/option1-takeover/budget-probe-seek-proof.md`，与本轮全量 CTest 分开归档。
+[RR-F549](stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 在 2026-12-10 复现时为独立开放，2026-12-11 验收后已更新为已修；下列保留原始复现场景。Lorentz 用与冻结 Reader 相关代码一致的复核树实测 `maxRequirements`。在 Capsule5/Graph2 中，TIM1/TIME 关系、坏 carrier digest 或宿主 execution 失配各自先于预算报错。基线已有前两条路径，方案一加入宿主镜像比较后也可先返回。八个探针用例中，六条合同首错断言如预期失败，Catch2 退出 42。两项仅预算对照还缺 `reason`、`budgetId`、`limit`、`requiredAtLeast`。原始证据 `E:/cx13-evidence/option1-takeover/budget-probe-seek-proof.md`，与本轮全量 CTest 分开归档。
 
 2026-12-09 当前阻塞：B6 归属（F420/F406/F407）待 owner 裁定；T-14 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽；T-15 release/S3/真实设备/全量 CTest/Release/D-16 真实关闭/audio seam；T-13 A/B/C/installed facade/R5/hosted/Release/最终接受；T-09 退场不成立，T-06/T-08/T-17 残项；设备、hosted/WSL、candidate Release、D-02/D-06、A-01 与阶段接受待 owner。PR 47 保持 open。CI：push41 回执（2026-12-09T10:32Z）显示 Linux push `48275562564` failure 仅既有 GCC Shared Release staging，其余 5 个 Windows/Linux run（`48275562473`、`48275562433`、`48275575195`、`48275575224`、`48275575267`）当时仍 in_progress；后续回执显示含 Linux push 在内的 6 个 run 均已完成且 conclusion=failure，Windows/Linux 失败 job 名称仍属既有测试类别，未逐用例重新分类（2026-12-11 gh 只读查询）。push40 已知红为 Windows 4 GL/frame、Linux staging。未外推 push41。D-20 §51 已落位，F132 保留到旧路径退役。
 
 F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节对照与 D-20 正式旧谱语料缺口保留为未核实项，只有相关旧路径实际退役后才可按 ADR 0048 改记不适用，不以文档决定清除阻塞；当前目标身份正确性、F135 五类故障与安装消费者仍按对应任务验证。2026-12-05 D-20 已按 ADR 0048 在 findings §51 登记为“正式旧语料不适用、内部候选语料可回归”；旧代码退役前不关闭 F132/D-20 未核实项。
 
-[RR-F550](stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 同为开放，覆盖两 Reader 的既有结构诊断上下文。RR-F549 的完整修复须同时核对结构先于预算、预算先于关系与摘要，避免提前单项限额时掩盖其他结构错误。
+[RR-F550](stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 2026-12-11 全量验收后更新为已修，覆盖两 Reader 的既有结构诊断上下文。RR-F549 的完整修复须同时核对结构先于预算、预算先于关系与摘要，避免提前单项限额时掩盖其他结构错误。
 
 ## 验证状态
 
-产品 `336d85323d139a6d10ed29a372a6970417f1922c` 的 Windows MSVC Candidate Headless 和 Shared Debug 配置、构建均退出 0。每套均通过 Reader 9 例、6,411 条断言与 CXC 1 例、100 条断言；Headless 的 `cuexis_format_check` 退出 0。该快照的完整 CTest、同构建安装与向 PR #47 的交付／CI 尚未执行。已交付 head `c36d01d4` 的 CI 已于 2026-12-10 全部终态：受信 Version Gate success，失败仅为既有 Windows 4 个 frame/GL 用例、GCC Shared Release staging、GCC Adapter 环境失败与 pull_request_target startup_failure，未发现新红；回执见 `E:/cx13-evidence/option-a-r5/remote-mingw-followup/remote-delivery.json`。执行记录见[本地 Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)。
+2026-12-11 波次 11 验收（`336d8532`，`-Action Test`，本轮未重建）：Shared 注册 1,689、实际执行通过 1,682、失败 0、跳过 7、退出 0；Headless 注册 1,541、通过 1,539、失败 0、跳过 2、退出 0；两套 CTest 汇总均为 `100% tests passed`。同构建安装 Shared DLL SHA256 `DC764EC3…`、Headless 静态 facade `.lib` SHA256 `17932C82…`；包运行 14 进程、41/41。PA-06 独立消费者 21/21，R5 定向 20/20（1,889 assertions）。构建身份来自 09:36–09:37 对同一 SHA 的 prepare，两处 `binaries.json` 与本轮 acceptance 全部一致。见[波次 11 验收](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md)。
+
+产品 `336d85323d139a6d10ed29a372a6970417f1922c` 的 Windows MSVC Candidate Headless 和 Shared Debug 配置、构建均退出 0。每套均通过 Reader 9 例、6,411 条断言与 CXC 1 例、100 条断言；Headless 的 `cuexis_format_check` 退出 0。该快照的全量与同构建安装已完成，交付/CI 待推送。已交付 head `c36d01d4` 的 CI 已于 2026-12-10 全部终态：受信 Version Gate success，失败仅为既有 Windows 4 个 frame/GL 用例、GCC Shared Release staging、GCC Adapter 环境失败与 pull_request_target startup_failure，未发现新红；回执见 `E:/cx13-evidence/option-a-r5/remote-mingw-followup/remote-delivery.json`。执行记录见[本地 Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)。
 
 2026-12-11 `842bafdd` 与 `c6f300a9` 的验证绑定见[方案 A 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md)。RTX 4060 上完成 R5-08 的 518 条断言。默认 Shared Debug 与候选 Static Debug 的独立对照通过。
 
@@ -202,6 +208,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-11 记录 T-13 波次 11 双 Debug 全量、同构建安装、PA-06 与 R5 定向验收；新建[波次 11 验收报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md)，更新 T-13 证据与剩余清单、RR-F549/RR-F550 处置、CURRENT_STATUS、本交接与报告索引。产品代码未改，未提交、未推送。
 
 2026-12-11 独立核验交接事实并修订过期陈述：更新阶段表的产品检查点与版本、PR #47 已交付 head 及其 CI 终态分类、push41 历史快照的最终状态、T-13/T-14/T-15/findings/报告索引的更新日期与 RR-F551 相关表述、三份 12-11 报告的局部措辞。原始证据见 `E:/cx13-evidence/wave11-closeout/` 与 `E:/cx13-evidence/option-a-r5/`。
 
