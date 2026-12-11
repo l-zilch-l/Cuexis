@@ -26,7 +26,7 @@ PR 47 的方案 A 交付采用可信 PR base 对应的 UTC 日期构建 `26.12.1
 
 ## 当前任务
 
-2026-12-11 波次 11 的 T-13 依 owner 指令暂停于本地 Reader 检查点。产品提交 `336d85323d139a6d10ed29a372a6970417f1922c`，tree `875afb6c4d6dc833319cb58abe53122af87a1771`。RR-F549、RR-F550 的实现、交叉复核与双 Debug 定向复验已收取。待恢复候选保存在 `E:/cx13close` 的 `codex/t13-wave11-paused`，`E:/cx13h` 留在受验产品提交。详见[本地 Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)与[独立设备报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-paused-reload-wasapi.md)。
+2026-12-11 波次 11 的 T-13 依 owner 指令暂停于本地 Reader 检查点。产品提交 `336d85323d139a6d10ed29a372a6970417f1922c`，tree `875afb6c4d6dc833319cb58abe53122af87a1771`。RR-F549、RR-F550 的实现、交叉复核与双 Debug 定向复验已收取。`E:/Cuexis-latest` 当前检出本地交接分支 `codex/t13-wave11-paused`，`E:/cx13close`（Shared）和 `E:/cx13h`（Headless）均停在受验产品提交。详见[本地 Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)与[独立设备报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-paused-reload-wasapi.md)。
 
 2026-12-11 方案 A 实施普通 Player overlay 后和提交前的完整 target 复查、worker 请求与提交的目标及期限复查，以及真实 GL 双借用与原子失败探针。设备证据见[方案 A 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md)。
 
@@ -84,7 +84,7 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
-1. owner 恢复后，先在干净的产品提交 `336d85323d139a6d10ed29a372a6970417f1922c` 上运行双 Debug 全量 CTest、各自的 fresh-prefix 安装消费者与包运行核对。使用 `E:/cx13-evidence/wave11-closeout/run-t13-matrix.ps1` 收 JUnit、安装 SHA-256 和进程日志，再收 PA-06 与 R5 定向。Shared 构建已绑定产品提交，恢复时若 `E:/cx13close` 仍在交接分支，先另建干净产品树或将该树切到产品提交后再继续，保留本地交接分支。
+1. 新对话从此页和 [T-13 最新证据](stage_plans/active/stage-07-rr/tasks/T-13.md#证据)接手。在 `E:/cx13close` 和 `E:/cx13h` 核对产品 SHA、tracked 状态及构建缓存的 `CUEXIS_IMPLEMENTATION_SHA`，再用 `E:/cx13-evidence/wave11-closeout/run-t13-matrix.ps1` 分别以 `-Action Test`、`candidate-shared-debug` 和 `candidate-headless-debug` 跑全量 CTest、同构建新前缀安装和包运行核对。脚本收 JUnit、安装 SHA-256 和进程日志。缓存或二进制缺失时先在对应树用 `-Action Build` 重建。随后用同目录 `run-pa06.ps1` 收纯 Reader 独立消费者回执，并复跑方案 A 的 R5 定向向量。
 2. 验收证据齐备后，更新 RR-F549/RR-F550 处置、T-13 任务卡及状态，完成文档门禁，再交付至开放的 PR #47 并核对 CI。额外 hosted/WSL、candidate Release 与卡级接受由 owner 裁定。进入波次 12 前按调度核对 T-08、T-13、T-17。
 
 2026-12-06 更新：
@@ -98,7 +98,7 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 阻塞与待决
 
-本地检查点等待 owner 恢复执行。RR-F549、RR-F550 保持开放，处置等待完整验收证据。暂停 F5 重载的提前混音登记为 RR-F551（已核实／开放），按 T-15 P4-02 跟踪。T-14 P4-07 的 Retry 双 Pause 独立验收仍有效。
+后续验收由 owner 在新对话启动。RR-F549、RR-F550 保持开放，处置等待完整验收证据。暂停 F5 重载的提前混音登记为 RR-F551（已核实／开放），按 T-15 P4-02 跟踪。T-14 P4-07 的 Retry 双 Pause 独立验收仍有效。
 
 2026-12-11 owner 已授权方案 A 的本机设备及长任务。T-13 继续单独跟踪额外 hosted/WSL、candidate Release 与接受。真实 GL 夹具覆盖故障传播和资源归还。原生暂停重载已在 WASAPI 播放流取得三次独立观测，端点回录待验证。
 
@@ -203,7 +203,7 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 
 ## 最近改动
 
-2026-12-11 本地交接记录产品提交 `336d85323d139a6d10ed29a372a6970417f1922c` 和两套 Debug 的定向回执，并随独立设备报告登记 RR-F551。
+2026-12-11 将本地交接分支检出到 `E:/Cuexis-latest`，同步 `CURRENT_STATUS.md`、T-13 任务卡和恢复路径。双 Debug 受验工作树与原始日志路径见「验证状态」和本地检查点报告。PR #47 最新已交付提交为 `c36d01d4`，本地交接分支待完成验收后交付。
 
 2026-12-11 回填普通与 worker 的 R5-07 提交门禁，记录 R5-08 同帧、FBO 读回、故障和默认 Shared 烟测证据。[方案 A 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md)。
 

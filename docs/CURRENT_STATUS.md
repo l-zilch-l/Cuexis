@@ -19,6 +19,8 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
+2026-12-11 波次 11 仍由 T-13 独占，任务为 active／部分成立。RR-F549、RR-F550 的 Reader 修订已进入本地产品检查点，两套候选 Debug 已通过构建和定向复验，登记册处置保持开放。新对话先收同一产品的双 Debug 全量、安装和定向验收，再交付 PR #47。额外 hosted/WSL、candidate Release 与卡级接受仍由 owner 裁定。暂停位置见 [HANDOFF](HANDOFF.md#当前任务)，实测见 [Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)。
+
 2026-12-09 最终收尾快照：远端/本地 HEAD `8c1f2774`（56 笔，tree `263fa6df`，版本 `26.12.9-1`，SDK 0.10.0）；push40 第 55 笔 `33648480` 审批 `7538834779`、Version Gate `48217790109` success；push41 第 56 笔 `8c1f2774`（5 docs，+8/−8）审批 `7547191134`、Version Gate `48275575230` rerun success。CI：push41 回执（2026-12-09T10:32Z）显示 Linux push `48275562564` failure 仅既有 GCC Shared Release staging，其余 5 个 Windows/Linux run（`48275562473`、`48275562433`、`48275575195`、`48275575224`、`48275575267`）仍 in_progress，最终状态待补；已完成的 Linux push 未发现新红。push40 已知红为 Windows 4 GL/frame、Linux staging。PR 47 保持 open/base `43eb0c94`，未合并。T-10/T-11 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active；T-09 退场不成立。下一步：B6 归属（F420/F406/F407，owner）、T-14 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽、T-15 release/S3/真实设备/全量 CTest/Release/D-16/audio seam、T-13 A/B/C/installed facade/R5/hosted/Release/最终接受、T-06/T-08/T-17 残项、设备/hosted/candidate Release/D-02/D-06/A-01/阶段接受。
 
 2026-12-03 PR 47 已按新指令转为仅本地工作。撤销前最后读回的 PR head 为日期提交 `d12e5d55`。批准助手留下草稿；该状态已于 2026-12-04 刷新：批次重新提交并推送为 `287f8234`，审批评论 `7390273296` 与 Version Gate `47188728656` 成功回执已取得。见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。
