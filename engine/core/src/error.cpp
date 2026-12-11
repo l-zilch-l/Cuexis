@@ -3,6 +3,7 @@
 
 #include <cuexis/core/error.hpp>
 
+#include <algorithm>
 #include <type_traits>
 #include <utility>
 
@@ -19,6 +20,27 @@ template <typename Text> auto textView(const Text& text) noexcept -> std::string
 //  Empty context is served from one process-wide vector. Building it once at load time keeps
 //  context() free of allocation even when a Debug STL allocates a proxy per container.
 const std::vector<ErrorContext> noContext;
+
+#if defined(_MSVC_STL_VERSION) && _ITERATOR_DEBUG_LEVEL != 0
+void appendDebugContext(std::shared_ptr<std::vector<ErrorContext>>& context, const std::string& key,
+                        const std::string& value) {
+    const ErrorContext entry{key, value};
+    if (context && context.use_count() == 1 && context->size() < context->capacity()) {
+        context->push_back(entry);
+        return;
+    }
+
+    const auto& current = context ? *context : noContext;
+    // The MSVC debug STL can allocate iterator proxies in noexcept default or move
+    // constructors. Construct an empty vector with the fill overload and reserve before copying.
+    auto replacement = std::make_shared<std::vector<ErrorContext>>(0, entry);
+    const auto growth = std::min(current.size() / 2 + 1, current.max_size() - current.size());
+    replacement->reserve(current.size() + growth);
+    replacement->assign(current.begin(), current.end());
+    replacement->push_back(entry);
+    context = std::move(replacement);
+}
+#endif
 
 } // namespace
 
@@ -71,6 +93,9 @@ const Error* Error::cause() const noexcept {
 }
 
 Error& Error::withContext(std::string key, std::string value) & {
+#if defined(_MSVC_STL_VERSION) && _ITERATOR_DEBUG_LEVEL != 0
+    appendDebugContext(context_, key, value);
+#else
     if (!context_ || context_.use_count() != 1) {
         auto replacement = std::make_shared<std::vector<ErrorContext>>();
         if (context_)
@@ -78,11 +103,16 @@ Error& Error::withContext(std::string key, std::string value) & {
         context_ = std::move(replacement);
     }
     context_->push_back(ErrorContext{std::move(key), std::move(value)});
+#endif
     return *this;
 }
 
 Error&& Error::withContext(std::string key, std::string value) && {
+#if defined(_MSVC_STL_VERSION) && _ITERATOR_DEBUG_LEVEL != 0
+    appendDebugContext(context_, key, value);
+#else
     withContext(std::move(key), std::move(value));
+#endif
     return std::move(*this);
 }
 
