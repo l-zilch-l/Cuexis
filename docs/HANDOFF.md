@@ -26,7 +26,7 @@ PR #47 更早的产品版本交付 head `c36d01d4`（tree `c3acf7a7`，审批评
 
 ## 当前任务
 
-2026-12-11 波次 11 的 T-13 双 Debug 全量验收已完成。产品 `336d85323d139a6d10ed29a372a6970417f1922c`（tree `875afb6c4d6dc833319cb58abe53122af87a1771`）在 `E:/cx13close`（`candidate-shared-debug`）与 `E:/cx13h`（`candidate-headless-debug`）按 `-Action Test` 完成：Shared 注册 1,689、实际执行通过 1,682、失败 0、跳过 7、退出 0；Headless 注册 1,541、通过 1,539、失败 0、跳过 2、退出 0。同构建安装绑定（Shared DLL `DC764EC3…`、Headless 静态 facade `.lib` `17932C82…`）、包运行 14 进程与 41/41、PA-06 独立消费者 21/21、R5 定向 20/20（1,889 assertions）均通过。RR-F549、RR-F550 处置更新为已修。本轮未重建，构建来自 09:36–09:37 对同一 SHA 的 prepare。证据根为 `E:/cx13-evidence/wave11-closeout/acceptance-shared-20261211/` 与 `acceptance-headless-20261211/`，报告见[波次 11 验收](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md)。2026-12-11 12:36 UTC 已发布 SDK 批准评论 `7620636773`，并把 docs 提交 `1b1fcd89`（tree `ef6dda50`，相对 `336d8532` 只含 docs、12 文件；产品代码/构建仍为 `336d8532`）推送到 PR #47 的 `stage-7-rr` 分支；受信 Version Gate `48783998589` 于 12:37:09Z success；8 个 workflow run 于 13:34:17Z 全部终态，仅既有已知红、0 新红。证据根 `E:/cx13-evidence/wave11-delivery/`。第二次交付（2026-12-11 14:11 UTC）：交付回执 docs 提交 `28d17d77`（tree `cb8246bb`，相对 `1b1fcd89` 只改 4 个 docs 文件，产品文件仍与 `336d8532` 相同）推送到 `stage-7-rr`；审批评论 `7623080253`、受信 Version Gate `48799684045` success（14:11:53Z）；第二个 head 的 8 个 workflow run 于 15:03:47Z 全部终态，仅既有已知红、0 新红；CI 约 50m42s。证据 `E:/cx13-evidence/wave11-delivery/push2/`。后续为 owner 的 hosted/WSL、candidate Release、真实设备与卡级接受。
+2026-12-11 波次 11 的 T-13 双 Debug 全量验收已完成。产品 `336d85323d139a6d10ed29a372a6970417f1922c`（tree `875afb6c4d6dc833319cb58abe53122af87a1771`）在 `E:/cx13close`（`candidate-shared-debug`）与 `E:/cx13h`（`candidate-headless-debug`）按 `-Action Test` 完成：Shared 注册 1,689、实际执行通过 1,682、失败 0、跳过 7、退出 0；Headless 注册 1,541、通过 1,539、失败 0、跳过 2、退出 0。同构建安装绑定（Shared DLL `DC764EC3…`、Headless 静态 facade `.lib` `17932C82…`）、包运行 14 进程与 41/41、PA-06 独立消费者 21/21、R5 定向 20/20（1,889 assertions）均通过。RR-F549、RR-F550 处置更新为已修。本轮未重建，构建来自 09:36–09:37 对同一 SHA 的 prepare。证据根为 `E:/cx13-evidence/wave11-closeout/acceptance-shared-20261211/` 与 `acceptance-headless-20261211/`，报告见[波次 11 验收](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md)。2026-12-11 12:36 UTC 已发布 SDK 批准评论 `7620636773`，并把 docs 提交 `1b1fcd89`（tree `ef6dda50`，相对 `336d8532` 只含 docs、12 文件；产品代码/构建仍为 `336d8532`）推送到 PR #47 的 `stage-7-rr` 分支；受信 Version Gate `48783998589` 于 12:37:09Z success；8 个 workflow run 于 13:34:17Z 全部终态，仅既有已知红、0 新红。证据根 `E:/cx13-evidence/wave11-delivery/`。第二次交付（2026-12-11 14:11 UTC）：交付回执 docs 提交 `28d17d77`（tree `cb8246bb`，相对 `1b1fcd89` 只改 4 个 docs 文件，产品文件仍与 `336d8532` 相同）推送到 `stage-7-rr`；审批评论 `7623080253`、受信 Version Gate `48799684045` success（14:11:53Z）；第二个 head 的 8 个 workflow run 于 15:03:47Z 全部终态，仅既有已知红、0 新红；CI 约 50m42s。证据 `E:/cx13-evidence/wave11-delivery/push2/`。hosted CI 与 WSL Linux static/shared Release 车道已于 2026-12-11 关闭：hosted 8 个 run 终态仅既有已知红、0 新红；WSL static 1,194/1,194 通过，shared 注册 1,137、1 失败（同款既有 staging 红）、5 跳过；QuickChecks 退出 0（`CMake target facts` 未检查）。owner 同日接受 T-13 candidate 为部分成立，范围为 candidate Debug 双配置、hosted CI 车道与 WSL Linux static/shared Release 车道；真实设备验证与 candidate Release 为后续/阶段具名例外。见 [hosted/WSL 车道报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-hosted-wsl-lane.md)。
 
 2026-12-11 波次 11 的 T-13 依 owner 指令暂停于本地 Reader 检查点。产品提交 `336d85323d139a6d10ed29a372a6970417f1922c`，tree `875afb6c4d6dc833319cb58abe53122af87a1771`。RR-F549、RR-F550 的实现、交叉复核与双 Debug 定向复验已收取。`E:/Cuexis-latest` 当前检出本地交接分支 `codex/t13-wave11-paused`，`E:/cx13close`（Shared）和 `E:/cx13h`（Headless）均停在受验产品提交。详见[本地 Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)与[独立设备报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-paused-reload-wasapi.md)。
 
@@ -86,9 +86,10 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
-1. owner 窗口：hosted/WSL、candidate Release、真实设备与 T-13 卡级接受；按对应任务卡取得回执后更新登记册与卡级状态。
-2. owner 裁定：B6 归属（F420/F406/F407）；T-14 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽；T-15 release/S3/全量 CTest/Release/D-16 真实关闭/audio seam。验证方式：按对应任务卡取得回执后更新登记册与卡级状态。
-3. 本轮回填提交后，本地 HEAD 将比 PR head 多出一条未推送的交付回执 docs 提交（HEAD 以 git 为准）；下次推送前须重新发布 SDK 批准评论并重跑 Version Gate/CI；CI 仍只允许既有已知红，出现新红先定位根因。验证方式：逐 run/job 对照已知红基线并将回执写入文档。
+1. 等 owner 完成真实设备验证与测试并回填 T-13 卡级状态；验证方式：owner 回执写入 T-13 证据段与本文「验证状态」，卡级保持 active／部分成立直到回填。
+2. candidate Release 作为阶段具名例外，待 owner 恢复条件；验证方式：按 T-13 卡另列 Release 车道取得回执后更新卡级与 [CURRENT_STATUS](CURRENT_STATUS.md)。
+3. 下次推送前须重新发布 SDK 批准评论并重跑 Version Gate/CI；验证方式：逐 run/job 对照既有已知红基线，出现新红先定位根因并把回执写入文档。
+4. T-14/T-15/T-09 与 B6 等既有项；验证方式：按对应任务卡取得回执后更新登记册与卡级状态。
 
 2026-12-06 更新：
 
@@ -101,9 +102,9 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 阻塞与待决
 
-2026-12-11 波次 11 验收完成后，T-13 的 candidate Debug 双配置全量、同构建安装、PA-06 与 R5 定向已闭；剩余 hosted/WSL、candidate Release、真实设备与卡级接受（owner）。RR-F549、RR-F550 已核实／已修；RR-F551 保持已核实／开放（T-15 P4-02）。B6 归属（F420/F406/F407）与 T-14 的 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽、T-15 的 release/S3/全量 CTest/Release/D-16 真实关闭/audio seam 仍待各自窗口。PR #47 保持 open、MERGEABLE，headRefName `stage-7-rr`，head `28d17d77`；未合并、未关闭；两次交付与 CI 已核对（第二次审批 `7623080253`、Version Gate `48799684045` success、8 run 终态仅既有已知红/0 新红），剩余 owner 裁定与额外车道。本轮回填提交后，本地 HEAD 将比 PR head 多出一条未推送的交付回执 docs 提交（HEAD 以 git 为准），下次推送前须重新发布 SDK 批准评论并重跑 Version Gate/CI。
+2026-12-11 波次 11 验收完成后，T-13 的 candidate Debug 双配置全量、同构建安装、PA-06 与 R5 定向已闭；hosted CI 与 WSL Linux static/shared Release 车道同日关闭，owner 接受 T-13 candidate 为部分成立；T-13 仅余真实设备验证与回填、candidate Release 具名例外（owner）。RR-F549、RR-F550 已核实／已修；RR-F551 保持已核实／开放（T-15 P4-02）。B6 归属（F420/F406/F407）与 T-14 的 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽、T-15 的 release/S3/全量 CTest/Release/D-16 真实关闭/audio seam 仍待各自窗口。PR #47 保持 open、MERGEABLE，headRefName `stage-7-rr`，head `28d17d77`；未合并、未关闭；两次交付与 CI 已核对（第二次审批 `7623080253`、Version Gate `48799684045` success、8 run 终态仅既有已知红/0 新红），剩余 owner 裁定与额外车道。本地 HEAD 已有未推送的 docs 提交 `3a0094ca`（交付回执）；本轮回填提交后仍未推送（若本轮单独成提交，则比 PR head 多出两条，HEAD 以 git 为准），下次推送前须重新发布 SDK 批准评论并重跑 Version Gate/CI。
 
-2026-12-11 owner 已授权方案 A 的本机设备及长任务。T-13 继续单独跟踪额外 hosted/WSL、candidate Release、真实设备与接受。真实 GL 夹具覆盖故障传播和资源归还。原生暂停重载已在 WASAPI 播放流取得三次独立观测，端点回录待验证。
+2026-12-11 owner 已授权方案 A 的本机设备及长任务。T-13 继续单独跟踪 candidate Release、真实设备与接受。真实 GL 夹具覆盖故障传播和资源归还。原生暂停重载已在 WASAPI 播放流取得三次独立观测，端点回录待验证。
 
 2026-12-10 [RR-F548](stage_plans/active/stage-07-rr/findings.md#52-t-13-普通源入口的-profile-准入2026-12-10) 已核实／已修。Banach 独立复核两套全量，本轮 lead 核对三入口匹配与失配诊断。普通入口用例在 Headless 和 Shared 各通过 436 条断言。R5、真实设备、hosted/WSL、Release 与接受按 T-13 后续窗口。
 
@@ -116,6 +117,8 @@ F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节
 [RR-F550](stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 2026-12-11 全量验收后更新为已修，覆盖两 Reader 的既有结构诊断上下文。RR-F549 的完整修复须同时核对结构先于预算、预算先于关系与摘要，避免提前单项限额时掩盖其他结构错误。
 
 ## 验证状态
+
+2026-12-11 hosted 与 WSL 车道（受验产品 `336d8532`）：hosted 8 个 run 于 15:03:47Z 全部终态——Version Gate pull_request `48799684045` success、`pull_request_target` `48799679996` startup_failure（已知 KR-4）、Windows MSVC push `48799674836`/PR `48799684100` 与 Windows MinGW push `48799674852`/PR `48799684076` 各仅 4 个既有 frame/GL 用例失败（KR-1/KR-2）、Linux Quality push `48799674756`/PR `48799684031` 各 15 job 中仅 GCC Shared Release `cuexis_reference_host_staging` 失败（KR-3，其余 14 success，push 的 GCC Adapter Coverage 转绿）；新红 0、未分类 0；证据 `E:/cx13-evidence/hosted-wsl-lane/hosted-ci-summary.json` 与 `E:/cx13-evidence/wave11-delivery/push2/ci-watch/`。WSL Linux（WSL Ubuntu、g++-13 13.4.0、cmake 4.2.3、ninja 1.13.2、vcpkg `40f3c709…`；约 17:29:29Z（执行会话时间）–18:14:05Z）：static `headless-release` 1,194/1,194、0 失败、0 跳过、退出 0，JUnit SHA256 `3EFA325C…0468A`；shared `headless-shared-release` 注册 1,137、通过 1,131、失败 1（`cuexis_reference_host_staging`，同 hosted KR-3，单测重跑确定性复现）、跳过 5、退出 8，非全绿，JUnit SHA256 `CF8865F2…A26F00`；QuickChecks 在 `E:\cx13close` 退出 0、1 分钟，`CMake target facts` 未检查。证据 `E:/cx13-evidence/wsl-lane/`，报告见 [hosted/WSL 车道报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-hosted-wsl-lane.md)。
 
 2026-12-11 波次 11 交付（`1b1fcd89`）：SDK 批准评论 `7620636773`（12:36:16Z，作者 `l-zilch-l`）；受信 Version Gate pull_request run `48783998589` success（12:37:09Z，pre-merge job 全 step success，20s）；截至 13:34:17Z 观测 8 个 run 全部终态（最后更新 13:33:32Z）——Version Gate pull_request success、`pull_request_target` startup_failure（已知；KR-4，见 `E:/cx13-evidence/wave11-delivery/ci-watch/ci-classification.md`）、Windows MSVC push `48783988673`/PR `48783998733` 与 Windows MinGW push `48783988627`/PR `48783999064` 均仅 4 个既有 frame/GL 用例失败（F427 detach、`rr_frame_capabilities_initialization`、`rr_frame_layout_gl_bridge`、`rr_frame_lifecycle_after_close`）、Linux Quality push `48783988743`/PR `48783999031` 均仅 GCC Shared Release 的 `cuexis_reference_host_staging` 失败；新红 0、无法分类 0；Linux push 的 GCC Adapter Coverage apt job 本次转绿（相对基线属改善，不是红）。CI 从 12:36:45Z 到 13:33:32Z 约 56m47s。证据 `E:/cx13-evidence/wave11-delivery/`（`remote-delivery.json`、`approval-readback.json`、`version-gate-run.json`、`ci-watch/ci-classification.json` 与 `.md`）。
 
@@ -211,6 +214,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-11 记录 hosted CI 与 WSL Linux static/shared Release 车道结果，并回填 owner 对 T-13 candidate 的部分成立接受：新建[hosted/WSL 车道报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-hosted-wsl-lane.md)，更新 T-13 证据与剩余清单、CURRENT_STATUS、本交接与报告索引。产品代码未改，未提交、未推送（本轮仅文档改动；本地另有未推送 docs 提交 `3a0094ca`）。
 
 2026-12-11 回填第二次交付回执：交付回执 docs 提交 `28d17d77`（tree `cb8246bb`，仅 docs）推送到 `stage-7-rr`；审批评论 `7623080253`、受信 Version Gate `48799684045` success；第二个 head 的 8 个 workflow run 终态仅既有已知红且 0 新红；CI 约 50m42s。证据 `E:/cx13-evidence/wave11-delivery/push2/`。
 
