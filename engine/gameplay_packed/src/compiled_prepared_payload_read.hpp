@@ -10,8 +10,8 @@ namespace cuexis::gameplay_packed::detail {
                                                   PreparedPayloadBounds)
     -> core::Result<PreparedPayloadRows>;
 
-// Call only on bounded rows returned by decodePreparedPayloadStructure.
-[[nodiscard]] auto validatePreparedPayloadRelations(const PreparedPayloadRows&)
-    -> core::Result<void>;
+// Use the bounded rows and the same projected phase count as in the structure decode.
+[[nodiscard]] auto validatePreparedPayloadRelations(const PreparedPayloadRows&,
+                                                    std::size_t phaseCount) -> core::Result<void>;
 
 } // namespace cuexis::gameplay_packed::detail

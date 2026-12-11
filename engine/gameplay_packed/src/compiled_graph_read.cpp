@@ -140,7 +140,7 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
         error.withContext("relatedFieldPath", "/TIME/offsetMs");
         throw Failure{std::move(error)};
     }
-    checked(detail::validatePreparedPayloadRelations(prepared));
+    checked(detail::validatePreparedPayloadRelations(prepared, phases));
     std::vector<timing::RationalBeat> anchors;
     for (const auto& r : prepared.requirements) {
         anchors.push_back(r.beats.end);

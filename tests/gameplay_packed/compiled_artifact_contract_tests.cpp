@@ -1041,6 +1041,22 @@ TEST_CASE("compiled Readers check JPR1 relations after measured maxRequirements 
         writerRows.requirements.front().measureTables.front().gradeTable = index;
         reason = "reference_dangling";
     }
+    SECTION("canonical u32 unit phase ordinal equals the phase count") {
+        auto& units = writerRows.score.units;
+        REQUIRE(units.size() == 1);
+        REQUIRE(units.front().phaseIndices.size() == 1);
+        const auto scoreSize =
+            take(gp::detail::encodeScorePayload(writerRows.score, f.limits)).size();
+        // The last phase ordinal precedes the two u64 score basis fields.
+        REQUIRE(scoreSize >= 28);
+        const auto ordinal = scoreSize - 16 - 4;
+        auto& index = units.front().phaseIndices.front();
+        REQUIRE(u32(bytes, ordinal) == index);
+        REQUIRE(index < bounds.phases);
+        index = static_cast<std::uint32_t>(bounds.phases);
+        patch(bytes, ordinal, index);
+        reason = "reference_dangling";
+    }
     const auto checkEagerError = [&](const auto& result) {
         REQUIRE_FALSE(result);
         CHECK(result.error().code() == code);

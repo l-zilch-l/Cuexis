@@ -667,6 +667,10 @@ void resource(A& archive, T& value, const CompiledArtifactLimits& limit) {
 
 auto sectionCap(const CompiledArtifactLimits&) -> std::size_t;
 
+void checkScorePhaseOrdinal(std::uint32_t index, std::size_t phaseCount) {
+    require(index < phaseCount, "reference_dangling", "score phase ordinal is out of range");
+}
+
 void checkNormalizedScore(const judgement::PreparedNormalizedScore& score) {
     auto valid = judgement::validatePreparedNormalizedScore(score);
     if (!valid) {
@@ -718,8 +722,8 @@ void scoreData(A& archive, T& score, const CompiledArtifactLimits& limit, std::s
     rows(archive, score.units, std::min(bytes / 8, phaseCount), 8, [&](auto& unit) {
         rows(archive, unit.phaseIndices, remaining, 4, [&](auto& index) {
             archive.integer(index);
-            require(index < phaseCount, "reference_dangling",
-                    "score phase ordinal is out of range");
+            if (checkRelations)
+                checkScorePhaseOrdinal(index, phaseCount);
         });
         remaining -= unit.phaseIndices.size();
     });
@@ -1021,11 +1025,16 @@ auto decodePreparedPayloadStructure(std::span<const std::byte> bytes,
     return readPreparedPayload(bytes, limits, bounds, false);
 }
 
-auto validatePreparedPayloadRelations(const PreparedPayloadRows& value) -> core::Result<void> {
+auto validatePreparedPayloadRelations(const PreparedPayloadRows& value, std::size_t phaseCount)
+    -> core::Result<void> {
     try {
+        // Match the eager codec's relation order: unit ordinals, normalized score, then
+        // each row's measure references before its program liveness.
+        for (const auto& unit : value.score.units) {
+            for (const auto index : unit.phaseIndices)
+                checkScorePhaseOrdinal(index, phaseCount);
+        }
         checkNormalizedScore(value.score);
-        // Match the eager codec's relation order: score first, then each row's measure
-        // references before its program liveness.
         for (const auto& row : value.requirements) {
             for (const auto& measure : row.measureTables) {
                 if (measure.gradeTable)
