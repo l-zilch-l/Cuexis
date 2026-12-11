@@ -184,6 +184,19 @@ void checkRejected(const Fixture& f, const Carriers& carriers, std::string_view 
     CHECK(contextValue(graph.error(), "fieldPath") == path);
 }
 
+void checkRequirementBudget(const core::Error& error, std::string_view encoding) {
+    CHECK(error.code() == "capability.budget_insufficient");
+    CHECK(contextValue(error, "category") == "budget_exceeded");
+    CHECK(contextValue(error, "reason") == "limit_exceeded");
+    CHECK(contextValue(error, "fieldPath") == "/limits/maxRequirements");
+    CHECK(contextValue(error, "budgetId") == "prepare.maxRequirements");
+    CHECK(contextValue(error, "limit") == "0");
+    CHECK(contextValue(error, "requiredAtLeast") == "1");
+    CHECK(contextValue(error, "encoding") == encoding);
+    CHECK(contextValue(error, "severity") == "error");
+    CHECK(contextValue(error, "faulted") == "false");
+}
+
 enum class Gph0Profile { normalization, execution };
 constexpr std::string_view normalizationToken = "gameplay.normalization.beat-us.v1";
 constexpr std::string_view executionToken = "gameplay.execution.beat-us.v1";
@@ -765,17 +778,7 @@ TEST_CASE("compiled Readers enforce measured maxRequirements before relations an
             f.context.prepareLimits.maxRequirements = RequirementLimit::measured(0);
             const auto rejected = read();
             REQUIRE_FALSE(rejected);
-            const auto& error = rejected.error();
-            CHECK(error.code() == "capability.budget_insufficient");
-            CHECK(contextValue(error, "category") == "budget_exceeded");
-            CHECK(contextValue(error, "reason") == "limit_exceeded");
-            CHECK(contextValue(error, "fieldPath") == "/limits/maxRequirements");
-            CHECK(contextValue(error, "budgetId") == "prepare.maxRequirements");
-            CHECK(contextValue(error, "limit") == "0");
-            CHECK(contextValue(error, "requiredAtLeast") == "1");
-            CHECK(contextValue(error, "encoding") == (binary ? "capsule.5" : "graph.2"));
-            CHECK(contextValue(error, "severity") == "error");
-            CHECK(contextValue(error, "faulted") == "false");
+            checkRequirementBudget(rejected.error(), binary ? "capsule.5" : "graph.2");
         }
     }
 }
@@ -791,6 +794,81 @@ TEST_CASE("compiled Readers validate JPR1 framing before measured maxRequirement
     f.context.prepareLimits.maxRequirements = RequirementLimit::measured(0);
     checkRejected(f, carriers, "packed.requirements.invalid", "graph.structure.invalid",
                   "length_invalid", "/JPR1");
+}
+
+TEST_CASE("compiled Readers reject RES1 use order before measured maxRequirements",
+          "[compiled-artifact][pa04][rr-f549][rr-f549-order]") {
+    Fixture f;
+    const auto product = f.decode();
+    REQUIRE(product.gameplay.requirements().size() == 1);
+    auto bytes = capsuleSection(f.capsule, "RES1");
+    REQUIRE(u32(bytes, 0) >= 2);
+    constexpr std::size_t first = 4;
+    const auto second = first + 4 + u32(bytes, first) + 1;
+    const auto afterSecond = second + 4 + u32(bytes, second) + 1;
+    REQUIRE(afterSecond <= bytes.size());
+    // Rotate two complete wire rows, keeping the count, IDs and enum bytes legal.
+    std::rotate(bytes.begin() + first, bytes.begin() + second, bytes.begin() + afterSecond);
+    const auto carriers = replacePayload(product, f, "RES1", std::move(bytes));
+
+    using RequirementLimit = decltype(f.context.prepareLimits.maxRequirements);
+    for (const auto cap : {1, 0}) {
+        CAPTURE(cap);
+        f.context.prepareLimits.maxRequirements = RequirementLimit::measured(cap);
+        checkRejected(f, carriers, "packed.requirements.invalid", "graph.structure.invalid",
+                      "row_order", "/RES1/uses/1/assetId");
+    }
+}
+
+TEST_CASE("compiled Readers check JPR1 liveness after measured maxRequirements and TIM1",
+          "[compiled-artifact][pa04][rr-f549][rr-f549-order]") {
+    Fixture f;
+    const auto product = f.decode();
+    REQUIRE(product.gameplay.requirements().size() == 1);
+    const auto& row = product.gameplay.requirements().front();
+    REQUIRE(row.executionProgram);
+    const auto& program = *row.executionProgram;
+    auto bytes = capsuleSection(f.capsule, "JPR1");
+    // The only program ends JPR1. Its live flags precede the u32 transition count and entries.
+    const auto suffix = 4 + 4 * program.transitions.size() + program.live.size();
+    REQUIRE_FALSE(program.live.empty());
+    REQUIRE(suffix <= bytes.size());
+    const auto live = bytes.size() - suffix;
+    REQUIRE(u32(bytes, live + program.live.size()) == program.transitions.size());
+    REQUIRE(bytes.at(live) == std::byte{program.live.front()});
+    bytes.at(live) ^= std::byte{1};
+    auto carriers = replacePayload(product, f, "JPR1", bytes);
+
+    using RequirementLimit = decltype(f.context.prepareLimits.maxRequirements);
+    f.context.prepareLimits.maxRequirements = RequirementLimit::measured(1);
+    SECTION("legal Bool disagrees with calculated liveness") {
+        checkRejected(f, carriers, "packed.requirements.invalid", "packed.requirements.invalid",
+                      "program_invalid", "/JPR1");
+        f.context.prepareLimits.maxRequirements = RequirementLimit::measured(0);
+        const auto capsule = reader::decodeCompiledCapsule(carriers.capsule, f.context, f.limits);
+        REQUIRE_FALSE(capsule);
+        checkRequirementBudget(capsule.error(), "capsule.5");
+        const auto graph =
+            reader::decodeCompiledGraph(carriers.graph, f.context, f.graphReader, f.limits);
+        REQUIRE_FALSE(graph);
+        checkRequirementBudget(graph.error(), "graph.2");
+    }
+    SECTION("TIM1 also disagrees with TIME at the exact cap") {
+        auto timing =
+            take(gp::detail::decodeTimingPayload(capsuleSection(f.capsule, "TIM1"), f.limits));
+        ++timing.offsetUs;
+        const auto badTiming = take(gp::detail::encodeTimingPayload(timing, f.limits));
+        auto sections = payloads(product, f);
+        std::ranges::find(sections, "JPR1", &gp::detail::EncodedSection::tag)->bytes = bytes;
+        std::ranges::find(sections, "TIM1", &gp::detail::EncodedSection::tag)->bytes = badTiming;
+        const auto digest = digestFor(product, f, sections);
+        carriers.capsule = repack(carriers.capsule, "TIM1", badTiming, digest);
+        replaceGraphMember(carriers.graph, "timingPayload", hex(badTiming));
+        replaceGraphMember(carriers.graph, "semanticIdentity", core::detail::sha256Hex(digest));
+        checkRejected(f, carriers, "judgement.execution.relation_invalid",
+                      "judgement.execution.relation_invalid", "timing_source_mismatch",
+                      "/TIM1/offsetUs");
+    }
 }
 
 TEST_CASE("compiled logical IDs distinguish source truth from bare Reader consistency",

@@ -1,4 +1,4 @@
-#include <cuexis/gameplay_packed/detail/compiled_payload_wire.hpp>
+#include "compiled_prepared_payload_read.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -819,12 +819,11 @@ void programData(A& archive, T& program, const CompiledArtifactLimits& limit,
         }
     });
     require(program.transitions.size() == expected, "program_invalid", "wrong transition count");
-    verifyProgram(program);
 }
 
 template <class A, class T>
 void prepared(A& archive, T& value, const CompiledArtifactLimits& limit,
-              PreparedPayloadBounds bounds) {
+              PreparedPayloadBounds bounds, bool verifyLiveness = true) {
     const auto requirements = std::min(bounds.requirements, limit.packed.maxPackedRequirements);
     scoreData(archive, value.score, limit, bounds.phases);
     // end Beat + absent body + three counts + deadline + expansion + minimum program
@@ -875,6 +874,8 @@ void prepared(A& archive, T& value, const CompiledArtifactLimits& limit,
                     "prepare.remainingExpandedPatternNodes", "/rows/expandedPatternNodes");
             bounds.expandedNodes -= row.expandedPatternNodes;
             programData(archive, row.program, limit, bounds.states);
+            if (verifyLiveness)
+                verifyProgram(row.program);
         },
         [] {
             return PreparedPayloadRow{
@@ -975,19 +976,48 @@ auto encodePreparedPayload(const PreparedPayloadRows& value, const CompiledArtif
     }
 }
 
-auto decodePreparedPayload(std::span<const std::byte> bytes, const CompiledArtifactLimits& limits,
-                           PreparedPayloadBounds bounds) -> core::Result<PreparedPayloadRows> {
+namespace {
+auto readPreparedPayload(std::span<const std::byte> bytes, const CompiledArtifactLimits& limits,
+                         PreparedPayloadBounds bounds, bool verifyLiveness)
+    -> core::Result<PreparedPayloadRows> {
     try {
         bounded(bytes.size(), sectionCap(limits), "payload.sectionBytes");
         Input input{bytes};
         PreparedPayloadRows value;
-        prepared(input, value, limits, bounds);
+        prepared(input, value, limits, bounds, verifyLiveness);
         input.finish();
         return value;
     } catch (Rejection error) {
         return core::unexpected(wireError(error, "JPR1"));
     } catch (const core::Error& error) {
         return core::unexpected(error);
+    } catch (const std::exception&) {
+        return core::unexpected(
+            wireError({"allocation_failed", "unable to decode prepared rows"}, "JPR1"));
+    }
+}
+
+} // namespace
+
+auto decodePreparedPayload(std::span<const std::byte> bytes, const CompiledArtifactLimits& limits,
+                           PreparedPayloadBounds bounds) -> core::Result<PreparedPayloadRows> {
+    return readPreparedPayload(bytes, limits, bounds, true);
+}
+
+auto decodePreparedPayloadWithoutLiveness(std::span<const std::byte> bytes,
+                                          const CompiledArtifactLimits& limits,
+                                          PreparedPayloadBounds bounds)
+    -> core::Result<PreparedPayloadRows> {
+    return readPreparedPayload(bytes, limits, bounds, false);
+}
+
+auto validatePreparedProgramLiveness(const PreparedPayloadRows& value) -> core::Result<void> {
+    try {
+        for (const auto& row : value.requirements)
+            verifyProgram(row.program);
+        return {};
+    } catch (Rejection error) {
+        return core::unexpected(wireError(error, "JPR1"));
     } catch (const std::exception&) {
         return core::unexpected(
             wireError({"allocation_failed", "unable to decode prepared rows"}, "JPR1"));

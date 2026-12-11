@@ -1,18 +1,36 @@
 #include "compiled_anchor_beats.hpp"
+#include "compiled_prepared_payload_read.hpp"
 #include "compiled_profile_validation.hpp"
 #include "compiled_sections.hpp"
 #include "compiled_wire_read_internal.hpp"
+#include <algorithm>
 #include <cuexis/chart/timing_source_adapter.hpp>
 #include <cuexis/gameplay_packed/detail/compiled_artifact_rows.hpp>
 #include <cuexis/judgement/runtime_input.hpp>
 #include <cuexis/judgement/timebase_tick.hpp>
 #include <numeric>
+#include <tuple>
 namespace cuexis::gameplay_packed::compiled_detail {
 using namespace capsule_detail;
 namespace {
 #include "compiled_projection.inc"
 namespace runtime = judgement::runtime;
 #include "compiled_runtime_projection.inc"
+
+void checkResourceUseOrder(const ResourceRows& resources) {
+    const auto& uses = resources.uses;
+    const auto previous = std::ranges::adjacent_find(uses, [](const auto& left, const auto& right) {
+        return !(std::tie(left.assetId, left.use) < std::tie(right.assetId, right.use));
+    });
+    if (previous != uses.end()) {
+        const auto index = previous - uses.begin() + 1;
+        const auto field = previous->assetId == uses[index].assetId ? "/use" : "/assetId";
+        throw Failure{core::Error{"packed.requirements.invalid",
+                                  "RES1 uses are not strictly sorted by (assetId,use)"}
+                          .withContext("reason", "row_order")
+                          .withContext("fieldPath", "/RES1/uses/" + std::to_string(index) + field)};
+    }
+}
 } // namespace
 auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeContext& ctx,
                 CompiledArtifactLimits limits,
@@ -38,11 +56,12 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
     // relations.
     checked(detail::validateCompiledProfileTokens(wire.rows.gph0, "packed.requirements.invalid"));
     auto resources = checked(detail::decodeResourcePayload(get("resourcePayload"), limits));
+    checkResourceUseOrder(resources);
     size_t phases = 0;
     for (auto& r : m.graph.requirements)
         phases += r.phases.size();
     auto ceiling = [](const auto& p) { return p.isMeasured() ? *p.measuredValue() : UINT64_MAX; };
-    auto prepared = checked(detail::decodePreparedPayload(
+    auto prepared = checked(detail::decodePreparedPayloadWithoutLiveness(
         get("preparedPayload"), limits,
         {m.indices.size(), phases, ceiling(ctx.prepareLimits.maxExpandedPatternNodes),
          ceiling(ctx.prepareLimits.maxAutomatonStates)}));
@@ -83,6 +102,7 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
         error.withContext("relatedFieldPath", "/TIME/offsetMs");
         throw Failure{std::move(error)};
     }
+    checked(detail::validatePreparedProgramLiveness(prepared));
     std::vector<timing::RationalBeat> anchors;
     for (const auto& r : prepared.requirements) {
         anchors.push_back(r.beats.end);
