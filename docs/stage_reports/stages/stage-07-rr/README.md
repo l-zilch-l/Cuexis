@@ -52,6 +52,7 @@ authority: index
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
 | 2026-12-11 | [候选 Player 暂停重载的 WASAPI 实测](verification/2026-12-11-paused-reload-wasapi.md) | 三次实机 F5 重载记录首帧前非零混音，登记 T-15 的 RR-F551。 |
+| 2026-12-11 | [T-13 波次 11 Reader 本地暂停检查点](verification/2026-12-11-t-13-wave-11-reader-checkpoint.md) | 双 Debug 同一产品快照构建、Reader 与 CXC 定向和暂停边界。 |
 | 2026-12-11 | [T-13 方案 A 的 R5-07 与 R5-08 验证](verification/2026-12-11-t-13-r5-option-a.md) | 普通 Player 与 worker 提交门禁，RTX 4060 同帧借用及故障路径，默认与候选 Debug 对照。 |
 | 2026-12-10 | [T-13 方案一双 Debug 验证回执](verification/2026-12-10-t-13-option1-frozen-debug.md) | `4bfcbce1`。Headless 注册 1,534、通过 1,532、失败 0、跳过 2、未运行 0、退出 0。Shared 注册 1,679、通过 1,672、失败 0、跳过 7、未运行 0、退出 0。同构建安装具名核证覆盖 Headless、Shared。RR-F548 已核实／已修。 |
 | 2026-12-10 | [T-13 两套候选 Debug 全量测试和安装验证](verification/2026-12-10-t-13-frozen-debug.md) | 同提交 Headless 和 Shared 全量及同构建 installed facade 回执。两套安装成立，Source profile 准入 RR-F548 开放 |
