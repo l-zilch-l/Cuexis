@@ -34,7 +34,7 @@ python -B run-device.py run-07
 
 Wegener 在 Windows MSVC Candidate Debug、RTX 4060 OpenGL 3.3、Senary Audio WASAPI 端点上实测三次。基于 `c36d01d4f77e3a2e932535c5e9a97b1dd12cb9fc`，另加隔离树临时探针，探针 SHA-256 为 `0936d02170b9fa400486eb86d825892ed2065fd08e6884c626157e3182d4acc5`，实测 Player SHA-256 为 `ad1644b1863af3f23bd4bb4b1e6b81ffd235e8b8415f1a2d46e97464e6928469`。设备归档 `E:/cx13-evidence/wave11-closeout/paused-reload/paused-reload-c36d01d4.zip` 的 SHA-256 为 `d864787dc0da64386fccba693bac9a264aab8082b8ee4831127bd7a7065e49d8`，内含 69 个文件的校验清单及精确 argv。
 
-三次运行均经 SDL 的实际输入队列暂停旧局，真实最小化窗口后在零 target 接受 F5。旧 owner 退出后至少等待 750 ms，再恢复窗口。三次均完成正式呈现，最终状态为 paused，退出 0。旧流是同夹具的音频正对照。替代流在窗口恢复后才打开并 resume，其首个非零 postmix 缓冲早于首次正式 present 调用 6.349–8.536 ms，早于成功回执 6.993–9.106 ms。暂停确认在首个非零缓冲之后 7.691–9.866 ms。见归档内 `timelines.json` 和 `run-05` 至 `run-07` 的原始日志与运行参数。
+三次运行均经探针向真实 SDL 事件队列注入的按键事件（`SDL_PushEvent`）暂停旧局，并经 `SDL_MinimizeWindow`/`SDL_RestoreWindow` 真实最小化与恢复窗口，在零 target 接受 F5；按键不是 OS 级真实键盘输入。旧 owner 退出后至少等待 750 ms，再恢复窗口。三次均完成正式呈现，最终状态为 paused，退出 0。旧流是同夹具的音频正对照。替代流在窗口恢复后才打开并 resume，其首个非零 postmix 缓冲早于首次正式 present 调用 6.349–8.536 ms，早于成功回执 6.993–9.106 ms。暂停确认在首个非零缓冲之后 7.691–9.866 ms。见归档内 `timelines.json` 和 `run-05` 至 `run-07` 的原始日志与运行参数。
 
 测点是 SDL 为真实 WASAPI 播放流准备的 postmix buffer，峰值约 −120 dBFS。独立端点回录与可听性无法核实。本次使用显式选择 Capsule5 的 `--execution-test-only`，复用了同一磁盘夹具。正式 `--judge`、磁盘 A/B 替换、失败恢复及临界时刻设备回执仍由各自向量验证。静音 F5 轨迹对应 [T-15 P4-02](../../../../stage_plans/active/stage-07-rr/tasks/T-15.md#任务级验收)，T-14 P4-07 的 Retry 双 Pause 仍有独立验收条件。方案 A 的 [R5-07/08 主回执](2026-12-11-t-13-r5-option-a.md)保留原受验快照。
 

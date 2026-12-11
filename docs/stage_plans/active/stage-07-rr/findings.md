@@ -2,7 +2,7 @@
 
 状态：active；登记原始发现、核验与处置，不代替修复证据或实施授权
 
-更新日期：2026-12-10
+更新日期：2026-12-11
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.findings

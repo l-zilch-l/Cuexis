@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-08
+更新日期：2026-12-11
 
 <!-- cuexis-meta
 id: INDEX-reports.stage-07-rr
@@ -55,7 +55,7 @@ authority: index
 | 2026-12-11 | [T-13 波次 11 Reader 本地暂停检查点](verification/2026-12-11-t-13-wave-11-reader-checkpoint.md) | 双 Debug 同一产品快照构建、Reader 与 CXC 定向和暂停边界。 |
 | 2026-12-11 | [T-13 方案 A 的 R5-07 与 R5-08 验证](verification/2026-12-11-t-13-r5-option-a.md) | 普通 Player 与 worker 提交门禁，RTX 4060 同帧借用及故障路径，默认与候选 Debug 对照。 |
 | 2026-12-10 | [T-13 方案一双 Debug 验证回执](verification/2026-12-10-t-13-option1-frozen-debug.md) | `4bfcbce1`。Headless 注册 1,534、通过 1,532、失败 0、跳过 2、未运行 0、退出 0。Shared 注册 1,679、通过 1,672、失败 0、跳过 7、未运行 0、退出 0。同构建安装具名核证覆盖 Headless、Shared。RR-F548 已核实／已修。 |
-| 2026-12-10 | [T-13 两套候选 Debug 全量测试和安装验证](verification/2026-12-10-t-13-frozen-debug.md) | 同提交 Headless 和 Shared 全量及同构建 installed facade 回执。两套安装成立，Source profile 准入 RR-F548 开放 |
+| 2026-12-10 | [T-13 两套候选 Debug 全量测试和安装验证](verification/2026-12-10-t-13-frozen-debug.md) | 同提交 Headless 和 Shared 全量及同构建 installed facade 回执。两套安装成立，Source profile 准入 RR-F548 开放（该报告时点；同日方案一回执已修复，见上一行） |
 | 2026-12-03 | [T-10 安装 facade 续记](verification/2026-12-03-t-10-installed-facade-continuation.md) | 旧 4/4 与历史静态/动态结果保留；新安装 public facade 在 prepare/commit 后返回无绑定 v3，任务重开为部分成立；列 T-13 三路内容与共同关闭点 |
 | 2026-12-03 | [T-12 卡级覆盖与缺项](evidence/t-12/2026-12-03/card-coverage.txt)、[早期 timing 红据与 selector 复验](evidence/t-12/2026-12-03/timing-current-red-summary.txt) | `36d6f506` timing/Chart 12,529/356，`b426e835` 生产接缝 12,529/374。随后独立复跑 TT-01/02 及完整夹具 TT-03 均通过，旧红据按时点保留，Gate 0 开放 |
 | 2026-12-03 | [T-10 第二份动态语义复核](verification/2026-12-03-t-10-second-dynamic-semantic-review.md) | D 盘 60 秒稳定快照通过 producer、恢复、序号/接收、Hilbert consumer 与 260 项 Judgement；早先两项 StopCut 红项由 post-fix 正式回归和独立复现关闭，T-14 生产接线仍待验证 |

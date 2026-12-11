@@ -19,9 +19,9 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
-2026-12-11 波次 11 仍由 T-13 独占，任务为 active／部分成立。RR-F549、RR-F550 的 Reader 修订已进入本地产品检查点，两套候选 Debug 已通过构建和定向复验，登记册处置保持开放。新对话先收同一产品的双 Debug 全量、安装和定向验收，再交付 PR #47。额外 hosted/WSL、candidate Release 与卡级接受仍由 owner 裁定。暂停位置见 [HANDOFF](HANDOFF.md#当前任务)，实测见 [Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)。
+2026-12-11 波次 11 仍由 T-13 独占，任务为 active／部分成立。RR-F549、RR-F550 的 Reader 修订已进入本地产品检查点，两套候选 Debug 已通过构建和定向复验，登记册处置保持开放。新对话先收同一产品的双 Debug 全量、安装和定向验收，再向 PR #47 交付波次 11 本地提交。PR #47 保持 open，已交付 head `c36d01d4` 的 CI 已全部终态，失败仅既有已知红，受信 Version Gate 通过；见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。额外 hosted/WSL、candidate Release 与卡级接受仍由 owner 裁定。暂停位置见 [HANDOFF](HANDOFF.md#当前任务)，实测见 [Reader 检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)。
 
-2026-12-09 最终收尾快照：远端/本地 HEAD `8c1f2774`（56 笔，tree `263fa6df`，版本 `26.12.9-1`，SDK 0.10.0）；push40 第 55 笔 `33648480` 审批 `7538834779`、Version Gate `48217790109` success；push41 第 56 笔 `8c1f2774`（5 docs，+8/−8）审批 `7547191134`、Version Gate `48275575230` rerun success。CI：push41 回执（2026-12-09T10:32Z）显示 Linux push `48275562564` failure 仅既有 GCC Shared Release staging，其余 5 个 Windows/Linux run（`48275562473`、`48275562433`、`48275575195`、`48275575224`、`48275575267`）仍 in_progress，最终状态待补；已完成的 Linux push 未发现新红。push40 已知红为 Windows 4 GL/frame、Linux staging。PR 47 保持 open/base `43eb0c94`，未合并。T-10/T-11 completed；T-12/T-16/T-18 completed；T-13/T-14/T-15 部分成立/active；T-09 退场不成立。下一步：B6 归属（F420/F406/F407，owner）、T-14 held/outcome/S4-4/S5/release 预算/迟到 fact/P 槽、T-15 release/S3/真实设备/全量 CTest/Release/D-16/audio seam、T-13 A/B/C/installed facade/R5/hosted/Release/最终接受、T-06/T-08/T-17 残项、设备/hosted/candidate Release/D-02/D-06/A-01/阶段接受。
+2026-12-09 的最终收尾快照与 push40/push41 回执见 [HANDOFF 历史快照](HANDOFF.md#当前阶段与工作项)；当前事实以本页「当前任务」「阶段状态」及 HANDOFF「验证状态」为准。
 
 2026-12-03 PR 47 已按新指令转为仅本地工作。撤销前最后读回的 PR head 为日期提交 `d12e5d55`。批准助手留下草稿；该状态已于 2026-12-04 刷新：批次重新提交并推送为 `287f8234`，审批评论 `7390273296` 与 Version Gate `47188728656` 成功回执已取得。见 [HANDOFF 验证状态](HANDOFF.md#验证状态)。
 
@@ -41,7 +41,7 @@ T-13当前为**推进中/部分成立**。批次已提交并推送为`287f8234`�
 
 T-14 当前为**部分成立/active**。B2/S0/S1、B3/B4 与 control_pending 回收之后，B5 P4 real vectors 已随 push39 `3c1d7191` 入远端：P4-03/05/11/13 **部分成立**、P4-07 **无法核实**；execution host 85/约 51.5k、playback 245/40,567、`rr_session_control*` 8/114；P4 新向量 3/46。P4-05 `acceptedThrough` 为空、8 上界未证明；P4-07 设备/controller seam 未接；held 相位无法核实；`player_control` 10 红为既有 fixture 缺省、未计通过；S4-4/S5、release 预算、迟到输入 fact、owner 级 P 槽断言与最终接受未闭，卡级不写 completed。证据 `out/review/stage-07-rr/T-14/20261209-b5/`。
 
-T-15 当前为**部分成立/active**。push36 `6cbdb144` 已接 S2 生产窗口选栈：`runRealtimePlayer` 单 owner/单循环、Stop 保窗、Quit 不合成结果、D-16 退出谓词、close 顺序；candidate `--execution-test-only` 载体路径/capability 集与 Debug/candidate-only S/R/Escape/close-fail 钩子已接；24/24 进程用例（含 4 条正向）、stop_quit 30/30、playback 40,567/245、execution host 82/51,711、player control 59/1,130、CLK 8/8。仍缺正式 release 实时预算/S3、真实音频/显示设备、全量 CTest/Release、D-16 真实关闭失败路径与 audio pending 注入 seam；Stop/自然结束显式标记仍部分成立。证据 `out/review/stage-07-rr/T-15/20261208-s2-integration/`。
+T-15 当前为**部分成立/active**。push36 `6cbdb144` 已接 S2 生产窗口选栈：`runRealtimePlayer` 单 owner/单循环、Stop 保窗、Quit 不合成结果、D-16 退出谓词、close 顺序；candidate `--execution-test-only` 载体路径/capability 集与 Debug/candidate-only S/R/Escape/close-fail 钩子已接；24/24 进程用例（含 4 条正向）、stop_quit 30/30、playback 40,567/245、execution host 82/51,711、player control 59/1,130、CLK 8/8。仍缺正式 release 实时预算/S3、全量 CTest/Release、D-16 真实关闭失败路径与 audio pending 注入 seam；候选测试路径已有真实 WASAPI 暂停重载观测，登记 RR-F551（已核实／开放），正式入口、磁盘 A/B、端点回录与可听性待验；Stop/自然结束显式标记仍部分成立。证据 `out/review/stage-07-rr/T-15/20261208-s2-integration/`。
 
 T-07 当前为**部分成立/active**，三批 16 文件已随 push18 提交 `c2511c30`；20 ID 处置见 `T-07/T-07-dispositions.md`，负向链接 0→1→0；CHART_FORMAT 一段暂缓；待 T-09 逐项核实。
 
@@ -57,7 +57,7 @@ T-16（候选 Writer 与损失报告）S1–S8 已提交并推送（push15–pus
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品/远端 HEAD `8c1f2774`（56 笔，tree `263fa6df`，版本 `26.12.9-1`）；T-10/T-11 completed，T-13 部分成立（A/B/C 全量与最终接受待补），T-14 B5 已入、P4-03/05/11/13 部分成立/P4-07 无法核实，T-15 S2 已入、release/设备未闭，设备与 owner 接受待定；下一步 B6 归属、T-14/T-15/T-13、T-09、设备/发布/阶段接受 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品本地检查点 `336d8532`（tree `875afb6c`，版本 `26.12.11-1`），本地交接分支 `codex/t13-wave11-paused` 在该检查点之上、尚未推送（HEAD 以 git 为准），PR #47 远端 head 为 `c36d01d4`（tree `c3acf7a7`；此前交付时日期构建 `26.12.10-1`，UTC 2026-12-10）；T-10/T-11 completed，T-13 部分成立（波次 11 Reader 定向通过；双 Debug 全量、同构建安装、PA-06 与最终接受待补，RR-F549/F550 开放），T-14 B5 已入、P4-03/05/11/13 部分成立/P4-07 无法核实，T-15 S2 已入、RR-F551 已核实/开放、release/设备未闭，设备与 owner 接受待定；下一步 T-13 波次 11 验收、B6 归属、T-14/T-15/T-09、设备/发布/阶段接受 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 
