@@ -701,6 +701,98 @@ TEST_CASE("compiled Readers quantify row budgets before reserve and accept the e
     verify(graph.error());
 }
 
+TEST_CASE("compiled Readers enforce measured maxRequirements before relations and identity",
+          "[compiled-artifact][pa04][rr-f549]") {
+    Fixture f;
+    f.context.identities.engine.executionProfileToken = executionToken;
+    const auto product = f.decode();
+    REQUIRE(product.gameplay.requirements().size() == 1);
+
+    for (const bool binary : {true, false}) {
+        DYNAMIC_SECTION((binary ? "Capsule5" : "Graph2")) {
+            Carriers carriers{f.capsule, f.graph};
+            std::string_view controlCode, controlReason, controlPath;
+            SECTION("capacity alone and exact cap") {}
+            SECTION("independent host execution profile mismatch") {
+                f.context.identities.engine.executionProfileToken =
+                    "gameplay.execution.t4-k4.rpa.v1";
+                controlCode = "judgement.execution.relation_invalid";
+                controlReason = "token_mismatch";
+                controlPath = "/GPH0/executionProfile";
+            }
+            SECTION("independent carrier digest mismatch") {
+                auto digest = product.compiledDigest;
+                digest.front() ^= 1;
+                for (std::size_t i = 0; i < digest.size(); ++i)
+                    carriers.capsule[32 + i] = std::byte{digest[i]};
+                patch(carriers.capsule, 92,
+                      chart::packed::crc32(std::span<const std::byte>{carriers.capsule}.first(92)));
+                replaceGraphMember(carriers.graph, "semanticIdentity",
+                                   core::detail::sha256Hex(digest));
+                controlCode = binary ? "packed.identity.mismatch" : "graph.identity.mismatch";
+                controlReason = "compiled_digest_mismatch";
+                controlPath = binary ? "/header/semanticIdentity" : "/semanticIdentity";
+            }
+            SECTION("independent TIM1 offset mismatch") {
+                auto timing = take(
+                    gp::detail::decodeTimingPayload(capsuleSection(f.capsule, "TIM1"), f.limits));
+                ++timing.offsetUs;
+                carriers = replacePayload(product, f, "TIM1",
+                                          take(gp::detail::encodeTimingPayload(timing, f.limits)));
+                controlCode = "judgement.execution.relation_invalid";
+                controlReason = "timing_source_mismatch";
+                controlPath = "/TIM1/offsetUs";
+            }
+
+            const auto read = [&] {
+                return binary ? reader::decodeCompiledCapsule(carriers.capsule, f.context, f.limits)
+                              : reader::decodeCompiledGraph(carriers.graph, f.context,
+                                                            f.graphReader, f.limits);
+            };
+            using RequirementLimit = decltype(f.context.prepareLimits.maxRequirements);
+            f.context.prepareLimits.maxRequirements = RequirementLimit::measured(1);
+            const auto control = read();
+            if (controlCode.empty()) {
+                REQUIRE(control);
+                CHECK(control->gameplay.requirements().size() == 1);
+            } else {
+                REQUIRE_FALSE(control);
+                CHECK(control.error().code() == controlCode);
+                CHECK(contextValue(control.error(), "reason") == controlReason);
+                CHECK(contextValue(control.error(), "fieldPath") == controlPath);
+            }
+
+            f.context.prepareLimits.maxRequirements = RequirementLimit::measured(0);
+            const auto rejected = read();
+            REQUIRE_FALSE(rejected);
+            const auto& error = rejected.error();
+            CHECK(error.code() == "capability.budget_insufficient");
+            CHECK(contextValue(error, "category") == "budget_exceeded");
+            CHECK(contextValue(error, "reason") == "limit_exceeded");
+            CHECK(contextValue(error, "fieldPath") == "/limits/maxRequirements");
+            CHECK(contextValue(error, "budgetId") == "prepare.maxRequirements");
+            CHECK(contextValue(error, "limit") == "0");
+            CHECK(contextValue(error, "requiredAtLeast") == "1");
+            CHECK(contextValue(error, "encoding") == (binary ? "capsule.5" : "graph.2"));
+            CHECK(contextValue(error, "severity") == "error");
+            CHECK(contextValue(error, "faulted") == "false");
+        }
+    }
+}
+
+TEST_CASE("compiled Readers validate JPR1 framing before measured maxRequirements",
+          "[compiled-artifact][pa04][rr-f549]") {
+    Fixture f;
+    const auto product = f.decode();
+    auto bytes = capsuleSection(f.capsule, "JPR1");
+    bytes.push_back(std::byte{});
+    const auto carriers = replacePayload(product, f, "JPR1", std::move(bytes), false);
+    using RequirementLimit = decltype(f.context.prepareLimits.maxRequirements);
+    f.context.prepareLimits.maxRequirements = RequirementLimit::measured(0);
+    checkRejected(f, carriers, "packed.requirements.invalid", "graph.structure.invalid",
+                  "length_invalid", "/JPR1");
+}
+
 TEST_CASE("compiled logical IDs distinguish source truth from bare Reader consistency",
           "[compiled-artifact][pa04]") {
     Fixture f;

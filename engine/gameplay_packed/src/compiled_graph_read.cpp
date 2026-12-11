@@ -37,16 +37,6 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
     // Both carriers have projected GPH0 by this point. Reject invalid profile scalars before
     // relations.
     checked(detail::validateCompiledProfileTokens(wire.rows.gph0, "packed.requirements.invalid"));
-    // TIM1.offsetUs must equal the once-quantised TIME.offsetMs. The two payloads are independent
-    // wire values, so the Reader verifies the cross-carrier relation instead of trusting either.
-    const auto expectedOffset =
-        checked(timing::roundMicroseconds(wire.chart.timing.offsetMs * 1000.0));
-    if (timingData.offsetUs != expectedOffset.value) {
-        auto error = relationError("timing_source_mismatch", "/TIM1/offsetUs",
-                                   "saved chart offset differs from TIME.offsetMs");
-        error.withContext("relatedFieldPath", "/TIME/offsetMs");
-        throw Failure{std::move(error)};
-    }
     auto resources = checked(detail::decodeResourcePayload(get("resourcePayload"), limits));
     size_t phases = 0;
     for (auto& r : m.graph.requirements)
@@ -65,6 +55,33 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
                     directoryRecords->assets == resources.assets.size() &&
                     directoryRecords->requirements == wire.rows.gpr0.size(),
                 "directory.records", "payload record count mismatch");
+    }
+    // JPR1 decoding checks its count against the projected GPR0 rows. Use the actual count
+    // after payload and directory validation, before comparing independent semantic values.
+    const auto required = prepared.requirements.size();
+    if (const auto* cap = ctx.prepareLimits.maxRequirements.measuredValue();
+        cap && required > *cap) {
+        throw Failure{core::Error{"capability.budget_insufficient",
+                                  "the prepared record count exceeds the measured limit"}
+                          .withContext("category", "budget_exceeded")
+                          .withContext("severity", "error")
+                          .withContext("faulted", "false")
+                          .withContext("fieldPath", "/limits/maxRequirements")
+                          .withContext("reason", "limit_exceeded")
+                          .withContext("budgetId", "prepare.maxRequirements")
+                          .withContext("limit", std::to_string(*cap))
+                          .withContext("requiredAtLeast", std::to_string(required))
+                          .withContext("encoding", directoryRecords ? "capsule.5" : "graph.2")};
+    }
+    // TIM1.offsetUs must equal the once-quantised TIME.offsetMs. The two payloads are independent
+    // wire values, so the Reader verifies the cross-carrier relation instead of trusting either.
+    const auto expectedOffset =
+        checked(timing::roundMicroseconds(wire.chart.timing.offsetMs * 1000.0));
+    if (timingData.offsetUs != expectedOffset.value) {
+        auto error = relationError("timing_source_mismatch", "/TIM1/offsetUs",
+                                   "saved chart offset differs from TIME.offsetMs");
+        error.withContext("relatedFieldPath", "/TIME/offsetMs");
+        throw Failure{std::move(error)};
     }
     std::vector<timing::RationalBeat> anchors;
     for (const auto& r : prepared.requirements) {
