@@ -510,6 +510,10 @@ TEST_CASE("rr_cxc_gameplay_normal_entry_digest", "[cxc][gameplay][playback][cand
                 CHECK(rejected.error().code() ==
                       (carrier == 1 ? "packed.identity.mismatch" : "graph.identity.mismatch"));
                 CHECK(context(rejected.error(), "reason") == "compiled_digest_mismatch");
+                CHECK(context(rejected.error(), "encoding") ==
+                      (carrier == 1 ? "capsule.5" : "graph.2"));
+                CHECK(context(rejected.error(), "severity") == "error");
+                CHECK(context(rejected.error(), "faulted") == "false");
                 CHECK_FALSE(context(rejected.error(), "fieldPath").empty());
             }
 }

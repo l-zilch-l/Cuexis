@@ -302,9 +302,14 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
 }
 auto readGraph(std::string_view text, const CompiledDecodeContext& ctx, GraphReaderLimits gl,
                CompiledArtifactLimits limits) -> core::Result<CompiledCapsule> {
+    const auto annotateError = [](core::Error& error) noexcept {
+        addReaderDiagnosticDefaults(error, "graph.2");
+    };
     auto wire = detail::readGraphWire(text, gl, limits.packed);
-    if (!wire)
+    if (!wire) {
+        annotateError(wire.error());
         return core::unexpected(std::move(wire.error()));
+    }
     auto result = boundary<CompiledCapsule>([&] {
         Model model;
         projectRows(model, wire->chart, wire->rows);
@@ -320,6 +325,7 @@ auto readGraph(std::string_view text, const CompiledDecodeContext& ctx, GraphRea
             else
                 error.withContext(item.key, item.value);
         }
+        annotateError(error);
         return core::unexpected(std::move(error));
     }
     if (!result && result.error().code() == "packed.requirements.invalid" &&
@@ -332,8 +338,11 @@ auto readGraph(std::string_view text, const CompiledDecodeContext& ctx, GraphRea
         auto error = core::Error{"graph.structure.invalid", std::string{result.error().message()}};
         for (const auto& item : result.error().context())
             error.withContext(item.key, item.value);
+        annotateError(error);
         return core::unexpected(std::move(error));
     }
+    if (!result)
+        annotateError(result.error());
     return result;
 }
 } // namespace cuexis::gameplay_packed::compiled_detail

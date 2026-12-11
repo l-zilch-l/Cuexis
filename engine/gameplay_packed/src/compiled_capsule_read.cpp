@@ -190,6 +190,9 @@ auto decodeCompiledCapsule(std::span<const std::byte> bytes,
                            gameplay_packed::CompiledArtifactLimits limits)
     -> core::Result<gameplay_packed::CompiledCapsule> {
     return gameplay_packed::capsule_detail::boundary<gameplay_packed::CompiledCapsule>(
-        [&] { return gameplay_packed::compiled_detail::readBinary(bytes, ctx, limits); });
+        [&] { return gameplay_packed::compiled_detail::readBinary(bytes, ctx, limits); },
+        [](core::Error& error) noexcept {
+            gameplay_packed::compiled_detail::addReaderDiagnosticDefaults(error, "capsule.5");
+        });
 }
 } // namespace cuexis::gameplay_packed_read

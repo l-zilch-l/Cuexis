@@ -35,6 +35,18 @@ auto contextValue(const core::Error& error, std::string_view key) -> std::string
     return {};
 }
 
+void checkReaderContext(const core::Error& error, std::string_view encoding) {
+    const std::pair<std::string_view, std::string_view> expectedContext[]{
+        {"encoding", encoding}, {"severity", "error"}, {"faulted", "false"}};
+    for (const auto& [key, expected] : expectedContext) {
+        const auto count = std::ranges::count(error.context(), key, &core::ErrorContext::key);
+        const auto actual = contextValue(error, key);
+        CAPTURE(encoding, key, expected, count, actual);
+        const bool contextMatches = count == 1 && actual == expected;
+        CHECK(contextMatches);
+    }
+}
+
 auto readText(const std::filesystem::path& file) -> std::string {
     std::ifstream in{file, std::ios::binary};
     REQUIRE(in.good());
@@ -177,11 +189,13 @@ void checkRejected(const Fixture& f, const Carriers& carriers, std::string_view 
     CHECK(binary.error().code() == binaryCode);
     CHECK(contextValue(binary.error(), "reason") == reason);
     CHECK(contextValue(binary.error(), "fieldPath") == path);
+    checkReaderContext(binary.error(), "capsule.5");
     auto graph = reader::decodeCompiledGraph(carriers.graph, f.context, f.graphReader, f.limits);
     REQUIRE_FALSE(graph);
     CHECK(graph.error().code() == graphCode);
     CHECK(contextValue(graph.error(), "reason") == reason);
     CHECK(contextValue(graph.error(), "fieldPath") == path);
+    checkReaderContext(graph.error(), "graph.2");
 }
 
 void checkRequirementBudget(const core::Error& error, std::string_view encoding) {
@@ -396,6 +410,41 @@ auto uncheckedScore(const judgement::PreparedNormalizedScore& score) -> Bytes {
 }
 } // namespace
 
+TEST_CASE("compiled Readers retain early CRC and duplicate-key diagnostics",
+          "[compiled-artifact][pa04][rr-f550]") {
+    Fixture f;
+    SECTION("Capsule header CRC precedes a changed revision") {
+        // The revision is covered by the existing CRC. Leave that CRC untouched.
+        REQUIRE(f.capsule.at(88) == std::byte{5});
+        f.capsule[88] = std::byte{4};
+        auto result = reader::decodeCompiledCapsule(f.capsule, f.context, f.limits);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code() == "packed.header.crc");
+        checkReaderContext(result.error(), "capsule.5");
+    }
+    SECTION("Graph duplicate root key preserves the JSON source code") {
+        constexpr std::string_view firstMember = R"({"format":"cuexis.gameplay-graph",)";
+        REQUIRE(f.graph.starts_with(firstMember));
+        f.graph.insert(firstMember.size(), R"("format":"cuexis.gameplay-graph",)");
+        auto result = reader::decodeCompiledGraph(f.graph, f.context, f.graphReader, f.limits);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code() == "graph.structure.duplicate_key");
+        CHECK(contextValue(result.error(), "sourceCode") == "json.parse.duplicate_key");
+        checkReaderContext(result.error(), "graph.2");
+    }
+    SECTION("Graph syntax error retains the parser byte offset") {
+        constexpr std::string_view firstMember = R"({"format":"cuexis.gameplay-graph",)";
+        REQUIRE(f.graph.starts_with(firstMember));
+        f.graph.insert(firstMember.size(), "!");
+        auto result = reader::decodeCompiledGraph(f.graph, f.context, f.graphReader, f.limits);
+        REQUIRE_FALSE(result);
+        CHECK(result.error().code() == "json.parse.syntax_error");
+        CHECK(contextValue(result.error(), "byte_offset") ==
+              std::to_string(firstMember.size() + 1));
+        checkReaderContext(result.error(), "graph.2");
+    }
+}
+
 TEST_CASE("compiled Readers retain the carrier or external digest failure source",
           "[compiled-artifact][pa04]") {
     Fixture f;
@@ -411,10 +460,12 @@ TEST_CASE("compiled Readers retain the carrier or external digest failure source
         auto packed = reader::decodeCompiledCapsule(f.capsule, f.context, f.limits);
         REQUIRE_FALSE(packed);
         checkIdentityError(packed.error(), "packed.identity.mismatch", "/semanticIdentity");
+        checkReaderContext(packed.error(), "capsule.5");
         auto graph = reader::decodeCompiledGraph(f.graph, f.context, f.graphReader, f.limits);
         REQUIRE_FALSE(graph);
         checkIdentityError(graph.error(), "graph.identity.mismatch",
                            "/entry/compiledSemanticIdentity");
+        checkReaderContext(graph.error(), "graph.2");
     }
     SECTION("wrong carrier digest precedes wrong expected digest and execution mismatch") {
         auto wrongExpected = product.compiledDigest;
@@ -428,6 +479,7 @@ TEST_CASE("compiled Readers retain the carrier or external digest failure source
         auto packed = reader::decodeCompiledCapsule(carriers.capsule, f.context, f.limits);
         REQUIRE_FALSE(packed);
         checkIdentityError(packed.error(), "packed.identity.mismatch", "/header/semanticIdentity");
+        checkReaderContext(packed.error(), "capsule.5");
         const auto digest = core::detail::sha256Hex(product.compiledDigest);
         const auto offset = f.graph.find(digest);
         REQUIRE(offset != std::string::npos);
@@ -435,6 +487,7 @@ TEST_CASE("compiled Readers retain the carrier or external digest failure source
         auto graph = reader::decodeCompiledGraph(f.graph, f.context, f.graphReader, f.limits);
         REQUIRE_FALSE(graph);
         checkIdentityError(graph.error(), "graph.identity.mismatch", "/semanticIdentity");
+        checkReaderContext(graph.error(), "graph.2");
     }
 }
 
@@ -709,9 +762,11 @@ TEST_CASE("compiled Readers quantify row budgets before reserve and accept the e
     auto binary = reader::decodeCompiledCapsule(carriers.capsule, f.context, f.limits);
     REQUIRE_FALSE(binary);
     verify(binary.error());
+    checkReaderContext(binary.error(), "capsule.5");
     auto graph = reader::decodeCompiledGraph(carriers.graph, f.context, f.graphReader, f.limits);
     REQUIRE_FALSE(graph);
     verify(graph.error());
+    checkReaderContext(graph.error(), "graph.2");
 }
 
 TEST_CASE("compiled Readers enforce measured maxRequirements before relations and identity",
