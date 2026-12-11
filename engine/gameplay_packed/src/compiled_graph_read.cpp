@@ -17,12 +17,25 @@ namespace {
 namespace runtime = judgement::runtime;
 #include "compiled_runtime_projection.inc"
 
+[[noreturn]] void rejectPayloadStructure(std::string_view reason, std::string_view message,
+                                         std::string path) {
+    throw Failure{core::Error{"packed.requirements.invalid", std::string{message}}
+                      .withContext("reason", std::string{reason})
+                      .withContext("fieldPath", std::move(path))};
+}
+
+void checkAnimationObjectOrder(const AnimationRows& animation) {
+    const auto& objects = animation.objects;
+    const auto prior = std::ranges::adjacent_find(objects, std::ranges::greater_equal{},
+                                                  &AnimationObjectProgramRow::owner);
+    if (prior != objects.end()) {
+        const auto index = prior - objects.begin() + 1;
+        rejectPayloadStructure("row_order", "ANI1 object programs are not strictly sorted by owner",
+                               "/ANI1/objects/" + std::to_string(index) + "/owner");
+    }
+}
+
 void checkResourceRowOrder(const ResourceRows& resources) {
-    const auto reject = [](std::string_view message, std::string path) {
-        throw Failure{core::Error{"packed.requirements.invalid", std::string{message}}
-                          .withContext("reason", "row_order")
-                          .withContext("fieldPath", std::move(path))};
-    };
     const auto& uses = resources.uses;
     const auto previous = std::ranges::adjacent_find(uses, [](const auto& left, const auto& right) {
         return !(std::tie(left.assetId, left.use) < std::tie(right.assetId, right.use));
@@ -30,22 +43,23 @@ void checkResourceRowOrder(const ResourceRows& resources) {
     if (previous != uses.end()) {
         const auto index = previous - uses.begin() + 1;
         const auto field = previous->assetId == (previous + 1)->assetId ? "/use" : "/assetId";
-        reject("RES1 uses are not strictly sorted by (assetId,use)",
-               "/RES1/uses/" + std::to_string(index) + field);
+        rejectPayloadStructure("row_order", "RES1 uses are not strictly sorted by (assetId,use)",
+                               "/RES1/uses/" + std::to_string(index) + field);
     }
     for (std::size_t i = 0; i < resources.assets.size(); ++i) {
         const auto& asset = resources.assets[i];
         if (i > 0 && !(resources.assets[i - 1].id < asset.id)) {
-            reject("RES1 asset ids are not strictly sorted",
-                   "/RES1/assets/" + std::to_string(i) + "/id");
+            rejectPayloadStructure("row_order", "RES1 asset ids are not strictly sorted",
+                                   "/RES1/assets/" + std::to_string(i) + "/id");
         }
         const auto& dependencies = asset.dependencies;
         const auto outOfOrder =
             std::ranges::adjacent_find(dependencies, std::ranges::greater_equal{});
         if (outOfOrder != dependencies.end()) {
             const auto index = outOfOrder - dependencies.begin() + 1;
-            reject("RES1 asset dependencies are not strictly sorted",
-                   "/RES1/assets/" + std::to_string(i) + "/dependencies/" + std::to_string(index));
+            rejectPayloadStructure("row_order", "RES1 asset dependencies are not strictly sorted",
+                                   "/RES1/assets/" + std::to_string(i) + "/dependencies/" +
+                                       std::to_string(index));
         }
     }
 }
@@ -65,24 +79,30 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
             "legacy timebase tempo sections must be empty");
     require(m.timebase.stopSections.empty(), "/GPH0/timebase/stopSections",
             "legacy timebase stop sections must be empty");
+    auto scene = checked(detail::decodeScenePayload(get("scenePayload"), limits));
+    if (scene.entities.size() != wire.chart.entities.size()) {
+        rejectPayloadStructure("length_invalid",
+                               "SCN1 entity flag count differs from the canonical chart entities",
+                               "/SCN1/entities");
+    }
     PresentationRows presentation{
-        checked(detail::decodeScenePayload(get("scenePayload"), limits)),
-        checked(detail::decodeBehaviorPayload(get("behaviorPayload"), limits)),
+        std::move(scene), checked(detail::decodeBehaviorPayload(get("behaviorPayload"), limits)),
         checked(detail::decodeAnimationPayload(get("animationPayload"), limits))};
+    checkAnimationObjectOrder(presentation.animation);
     auto timingData = checked(detail::decodeTimingPayload(get("timingPayload"), limits));
     // Both carriers have projected GPH0 by this point. Reject invalid profile scalars before
     // relations.
     checked(detail::validateCompiledProfileTokens(wire.rows.gph0, "packed.requirements.invalid"));
-    auto resources = checked(detail::decodeResourcePayload(get("resourcePayload"), limits));
-    checkResourceRowOrder(resources);
     size_t phases = 0;
     for (auto& r : m.graph.requirements)
         phases += r.phases.size();
     auto ceiling = [](const auto& p) { return p.isMeasured() ? *p.measuredValue() : UINT64_MAX; };
-    auto prepared = checked(detail::decodePreparedPayloadWithoutLiveness(
+    auto prepared = checked(detail::decodePreparedPayloadStructure(
         get("preparedPayload"), limits,
         {m.indices.size(), phases, ceiling(ctx.prepareLimits.maxExpandedPatternNodes),
          ceiling(ctx.prepareLimits.maxAutomatonStates)}));
+    auto resources = checked(detail::decodeResourcePayload(get("resourcePayload"), limits));
+    checkResourceRowOrder(resources);
     if (directoryRecords) {
         require(directoryRecords->sceneEntities == presentation.scene.entities.size() &&
                     directoryRecords->behaviorDefinitions ==
@@ -120,7 +140,7 @@ auto finishWire(Model& m, detail::GraphWireRows& wire, const CompiledDecodeConte
         error.withContext("relatedFieldPath", "/TIME/offsetMs");
         throw Failure{std::move(error)};
     }
-    checked(detail::validatePreparedProgramLiveness(prepared));
+    checked(detail::validatePreparedPayloadRelations(prepared));
     std::vector<timing::RationalBeat> anchors;
     for (const auto& r : prepared.requirements) {
         anchors.push_back(r.beats.end);

@@ -667,8 +667,16 @@ void resource(A& archive, T& value, const CompiledArtifactLimits& limit) {
 
 auto sectionCap(const CompiledArtifactLimits&) -> std::size_t;
 
+void checkNormalizedScore(const judgement::PreparedNormalizedScore& score) {
+    auto valid = judgement::validatePreparedNormalizedScore(score);
+    if (!valid) {
+        throw valid.error();
+    }
+}
+
 template <class A, class T>
-void scoreData(A& archive, T& score, const CompiledArtifactLimits& limit, std::size_t phaseCount) {
+void scoreData(A& archive, T& score, const CompiledArtifactLimits& limit, std::size_t phaseCount,
+               bool checkRelations = true) {
     const auto maxId = limit.chart.maxIdentifierBytes;
     const auto id = [&](auto& value) {
         str(archive, value, maxId);
@@ -735,10 +743,8 @@ void scoreData(A& archive, T& score, const CompiledArtifactLimits& limit, std::s
     for (const auto& unit : score.units)
         ordered(unit.phaseIndices, [](auto i) { return i; }, "/score/units/phaseIndices");
     ordered(score.units, [](const auto& u) { return u.phaseIndices; }, "/score/units");
-    auto valid = judgement::validatePreparedNormalizedScore(score);
-    if (!valid) {
-        throw valid.error();
-    }
+    if (checkRelations)
+        checkNormalizedScore(score);
 }
 
 // Check stored liveness without lowering the source Pattern. CSR uses O(states + transitions)
@@ -821,11 +827,15 @@ void programData(A& archive, T& program, const CompiledArtifactLimits& limit,
     require(program.transitions.size() == expected, "program_invalid", "wrong transition count");
 }
 
+void checkGradeTableIndex(std::uint32_t index, std::size_t tableCount) {
+    require(index < tableCount, "reference_dangling", "grade table index is out of range");
+}
+
 template <class A, class T>
 void prepared(A& archive, T& value, const CompiledArtifactLimits& limit,
-              PreparedPayloadBounds bounds, bool verifyLiveness = true) {
+              PreparedPayloadBounds bounds, bool checkRelations = true) {
     const auto requirements = std::min(bounds.requirements, limit.packed.maxPackedRequirements);
-    scoreData(archive, value.score, limit, bounds.phases);
+    scoreData(archive, value.score, limit, bounds.phases, checkRelations);
     // end Beat + absent body + three counts + deadline + expansion + minimum program
     constexpr std::size_t minimumRowBytes = 16 + 1 + 4 + 8 + 4 + 8 + 22;
     rows(
@@ -864,8 +874,8 @@ void prepared(A& archive, T& value, const CompiledArtifactLimits& limit,
                     archive, measure.gradeTable,
                     [&](auto& index) {
                         archive.integer(index);
-                        require(index < value.score.gradeTables.size(), "reference_dangling",
-                                "grade table index is out of range");
+                        if (checkRelations)
+                            checkGradeTableIndex(index, value.score.gradeTables.size());
                     },
                     [] { return std::uint32_t{}; });
             });
@@ -874,7 +884,7 @@ void prepared(A& archive, T& value, const CompiledArtifactLimits& limit,
                     "prepare.remainingExpandedPatternNodes", "/rows/expandedPatternNodes");
             bounds.expandedNodes -= row.expandedPatternNodes;
             programData(archive, row.program, limit, bounds.states);
-            if (verifyLiveness)
+            if (checkRelations)
                 verifyProgram(row.program);
         },
         [] {
@@ -978,13 +988,13 @@ auto encodePreparedPayload(const PreparedPayloadRows& value, const CompiledArtif
 
 namespace {
 auto readPreparedPayload(std::span<const std::byte> bytes, const CompiledArtifactLimits& limits,
-                         PreparedPayloadBounds bounds, bool verifyLiveness)
+                         PreparedPayloadBounds bounds, bool checkRelations)
     -> core::Result<PreparedPayloadRows> {
     try {
         bounded(bytes.size(), sectionCap(limits), "payload.sectionBytes");
         Input input{bytes};
         PreparedPayloadRows value;
-        prepared(input, value, limits, bounds, verifyLiveness);
+        prepared(input, value, limits, bounds, checkRelations);
         input.finish();
         return value;
     } catch (Rejection error) {
@@ -1004,20 +1014,30 @@ auto decodePreparedPayload(std::span<const std::byte> bytes, const CompiledArtif
     return readPreparedPayload(bytes, limits, bounds, true);
 }
 
-auto decodePreparedPayloadWithoutLiveness(std::span<const std::byte> bytes,
-                                          const CompiledArtifactLimits& limits,
-                                          PreparedPayloadBounds bounds)
+auto decodePreparedPayloadStructure(std::span<const std::byte> bytes,
+                                    const CompiledArtifactLimits& limits,
+                                    PreparedPayloadBounds bounds)
     -> core::Result<PreparedPayloadRows> {
     return readPreparedPayload(bytes, limits, bounds, false);
 }
 
-auto validatePreparedProgramLiveness(const PreparedPayloadRows& value) -> core::Result<void> {
+auto validatePreparedPayloadRelations(const PreparedPayloadRows& value) -> core::Result<void> {
     try {
-        for (const auto& row : value.requirements)
+        checkNormalizedScore(value.score);
+        // Match the eager codec's relation order: score first, then each row's measure
+        // references before its program liveness.
+        for (const auto& row : value.requirements) {
+            for (const auto& measure : row.measureTables) {
+                if (measure.gradeTable)
+                    checkGradeTableIndex(*measure.gradeTable, value.score.gradeTables.size());
+            }
             verifyProgram(row.program);
+        }
         return {};
     } catch (Rejection error) {
         return core::unexpected(wireError(error, "JPR1"));
+    } catch (const core::Error& error) {
+        return core::unexpected(error);
     } catch (const std::exception&) {
         return core::unexpected(
             wireError({"allocation_failed", "unable to decode prepared rows"}, "JPR1"));

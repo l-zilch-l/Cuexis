@@ -4,14 +4,14 @@
 
 namespace cuexis::gameplay_packed::detail {
 
-// Shared Reader checks structure and allocation bounds before evaluating liveness.
-[[nodiscard]] auto decodePreparedPayloadWithoutLiveness(std::span<const std::byte>,
-                                                        const CompiledArtifactLimits&,
-                                                        PreparedPayloadBounds)
+// Shared Reader checks structure and allocation bounds before evaluating relations.
+[[nodiscard]] auto decodePreparedPayloadStructure(std::span<const std::byte>,
+                                                  const CompiledArtifactLimits&,
+                                                  PreparedPayloadBounds)
     -> core::Result<PreparedPayloadRows>;
 
-// Call only on bounded rows returned by decodePreparedPayloadWithoutLiveness.
-[[nodiscard]] auto validatePreparedProgramLiveness(const PreparedPayloadRows&)
+// Call only on bounded rows returned by decodePreparedPayloadStructure.
+[[nodiscard]] auto validatePreparedPayloadRelations(const PreparedPayloadRows&)
     -> core::Result<void>;
 
 } // namespace cuexis::gameplay_packed::detail
