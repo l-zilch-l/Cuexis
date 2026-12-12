@@ -1467,6 +1467,8 @@ if(TARGET cuexis_player)
             # Reference Player source-only CXC projection reads candidate metadata.
             cuexis::cxc_candidate
             cuexis::filesystem
+            # The formal keymap reader and support-table admission use the bounded JSON adapter.
+            cuexis::json_support
             cuexis::platform_sdl
             cuexis::render
             cuexis::render_opengl
@@ -1786,14 +1788,21 @@ if(CUEXIS_BUILD_TESTS)
         cuexis_verify_target_dependencies(cuexis_player_control_tests
             ALLOWED
                 cuexis::audio
+                # The real SdlPlayerSurface cases compile the production assembly unit; these are
+                # build-tree test-only device edges (PRIVATE, not installed, not distributed).
+                cuexis::audio_sdl
                 cuexis::core
                 # The Player control tests compile the production source projection unit.
                 cuexis::cxc_candidate
                 cuexis::filesystem
+                cuexis::json_support
                 cuexis::playback
                 cuexis::player_support
+                cuexis::platform_sdl
                 cuexis::presentation_renderer
                 cuexis::render
+                cuexis::render_opengl
+                SDL3::SDL3
                 spdlog::spdlog
                 Catch2::Catch2WithMain
         )

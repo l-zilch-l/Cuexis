@@ -45,6 +45,12 @@ enum class WindowKey : std::uint8_t {
     F5 = 8,
 };
 
+// True when the physical scancode is one of the eight reserved control keys above. The Player
+// surface uses this to keep those keys out of the gameplay transition stream, including when a
+// held modifier made the named key Unknown. The SDL mapping stays in this module; callers only
+// compare the scanCode value the window events already carry.
+[[nodiscard]] bool reservedControlKeyScanCode(std::uint32_t scanCode) noexcept;
+
 struct WindowKeyEvent final {
     WindowKey key{WindowKey::Unknown};
     bool pressed{false};

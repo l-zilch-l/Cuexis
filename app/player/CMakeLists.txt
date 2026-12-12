@@ -9,6 +9,8 @@ add_executable(
     src/player_options.hpp
     src/player_frame_selection.cpp
     src/player_frame_selection.hpp
+    src/player_keymap.cpp
+    src/player_keymap.hpp
     src/player_surface.hpp
     src/player_audio_seat.hpp
     src/player_assembly.cpp
@@ -66,6 +68,7 @@ target_link_libraries(
         cuexis::audio_sdl
         cuexis::core
         cuexis::filesystem
+        cuexis::json_support
         cuexis::platform_sdl
         cuexis::render
         cuexis::render_opengl

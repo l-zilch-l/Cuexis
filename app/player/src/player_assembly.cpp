@@ -71,7 +71,23 @@ class SdlPlayerSurface final : public PlayerSurface {
         input.quitRequested = events.quitRequested;
         input.focusLost = events.focusLost;
         input.actions.reserve(events.keys.size());
+        input.keys.reserve(events.keys.size());
         for (const auto& key : events.keys) {
+            // The reserved control keys never reach the gameplay transition stream: their presses
+            // and releases are filtered by physical scancode, even when a held modifier made the
+            // named key Unknown. The named action below still routes the control request.
+            if (platform_sdl::reservedControlKeyScanCode(key.scanCode)) {
+                // A reserved key configured as a gameplay scan code is a binding conflict the
+                // judgement admission rejects before any run; the surface keeps the historical
+                // defensive behaviour and sends neither a named command nor a gameplay transition.
+                if (key.pressed && std::find(gameplayKeys_.begin(), gameplayKeys_.end(),
+                                             key.scanCode) == gameplayKeys_.end()) {
+                    if (auto action = inputActionFor(key.key); action.has_value()) {
+                        input.actions.push_back(*action);
+                    }
+                }
+                continue;
+            }
             input.keys.push_back({key.scanCode, key.pressed, key.timestampNs});
             if (!key.pressed || std::find(gameplayKeys_.begin(), gameplayKeys_.end(),
                                           key.scanCode) != gameplayKeys_.end()) {

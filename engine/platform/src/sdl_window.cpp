@@ -66,6 +66,22 @@ WindowKey namedKey(SDL_Scancode scancode, bool modified) noexcept {
 
 } // namespace
 
+bool reservedControlKeyScanCode(std::uint32_t scanCode) noexcept {
+    switch (static_cast<SDL_Scancode>(scanCode)) {
+    case SDL_SCANCODE_SPACE:
+    case SDL_SCANCODE_LEFT:
+    case SDL_SCANCODE_RIGHT:
+    case SDL_SCANCODE_R:
+    case SDL_SCANCODE_S:
+    case SDL_SCANCODE_B:
+    case SDL_SCANCODE_ESCAPE:
+    case SDL_SCANCODE_F5:
+        return true;
+    default:
+        return false;
+    }
+}
+
 core::Result<SdlWindow> SdlWindow::create(SdlRuntime& runtime, const WindowConfig& config) {
     auto runtimeState = runtime.state_;
     if (!runtimeState) {

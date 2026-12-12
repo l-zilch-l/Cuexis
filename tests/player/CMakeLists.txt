@@ -38,6 +38,10 @@ catch_discover_tests(cuexis_player_diagnostics_tests)
 # fake audio transport, so the transition table and the staged transaction failures are testable
 # headlessly. The logging target is imported here because the Player directory scope owns it.
 find_package(spdlog CONFIG REQUIRED)
+# Build-tree-only SDL3 edge: the real SdlPlayerSurface cases inject SDL key events and the
+# trajectory differential reads the production surface. This edge is PRIVATE to the test
+# executable and does not enter any distribution or SDK install.
+find_package(SDL3 CONFIG REQUIRED)
 
 add_executable(cuexis_player_control_tests
     player_control_fixture.hpp
@@ -47,10 +51,14 @@ add_executable(cuexis_player_control_tests
     player_control_source_tests.cpp
     player_candidate_options_tests.cpp
     player_frame_selection_tests.cpp
+    player_keymap_tests.cpp
     rr_player_startup_tests.cpp
     rr_player_commands_tests.cpp
+    rr_player_trajectory_tests.cpp
     "${PROJECT_SOURCE_DIR}/app/player/src/player_options.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_frame_selection.cpp"
+    "${PROJECT_SOURCE_DIR}/app/player/src/player_keymap.cpp"
+    "${PROJECT_SOURCE_DIR}/app/player/src/player_assembly.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control_transaction.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control_frame_loop.cpp"
@@ -80,12 +88,20 @@ target_include_directories(cuexis_player_control_tests
 target_link_libraries(cuexis_player_control_tests
     PRIVATE
         cuexis::audio
+        # The real SdlPlayerSurface cases compile the production assembly unit, so the test
+        # executable has the same build-tree device edges the Player links. These edges stay
+        # PRIVATE and build-tree only; no SDK install or distribution changes.
+        cuexis::audio_sdl
         cuexis::core
         cuexis::filesystem
+        cuexis::json_support
         cuexis::playback
         cuexis::player_support
+        cuexis::platform_sdl
         cuexis::presentation_renderer
         cuexis::render
+        cuexis::render_opengl
+        SDL3::SDL3
         spdlog::spdlog
         Catch2::Catch2WithMain
 )
@@ -100,9 +116,14 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     set_tests_properties(cuexis_gameplay_player_fixture PROPERTIES
         FIXTURES_SETUP cuexis_gameplay_player_fixture LABELS "candidate;gameplay;player;headless"
         RESOURCE_LOCK cuexis_external_consumer)
-    catch_discover_tests(cuexis_player_control_tests PROPERTIES FIXTURES_REQUIRED cuexis_gameplay_player_fixture)
+    catch_discover_tests(cuexis_player_control_tests
+        PROPERTIES
+            FIXTURES_REQUIRED cuexis_gameplay_player_fixture
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 else()
-    catch_discover_tests(cuexis_player_control_tests)
+    catch_discover_tests(cuexis_player_control_tests
+        PROPERTIES
+            ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 endif()
 
 # Shared-library consumer for the experimental laid-out frame surface. It is a separate executable
