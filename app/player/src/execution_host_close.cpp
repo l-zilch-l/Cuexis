@@ -31,7 +31,6 @@ auto ExecutionHost::close() -> core::Result<void> try {
         // retry a pending ACK so a close does not deliberately abandon an admitted job.
         drainSettlementRecovery();
         settlementBuffer_.reset();
-        capturedSealedOutcome_.reset();
         settlementRecoveryId_.reset();
         settlementAckRetryId_.reset();
         recoveredSettlementBuffer_.reset();

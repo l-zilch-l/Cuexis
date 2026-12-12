@@ -538,6 +538,129 @@ TEST_CASE("PlayerController retries prepared content from zero without re-readin
     CHECK(fixture.controller->runEpoch() == 1);
 }
 
+TEST_CASE(
+    "PlayerController fits a Retry transaction with pending pause sources and rejects overlap",
+    "[player][control][command][retry][pause][transaction]") {
+    Fixture fixture;
+    REQUIRE(fixture.loadAudio(audioProject).has_value());
+    REQUIRE(fixture.play().has_value());
+    const auto opensBefore = fixture.audio.openCalls;
+    REQUIRE(fixture.audio.transport != nullptr);
+
+    // Put the bound device into the real Error state through the fake transport: Retry must then
+    // reopen the seat, which is the adapter's device-confirmation step.
+    REQUIRE(fixture.audio.transport->pause().has_value());
+    fixture.audio.transport->failNextService();
+    REQUIRE_FALSE(fixture.audio.transport->play().has_value());
+    REQUIRE(fixture.audio.transport->snapshot().source.state ==
+            cuexis::audio::PlaybackState::Error);
+
+    const auto deviceErrorAdmitted = [&] {
+        // The fake transport reports the device fault; the application state is still the pre-retry
+        // Playing state, which is exactly the window a Retry transaction owns.
+        return fixture.controller->state();
+    }();
+    CHECK(deviceErrorAdmitted == PlayerAppState::Playing);
+
+    std::size_t openedDuringRetry = 0;
+    std::optional<Error> pauseElevenError;
+    std::optional<Error> pauseTwelveError;
+    std::optional<Error> overlappingPlayError;
+    std::optional<Error> overlappingRetryError;
+    std::optional<Error> overlappingReloadError;
+    fixture.onOpenAudio = [&] {
+        ++openedDuringRetry;
+        // Qualified independent Pause requests bind to the future run; nothing freezes in the old
+        // one and no second state truth is published before the transaction commits.
+        if (const auto pause = fixture.controller->apply(
+                PlayerCommand{.kind = PlayerCommandKind::Pause, .pauseSource = 11});
+            !pause) {
+            pauseElevenError = pause.error();
+        }
+        if (const auto pause = fixture.controller->apply(
+                PlayerCommand{.kind = PlayerCommandKind::Pause, .pauseSource = 12});
+            !pause) {
+            pauseTwelveError = pause.error();
+        }
+        // The same pending source is idempotent, not a second freeze.
+        CHECK(fixture.controller->apply(
+            PlayerCommand{.kind = PlayerCommandKind::Pause, .pauseSource = 11}));
+        if (const auto play =
+                fixture.controller->apply(PlayerCommand{.kind = PlayerCommandKind::Play});
+            !play) {
+            overlappingPlayError = play.error();
+        }
+        if (const auto retry =
+                fixture.controller->apply(PlayerCommand{.kind = PlayerCommandKind::Retry});
+            !retry) {
+            overlappingRetryError = retry.error();
+        }
+        if (const auto reload =
+                fixture.controller->apply(PlayerCommand{.kind = PlayerCommandKind::Reload});
+            !reload) {
+            overlappingReloadError = reload.error();
+        }
+    };
+
+    const auto retried = fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry});
+    if (!retried) {
+        UNSCOPED_INFO(retried.error().code() << ": " << retried.error().message());
+    }
+    REQUIRE(retried.has_value());
+    CHECK(openedDuringRetry == 1);
+    CHECK(fixture.audio.openCalls == opensBefore + 1);
+    CHECK_FALSE(pauseElevenError.has_value());
+    CHECK_FALSE(pauseTwelveError.has_value());
+    REQUIRE(overlappingPlayError.has_value());
+    CHECK(overlappingPlayError->code() == "player.command.transaction_in_progress");
+    REQUIRE(overlappingRetryError.has_value());
+    CHECK(overlappingRetryError->code() == "player.command.transaction_in_progress");
+    REQUIRE(overlappingReloadError.has_value());
+    CHECK(overlappingReloadError->code() == "player.command.transaction_in_progress");
+
+    // The pending sources bind to the new run: the retry commits silently Paused at zero, without
+    // emitting a frame or starting the new seat first.
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    CHECK(fixture.controller->runEpoch() == 1);
+    REQUIRE(fixture.audio.transport != nullptr);
+    CHECK(fixture.audio.transport->snapshot().source.state ==
+          cuexis::audio::PlaybackState::Stopped);
+
+    // Releasing one source keeps the application paused; the last release resumes only once.
+    REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Play, .pauseSource = 11})
+                .has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Play, .pauseSource = 12})
+                .has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.audio.transport->snapshot().source.state ==
+          cuexis::audio::PlaybackState::Playing);
+    CHECK(fixture.controller->runEpoch() == 1);
+}
+
+TEST_CASE("PlayerController retry without pending sources starts the new run immediately",
+          "[player][control][command][retry][pause][transaction]") {
+    Fixture fixture;
+    REQUIRE(fixture.loadAudio(audioProject).has_value());
+    REQUIRE(fixture.play().has_value());
+    const auto opensBefore = fixture.audio.openCalls;
+    REQUIRE(fixture.audio.transport != nullptr);
+
+    REQUIRE(fixture.audio.transport->pause().has_value());
+    fixture.audio.transport->failNextService();
+    REQUIRE_FALSE(fixture.audio.transport->play().has_value());
+    REQUIRE(fixture.audio.transport->snapshot().source.state ==
+            cuexis::audio::PlaybackState::Error);
+
+    REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry}).has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.controller->runEpoch() == 1);
+    CHECK(fixture.audio.openCalls == opensBefore + 1);
+    REQUIRE(fixture.audio.transport != nullptr);
+    CHECK(fixture.audio.transport->snapshot().source.state ==
+          cuexis::audio::PlaybackState::Playing);
+}
+
 TEST_CASE("PlayerController rebuild repairs a picture fault and applies D-14 to playback",
           "[player][control][command][rebuild][fault]") {
     Fixture ordinary;

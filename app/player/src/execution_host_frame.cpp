@@ -31,7 +31,6 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
     resumePolicy_ = options_.resumePolicy;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     settlementBuffer_.reset();
-    capturedSealedOutcome_.reset();
     settlementRecoveryId_.reset();
     settlementAckRetryId_.reset();
     recoveredSettlementBuffer_.reset();
@@ -176,8 +175,8 @@ void ExecutionHost::flush(const ClockObservation& clock, bool normalPrefix) {
                 }
                 throw Failure{failure};
             }
-            if (settled->outcome)
-                consumeSettlementOutcome(*settled->outcome);
+            // The sealed prefix and its completed score were consumed from the reply before its
+            // terminal ACK; the capture delivery itself is acknowledged only after that handoff.
             if (const auto missing =
                     captureSettlementDecisionError(*settled, waitingAdvance_.has_value()))
                 throw Failure{*missing};
@@ -403,8 +402,8 @@ auto ExecutionHost::advance(const ClockObservation& observation)
             returnSettlementBuffer(settled->buffer);
             if (settled->error)
                 throw Failure{*settled->error};
-            if (settled->outcome)
-                consumeSettlementOutcome(*settled->outcome);
+            // The reply was consumed before its terminal ACK: sealed events and the one completed
+            // score are already handed over, so only the advance decision is left to return.
             if (!settled->advance)
                 throw Failure{error("capacity_exceeded")};
             return *settled->advance;
@@ -502,9 +501,9 @@ auto ExecutionHost::pause(const ClockSource& source) -> core::Result<void> {
                 pauseFallback.reset();
                 returnSettlementBuffer(std::move(paused.buffer));
             }
+            // The drained Pause prefix was consumed from the reply before its terminal ACK, so the
+            // settlement value itself carries nothing left to retain here.
             observed(paused.receipt);
-            if (paused.settlement)
-                pauseSettlement_ = std::move(paused.settlement->outcome);
         } else {
             observed(value<StepReceipt>(session(
                 SessionPause{step(Participant::software, StepPhase::softwareCommit), proof()})));
@@ -613,9 +612,10 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
                 resumeFallback.reset();
                 returnSettlementBuffer(std::move(resumed.buffer));
             }
+            // A Resume seal (for example the real release interruption at the cut) is delivered
+            // from the reply before its terminal ACK; a plain Resume without new facts stays
+            // zero-write.
             observed(resumed.receipt);
-            if (resumed.settlement)
-                pauseSettlement_ = std::move(resumed.settlement->outcome);
         } else {
             observed(value<StepReceipt>(session(
                 SessionResume{request, proof(), reconciliation, next, observation, route})));

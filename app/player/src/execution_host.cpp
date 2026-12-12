@@ -146,6 +146,13 @@ auto ExecutionHost::awaitSession() -> SessionReply {
         if (result) {
             if (closePhase_ == ExecutionClosePhase::awaitAcceptance)
                 closeBoundary(ExecutionClosePhase::acceptReplyReady);
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            // The sealed Pause/Resume/Stop prefix belongs to the reply being taken. Deliver it
+            // before the terminal ACK: a later cleanup/ACK failure cannot retract an already sealed
+            // event.
+            if (*result)
+                consumeSessionReply(**result);
+#endif
             take(session_->acknowledge(*sessionJob_));
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
             settlementJobPending_ = false;
@@ -247,6 +254,9 @@ void ExecutionHost::recoverSettlementJob() noexcept {
         if (taken && *taken) {
             auto reply =
                 std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+            // A timed-out settlement can become terminal later; that reply is the only place its
+            // sealed prefix and score exist. Deliver them before the retried ACK.
+            consumeSettlementReply(*reply);
             if (reply->buffer && !tryReturnSettlementBuffer(reply->buffer) &&
                 !recoveredSettlementBuffer_) {
                 try {
@@ -311,6 +321,7 @@ void ExecutionHost::drainSettlementRecovery() noexcept {
         if (!taken || !*taken)
             return;
         auto reply = std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+        consumeSettlementReply(*reply);
         if (reply->buffer) {
             if (!tryReturnSettlementBuffer(reply->buffer) && !recoveredSettlementBuffer_)
                 recoveredSettlementBuffer_.emplace(std::move(*reply->buffer));
@@ -407,6 +418,10 @@ auto ExecutionHost::awaitSettlement() -> std::shared_ptr<playback::detail::Sessi
                 }
                 auto reply =
                     std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+                // The first-read payload is ours now. Deliver its sealed prefix and the one
+                // completed score before the ACK: the values are taken by value and stay valid
+                // even if the terminal ACK below fails and the reply has to be recovered.
+                consumeSettlementReply(*reply);
                 auto acknowledged = session_->acknowledge(*sessionJob_);
                 if (!acknowledged) {
                     settlementAckRetryId_ = *sessionJob_;
@@ -440,10 +455,67 @@ auto ExecutionHost::awaitSettlement() -> std::shared_ptr<playback::detail::Sessi
         }
     }
 }
-void ExecutionHost::consumeSettlementOutcome(
-    const playback::GameplayAdvanceOutcome& outcome) noexcept {
-    capturedSealedOutcome_ = outcome;
-    deliverSettlementRun(outcome);
+auto ExecutionHost::settlementRunIsActive(playback::GameplayRunKey run) const noexcept -> bool {
+    return run.sessionScope == context_.sessionScope && run.runEpoch == context_.runEpoch;
+}
+auto ExecutionHost::settlementStepMatchesControl(const playback::StepRequest& request,
+                                                 playback::ControlKind kind) const noexcept
+    -> bool {
+    // The reply must answer the control transaction that is still pending on this call: the same
+    // operation, the same software commit step and the exact target the owner prepared. The Resume
+    // alternative is additionally checked by its run identity in the delivery helper; comparing the
+    // receipt against the pending control proves the old context/target rather than only the
+    // post-switch segment.
+    return control_.kind == kind && request.key.sessionScope == context_.sessionScope &&
+           request.key.operationId == control_.operationId &&
+           request.key.participant == playback::Participant::software &&
+           request.key.phase == playback::StepPhase::softwareCommit &&
+           request.target == control_.target;
+}
+void ExecutionHost::deliverSettlementEvents(
+    playback::GameplayRunKey run, const playback::GameplayAdvanceOutcome& outcome,
+    const playback::GameplaySettlementBuffer& buffer) noexcept {
+    if (!ports_.onSettlement || !settlementRunIsActive(run))
+        return;
+    const auto& dictionary = buffer.dictionary();
+    for (std::size_t index = 0; index < outcome.written; ++index) {
+        const auto event = buffer.at(index);
+        if (!event)
+            continue;
+        try {
+            ports_.onSettlement(run, *event, dictionary);
+        } catch (...) {
+            // A receiver that throws violates the port contract. The sealed prefix and the host
+            // state stay authoritative, so the remaining events are still consumed and reclaimed.
+        }
+    }
+}
+void ExecutionHost::consumeSettlementReply(
+    const playback::detail::SessionSettlementReply& reply) noexcept {
+    if (!reply.buffer || !reply.outcome)
+        return;
+    deliverSettlementEvents(reply.outcome->run, *reply.outcome, *reply.buffer);
+    deliverSettlementRun(*reply.outcome);
+}
+void ExecutionHost::consumeSessionReply(const playback::detail::SessionReply& reply) noexcept {
+    if (const auto* paused = std::get_if<playback::detail::SessionPauseResult>(&reply)) {
+        if (paused->buffer && paused->settlement &&
+            settlementStepMatchesControl(paused->receipt.request, playback::ControlKind::pause))
+            deliverSettlementEvents(paused->settlement->run, paused->settlement->outcome,
+                                    *paused->buffer);
+        return;
+    }
+    if (const auto* resumed = std::get_if<playback::detail::SessionResumeResult>(&reply)) {
+        if (resumed->buffer && resumed->settlement &&
+            settlementStepMatchesControl(resumed->receipt.request, playback::ControlKind::resume))
+            deliverSettlementEvents(resumed->settlement->run, resumed->settlement->outcome,
+                                    *resumed->buffer);
+        return;
+    }
+    if (const auto* stopped = std::get_if<playback::detail::SessionStopResult>(&reply)) {
+        if (stopped->buffer && stopped->outcome)
+            deliverSettlementEvents(stopped->outcome->run, *stopped->outcome, *stopped->buffer);
+    }
 }
 void ExecutionHost::deliverSettlementRun(const playback::GameplayAdvanceOutcome& outcome) noexcept {
     const auto value = playback::detail::completedRunFromOutcome(outcome.run, outcome);

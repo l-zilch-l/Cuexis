@@ -105,6 +105,17 @@ struct ExecutionHostPorts final {
     // The laid-out device owner reads its full physical target after the overlay. Embeddings
     // without this port use setFrameTarget to publish the target directly on the owner.
     std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget{};
+    // Synchronous app-internal settlement-event rail. The host calls this once per event of a
+    // sealed prefix, in `[0,written)` order, before the terminal ACK and before the one completed
+    // score. The event is passed by value; the dictionary reference is borrowed for this call only
+    // and a receiver that needs the explanation afterwards copies the owning dictionary itself.
+    // The callback must not throw, allocate or re-enter the host; a present score is still
+    // delivered through the existing one-shot completed-run port. No observer is valid: the
+    // controller still consumes the sealed prefix and reclaims the P slot without blocking
+    // progress.
+    std::function<void(playback::GameplayRunKey, playback::GameplaySettlementEvent,
+                       const playback::GameplaySettlementDictionary&)>
+        onSettlement;
 };
 struct HostSettlementTestAccess;
 
@@ -285,7 +296,22 @@ class ExecutionHost final {
     void returnSettlementBuffer(std::shared_ptr<playback::GameplaySettlementBuffer>);
     void recoverSettlementJob() noexcept;
     void drainSettlementRecovery() noexcept;
-    void consumeSettlementOutcome(const playback::GameplayAdvanceOutcome&) noexcept;
+    // App-internal settlement rail. One reply is consumed exactly once: the sealed prefix is
+    // delivered event by event in `[0,written)` order, then the one completed score is handed to
+    // the existing completed-run rail. The identity check keeps a reply for another run from
+    // leaking into the active one; such a reply is only reclaimed with its buffer, never delivered.
+    void deliverSettlementEvents(playback::GameplayRunKey, const playback::GameplayAdvanceOutcome&,
+                                 const playback::GameplaySettlementBuffer&) noexcept;
+    // Consumes a first-read settlement reply before its terminal ACK is issued.
+    void consumeSettlementReply(const playback::detail::SessionSettlementReply&) noexcept;
+    // Consumes the settlement carried by a Pause/Resume/Stop alternative of an ordinary session
+    // reply before its terminal ACK is issued. Pause/Resume seal events only; they never consume
+    // the normal completion score, which the later same-run completion or Stop confirms exactly
+    // once.
+    void consumeSessionReply(const playback::detail::SessionReply&) noexcept;
+    [[nodiscard]] auto settlementRunIsActive(playback::GameplayRunKey) const noexcept -> bool;
+    [[nodiscard]] auto settlementStepMatchesControl(const playback::StepRequest&,
+                                                    playback::ControlKind) const noexcept -> bool;
     void deliverSettlementRun(const playback::GameplayAdvanceOutcome&) noexcept;
 #endif
     template <class Command>
@@ -411,9 +437,6 @@ class ExecutionHost final {
     // The controller's P slot. It moves into exactly one settlement envelope at a time and comes
     // back from the reply only after the worker seals or rejects that attempt.
     std::optional<playback::GameplaySettlementBuffer> settlementBuffer_;
-    // The settled outcome drained by the compiled Pause route, retained for owner inspection.
-    std::optional<playback::GameplayAdvanceOutcome> pauseSettlement_;
-    std::optional<playback::GameplayAdvanceOutcome> capturedSealedOutcome_;
     // Settlement jobs whose worker reply was still non-terminal at timeout. Their owning buffer
     // remains in the worker until a later drain can take it; never acknowledged or dropped here.
     std::optional<std::uint64_t> settlementRecoveryId_;

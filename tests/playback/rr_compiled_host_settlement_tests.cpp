@@ -140,6 +140,13 @@ struct HostSettlementTestAccess final {
                                      bool hasWaitingAdvance) -> std::optional<core::Error> {
         return host.captureSettlementDecisionError(settled, hasWaitingAdvance);
     }
+    // White-box delivery probe: the identity gate is inside the host helper, so a test can prove a
+    // foreign RunKey delivers nothing while the active key delivers the same buffer prefix.
+    static void deliverEvents(ExecutionHost& host, playback::GameplayRunKey run,
+                              const playback::GameplayAdvanceOutcome& outcome,
+                              const playback::GameplaySettlementBuffer& buffer) {
+        host.deliverSettlementEvents(run, outcome, buffer);
+    }
 };
 } // namespace cuexis::player
 
@@ -617,12 +624,20 @@ TEST_CASE("t14_b2_realtime_host_stop_completes_once",
                                                      "test.clock"};
     std::optional<playback::detail::CompletedRun> completed;
     int finished = 0;
+    std::vector<pb::GameplaySettlementEvent> stopEvents;
+    std::vector<std::string> stopOrder;
     auto wired = ports(pumps);
     wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onSettlement = [&](pb::GameplayRunKey, pb::GameplaySettlementEvent event,
+                             const pb::GameplaySettlementDictionary&) {
+        stopEvents.push_back(event);
+        stopOrder.push_back("event");
+    };
     wired.onRunFinished = [&](playback::detail::CompletedRun&& run) {
         REQUIRE_FALSE(completed.has_value());
         ++finished;
         completed = std::move(run);
+        stopOrder.push_back("finished");
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
@@ -660,6 +675,13 @@ TEST_CASE("t14_b2_realtime_host_stop_completes_once",
     }
     REQUIRE(stopped);
     REQUIRE(completed);
+    // Stop delivers the sealed cut prefix first and the one completed score afterwards.
+    REQUIRE_FALSE(stopEvents.empty());
+    REQUIRE(stopOrder.size() == stopEvents.size() + 1);
+    CHECK(stopOrder.back() == "finished");
+    for (std::size_t index = 0; index + 1 < stopOrder.size(); ++index)
+        CHECK(stopOrder[index] == "event");
+    CHECK(finished == 1);
     CHECK(player::HostSettlementTestAccess::owns(**host));
     REQUIRE((*host)->completedRun().has_value());
     CHECK(completed->run.sessionScope != 0);
@@ -1086,4 +1108,328 @@ TEST_CASE("CLK-02 rejects a capture upper bound change between query and advance
     CHECK(recheckMutations.load() == 1);
     CHECK(stopped.error().code() == "host.rpa.clock_invalid");
     CHECK(player::HostSettlementTestAccess::owns(**host));
+}
+
+namespace {
+struct DeliveredSettlement final {
+    pb::GameplayRunKey run;
+    pb::GameplaySettlementEvent event;
+    pb::GameplaySettlementDictionary dictionary;
+};
+auto bufferedEvents(const playback::GameplaySettlementBuffer& buffer)
+    -> std::vector<pb::GameplaySettlementEvent> {
+    std::vector<pb::GameplaySettlementEvent> events;
+    for (std::size_t index = 0;; ++index) {
+        const auto event = buffer.at(index);
+        if (!event)
+            break;
+        events.push_back(*event);
+    }
+    return events;
+}
+void checkSameEvent(const pb::GameplaySettlementEvent& actual,
+                    const pb::GameplaySettlementEvent& expected) {
+    CHECK(actual.tick.value == expected.tick.value);
+    CHECK(actual.phaseIndex == expected.phaseIndex);
+    CHECK(actual.gradeIndex == expected.gradeIndex);
+    CHECK(actual.outcome == expected.outcome);
+    CHECK(actual.error == expected.error);
+    CHECK(actual.direction == expected.direction);
+}
+} // namespace
+
+TEST_CASE("t14_events_realtime_host_delivers_sealed_advance_events_before_score",
+          "[rpa][host][rr][settlement][events][on-settlement]") {
+    CompiledRealtimeFixture fixture;
+    CompiledCapabilityRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    std::vector<DeliveredSettlement> delivered;
+    std::vector<std::string> order;
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onSettlement = [&](pb::GameplayRunKey run, pb::GameplaySettlementEvent event,
+                             const pb::GameplaySettlementDictionary& dictionary) {
+        delivered.push_back({run, event, dictionary});
+        order.push_back("event");
+    };
+    wired.onRunFinished = [&](playback::detail::CompletedRun&&) { order.push_back("finished"); };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.events-advance", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
+        fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
+    REQUIRE((*host)->load(std::move(source)));
+    const auto key =
+        pb::GameplayRunKey{(*host)->context().sessionScope, (*host)->context().runEpoch};
+
+    auto clock = fixture.clock();
+    clock.segment = (*host)->context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    auto waiting = (*host)->advance(clock);
+    REQUIRE(waiting);
+    CHECK(waiting->disposition == pb::GameplayAdvanceDisposition::Waiting);
+    // Waiting carries no settlement: no event and no completed score may be fabricated here.
+    CHECK(delivered.empty());
+    CHECK(order.empty());
+
+    auto press = input();
+    press.observationTick = {4000000};
+    press.sequence = 1;
+    REQUIRE((*host)->capture(press));
+    CHECK(delivered.empty());
+
+    auto sealedClock = clock;
+    sealedClock.publicationSequence = clock.publicationSequence + 1;
+    sealedClock.sampleMonotonicUs = nowUs();
+    sealedClock.validUntilMonotonicUs = sealedClock.sampleMonotonicUs + 1000000;
+    sealedClock.source = pb::ClockFramePosition{5000000, 1000000};
+    sealedClock.presented = sealedClock.source;
+    auto executed = (*host)->advance(sealedClock);
+    REQUIRE(executed);
+    CHECK(executed->disposition == pb::GameplayAdvanceDisposition::Executed);
+
+    // The capture-triggered seal delivered its whole prefix before the one completed score.
+    REQUIRE_FALSE(delivered.empty());
+    REQUIRE(order.size() == delivered.size() + 1);
+    CHECK(order.back() == "finished");
+    for (std::size_t index = 0; index + 1 < order.size(); ++index)
+        CHECK(order[index] == "event");
+    for (const auto& record : delivered) {
+        CHECK(record.run == key);
+        REQUIRE(record.event.phaseIndex < record.dictionary.phases.size());
+        CHECK((record.event.gradeIndex == std::numeric_limits<std::uint32_t>::max() ||
+               record.event.gradeIndex < record.dictionary.grades.size()));
+    }
+
+    // The delivered values are exactly the owning P slot's `[0,written)` prefix, field for field
+    // and in the same order, and the dictionary borrow was usable during the callback.
+    auto buffer = player::HostSettlementTestAccess::take(**host);
+    const auto buffered = bufferedEvents(buffer);
+    REQUIRE(delivered.size() == buffered.size());
+    for (std::size_t index = 0; index < buffered.size(); ++index)
+        checkSameEvent(delivered[index].event, buffered[index]);
+
+    // A reply for another run is reclaimed without reaching the observer; the same buffer prefix
+    // under the active key still delivers, so the gate is identity rather than an empty buffer.
+    auto foreignKey = key;
+    ++foreignKey.runEpoch;
+    pb::GameplayAdvanceOutcome foreign;
+    foreign.run = foreignKey;
+    foreign.written = buffered.size();
+    const auto beforeForeign = delivered.size();
+    player::HostSettlementTestAccess::deliverEvents(**host, foreignKey, foreign, buffer);
+    CHECK(delivered.size() == beforeForeign);
+    pb::GameplayAdvanceOutcome active;
+    active.run = key;
+    active.written = buffered.size();
+    player::HostSettlementTestAccess::deliverEvents(**host, key, active, buffer);
+    CHECK(delivered.size() == beforeForeign + buffered.size());
+    player::HostSettlementTestAccess::give(
+        **host, std::make_shared<playback::GameplaySettlementBuffer>(std::move(buffer)));
+    REQUIRE((*host)->close());
+}
+
+TEST_CASE("t14_events_compiled_pause_drain_delivers_prefix_without_score",
+          "[rpa][host][rr][settlement][events][pause][resume][on-settlement]") {
+    CompiledRealtimeFixture fixture;
+    CompiledCapabilityRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.resumePolicy = detail::ResumeEpochPolicy::keepRun;
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    std::vector<DeliveredSettlement> delivered;
+    unsigned finished = 0;
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onSettlement = [&](pb::GameplayRunKey run, pb::GameplaySettlementEvent event,
+                             const pb::GameplaySettlementDictionary& dictionary) {
+        delivered.push_back({run, event, dictionary});
+    };
+    wired.onRunFinished = [&](playback::detail::CompletedRun&&) { ++finished; };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.events-pause", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
+        fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
+    REQUIRE((*host)->load(std::move(source)));
+    const auto key =
+        pb::GameplayRunKey{(*host)->context().sessionScope, (*host)->context().runEpoch};
+
+    auto clock = fixture.clock();
+    clock.segment = (*host)->context().clockSegment;
+    clock.source = pb::ClockFramePosition{3000000, 1000000};
+    clock.presented = clock.source;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    REQUIRE((*host)->advance(clock));
+
+    // Pause the waiting run before any capture delivery: the drain is the only possible seal in
+    // this call, so every delivered event provably comes from the Pause reply.
+    auto pauseClock = clock;
+    pauseClock.publicationSequence = clock.publicationSequence + 1;
+    pauseClock.sampleMonotonicUs = nowUs();
+    pauseClock.validUntilMonotonicUs = pauseClock.sampleMonotonicUs + 1000000;
+    pauseClock.source = pb::ClockFramePosition{5000000, 1000000};
+    pauseClock.presented = pauseClock.source;
+    REQUIRE((*host)->pause(pauseClock));
+    CHECK((*host)->state() == playback::detail::HostState::paused);
+    // Pause may seal the drain prefix but it never consumes the normal completion score.
+    CHECK(finished == 0);
+    auto pauseBuffer = player::HostSettlementTestAccess::take(**host);
+    const auto pauseBuffered = bufferedEvents(pauseBuffer);
+    REQUIRE_FALSE(delivered.empty());
+    for (const auto& record : delivered) {
+        CHECK(record.run == key);
+        REQUIRE(record.event.phaseIndex < record.dictionary.phases.size());
+    }
+    // The drain prefix in the owner P slot is exactly what the observer received, in order.
+    REQUIRE(delivered.size() == pauseBuffered.size());
+    for (std::size_t index = 0; index < pauseBuffered.size(); ++index)
+        checkSameEvent(delivered[index].event, pauseBuffered[index]);
+    player::HostSettlementTestAccess::give(
+        **host, std::make_shared<playback::GameplaySettlementBuffer>(std::move(pauseBuffer)));
+
+    // A successful plain Resume with no new fact is a zero-write seal: no new event is delivered.
+    auto resumeClock = pauseClock;
+    resumeClock.segment = pauseClock.segment + 1;
+    resumeClock.publicationSequence = pauseClock.publicationSequence + 2;
+    resumeClock.sampleMonotonicUs = nowUs();
+    resumeClock.validUntilMonotonicUs = resumeClock.sampleMonotonicUs + 1000000;
+    resumeClock.source = pb::ClockFramePosition{6000000, 1000000};
+    resumeClock.presented = resumeClock.source;
+    const auto pauseDelivered = delivered.size();
+    const auto resumed = (*host)->resume(player::ExecutionHost::ClockSource{
+        [&](const playback::HostContext&) -> core::Result<playback::ClockObservation> {
+            return resumeClock;
+        }});
+    if (!resumed) {
+        UNSCOPED_INFO(resumed.error().code() << ": " << resumed.error().message());
+    }
+    REQUIRE(resumed);
+    CHECK(delivered.size() == pauseDelivered);
+    CHECK(player::HostSettlementTestAccess::owns(**host));
+    REQUIRE((*host)->close());
+
+    // No observer is a valid assembly: the controller still consumes and reclaims the P slot.
+    CompiledCapabilityRenderer silentRenderer;
+    auto silentWired = ports(pumps);
+    silentWired.now = [] { return std::chrono::steady_clock::now(); };
+    auto silentHost =
+        player::ExecutionHost::create(silentRenderer, settings, std::move(silentWired));
+    REQUIRE(silentHost);
+    auto silentSource = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.events-pause-silent", "gameplay/realtime", fixture.realtimeBytes,
+        fixture.configuration, fixture.descriptors, fixture.provider,
+        pb::GameplayPrepareIntent::Presentation));
+    auto silentLoaded = (*silentHost)->load(std::move(silentSource));
+    if (!silentLoaded) {
+        UNSCOPED_INFO(silentLoaded.error().code() << ": " << silentLoaded.error().message());
+        for (const auto& entry : silentLoaded.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(silentLoaded);
+    auto silentPause = pauseClock;
+    silentPause.segment = (*silentHost)->context().clockSegment;
+    REQUIRE((*silentHost)->pause(silentPause));
+    CHECK(player::HostSettlementTestAccess::owns(**silentHost));
+    auto silentResume = resumeClock;
+    silentResume.segment = silentPause.segment + 1;
+    REQUIRE((*silentHost)
+                ->resume(player::ExecutionHost::ClockSource{
+                    [&](const playback::HostContext&) -> core::Result<playback::ClockObservation> {
+                        return silentResume;
+                    }}));
+    CHECK(player::HostSettlementTestAccess::owns(**silentHost));
+    REQUIRE((*silentHost)->close());
+}
+
+TEST_CASE("t14_events_post_ack_failure_still_delivers_the_sealed_pause_prefix",
+          "[rpa][host][rr][settlement][events][pause][failure][on-settlement]") {
+    CompiledRealtimeFixture fixture;
+    CompiledCapabilityRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.resumePolicy = detail::ResumeEpochPolicy::keepRun;
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    std::vector<DeliveredSettlement> delivered;
+    player::ExecutionHost* hostPointer = nullptr;
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onSettlement = [&](pb::GameplayRunKey run, pb::GameplaySettlementEvent event,
+                             const pb::GameplaySettlementDictionary& dictionary) {
+        delivered.push_back({run, event, dictionary});
+        // The drain is sealed before the terminal ACK. Inject the reply failure after that ACK on
+        // the same session job: the already delivered prefix must survive the reported failure.
+        if (hostPointer != nullptr) {
+            hostPointer->testFailNextDrainReplyAfterAck();
+        }
+    };
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    hostPointer = host.get();
+    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.events-pause-failure", "gameplay/realtime", fixture.realtimeBytes,
+        fixture.configuration, fixture.descriptors, fixture.provider,
+        pb::GameplayPrepareIntent::Presentation));
+    REQUIRE(host->load(std::move(source)));
+
+    auto clock = fixture.clock();
+    clock.segment = host->context().clockSegment;
+    clock.source = pb::ClockFramePosition{3000000, 1000000};
+    clock.presented = clock.source;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    REQUIRE(host->advance(clock));
+
+    auto pauseClock = clock;
+    pauseClock.publicationSequence = clock.publicationSequence + 1;
+    pauseClock.sampleMonotonicUs = nowUs();
+    pauseClock.validUntilMonotonicUs = pauseClock.sampleMonotonicUs + 1000000;
+    pauseClock.source = pb::ClockFramePosition{5000000, 1000000};
+    pauseClock.presented = pauseClock.source;
+    const auto paused = host->pause(pauseClock);
+    REQUIRE_FALSE(paused);
+    CHECK(paused.error().code() == "host.rpa.control_pending");
+    // The sealed drain prefix was delivered first; the failure is reported afterwards and the
+    // owning P slot is still reclaimed.
+    REQUIRE_FALSE(delivered.empty());
+    for (const auto& record : delivered) {
+        REQUIRE(record.event.phaseIndex < record.dictionary.phases.size());
+    }
+    CHECK(player::HostSettlementTestAccess::owns(*host));
+    static_cast<void>(host->close());
 }

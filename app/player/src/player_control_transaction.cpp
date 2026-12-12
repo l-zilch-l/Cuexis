@@ -654,6 +654,12 @@ auto PlayerController::runRetry() -> core::Result<void> {
         return core::unexpected(
             core::Error{"player.command.not_loaded", "Retry needs prepared active content"});
     }
+    // Retry is a command transaction like Load/Reload/Rebuild: it reuses the prepared content and
+    // the device path to start a new run. Marking the application owned makes the qualified
+    // independent Pause register against the future run while everything else is rejected with the
+    // stable transaction error, and the commit below binds those pending reasons to the new
+    // runEpoch instead of clearing them.
+    TransactionGuard guard{transactionInProgress_};
     // A retry that cannot restore its devices or start the new run publishes Failed; it never
     // leaves the application advertised as Playing/Paused after the old transport was stopped.
     const auto fail = [this](core::Error error, PlayerFailureKind kind) -> core::Result<void> {

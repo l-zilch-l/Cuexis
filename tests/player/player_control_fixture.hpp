@@ -299,6 +299,12 @@ class Fixture final {
             ++audio.openCalls;
             audio.lastGain = requestedGain;
             audio.lastStartPositionMs = startPositionMs;
+            // The device-open step is the adapter's device-confirmation seam: a test can submit the
+            // qualified Pause requests (or any overlapping command) while the Retry transaction
+            // owns the application.
+            if (onOpenAudio) {
+                onOpenAudio();
+            }
             if (audio.failOpen) {
                 return unexpected(
                     Error{"test.audio.device_open_failed", "Injected audio device open failure"});
@@ -396,6 +402,7 @@ class Fixture final {
     std::size_t lockedSourceOpenCalls{};
     std::function<void()> onMakeSource;
     std::function<void()> onPrepareClip;
+    std::function<void()> onOpenAudio;
     std::optional<PlayerCommand> reentrantCommand;
     std::optional<Error> reentrantError;
 
