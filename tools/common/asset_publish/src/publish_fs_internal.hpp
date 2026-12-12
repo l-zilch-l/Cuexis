@@ -4,7 +4,7 @@
 //
 // These mirror the two proven patterns in the engine: the exclusive-create + flush write and the
 // replace-existing rename from engine/project/src/project_loader.cpp, and the exclusive-create lock
-// handle from engine/player_support/src/user_preferences.cpp. They are re-declared here because
+// handle from app/player_support/src/user_preferences.cpp. They are re-declared here because
 // neither implementation is exported, and publication must be fsync-backed rather than the
 // flush-only commit used by the shader cache.
 

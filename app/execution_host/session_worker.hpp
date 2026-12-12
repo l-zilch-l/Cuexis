@@ -8,8 +8,18 @@
 #include <chrono>
 #include <cuexis_internal/execution_diagnostics.hpp>
 #include <functional>
+#include <memory>
+#include <mutex>
 #include <thread>
 #include <variant>
+#include <vector>
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include "completed_run.hpp"
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#endif
+#include <memory>
 
 namespace cuexis::playback::detail {
 struct SessionPrepareSource final {
@@ -72,6 +82,34 @@ struct SessionPause final {
     StepRequest request;
     ControlReceipt proof;
 };
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+struct SessionPauseSettlement final {
+    StepRequest request;
+    ControlReceipt proof;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+};
+// The compiled Pause reply carries back the owning P slot and the drained terminal settlement.
+struct SessionPauseResult final {
+    StepReceipt receipt;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<GameplayStepSettlement> settlement;
+};
+struct SessionResumeSettlement final {
+    StepRequest request;
+    ControlReceipt proof;
+    GameplayReconciliation reconciliation;
+    GameplayExecutionContext context;
+    ClockObservation clock;
+    StepReceipt routeReceipt;
+    std::optional<std::int64_t> tailResumeAt;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+};
+struct SessionResumeResult final {
+    StepReceipt receipt;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<GameplayStepSettlement> settlement;
+};
+#endif
 struct SessionResume final {
     StepRequest request;
     ControlReceipt proof;
@@ -80,6 +118,20 @@ struct SessionResume final {
     ClockObservation clock;
     StepReceipt routeReceipt;
 };
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+struct SessionStop final {
+    GameplayTick cutoff;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+};
+// The host-visible Stop result: the owner proof plus the sealed prefix. The host validates it
+// through hostStopReceipt and closes the receipt/rail latches before delivering the owning value.
+struct SessionStopResult final {
+    HostStopProof proof;
+    std::optional<GameplayAdvanceOutcome> outcome;
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<core::Error> error;
+};
+#endif
 struct SessionConfirmControl final {
     ControlReceipt proof;
     std::uint64_t projectionScope{};
@@ -137,6 +189,7 @@ struct ObservationInfo final {
     bool exactLossCount{}, attemptsEvicted{}, feedbackEvicted{}, receiptLoss{}, historyMisses{};
 };
 struct SessionDeliveryMetrics final {};
+struct SessionPreparedFramings final {};
 struct SessionArchive final {};
 struct SessionSnapshot final {};
 struct SessionEvaluateReplay final {
@@ -186,6 +239,15 @@ struct SessionInspection final {
     std::optional<std::uint64_t> reconciliationOrdinal;
     std::uint64_t sessionScope{};
 };
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+struct GameplaySettlementCommand;
+struct SessionSettlementReply;
+// The controller-owned P slot delivered by the realtime start terminal. Legacy realtime keeps the
+// historical monostate reply because it has no v3 runtime owner to bind.
+struct SessionRealtimeStarted final {
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+};
+#endif
 using SessionCommand = std::variant<
     SessionInspect, SessionGameplayResult, SessionPrepareSource, SessionAcceptControl,
     SessionSoftwarePrepare, SessionSoftwareFence, SessionSoftwareCommit, SessionRealtimeStart,
@@ -195,7 +257,13 @@ using SessionCommand = std::variant<
     SessionRegisterConsumer, SessionConfirmConsumer, SessionRevokeConsumer, SessionRequestFrame,
     SessionRevokeRetained, SessionDeliveryMetrics, SessionFeedbackQuery, SessionObservationQuery,
     SessionArchive, SessionSnapshot, SessionEvaluateReplay, SessionLag, SessionArchiveCut,
-    SessionSeek, SessionSoftwareRetire, SessionSoftwareClose, SessionCancelStep, SessionQueryStep
+    SessionSeek, SessionSoftwareRetire, SessionSoftwareClose, SessionCancelStep, SessionQueryStep,
+    SessionPreparedFramings
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    ,
+    SessionStop, SessionPauseSettlement, SessionResumeSettlement,
+    std::shared_ptr<GameplaySettlementCommand>
+#endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     ,
     SessionRpaObservation, SessionRpaSeekObservation
@@ -206,13 +274,52 @@ using SessionReply =
                  GameplayAdvanceDecision, FrameEnvelope, GameplayReplay, GameplayReplayCut,
                  SessionInspection, TailClockTransition, GameplayReplayEvaluation, GameplaySnapshot,
                  GameplayExecutionLag, GameplayResult, ConsumerRegistration, DeliveryInfo,
-                 FrameDeliveryLayout, StorageMetrics, FeedbackObservation, ObservationInfo
+                 FrameDeliveryLayout, StorageMetrics, FeedbackObservation, ObservationInfo,
+                 std::vector<experimental::FrameFraming>
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                 ,
+                 SessionStopResult, SessionPauseResult, SessionResumeResult,
+                 std::shared_ptr<SessionSettlementReply>, SessionRealtimeStarted
+#endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
                  ,
                  cuexis::internal::execution_diagnostics::rpa::OwnerCloseObservation,
                  cuexis::internal::execution_diagnostics::rpa::SeekLedger
 #endif
                  >;
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+// The owner-bound origin of a settlement carried back by an advance/capture/control reply. The
+// values are copied from the request that started the job; they never name a second run owner.
+struct RealtimeAdvanceOrigin final {
+    GameplayExecutionContext context;
+    std::uint64_t requestId{}, commandOrdinal{}, decisionOrdinal{};
+};
+// The one owning envelope a settlement command carries. The buffer is moved into the command once;
+// later SessionCommand copies only share the envelope handle, never the buffer.
+struct GameplaySettlementCommand final {
+    GameplaySettlementBuffer buffer;
+    std::variant<SessionCaptureDelivery, SessionCoherentAdvance> operation;
+};
+// The first-read owning payload of a settlement reply. The worker moves the buffer out once; every
+// later poll projects only `SessionSettlementStatus`, so an ACK cannot see a second copy.
+struct SessionSettlementReply final {
+    std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<GameplayAdvanceOutcome> outcome;
+    std::variant<std::monostate, RealtimeAdvanceOrigin, StepKey> origin;
+    std::optional<GameplayAdvanceDecision> advance;
+    std::optional<StepReceipt> step;
+    // Original dispatch failure, when the worker could not seal/reject through the normal reply.
+    // The owning buffer is still returned so the controller can retain/reuse its P slot.
+    std::optional<core::Error> error;
+};
+// The fixed-size re-read projection of a delivered settlement reply.
+struct SessionSettlementStatus final {
+    bool terminal{}, taken{}, ok{};
+    std::optional<GameplayAdvanceDisposition> advance;
+    std::optional<StepStatus> step;
+};
+#endif
 struct SessionWorkerConfiguration final {
     std::size_t capacity{}, controlReserve{}, stepCapacity{}, stepReserve{}, frameCapacity{},
         feedbackCapacity{};
@@ -223,9 +330,17 @@ struct SessionWorkerConfiguration final {
     DeliveryLimits delivery{8, 8, 64U * 1024U * 1024U, 32};
     std::size_t maxFrameMembers{4096}, receiptCapacity{128};
     FrameObservationLedger::Limits observation;
+    // App-internal fault injection for the StopCut query failure reply path.
+    bool testFailStopQuery{};
+    // Test-only replacement of the re-check accepted upper bound, to prove the guard rejects a
+    // value that differs from the pre-check query.
+    std::function<void(std::optional<std::uint64_t>&)> stopRecheckAcceptedThrough;
     // Optional test-only command gate; called on the session owner before dispatch.
     std::function<void(std::uint64_t, const SessionCommand&)> beforeDispatch;
     std::function<void(std::uint64_t)> replyAcknowledged;
+    // Explicit Playback capability set for the session owned by this worker. When absent the
+    // historical default PlaybackSession construction (stable release capability set) is kept.
+    std::optional<playback::PlaybackCapabilitySet> capabilities;
 };
 class SessionWorker final {
   public:
@@ -235,6 +350,18 @@ class SessionWorker final {
     SessionWorker(const SessionWorker&) = delete;
     auto operator=(const SessionWorker&) -> SessionWorker& = delete;
     [[nodiscard]] auto post(SessionCommand, bool control = false) -> core::Result<std::uint64_t>;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // Moves the owning settlement envelope into one SessionCommand only after the channel accepts
+    // the post; a rejected post leaves the caller's buffer in place.
+    [[nodiscard]] auto postSettlement(GameplaySettlementCommand& command)
+        -> core::Result<std::uint64_t>;
+    // Terminal-state re-read projection: never copies the owning buffer. `taken` becomes true after
+    // takeSettlement; repeated polls stay readable until acknowledge.
+    [[nodiscard]] auto pollProjected(std::uint64_t id) -> core::Result<SessionSettlementStatus>;
+    // First-read handoff of the shared settlement payload; later calls return an empty optional.
+    [[nodiscard]] auto takeSettlement(std::uint64_t id)
+        -> core::Result<std::optional<SessionSettlementReply>>;
+#endif
     [[nodiscard]] auto poll(std::uint64_t)
         -> core::Result<std::optional<core::Result<SessionReply>>>;
     [[nodiscard]] auto acknowledge(std::uint64_t) -> core::Result<void>;
@@ -262,6 +389,10 @@ class SessionWorker final {
     void run() noexcept;
     SessionWorkerConfiguration configuration_;
     OwnerChannel<SessionCommand, SessionReply> channel_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    std::mutex settlementMutex_;
+    std::vector<std::uint64_t> settlementTaken_;
+#endif
     std::shared_ptr<FrameDelivery> delivery_;
     std::mutex receiptMutex_;
     std::vector<std::optional<PresentReceipt>> receipts_;

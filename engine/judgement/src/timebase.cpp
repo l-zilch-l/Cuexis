@@ -420,7 +420,15 @@ struct Rational final {
         }
         //  A degenerate stop interval is rejected instead of being given an invented
         //  instantaneous meaning.
-        if (*span >= 0) {
+        const auto startToOrigin =
+            compare(rationalOf(section.startBeat), rationalOf(profile.originBeat));
+        const auto endToOrigin =
+            compare(rationalOf(section.endBeat), rationalOf(profile.originBeat));
+        if (!startToOrigin.has_value() || !endToOrigin.has_value()) {
+            return core::unexpected(tickOverflowError(codes::kStopSectionsPath));
+        }
+        // A stop may meet the profile origin at either endpoint, but may not straddle it.
+        if (*span >= 0 || (*startToOrigin < 0 && *endToOrigin > 0)) {
             return core::unexpected(profileInvalidError(codes::kStopSectionsPath));
         }
         if (index == 0) {

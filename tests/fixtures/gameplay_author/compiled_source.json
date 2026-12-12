@@ -1,0 +1,100 @@
+{
+  "format":"cuexis.chart","version":5,
+  "chartId":"019c0000-0000-7abc-8def-000000000003","metadata":{},
+  "timing":{"offsetMs":0,"defaultBpm":120,"tempoEvents":[],"stops":[]},
+  "parameters":[],"templates":[],"behaviors":[],"animationTemplateImports":[],
+  "animationClips":[],"objects":[],"requiredExtensions":[{"id":"cuexis.gameplay.v3","version":3}],
+  "extensions":{},"gameplay": {
+  "version": 3,
+  "authorProfile": "gameplay.author.beat-us.v1",
+  "sourceDocumentId": "doc.chart",
+  "common": {
+    "chartEntryId": "chart.entry.one",
+    "graphRevision": "3",
+    "normalizationProfileToken": "gameplay.normalization.v1",
+    "coordinatorPolicy": "coordinator.policy.greedy_v1",
+    "executionProfile": "gameplay.execution.t4-k4.v1",
+    "latePolicy": {
+      "mode": "queue_next_tick",
+      "finalizationWatermark": {"state": "measured", "value": "8"},
+      "maxQueueHop": {"state": "measured", "value": "4"},
+      "windowCloseThreshold": {"state": "measured", "value": "3"},
+      "windowOpenThreshold": {"state": "measured", "value": "2"}
+    },
+    "gradeTables": [
+      {"id": "main", "exact": {"startMs": -10, "endMs": 15},
+       "intervals": [
+         {"grade": "Good", "startMs": 10, "endMs": 50},
+         {"grade": "Great", "startMs": -10, "endMs": 10},
+         {"grade": "Good", "startMs": -50, "endMs": -10}
+       ]}
+    ],
+    "noteTypes": [
+      {"id": "tap", "gradeTables": [{"phase": "tap", "gradeTable": "main"}]}
+    ],
+    "scoreMode": {
+      "id": "standard", "total": 100, "mj": 90, "mc": 10, "onExhausted": "reset",
+      "comboRewards": [{"from": 1, "rewardAtFrom": 1, "slope": 1}],
+      "rules": [
+        {"phase": "tap", "outcome": "hit", "grade": "Good", "qualifies": true,
+         "judgePoints": 1, "combo": "increment"},
+        {"phase": "tap", "outcome": "miss", "grade": null, "qualifies": false,
+         "judgePoints": 0, "combo": "keep"},
+        {"phase": "body", "outcome": "miss", "grade": "Great", "qualifies": true,
+         "judgePoints": 1, "combo": "keep"},
+        {"phase": "tail", "outcome": "miss", "grade": "Good", "qualifies": true,
+         "judgePoints": 1, "combo": "keep"}
+      ]
+    },
+    "graceInputs": [], "declarations": [], "resources": [], "relations": [],
+    "solverProfiles": [], "factBindings": [], "judgementDomains": [], "declaredFeatures": [],
+    "declaredCapabilities": [], "namedGraceDurations": [], "patternDefinitions": [],
+    "measureDefinitions": []
+  },
+  "requirements": [
+    {
+      "stableId": {"sourceDocumentId": "doc.chart", "declarationOrdinal": 0},
+      "identity": {
+        "chartEntryId": "chart.entry.one", "invocationId": "invocation.one",
+        "moduleId": "__chart__", "exportId": "__object__",
+        "emissionPath": [{"nodeId": "__direct__", "repeatIndex": "0"}],
+        "requirementLocalId": "req.one"
+      },
+      "requiredActions": [], "domainBinding": "domain.one",
+      "judgementDomainId": "domain.one",
+      "phases": [{"kind": "tap", "declarationOrdinal": 1}],
+      "requiresReleaseTailSemantics": false,
+      "pattern": {
+        "patternId": "pattern.one", "matchPolicy": "leftmost-first",
+        "root": {"primitive": "atom", "operands": [], "atomRef": "atom.one"},
+        "requiredRefs": {"features": [], "capabilities": []}
+      },
+      "patternArmRefs": [],
+      "maxArmElements": {"state": "measured", "value": "16"},
+      "maxDeadlineElements": {"state": "measured", "value": "16"},
+      "measure": {
+        "components": [{"phase": "tap", "categoryToken": "tap", "gradeTokens": []}],
+        "requiredRefs": {"features": [], "capabilities": []}
+      },
+      "resourceClaims": [],
+      "grace": {"policy": "default", "allowChartGrace": false},
+      "timing": {
+        "endBeat": {"numerator": 21, "denominator": 10},
+        "phaseTargets": [{"phase": "tap", "beat": {"numerator": 2, "denominator": 1}}],
+        "successWindows": [
+          {"phase": {"kind": "tap", "declarationOrdinal": 1},
+           "startMs": -50, "endMs": 50}
+        ]
+      },
+      "atomBindings": [], "solverProfileRef": "solver.one",
+      "localClosePolicyToken": "close.one", "factBindingRefs": [],
+      "requiredRefs": {"features": [], "capabilities": []},
+      "noteType": "tap",
+      "gradeTables": [{"phase": "tap", "gradeTable": "main"}],
+      "scoring": []
+    }
+  ],
+  "rankAssignment": {"mode": "explicit", "rows": []}
+
+}
+}

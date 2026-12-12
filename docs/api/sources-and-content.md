@@ -2,9 +2,9 @@
 
 状态：active
 
-更新日期：2026-10-28
+更新日期：2026-12-03
 
-适用版本：SDK API `0.9.1`
+适用版本：SDK API `0.10.0`
 
 文档角色：公共 API 参考
 
@@ -20,6 +20,7 @@ authority: owns
 ## 快速结论
 
 - `PlaybackSource` 是 indexed Playback 内容的唯一公共输入边界。
+- 候选包通过 `cuexis::playback` 发布的编译定义选择头文件声明。作者画幅适配器只在仓内构建时可用。
 - Source 拥有 Chart 文本、项目文档、asset 描述和 provider 引用。
 - Provider 负责读取 bytes，不负责解析 Chart、CXT 或 CXC。
 - `IContentProvider::readBlob` 是 owner thread 上的同步调用。

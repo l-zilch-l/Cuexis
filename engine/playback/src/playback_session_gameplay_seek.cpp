@@ -1,6 +1,9 @@
 // PlaybackSession gameplay commands: the gameplay session, its projection and the publication.
 
+#include "playback_session_gameplay_hooks.hpp"
 #include "playback_session_internal.hpp"
+
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 // Seek entry points and the public/private gameplay translators they share with the realtime
 // unit. Their declarations live in playback_session_internal.hpp.
@@ -167,10 +170,9 @@ auto internalContext(GameplayExecutionContext c) -> judgement::RpaContext {
     return {c.sessionScope, c.clockSegment, c.runEpoch};
 }
 auto canonicalOccurrence(const GameplayOccurrence& occurrence,
-                         const judgement::SessionConfiguration& config)
+                         const judgement::InputMappingProfile& mapping)
     -> core::Result<judgement::CanonicalInput> try {
     const auto& input = occurrence.input;
-    const auto mapping = config.inputMapping.view();
     if (input.crossedSamplingGap || input.reconnected || input.droppedSamples)
         return core::unexpected(core::Error{"host.rpa.capture_gap", "Capture continuity lost"});
     if (input.sourceClass != mapping.sourceClass.token() ||
@@ -199,6 +201,34 @@ auto canonicalOccurrence(const GameplayOccurrence& occurrence,
 } catch (...) {
     return core::unexpected(gameplayError("Occurrence normalization allocation failed"));
 }
+auto canonicalOccurrence(const GameplayOccurrence& occurrence,
+                         const judgement::SessionConfiguration& config)
+    -> core::Result<judgement::CanonicalInput> {
+    return canonicalOccurrence(occurrence, config.inputMapping.view());
+}
+auto canonicalOccurrence(const GameplayOccurrence& occurrence, const GameplayConfiguration& config)
+    -> core::Result<judgement::CanonicalInput> try {
+    auto source = judgement::SourceClass::fromToken(config.sourceClass);
+    if (!source)
+        return core::unexpected(detail::projectGameplayError(std::move(source.error())));
+    judgement::InputMappingProfile mapping{config.mappingId, config.mappingVersion, *source, {}};
+    for (const auto& domain : config.domains) {
+        auto scale =
+            judgement::RationalDuration::create(domain.scale.numerator, domain.scale.denominator);
+        if (!scale)
+            return core::unexpected(detail::projectGameplayError(std::move(scale.error())));
+        mapping.domains.push_back(
+            {domain.id,
+             {*scale, domain.minimum, domain.maximum,
+              domain.inclusive ? judgement::AmountBoundaryPolicy::inclusive
+                               : judgement::AmountBoundaryPolicy::exclusive}});
+    }
+    if (auto valid = judgement::validateInputMapping(mapping); !valid)
+        return core::unexpected(detail::projectGameplayError(std::move(valid.error())));
+    return canonicalOccurrence(occurrence, mapping);
+} catch (...) {
+    return core::unexpected(gameplayError("Occurrence normalization allocation failed"));
+}
 auto publicDecision(const judgement::AdvanceDecision& decision) -> GameplayAdvanceDecision {
     const auto& r = decision.request;
     return {
@@ -220,6 +250,22 @@ auto publicDecision(const judgement::AdvanceDecision& decision) -> GameplayAdvan
         decision.error ? std::optional<core::Error>{detail::projectGameplayError(*decision.error)}
                        : std::nullopt};
 }
+
+// Experimental facade entries. Both overloads forward the same-version member; the old member
+// declarations and symbols remain during the compatibility window.
+namespace experimental {
+auto seekGameplay(PlaybackSession& session, const GameplayReplay& replay, GameplayTick tick,
+                  GameplayPresentationTick presentationTick, const RuntimeFrame& frame)
+    -> core::Result<void> {
+    return session.seekGameplay(replay, tick, presentationTick, frame);
+}
+auto seekGameplay(PlaybackSession& session, const GameplayReplay& replay, GameplayTick tick,
+                  const GameplayReplayCut& cut, std::span<const GameplayCheckpoint> checkpoints,
+                  GameplayPresentationTick presentationTick, const RuntimeFrame& frame)
+    -> core::Result<void> {
+    return session.seekGameplay(replay, tick, cut, checkpoints, presentationTick, frame);
+}
+} // namespace experimental
 #endif
 
 } // namespace cuexis::playback

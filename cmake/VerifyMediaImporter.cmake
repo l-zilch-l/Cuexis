@@ -151,6 +151,49 @@ file(GLOB worker_temporaries "${worker_dir}/*.tmp" "${in_process_dir}/*.tmp")
 if(worker_temporaries)
     list(APPEND failures "temporary files survived publication: ${worker_temporaries}")
 endif()
+# ---------------------------------------------------------------------------------------------
+# RR-F143: a non-ASCII executable path must reach the child through the native wide module path
+# ---------------------------------------------------------------------------------------------
+
+set(unicode_root "${CUEXIS_MEDIA_IMPORTER_WORK}/媒体 导入")
+set(unicode_output "${CUEXIS_MEDIA_IMPORTER_WORK}/rrf143-output")
+file(REMOVE_RECURSE "${unicode_root}" "${unicode_output}")
+file(MAKE_DIRECTORY "${unicode_root}" "${unicode_output}")
+get_filename_component(importer_name "${CUEXIS_MEDIA_IMPORTER}" NAME)
+get_filename_component(importer_dir "${CUEXIS_MEDIA_IMPORTER}" DIRECTORY)
+file(MAKE_DIRECTORY "${unicode_root}/媒体 目录")
+file(COPY "${CUEXIS_MEDIA_IMPORTER}" DESTINATION "${unicode_root}/媒体 目录")
+# The executable directory also carries app-local decoder DLLs on Windows; copy them so the
+# non-ASCII path is a self-contained installation.
+file(GLOB unicode_importer_dlls "${importer_dir}/*.dll")
+if(unicode_importer_dlls)
+    file(COPY ${unicode_importer_dlls} DESTINATION "${unicode_root}/媒体 目录")
+endif()
+if(TRUE)
+    execute_process(
+        COMMAND "${unicode_root}/媒体 目录/${importer_name}" --kind image
+            --input "${image_fixture}" --output-dir "${unicode_output}"
+        RESULT_VARIABLE unicode_status
+        OUTPUT_VARIABLE unicode_output_text
+        ERROR_VARIABLE unicode_error_text
+    )
+    set(unicode_artifact "${unicode_output}/${image_golden_identity}.texture.bin")
+    if(NOT unicode_status EQUAL 0)
+        list(APPEND failures
+            "rrf143: non-ASCII executable path exited ${unicode_status}: "
+            "${unicode_output_text}${unicode_error_text}")
+    elseif(NOT EXISTS "${unicode_artifact}")
+        list(APPEND failures
+            "rrf143: non-ASCII executable path produced no artifact: ${unicode_artifact}")
+    else()
+        file(SHA256 "${unicode_artifact}" unicode_identity)
+        if(NOT unicode_identity STREQUAL image_golden_identity)
+            list(APPEND failures
+                "rrf143: non-ASCII executable path artifact ${unicode_identity} does not match "
+                "golden ${image_golden_identity}")
+        endif()
+    endif()
+endif()
 
 # ---------------------------------------------------------------------------------------------
 # Republishing is immutable

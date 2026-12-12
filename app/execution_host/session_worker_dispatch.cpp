@@ -86,10 +86,80 @@ using namespace worker_detail;
                 if (started) {
                     realtime = job;
                     coherent = std::move(reserved);
+                    // A compiled v5 session binds the v3 runtime owner and hands its unique
+                    // owning buffer to the controller. A legacy session keeps the historical
+                    // monostate reply so its realtime path does not regress.
+                    auto prepared = experimental::prepareGameplaySettlementBuffer(session);
+                    if (prepared) {
+                        return SessionReply{SessionRealtimeStarted{
+                            std::make_shared<GameplaySettlementBuffer>(std::move(*prepared))}};
+                    }
+                    if (prepared.error().code() != "session.mutation_rejected" &&
+                        prepared.error().code() != "judgement.session.operation_state_invalid")
+                        return core::unexpected(prepared.error());
                 }
                 return reply(std::move(started));
             } else if constexpr (std::is_same_v<T, SessionCaptureDelivery>) {
                 return reply(session.deliverGameplayCapture(job.delivery, job.clock, now()));
+            } else if constexpr (std::is_same_v<T, std::shared_ptr<GameplaySettlementCommand>>) {
+                if (!job)
+                    return core::unexpected(
+                        workerError("context_stale", "Settlement envelope is empty"));
+                const auto actualNow = now();
+                auto failedSettlement = [&](core::Error cause) -> core::Result<SessionReply> {
+                    auto settlement = std::make_shared<SessionSettlementReply>();
+                    settlement->buffer =
+                        std::make_shared<GameplaySettlementBuffer>(std::move(job->buffer));
+                    settlement->error = std::move(cause);
+                    return SessionReply{std::move(settlement)};
+                };
+                GameplaySealedSettlement sealed;
+                std::optional<GameplayAdvanceDecision> advance;
+                GameplayExecutionContext originContext;
+                if (auto* capture = std::get_if<SessionCaptureDelivery>(&job->operation)) {
+                    auto delivered = experimental::captureGameplayDelivery(
+                        session, capture->delivery, capture->clock, actualNow, job->buffer);
+                    if (!delivered)
+                        return failedSettlement(delivered.error());
+                    if (delivered->settlement) {
+                        sealed = *delivered->settlement;
+                        // The capture reply must carry the original waiting request's terminal
+                        // decision, not only the sealed outcome; the host consumes the decision
+                        // while the owning settlement value stays in this reply.
+                        auto decision = session.queryGameplayAdvance(sealed.requestId);
+                        if (!decision)
+                            return failedSettlement(decision.error());
+                        advance = *decision;
+                    }
+                    originContext = capture->delivery.context;
+                } else {
+                    auto& request = std::get<SessionCoherentAdvance>(job->operation);
+                    auto mapped =
+                        HostCoordinationAccess::mapRealtimeClock(session, request.clock, actualNow);
+                    if (!mapped)
+                        return failedSettlement(mapped.error());
+                    auto advanced = experimental::requestGameplayAdvanceSettlement(
+                        session,
+                        {request.context,
+                         request.requestId,
+                         request.commandOrdinal,
+                         {mapped->horizon}},
+                        request.clock, actualNow, job->buffer);
+                    if (!advanced)
+                        return failedSettlement(advanced.error());
+                    advance = advanced->decision;
+                    if (advanced->settlement)
+                        sealed = *advanced->settlement;
+                    originContext = request.context;
+                }
+                auto settlement = std::make_shared<SessionSettlementReply>();
+                settlement->buffer =
+                    std::make_shared<GameplaySettlementBuffer>(std::move(job->buffer));
+                settlement->outcome = sealed.outcome;
+                settlement->origin = RealtimeAdvanceOrigin{
+                    originContext, sealed.requestId, sealed.commandOrdinal, sealed.decisionOrdinal};
+                settlement->advance = advance;
+                return SessionReply{std::move(settlement)};
             } else if constexpr (std::is_same_v<T, SessionAdvance>) {
                 return reply(session.requestGameplayAdvance(job.request, job.clock, now()));
             } else if constexpr (std::is_same_v<T, SessionTailStart>) {
@@ -155,13 +225,23 @@ using namespace worker_detail;
                 }
                 return reply(std::move(retired));
             } else if constexpr (std::is_same_v<T, SessionConfirmControl>) {
-                if (job.proof.request.kind == ControlKind::close) {
-                    const auto& closed =
-                        job.proof.steps[static_cast<unsigned>(Participant::software)]
-                                       [static_cast<unsigned>(StepPhase::close)];
-                    if (!closed)
+                const bool closing = job.proof.request.kind == ControlKind::close;
+                const StepReceipt* closed = nullptr;
+                if (closing) {
+                    const auto& step = job.proof.steps[static_cast<unsigned>(Participant::software)]
+                                                      [static_cast<unsigned>(StepPhase::close)];
+                    if (!step)
                         return core::unexpected(
                             workerError("device_pending", "Software close proof absent"));
+                    closed = &*step;
+                }
+                auto owner = HostCoordinationAccess::executionOwnerState(session);
+                if (!owner)
+                    return core::unexpected(owner.error());
+                // The retained accepted identity anchors the first terminal acknowledgement.
+                // After that terminal the identity is gone and the host step ledger below is the
+                // replay protection for a repeated confirmation.
+                if (closing && owner->acceptedControl) {
                     auto binding = HostCoordinationAccess::validateControlProof(
                         session, closed->request, job.proof);
                     if (!binding)
@@ -169,28 +249,39 @@ using namespace worker_detail;
                 }
                 auto current = HostCoordinationAccess::currentFence(session);
                 if (!current) {
-                    if (job.proof.request.kind != ControlKind::close ||
-                        !controlFullyApplied(job.proof) || session.state() != SessionState::Empty ||
-                        !software)
+                    if (!closing || !controlFullyApplied(job.proof) ||
+                        session.state() != SessionState::Empty || !software)
                         return core::unexpected(current.error());
-                    const auto& closed =
-                        job.proof.steps[static_cast<unsigned>(Participant::software)]
-                                       [static_cast<unsigned>(StepPhase::close)];
-                    if (!closed)
-                        return core::unexpected(
-                            workerError("device_pending", "Software close proof absent"));
-                    auto binding =
-                        HostCoordinationAccess::validateControlBinding(session, closed->request);
-                    if (!binding)
-                        return core::unexpected(binding.error());
                     auto actual = software->query(closed->request.key);
+                    if (!owner->acceptedControl &&
+                        (!actual || actual->status != StepStatus::applied))
+                        return core::unexpected(
+                            workerError("context_stale", "No accepted Close owns this terminal"));
                     if (!actual || actual->status != StepStatus::applied ||
                         actual->request != closed->request || actual->effects != closed->effects)
                         return core::unexpected(workerError(
                             "device_pending", "Software close differs from owner history"));
+                    if (!owner->acceptedControl) {
+                        // Idempotent repeat: the applied host ledger record already proves the
+                        // accepted Close terminal and no session identity remains to acknowledge.
+                        return SessionReply{std::monostate{}};
+                    }
+                    auto binding =
+                        HostCoordinationAccess::validateControlBinding(session, closed->request);
+                    if (!binding)
+                        return core::unexpected(binding.error());
+                    // Directed Close cleanup retires content without a software fence. Clearing
+                    // the whole Session acknowledges the terminal and drops the retained
+                    // identity; the host ledger keeps the applied receipt.
+                    auto terminal = session.unload();
+                    if (!terminal)
+                        return core::unexpected(terminal.error());
                     return SessionReply{std::monostate{}};
                 }
-                if (job.proof.request.kind == ControlKind::close &&
+                if (closing && !owner->acceptedControl)
+                    return core::unexpected(workerError(
+                        "context_stale", "A retained fence requires its accepted control"));
+                if (closing &&
                     job.proof.request.context.controlSequence != current->controlSequence())
                     return reply(
                         HostCoordinationAccess::completeClose(session, *current, job.proof));
@@ -278,6 +369,14 @@ using namespace worker_detail;
                                     coverage.historyMisses}};
             } else if constexpr (std::is_same_v<T, SessionDeliveryMetrics>) {
                 return SessionReply{delivery->storageMetrics()};
+            } else if constexpr (std::is_same_v<T, SessionPreparedFramings>) {
+                if (!prepared)
+                    return core::unexpected(
+                        workerError("context_stale", "A Prepared candidate is not retained"));
+                auto framings = experimental::preparedFramings(*prepared);
+                if (!framings)
+                    return core::unexpected(framings.error());
+                return SessionReply{std::move(*framings)};
             } else if constexpr (std::is_same_v<T, SessionSample>) {
                 if (framePath == FramePath::requested)
                     return core::unexpected(
@@ -312,7 +411,8 @@ using namespace worker_detail;
                         frame.retainedSnapshot =
                             retained->payload
                                 ? std::shared_ptr<const FrameSnapshot>{retained->payload,
-                                                                       &retained->payload->snapshot}
+                                                                       &retained->payload
+                                                                            ->snapshotView()}
                             : retained->retainedSnapshot ? retained->retainedSnapshot
                                                          : std::shared_ptr<const FrameSnapshot>{
                                                                retained, &retained->snapshot};
@@ -500,6 +600,27 @@ using namespace worker_detail;
                         return core::unexpected(entered.error());
                     return reply(
                         HostCoordinationAccess::applyPause(session, *software, job.request, now()));
+                } else if constexpr (std::is_same_v<T, SessionPauseSettlement>) {
+                    auto old = software->query(job.request.key);
+                    if (old && old->status != StepStatus::pending) {
+                        SessionPauseResult replay;
+                        replay.receipt = *old;
+                        replay.buffer = std::move(job.buffer);
+                        return SessionReply{std::move(replay)};
+                    }
+                    auto entered = fence(job.proof);
+                    if (!entered)
+                        return core::unexpected(entered.error());
+                    std::optional<GameplayStepSettlement> settlement;
+                    auto receipt = HostCoordinationAccess::applyPauseSettlement(
+                        session, *software, job.request, now(), *job.buffer, settlement);
+                    if (!receipt)
+                        return core::unexpected(receipt.error());
+                    SessionPauseResult result;
+                    result.receipt = std::move(*receipt);
+                    result.buffer = std::move(job.buffer);
+                    result.settlement = std::move(settlement);
+                    return SessionReply{std::move(result)};
                 } else if constexpr (std::is_same_v<T, SessionResume>) {
                     auto old = software->query(job.request.key);
                     if (old && old->status != StepStatus::pending)
@@ -512,6 +633,89 @@ using namespace worker_detail;
                     return reply(HostCoordinationAccess::applyResume(
                         session, *software, job.request, job.reconciliation, job.context, job.clock,
                         now(), &job.routeReceipt));
+                } else if constexpr (std::is_same_v<T, SessionResumeSettlement>) {
+                    auto old = software->query(job.request.key);
+                    if (old && old->status != StepStatus::pending) {
+                        SessionResumeResult replay;
+                        replay.receipt = *old;
+                        replay.buffer = std::move(job.buffer);
+                        return SessionReply{std::move(replay)};
+                    }
+                    auto entered = fence(job.proof);
+                    if (!entered)
+                        return core::unexpected(entered.error());
+                    std::optional<GameplayStepSettlement> settlement;
+                    auto receipt = HostCoordinationAccess::applyResumeSettlement(
+                        session, *software, job.request, job.reconciliation, job.context, job.clock,
+                        now(), &job.routeReceipt, job.tailResumeAt, *job.buffer, settlement);
+                    if (!receipt)
+                        return core::unexpected(receipt.error());
+                    SessionResumeResult result;
+                    result.receipt = std::move(*receipt);
+                    result.buffer = std::move(job.buffer);
+                    result.settlement = std::move(settlement);
+                    return SessionReply{std::move(result)};
+                } else if constexpr (std::is_same_v<T, SessionStop>) {
+                    auto buffer = job.buffer;
+                    auto reject = [&](core::Error cause) -> SessionReply {
+                        SessionStopResult rejected;
+                        rejected.proof.cutoff = job.cutoff;
+                        rejected.buffer = std::move(buffer);
+                        rejected.error = std::move(cause);
+                        return SessionReply{std::move(rejected)};
+                    };
+                    try {
+                        if (!buffer) {
+                            auto prepared = experimental::prepareGameplaySettlementBuffer(session);
+                            if (!prepared)
+                                return reject(prepared.error());
+                            buffer =
+                                std::make_shared<GameplaySettlementBuffer>(std::move(*prepared));
+                        }
+                        if (configuration.testFailStopQuery)
+                            return reject(workerError("test.stop.query_failed",
+                                                      "Injected StopCut query failure"));
+                        auto query = experimental::queryGameplayStopCut(session);
+                        if (!query)
+                            return reject(query.error());
+                        // The real owner-reported ingress upper bound must stay stable across the
+                        // pre-check and the StopCut transaction; never reconstruct it host-side.
+                        auto recheck = experimental::queryGameplayStopCut(session);
+                        if (!recheck)
+                            return reject(recheck.error());
+                        if (configuration.stopRecheckAcceptedThrough)
+                            configuration.stopRecheckAcceptedThrough(recheck->acceptedThrough);
+                        if (recheck->run != query->run ||
+                            recheck->acceptedThrough != query->acceptedThrough)
+                            return reject(
+                                workerError("clock_invalid",
+                                            "StopCut capture upper bound changed before advance"));
+                        auto outcome = experimental::advanceGameplayStopCut(
+                            session,
+                            GameplayStopCut{query->run, query->acceptedThrough, job.cutoff},
+                            *buffer);
+                        if (!outcome) {
+                            SessionStopResult rejected;
+                            rejected.proof =
+                                HostStopProof{query->run, query->acceptedThrough, job.cutoff};
+                            rejected.buffer = std::move(buffer);
+                            rejected.error = outcome.error();
+                            return SessionReply{std::move(rejected)};
+                        }
+                        auto receipt = hostStopReceipt(
+                            HostStopProof{query->run, query->acceptedThrough, job.cutoff},
+                            std::move(*outcome));
+                        if (!receipt)
+                            return reject(receipt.error());
+                        SessionStopResult result;
+                        result.proof = receipt->proof;
+                        result.outcome = std::move(receipt->outcome);
+                        result.buffer = std::move(buffer);
+                        return SessionReply{std::move(result)};
+                    } catch (...) {
+                        return reject(
+                            core::Error{"host.rpa.stop_exception", "Session Stop dispatch failed"});
+                    }
                 } else if constexpr (std::is_same_v<T, SessionSeek>) {
                     // Seek re-materialises execution state; bill it to the execution
                     // domain instead of the command envelope.

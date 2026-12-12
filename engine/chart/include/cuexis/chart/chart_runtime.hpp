@@ -13,6 +13,7 @@
 #include <cuexis/chart/timing_map.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -62,6 +63,8 @@ struct RuntimeStepEvent final {
 struct RuntimeStepTrack final {
     BehaviorStepProperty property{};
     std::vector<RuntimeStepEvent> events;
+    // Compiled beat-us boundaries, parallel to events. Legacy tracks use beat sampling.
+    std::vector<std::int64_t> savedTicks{};
 };
 
 struct RuntimeBehavior final {

@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-11-23
+更新日期：2026-12-11
 
 <!-- cuexis-meta
 id: INDEX-reports.stage-07-rr
@@ -42,6 +42,7 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-03 | [T-10 候选运行内核与当次输出卡级结案](implementation/2026-12-03-t-10-card-closeout.md) | W1–W4、StopCut 终态与 unload/rebind 双审通过；Hilbert consumer 与 Franklin 真实安装 consumer 1/1、相关四项 4/4 补入；仓库内结果摘要随报告归档 |
 | 2026-11-23 | [T-03 合同与诊断](implementation/2026-11-23-t-03-contracts-and-diagnostics.md) | 8 篇合同订正、四个 `rr2_contract_*` 与两条 RPA 对照在 candidate-debug 通过；F131 分层、F135 基线表与移交 |
 | 2026-11-23 | [文档治理交付](implementation/2026-11-23-documentation-governance.md) | 规则、登记册、检查器、历史保护与报告分类迁移 |
 | 2026-11-17 | [文档治理重构（第一批）](implementation/2026-11-17-documentation-refactor.md) | 元数据、MAP/AGENTS 生成、证据统一头、计划状态纠偏、7 处假断言订正、新增事实检查器；含验证结果与未做清单 |
@@ -50,6 +51,22 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-11 | [T-13 hosted CI 与 WSL Linux 车道验证](verification/2026-12-11-t-13-hosted-wsl-lane.md) | hosted 8 个 run 终态仅既有已知红、0 新红；WSL Linux static 1,194/1,194 通过，shared 注册 1,137 中 1 失败（仅 hosted 同款 KR-3 staging 红）、5 跳过，非全绿；owner 接受 T-13 candidate 为部分成立，真实设备与 candidate Release 为具名例外。 |
+| 2026-12-11 | [T-13 波次 11 双 Debug 全量、安装与定向验收](verification/2026-12-11-t-13-wave-11-acceptance.md) | `336d8532` 双 Debug 全量（Shared 1,689、Headless 1,541 注册，0 失败）、同构建安装、包运行 41/41、PA-06 21/21 与 R5 20/20；RR-F549/F550 转已修。 |
+| 2026-12-11 | [候选 Player 暂停重载的 WASAPI 实测](verification/2026-12-11-paused-reload-wasapi.md) | 三次实机 F5 重载记录首帧前非零混音，登记 T-15 的 RR-F551。 |
+| 2026-12-11 | [T-13 波次 11 Reader 本地暂停检查点](verification/2026-12-11-t-13-wave-11-reader-checkpoint.md) | 双 Debug 同一产品快照构建、Reader 与 CXC 定向和暂停边界。 |
+| 2026-12-11 | [T-13 方案 A 的 R5-07 与 R5-08 验证](verification/2026-12-11-t-13-r5-option-a.md) | 普通 Player 与 worker 提交门禁，RTX 4060 同帧借用及故障路径，默认与候选 Debug 对照。 |
+| 2026-12-10 | [T-13 方案一双 Debug 验证回执](verification/2026-12-10-t-13-option1-frozen-debug.md) | `4bfcbce1`。Headless 注册 1,534、通过 1,532、失败 0、跳过 2、未运行 0、退出 0。Shared 注册 1,679、通过 1,672、失败 0、跳过 7、未运行 0、退出 0。同构建安装具名核证覆盖 Headless、Shared。RR-F548 已核实／已修。 |
+| 2026-12-10 | [T-13 两套候选 Debug 全量测试和安装验证](verification/2026-12-10-t-13-frozen-debug.md) | 同提交 Headless 和 Shared 全量及同构建 installed facade 回执。两套安装成立，Source profile 准入 RR-F548 开放（该报告时点；同日方案一回执已修复，见上一行） |
+| 2026-12-03 | [T-10 安装 facade 续记](verification/2026-12-03-t-10-installed-facade-continuation.md) | 旧 4/4 与历史静态/动态结果保留；新安装 public facade 在 prepare/commit 后返回无绑定 v3，任务重开为部分成立；列 T-13 三路内容与共同关闭点 |
+| 2026-12-03 | [T-12 卡级覆盖与缺项](evidence/t-12/2026-12-03/card-coverage.txt)、[早期 timing 红据与 selector 复验](evidence/t-12/2026-12-03/timing-current-red-summary.txt) | `36d6f506` timing/Chart 12,529/356，`b426e835` 生产接缝 12,529/374。随后独立复跑 TT-01/02 及完整夹具 TT-03 均通过，旧红据按时点保留，Gate 0 开放 |
+| 2026-12-03 | [T-10 第二份动态语义复核](verification/2026-12-03-t-10-second-dynamic-semantic-review.md) | D 盘 60 秒稳定快照通过 producer、恢复、序号/接收、Hilbert consumer 与 260 项 Judgement；早先两项 StopCut 红项由 post-fix 正式回归和独立复现关闭，T-14 生产接线仍待验证 |
+| 2026-12-03 | [T-10 W4 settlement unload/rebind 独立复核](verification/2026-12-03-t-10-w4-unload-rebind-independent-review.md) | bind generation、单 session owner、相同身份重绑拒绝及 preflight 原子性通过；static/shared 目标与 7 个 Gameplay filter 通过，四配置 T-08 full matrix 未重跑 |
+| 2026-12-03 | [T-08 最终 full CTest 矩阵验收与 F310 展示](verification/2026-12-03-t-08-final-matrix-acceptance.md) | Windows MSVC Debug 四配置 5,106 项：5,092 通过、14 跳过、0 失败；记录冻结 manifest 同源组合证据、两个 default 事后回绑边界与 F310 1,381 行最终展示；另附 `b0a0c7d8` R3/B3 overlay 定向复核，不替换旧 full |
+| 2026-12-03 | [T-08 导出门禁与矩阵独立复核底稿](verification/2026-12-03-t-08-export-gate-independent-review-draft.md) | 当前导出门禁正例通过；比较器、变异、矩阵回执和 F310 分类缺口待最小补证 |
+| 2026-12-03 | [T-08 F135 shared owning Error 独立回归](verification/2026-12-03-t-08-f135-shared-owning-error.md) | 精确复现 `0 > 0`，核对 EXE/DLL new/delete 边界；Debug 四配置与 Release static/shared 的 F135/core 切片通过，T-08 其余补证仍开放 |
+| 2026-12-03 | [T-06 F207 受控动态复核](verification/2026-12-03-t-06-f207-controlled-dynamic.md) | 普通 28/357、注入 2/110、CTest 21/21、Runtime/Portable 4/4；五类 fallback、三层 dependency_failed→dependency_cycle、状态回滚与恢复成立，F207 记已核实/已修 |
+| 2026-12-02 | [T-06 验收专项复核](verification/2026-12-02-t-06-acceptance-review.md) | F207 正常资源切片 7/7、F427 两后端局部验收与六帧 smoke 已补录；F207 整体仍开放，整仓格式门禁通过，非空作者画幅表继续跨卡 |
 | 2026-11-23 | [T-01 调度正反例与基线复核](verification/2026-11-23-t-01-schedule-controls.md) | 17 次独立运行复现调度正反例与正本完整性，并交叉核对派单清单、checkout 与历史差异 |
 | 2026-11-23 | [T-01 独立冷启动](verification/2026-11-23-t-01-cold-start.md) | T-04/T-06/T-13 的链接、锚点、target、命令与停止条件抽查；T-13 四项补注 |
 | 2026-11-23 | [T-13 冷启动缺口复验](verification/2026-11-23-t-01-cold-start-recheck.md) | 四项补注逐项核对成立、七段结构与链接未坏，T-13 可派单 |
@@ -67,6 +84,7 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-08 | [Stage 7-RR 退出与交接（草案）](handoffs/2026-12-08-exit-and-handoff.md) | 只读收尾审计：A-01–A-10、T-10/T-11 completed、T-13/T-14/T-15 部分成立、设备 D-01–D-08 状态、owner 剩余项；未接受 |
 | 2026-11-23 | [实施可执行性复查与接手](handoffs/2026-11-23-execution-readiness-handoff.md) | 复查全部任务的决策、输入、依赖和验收，订正执行口径并提供当前接手入口 |
 
 ## 路径与附件

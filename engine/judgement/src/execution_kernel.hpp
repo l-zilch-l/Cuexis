@@ -6,7 +6,10 @@
 
 namespace cuexis::judgement {
 class JudgementSession;
+namespace runtime {
+class AdvanceKernel;
 }
+} // namespace cuexis::judgement
 
 namespace cuexis::judgement::detail {
 struct KernelTestControls;
@@ -32,8 +35,15 @@ class SnapshotStorage final {
   public:
     SnapshotStorage(SnapshotDTO value, std::shared_ptr<const RecoveryInputs> dependencies)
         : dto(std::move(value)), inputs(std::move(dependencies)) {}
-    SnapshotDTO dto;
+    explicit SnapshotStorage(std::shared_ptr<const runtime::AdvanceKernel> value)
+        : advance(std::move(value)) {}
+    [[nodiscard]] auto isRuntimeV3() const noexcept -> bool {
+        return advance != nullptr;
+    }
+    std::optional<SnapshotDTO> dto;
     std::shared_ptr<const RecoveryInputs> inputs;
+    // v3 snapshots are self-owned in-memory copies; the legacy wire DTO stays empty for them.
+    std::shared_ptr<const runtime::AdvanceKernel> advance;
 };
 auto validateSessionConfiguration(const SessionConfiguration&) -> core::Result<void>;
 

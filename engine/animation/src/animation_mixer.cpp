@@ -2,6 +2,7 @@
 
 #include <cuexis/animation/animation_diagnostics.hpp>
 #include <cuexis/animation/animation_sample.hpp>
+#include <cuexis/animation/instance_sampling.hpp>
 #include <cuexis/core/error.hpp>
 #include <cuexis/core/math.hpp>
 
@@ -22,7 +23,6 @@ namespace {
 
 struct MixValue final {
     world::PropertyValue value{};
-    std::string_view resourceView{};
 };
 
 struct MixContribution final {
@@ -100,7 +100,6 @@ void addMixDiagnostic(core::Diagnostics& diagnostics, std::string_view code, std
                 mix.value = item;
             } else {
                 mix.value = item.value;
-                mix.resourceView = item.value;
             }
         },
         value);
@@ -356,7 +355,7 @@ void addMixDiagnostic(core::Diagnostics& diagnostics, std::string_view code, std
         [&](const auto& item) -> world::PropertyWriteValue {
             using Value = std::decay_t<decltype(item)>;
             if constexpr (std::is_same_v<Value, std::string>) {
-                return value.resourceView.empty() ? std::string_view{item} : value.resourceView;
+                return std::string_view{item};
             } else {
                 return item;
             }
@@ -448,6 +447,18 @@ auto AnimationMixer::evaluate(const AnimationProgram& program, chart::RationalBe
                               std::span<const AnimationObjectBaseline> baselines,
                               world::PropertyWriteBuffer& writes, bool captureLayerContributions)
     -> core::Result<AnimationEvaluateResult> {
+    return detail::InstanceSamplingAccess::evaluate(program, chartBeat, bindings, baselines, writes,
+                                                    captureLayerContributions, nullptr, nullptr);
+}
+
+auto detail::InstanceSamplingAccess::evaluate(const AnimationProgram& program,
+                                              chart::RationalBeat chartBeat,
+                                              std::span<const AnimationObjectBinding> bindings,
+                                              std::span<const AnimationObjectBaseline> baselines,
+                                              world::PropertyWriteBuffer& writes,
+                                              bool captureLayerContributions,
+                                              InstanceSampler sampler, void* samplerContext)
+    -> core::Result<AnimationEvaluateResult> {
     AnimationEvaluateResult result;
     writes.clear();
 
@@ -518,14 +529,6 @@ auto AnimationMixer::evaluate(const AnimationProgram& program, chart::RationalBe
                         if (!(instance.weight > 0.0)) {
                             continue;
                         }
-                        auto sampled =
-                            AnimationSampler::sampleInstance(program, instance, chartBeat);
-                        if (!sampled) {
-                            return core::unexpected(std::move(sampled.error()));
-                        }
-                        if (!sampled->has_value()) {
-                            continue;
-                        }
                         auto consider = [&](world::PropertyId property, MixValue value) {
                             if (!maskAllows(layer.propertyMask, property) ||
                                 !maskAllows(instance.propertyMask, property)) {
@@ -535,12 +538,31 @@ auto AnimationMixer::evaluate(const AnimationProgram& program, chart::RationalBe
                                                                         .sample = std::move(value),
                                                                         .weight = instance.weight});
                         };
-                        for (const auto& track : (*sampled)->tracks) {
-                            consider(animationPropertyId(track.property), toMixValue(track.value));
-                        }
-                        for (const auto& track : (*sampled)->steps) {
-                            consider(animationStepPropertyId(track.property),
-                                     toMixValue(track.value));
+                        if (sampler != nullptr) {
+                            auto sampled = sampler(samplerContext, instance);
+                            if (!sampled)
+                                return core::unexpected(std::move(sampled.error()));
+                            if (!sampled->has_value())
+                                continue;
+                            for (const auto& track : (*sampled)->tracks)
+                                consider(animationPropertyId(track.property),
+                                         toMixValue(track.value));
+                            for (const auto& track : (*sampled)->steps)
+                                consider(animationStepPropertyId(track.property),
+                                         toMixValue(*track.value));
+                        } else {
+                            auto sampled =
+                                AnimationSampler::sampleInstance(program, instance, chartBeat);
+                            if (!sampled)
+                                return core::unexpected(std::move(sampled.error()));
+                            if (!sampled->has_value())
+                                continue;
+                            for (const auto& track : (*sampled)->tracks)
+                                consider(animationPropertyId(track.property),
+                                         toMixValue(track.value));
+                            for (const auto& track : (*sampled)->steps)
+                                consider(animationStepPropertyId(track.property),
+                                         toMixValue(track.value));
                         }
                     }
 

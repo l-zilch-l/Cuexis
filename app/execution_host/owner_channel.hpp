@@ -57,7 +57,36 @@ template <typename Command, typename Reply> class OwnerChannel final {
         return core::unexpected(error("capacity_exceeded"));
     } catch (...) {
         markFault(Fault::allocation);
+        return core::unexpected(allocationFaultError());
+    }
+    // Admission-checked factory post: the factory runs only after the channel lock has accepted
+    // the command, so an owning argument stays with the caller when the post is rejected.
+    template <class Factory>
+    [[nodiscard]] auto postFactory(Factory&& factory, bool control)
+        -> core::Result<std::uint64_t> try {
+        std::lock_guard lock{mutex_};
+        if (closed_)
+            return core::unexpected(error("owner_closed"));
+        if (reserve_ >= slots_.size() || (!control && fault_ != Fault::none) || next_ == UINT64_MAX)
+            return core::unexpected(error("capacity_exceeded"));
+        const auto limit = control ? slots_.size() : slots_.size() - reserve_;
+        for (std::size_t i = 0; i < limit; ++i) {
+            if (slots_[i])
+                continue;
+            Command command = factory();
+            slots_[i].emplace(Record{next_, std::move(command), {}, false, false});
+#if defined(CUEXIS_PD_METRICS_TEST_ONLY)
+            slots_[i]->enqueued = std::chrono::steady_clock::now();
+#endif
+            ++next_;
+            ++wakeVersion_;
+            cv_.notify_one();
+            return next_ - 1;
+        }
         return core::unexpected(error("capacity_exceeded"));
+    } catch (...) {
+        markFault(Fault::allocation);
+        return core::unexpected(allocationFaultError());
     }
     [[nodiscard]] auto take() -> std::optional<std::pair<std::uint64_t, Command>> {
         return takeIf([](const Command&) { return true; });
@@ -121,7 +150,7 @@ template <typename Command, typename Reply> class OwnerChannel final {
         return core::unexpected(error("context_stale"));
     } catch (...) {
         markFault(Fault::allocation);
-        return core::unexpected(error("capacity_exceeded"));
+        return core::unexpected(allocationFaultError());
     }
     [[nodiscard]] auto ack(std::uint64_t id) -> core::Result<void> try {
         std::lock_guard lock{mutex_};
@@ -136,7 +165,7 @@ template <typename Command, typename Reply> class OwnerChannel final {
         return core::unexpected(error("context_stale"));
     } catch (...) {
         markFault(Fault::allocation);
-        return core::unexpected(error("capacity_exceeded"));
+        return core::unexpected(allocationFaultError());
     }
     // Host reply waits use persistent target state, including completion before entry.
     // They do not consume replies, wake for queued commands, or steal a command notification.
@@ -195,6 +224,11 @@ template <typename Command, typename Reply> class OwnerChannel final {
     };
     static auto error(const char* reason) -> core::Error {
         return {std::string{"host.rpa."} + reason, "Owner channel rejected request"};
+    }
+    // Fixed zero-allocation delivery error for an exception raised while serving a request.
+    static auto allocationFaultError() noexcept -> core::Error {
+        return core::Error::interned(core::intern("host.rpa.capacity_exceeded"),
+                                     core::intern("Owner channel rejected request"));
     }
     void markFault(Fault reason) {
         std::lock_guard lock{mutex_};

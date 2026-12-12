@@ -1,6 +1,7 @@
 #include "host_candidate.hpp"
-#include "../../engine/playback/src/replay_identity.hpp"
 #include "capture_route.hpp"
+#include <cuexis/playback/execution_host_access.hpp>
+#include <cuexis/playback/replay_identity.hpp>
 #include <cuexis_internal/execution_diagnostics.hpp>
 namespace cuexis::playback::detail {
 namespace {
@@ -36,7 +37,7 @@ auto HostCoordinationAccess::validateControlProof(const PlaybackSession& session
                                                   const StepRequest& request,
                                                   const ControlReceipt& proof)
     -> core::Result<void> {
-    return session.validateExecutionControlProof(request, proof);
+    return ExecutionHostAccess::validateExecutionControlProof(session, request, proof);
 }
 
 auto HostCoordinationAccess::materialize(PreparedPlayback& prepared,
@@ -97,8 +98,8 @@ auto HostCoordinationAccess::revokeRealtimePermission(PlaybackSession& session)
 auto HostCoordinationAccess::advanceRetention(const PlaybackSession& session)
     -> core::Result<AdvanceRetentionProgress> {
     AdvanceRetentionProgress progress{};
-    auto read = session.executionAdvanceRetention(progress.identityContext, progress.lastAcceptedId,
-                                                  progress.reclaimedThrough);
+    auto read = ExecutionHostAccess::executionAdvanceRetention(
+        session, progress.identityContext, progress.lastAcceptedId, progress.reclaimedThrough);
     if (!read)
         return core::unexpected(read.error());
     return progress;
@@ -128,6 +129,10 @@ auto HostCoordinationAccess::generation(const PlaybackSession& session)
     if (!owner)
         return core::unexpected(owner.error());
     return owner->generation;
+}
+auto HostCoordinationAccess::executionOwnerState(const PlaybackSession& session)
+    -> core::Result<ExecutionOwnerState> {
+    return ExecutionHostAccess::executionOwnerState(session);
 }
 auto HostCoordinationAccess::sessionScope(const PlaybackSession& session)
     -> core::Result<std::uint64_t> {
@@ -161,9 +166,8 @@ auto HostCoordinationAccess::resumeIdentity(const PlaybackSession& session,
     auto owner = session.executionOwnerState();
     if (!owner)
         return core::unexpected(owner.error());
-    auto gameplay = session.queryGameplay();
-    if (!gameplay)
-        return core::unexpected(gameplay.error());
+    // The compiled v3 owner has no legacy Gameplay projection to query; the reconciliation carries
+    // the prepared identity, and ownerState already proves the live session.
     return reconciliationIdentity(r);
 }
 auto HostCoordinationAccess::acceptControl(PlaybackSession& session, HostCoordinator& host,
@@ -350,6 +354,54 @@ auto HostCoordinationAccess::applyPause(PlaybackSession& session, OwnerStepLedge
     return core::unexpected(
         core::Error{"host.rpa.capacity_exceeded", "Software Pause publication failed"});
 }
+auto HostCoordinationAccess::applyPauseSettlement(PlaybackSession& session, OwnerStepLedger& ledger,
+                                                  const StepRequest& request, std::int64_t now,
+                                                  GameplaySettlementBuffer& buffer,
+                                                  std::optional<GameplayStepSettlement>& settlement)
+    -> core::Result<StepReceipt> try {
+    if (request.key.participant != Participant::software ||
+        request.key.phase != StepPhase::softwareCommit)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Invalid software Pause step"});
+    auto snapshot = session.executionOwnerState();
+    if (!snapshot)
+        return core::unexpected(snapshot.error());
+    const auto& s = *snapshot;
+    auto previous = ledger.query(request.key);
+    if (previous && previous->status != StepStatus::pending)
+        return ledger.apply(request);
+    if (!s.acceptedControl || s.acceptedControl->kind != ControlKind::pause ||
+        s.acceptedControl->operationId != request.key.operationId ||
+        s.acceptedControl->target != request.target || !s.pendingEpochEnd ||
+        request.target.tick != s.pendingEpochEnd->inclusiveTick.value ||
+        request.target.pauseEpoch != s.pendingEpochEnd->pauseEpoch)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Software Pause lacks the accepted cut"});
+    if (!s.fence || s.fence->scope() != request.key.sessionScope ||
+        s.fence->controlSequence() != request.target.context.controlSequence ||
+        s.fence->candidateId() != request.target.candidateId)
+        return core::unexpected(
+            core::Error{"host.rpa.device_pending", "Software Pause requires the control fence"});
+    auto started = ledger.start(request);
+    if (!started)
+        return core::unexpected(started.error());
+    if (!*started)
+        return ledger.query(request.key);
+    if (request.target.tailPauseAt && *request.target.tailPauseAt > now)
+        return core::unexpected(
+            core::Error{"host.rpa.clock_invalid", "Tail pause action is in the future"});
+    auto paused = experimental::pauseRealtimeGameplaySettlement(
+        session, request.target.tailPauseAt.value_or(now), buffer);
+    if (!paused)
+        return softwareReceipt(session, ledger, request, core::unexpected(paused.error()));
+    settlement = std::move(paused->settlement);
+    return softwareReceipt(session, ledger, request, {});
+} catch (...) {
+    ledger.reportAllocationFailure(request.key);
+    return core::unexpected(
+        core::Error{"host.rpa.capacity_exceeded", "Software Pause publication failed"});
+}
+
 auto HostCoordinationAccess::applyResume(PlaybackSession& session, OwnerStepLedger& ledger,
                                          const StepRequest& request,
                                          const GameplayReconciliation& reconciliation,
@@ -429,6 +481,92 @@ auto HostCoordinationAccess::applyResume(PlaybackSession& session, OwnerStepLedg
     if (!result && result.error().code() == "host.rpa.control_pending")
         return ledger.query(request.key);
     return softwareReceipt(session, ledger, request, result);
+} catch (...) {
+    ledger.reportAllocationFailure(request.key);
+    return core::unexpected(
+        core::Error{"host.rpa.capacity_exceeded", "Software Resume publication failed"});
+}
+auto HostCoordinationAccess::applyResumeSettlement(
+    PlaybackSession& session, OwnerStepLedger& ledger, const StepRequest& request,
+    const GameplayReconciliation& reconciliation, GameplayExecutionContext context,
+    const ClockObservation& clock, std::int64_t now, const StepReceipt* routeReceipt,
+    std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer,
+    std::optional<GameplayStepSettlement>& settlement) -> core::Result<StepReceipt> try {
+    if (!request.target.nextContext ||
+        request.target.nextContext->sessionScope != context.sessionScope ||
+        request.target.nextContext->clockSegment != context.clockSegment ||
+        request.target.nextContext->runEpoch != context.runEpoch ||
+        request.target.tick != reconciliation.cutTick.value ||
+        request.target.pauseEpoch != reconciliation.pauseEpoch ||
+        (request.target.cut && request.target.cut != reconciliation.finalTraceCut) ||
+        (request.target.reconciliationOrdinal &&
+         request.target.reconciliationOrdinal != reconciliation.controlOrdinal) ||
+        (request.resumeTrace && request.resumeTrace->finalCut != reconciliation.finalTraceCut) ||
+        request.key.participant != Participant::software ||
+        request.key.phase != StepPhase::softwareCommit)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Invalid software Resume target"});
+    auto snapshot = session.executionOwnerState();
+    if (!snapshot)
+        return core::unexpected(snapshot.error());
+    const auto& s = *snapshot;
+    auto previous = ledger.query(request.key);
+    if (previous && previous->status != StepStatus::pending) {
+        auto exact = resumeIdentity(session, reconciliation);
+        if (!exact || (request.resumeTrace ? std::optional{request.resumeTrace->identity}
+                                           : request.target.payloadIdentity) != *exact) {
+            ledger.reportConflict(request.key);
+            return core::unexpected(
+                core::Error{"host.rpa.message_conflict", "Repeated Resume trace differs"});
+        }
+        return ledger.apply(request);
+    }
+    if (!s.acceptedControl || s.acceptedControl->kind != ControlKind::resume ||
+        s.acceptedControl->operationId != request.key.operationId ||
+        s.acceptedControl->target != request.target)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Software Resume lacks accepted control"});
+    if (!routeReceipt || routeReceipt->status != StepStatus::applied ||
+        reconciliation.trace.size() < reconciliation.finalTraceCut)
+        return ledger.apply(request);
+    if (routeReceipt->request.key.participant != Participant::capture ||
+        routeReceipt->request.key.phase != StepPhase::resumeRoute ||
+        routeReceipt->request.key.operationId != request.key.operationId ||
+        routeReceipt->request.key.sessionScope != request.key.sessionScope ||
+        routeReceipt->request.target != request.target ||
+        routeReceipt->effects.cut != reconciliation.finalTraceCut ||
+        routeReceipt->effects.pauseEpoch != reconciliation.pauseEpoch ||
+        (request.resumeTrace &&
+         routeReceipt->effects.payloadIdentity != request.resumeTrace->identity))
+        return core::unexpected(core::Error{"host.rpa.message_conflict",
+                                            "Final route proof differs from software trace"});
+    auto identity = resumeIdentity(session, reconciliation);
+    if (!identity)
+        return core::unexpected(identity.error());
+    if ((request.resumeTrace ? std::optional{request.resumeTrace->identity}
+                             : request.target.payloadIdentity) != *identity) {
+        ledger.reportConflict(request.key);
+        return core::unexpected(
+            core::Error{"host.rpa.message_conflict", "Software Resume trace identity differs"});
+    }
+    if (!s.fence || s.fence->scope() != request.key.sessionScope ||
+        s.fence->controlSequence() != request.target.context.controlSequence ||
+        s.fence->candidateId() != request.target.candidateId)
+        return core::unexpected(
+            core::Error{"host.rpa.device_pending", "Software Resume requires the control fence"});
+    auto started = ledger.start(request);
+    if (!started)
+        return core::unexpected(started.error());
+    if (!*started)
+        return ledger.query(request.key);
+    auto result = experimental::resumeRealtimeGameplaySettlement(
+        session, reconciliation, context, clock, now, true, tailResumeAt, buffer);
+    if (!result && result.error().code() == "host.rpa.control_pending")
+        return ledger.query(request.key);
+    if (!result)
+        return softwareReceipt(session, ledger, request, core::unexpected(result.error()));
+    settlement = std::move(result->settlement);
+    return softwareReceipt(session, ledger, request, {});
 } catch (...) {
     ledger.reportAllocationFailure(request.key);
     return core::unexpected(

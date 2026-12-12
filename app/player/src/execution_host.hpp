@@ -2,10 +2,12 @@
 
 #include "../../execution_host/audio_worker.hpp"
 #include "../../execution_host/capture_route.hpp"
+#include "../../execution_host/frame_layout_binding.hpp"
 #include "../../execution_host/renderer_owner.hpp"
 #include "../../execution_host/session_worker.hpp"
 #include "snapshot_scene.hpp"
 #include <chrono>
+#include <cuexis/playback/execution_coordination.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 #include <cuexis_internal/execution_diagnostics.hpp>
 #include <functional>
@@ -54,10 +56,35 @@ struct ExecutionHostOptions final {
     playback::detail::AudioWorkerOptions audio;
     std::size_t hostCapacity{}, captureCapacity{}, captureReserve{};
     std::chrono::milliseconds replyDeadline{};
+    // Device-wait timing belongs to the platform Player; the SDK supplies no default policy.
+    // True lets the Player wait for device replies without a deadline. False keeps the
+    // per-request replyDeadline above in force for ordinary waits, while Close keeps its own
+    // bounded cleanup budget.
+    bool deviceWaitUnbounded{};
     std::optional<playback::detail::SessionRealtimeStart> realtime;
+    // App-internal policy selected by the prepared content binding; the default keeps legacy.
+    playback::detail::ResumeEpochPolicy resumePolicy{
+        playback::detail::ResumeEpochPolicy::legacyNewRun};
     playback::FrameViewport viewport{};
+    // Installed by the Player assembly on its final OpenGlBackend instance. When present, sampled
+    // requests carry the current laid-out target and present dispatches through the binding.
+    std::optional<playback::detail::FrameLayoutRendererBinding> frameLayout;
     bool showFps{};
     SeekIdentityPolicy seekIdentity{SeekIdentityPolicy::owningSource};
+};
+// Shape of one frame sample request. The ordinary loop and the Player leave every member at its
+// default, which is the request the installed layout binding and the contract's default selection
+// produce. An embedding owner can ask the same consumer for the other retained mode or another
+// framing selection; that is how the retained two-way rule and the request-selection rule are
+// exercised without a second host or a second consumer.
+struct FrameSampleShape final {
+    // True: this request carries no present target even when a layout binding is installed, so it
+    // is the legacy snapshot request.
+    bool legacyRequest{};
+    // Explicit present target for this request. It wins over the installed binding, which lets an
+    // embedding owner without a layout binding issue a laid-out request.
+    std::optional<playback::experimental::FrameTarget> target{};
+    playback::experimental::FramingRequest framing{};
 };
 struct ExecutionHostPorts final {
     playback::detail::AudioWorker::DeviceFactory audioDevice;
@@ -65,11 +92,22 @@ struct ExecutionHostPorts final {
     // Called on main while awaiting owner replies. It must keep polling events and may capture,
     // but must not recursively issue control or advance commands.
     std::function<core::Result<void>()> pumpMain;
+    // One owning completed-run port. The host delivers exactly once, after the Stop terminal reply
+    // has been acknowledged and before executor cleanup; a cleanup failure cannot retract it.
+    playback::detail::RunFinishedCallback onRunFinished;
     // Optional deterministic interruption gate for this explicitly test-only application assembly.
     std::function<core::Result<void>(ExecutionClosePhase)> beforeClosePhase;
     // Optional owner-thread Close clock; defaults to steady_clock. Must not throw or rewind.
     std::function<std::chrono::steady_clock::time_point()> closeNow;
+    // Optional injected monotonic clock for every ordinary wait and deadline decision. Must not
+    // throw or rewind. A running Close keeps using `closeNow` above.
+    std::function<std::chrono::steady_clock::time_point()> now;
+    // The laid-out device owner reads its full physical target after the overlay. Embeddings
+    // without this port use setFrameTarget to publish the target directly on the owner.
+    std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget{};
 };
+struct HostSettlementTestAccess;
+
 class ExecutionHost final {
   public:
     using ClockSource =
@@ -97,14 +135,37 @@ class ExecutionHost final {
     [[nodiscard]] auto pause(const playback::ClockObservation&) -> core::Result<void>;
     [[nodiscard]] auto pause(const ClockSource&) -> core::Result<void>;
     [[nodiscard]] auto resume(const ClockSource&) -> core::Result<void>;
+    // The one owning completed-run value delivered for the active run, retained for the Player
+    // status surface. It is a snapshot copy; the callback still receives the owning value.
+    [[nodiscard]] auto completedRun() const noexcept
+        -> const std::optional<playback::detail::CompletedRun>& {
+        return completedRun_;
+    }
+    // Serial Stop: query the kernel cursor, build HostStopReceipt from the scheduler StopCut
+    // result, deliver the one CompletedRun through the rail, then let executor cleanup/Close
+    // proceed. Repeated or post-fault calls stay refused.
+    [[nodiscard]] auto stop(playback::GameplayTick cutoff) -> core::Result<void>;
+    // Player Stop samples the current clock so the capture route can seal the final batch before
+    // the kernel accepts the StopCut. The one-argument overload keeps legacy callers on the
+    // pre-flush path.
+    [[nodiscard]] auto stop(playback::GameplayTick cutoff, const ClockSource& source)
+        -> core::Result<void>;
     [[nodiscard]] auto seek(const playback::GameplayReplay&, const playback::GameplayReplayCut&,
                             playback::GameplayTick, const ClockSource&,
                             std::span<const playback::GameplayCheckpoint> checkpoints = {})
         -> core::Result<void>;
-    [[nodiscard]] auto sample(std::int64_t presentationTick, playback::RuntimeFrame, bool frozen)
+    [[nodiscard]] auto sample(std::int64_t presentationTick, playback::RuntimeFrame, bool frozen,
+                              FrameSampleShape shape = {})
         -> core::Result<playback::detail::FrameEnvelope>;
-    [[nodiscard]] auto trySample(std::int64_t presentationTick, playback::RuntimeFrame, bool frozen)
+    [[nodiscard]] auto trySample(std::int64_t presentationTick, playback::RuntimeFrame, bool frozen,
+                                 FrameSampleShape shape = {})
         -> core::Result<std::optional<playback::detail::FrameEnvelope>>;
+    // Retry stale attempts at the initial tick while the Player allows it. Return false on an
+    // empty layout or cancellation so the Player can retire the provisional run.
+    [[nodiscard]] auto
+    establishInitialPresentation(std::int64_t presentationTick, playback::RuntimeFrame,
+                                 const std::function<core::Result<bool>()>& waitForRetry)
+        -> core::Result<bool>;
     [[nodiscard]] auto revokeRetained() -> core::Result<void>;
     [[nodiscard]] auto deliveryStatus() const noexcept -> playback::detail::DeliveryStatus {
         return deliveryStatus_;
@@ -138,6 +199,12 @@ class ExecutionHost final {
         return closeFirstError_;
     }
     [[nodiscard]] auto resize(playback::FrameViewport) -> core::Result<void>;
+    // Applies the complete current target an embedding owner supplies to present. A target change
+    // between sampling and present ends the consumed attempt as a non-fault stale drop.
+    [[nodiscard]] auto setFrameTarget(playback::experimental::FrameTarget) -> core::Result<void>;
+    [[nodiscard]] auto frameTarget() const noexcept -> const playback::experimental::FrameTarget& {
+        return frameTarget_;
+    }
     [[nodiscard]] auto audioPublication() const -> core::Result<playback::detail::AudioPublication>;
     void waitFor(std::chrono::milliseconds duration);
     [[nodiscard]] auto hasAudio() const noexcept -> bool {
@@ -145,6 +212,21 @@ class ExecutionHost final {
     }
     [[nodiscard]] auto context() const noexcept -> const playback::HostContext&;
     [[nodiscard]] auto state() const noexcept -> playback::detail::HostState;
+    // App-internal D-16 predicate input: a host fault was recorded and no recovery path cleared it.
+    [[nodiscard]] auto failedUnrecovered() const noexcept -> bool {
+        return failedUnrecovered_;
+    }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // App-internal seam: post a real ordinary session job and leave it pending, so tests can
+    // exercise the existing awaitSession drain path without faking control_pending.
+    [[nodiscard]] auto testPostPendingObservation() -> core::Result<void>;
+    [[nodiscard]] auto testHasPendingSessionJob() const noexcept -> bool {
+        return sessionJob_.has_value();
+    }
+    void testFailNextDrainReplyAfterAck() {
+        testFailDrainReplyAfterAck_ = true;
+    }
+#endif
     [[nodiscard]] auto pausedCut() const noexcept -> std::optional<std::int64_t> {
         return cut_;
     }
@@ -177,6 +259,8 @@ class ExecutionHost final {
 #endif
 
   private:
+    // Test-only owner-slot probe; app-internal, never installed or exported.
+    friend struct HostSettlementTestAccess;
     ExecutionHost(presentation_renderer::IPresentationRenderer&, ExecutionHostOptions,
                   ExecutionHostPorts, std::unique_ptr<playback::detail::SessionWorker>);
     // Materialize the command variant in a short-lived dispatch frame. Large proof-bearing
@@ -190,11 +274,28 @@ class ExecutionHost final {
     [[nodiscard]] auto sessionCommand(playback::detail::SessionCommand, bool control)
         -> playback::detail::SessionReply;
     [[nodiscard]] auto awaitSession() -> playback::detail::SessionReply;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    [[nodiscard]] auto settlementCommand(playback::detail::GameplaySettlementCommand&)
+        -> std::shared_ptr<playback::detail::SessionSettlementReply>;
+    [[nodiscard]] auto awaitSettlement()
+        -> std::shared_ptr<playback::detail::SessionSettlementReply>;
+    [[nodiscard]] auto takeSettlementBuffer() -> playback::GameplaySettlementBuffer;
+    bool tryReturnSettlementBuffer(std::shared_ptr<playback::GameplaySettlementBuffer>) noexcept;
+    void restoreSettlementBuffer(playback::GameplaySettlementBuffer&&) noexcept;
+    void returnSettlementBuffer(std::shared_ptr<playback::GameplaySettlementBuffer>);
+    void recoverSettlementJob() noexcept;
+    void drainSettlementRecovery() noexcept;
+    void consumeSettlementOutcome(const playback::GameplayAdvanceOutcome&) noexcept;
+    void deliverSettlementRun(const playback::GameplayAdvanceOutcome&) noexcept;
+#endif
     template <class Command>
     [[nodiscard]] auto closeSession(Command&& command) -> playback::detail::SessionReply {
         return sessionJob_ ? awaitSession() : session(std::forward<Command>(command));
     }
     [[nodiscard]] auto awaitAudio() -> playback::detail::AudioWorkerReply;
+    // Player-chosen deadline for one ordinary session/audio wait. A device-wait-unbounded owner
+    // gets the maximum time point, which the wait loops treat as "no expiry".
+    [[nodiscard]] auto replyDeadline() const -> std::chrono::steady_clock::time_point;
     [[nodiscard]] auto closeNow() const -> std::chrono::steady_clock::time_point;
     void closeBoundary(ExecutionClosePhase);
     [[nodiscard]] auto audio(playback::detail::AudioWorkerCommand)
@@ -216,12 +317,22 @@ class ExecutionHost final {
     void retireRenderer();
     void invalidateRetained();
     void flush(const playback::ClockObservation&, bool normalPrefix);
+    // Consumes a capture-triggered advance reply before the capture delivery is acknowledged.
+    // A completed decision for the still waiting advance is retained for the next advance call.
+    void consumeCaptureReply(playback::detail::SessionReply&&);
+    auto captureSettlementDecisionError(const playback::detail::SessionSettlementReply& settled,
+                                        bool hasWaitingAdvance) const -> std::optional<core::Error>;
     void cleanup();
     void finishTail(const playback::TailClockTransition&, playback::TailProfile);
     [[nodiscard]] auto proof() -> playback::ControlReceipt;
     [[nodiscard]] auto step(playback::Participant, playback::StepPhase) const
         -> playback::StepRequest;
     void failed() noexcept;
+    // Bounded wall-clock no-progress budget shared by advance/sample control_pending catches.
+    [[nodiscard]] auto
+    controlPendingBudget(std::uint32_t& run,
+                         std::optional<std::chrono::steady_clock::time_point>& since)
+        -> std::optional<core::Error>;
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     void rpaMark(cuexis::internal::execution_diagnostics::rpa::CloseStage) noexcept;
     void rpaCause(cuexis::internal::execution_diagnostics::rpa::Reason,
@@ -253,6 +364,13 @@ class ExecutionHost final {
     playback::HostContext context_;
     playback::ControlRequest control_;
     std::optional<std::uint64_t> sessionJob_, audioJob_;
+    std::uint32_t advanceControlPendingRun_{}, sampleControlPendingRun_{};
+    std::optional<std::chrono::steady_clock::time_point> advanceControlPendingSince_,
+        sampleControlPendingSince_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    bool settlementJobPending_{};
+    bool testFailDrainReplyAfterAck_{};
+#endif
     std::chrono::steady_clock::time_point sessionDeadline_{}, audioDeadline_{}, closeDeadline_{};
     std::optional<std::chrono::steady_clock::time_point> closeOldSessionDeadline_,
         closeOldAudioDeadline_;
@@ -267,6 +385,8 @@ class ExecutionHost final {
     std::vector<playback::GameplayCaptureDelivery> retained_;
     std::optional<playback::detail::CaptureCloseEvidence> closeEvidence_;
     std::optional<core::Error> closeDeliveryError_;
+    std::optional<playback::detail::CompletedRunRail> runRail_;
+    std::optional<playback::detail::CompletedRun> completedRun_;
     std::optional<playback::GameplayReplay> retainedArchive_;
     std::optional<playback::ClockObservation> lastObservation_;
     std::optional<playback::TailClockTransition> tail_;
@@ -277,16 +397,41 @@ class ExecutionHost final {
     playback::detail::DeliveryStatus deliveryStatus_{playback::detail::DeliveryStatus::pending};
     std::uint64_t registrationOperation_{1};
     std::shared_ptr<const playback::detail::FrameEnvelope> pendingFrame_;
+    playback::experimental::FrameTarget frameTarget_{};
+    std::vector<playback::experimental::FrameFraming> preparedFramings_;
     std::vector<std::pair<playback::GameplayInput, bool>> clockTransitionInputs_;
     bool tailPreparing_{}, tailFrozen_{};
     std::optional<std::int64_t> lastObservedTick_;
     std::optional<std::uint64_t> waitingAdvance_;
+    // The exact request whose reply may settle `waitingAdvance_`, and the terminal consumed from a
+    // capture-triggered reply that the next advance call hands to the caller.
+    std::optional<playback::GameplayAdvanceRequest> waitingRequest_;
+    std::optional<playback::GameplayAdvanceDecision> capturedSealedAdvance_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // The controller's P slot. It moves into exactly one settlement envelope at a time and comes
+    // back from the reply only after the worker seals or rejects that attempt.
+    std::optional<playback::GameplaySettlementBuffer> settlementBuffer_;
+    // The settled outcome drained by the compiled Pause route, retained for owner inspection.
+    std::optional<playback::GameplayAdvanceOutcome> pauseSettlement_;
+    std::optional<playback::GameplayAdvanceOutcome> capturedSealedOutcome_;
+    // Settlement jobs whose worker reply was still non-terminal at timeout. Their owning buffer
+    // remains in the worker until a later drain can take it; never acknowledged or dropped here.
+    std::optional<std::uint64_t> settlementRecoveryId_;
+    std::optional<std::uint64_t> settlementAckRetryId_;
+    std::optional<playback::GameplaySettlementBuffer> recoveredSettlementBuffer_;
+    std::optional<core::Error> recoveredSettlementError_;
+    std::uint32_t settlementRecoveryAttempts_{};
+    bool settlementRecoveryExhausted_{};
+#endif
     std::uint64_t command_{}, operation_{1}, advanceId_{1}, frameId_{1}, projectionScope_{1},
         reconciliationOrdinal_{}, pauseEpoch_{}, softwareGeneration_{}, audioGeneration_{},
         pumpCount_{};
     std::optional<audio::AudioClipHandle> clip_;
     std::optional<std::int64_t> cut_;
-    bool busy_{}, closed_{}, suspended_{}, routePaused_{}, gpuTouched_{}, pendingControlAccept_{};
+    bool busy_{}, closed_{}, suspended_{}, routePaused_{}, gpuTouched_{}, pendingControlAccept_{},
+        resultDelivered_{}, failedUnrecovered_{};
+    playback::detail::ResumeEpochPolicy resumePolicy_{
+        playback::detail::ResumeEpochPolicy::legacyNewRun};
 };
 
 // Declare after all objects captured by the host callbacks. It drains on the original owner

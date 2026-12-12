@@ -28,9 +28,10 @@
 
 namespace cuexis::chart {
 
-[[nodiscard]] auto parseComponents(const json::Value& value, std::string path,
-                                   const ChartLimits& limits, core::Diagnostics& diagnostics,
-                                   bool concreteObject) -> std::optional<ObjectComponents> {
+[[nodiscard]] auto parseStaticComponents(const json::Value& value, std::string path,
+                                         const ChartLimits& limits, core::Diagnostics& diagnostics,
+                                         bool concreteObject, bool candidate)
+    -> std::optional<ObjectComponents> {
     json::Reader reader{value, diagnostics, std::move(path)};
     const auto* object = reader.readObject();
     if (object == nullptr) {
@@ -44,7 +45,9 @@ namespace cuexis::chart {
         std::string_view{"cuexis.transform"}, std::string_view{"cuexis.renderable"},
         std::string_view{"cuexis.behavior"},  std::string_view{"cuexis.note"},
         std::string_view{"cuexis.element"},   std::string_view{"cuexis.camera"}};
-    reader.rejectUnknownFields(knownFields);
+    if (!candidate) {
+        reader.rejectUnknownFields(knownFields);
+    } // v5 validates its superset against its schema.
 
     ObjectComponents components;
     if (const auto component = reader.optionalField("cuexis.transform")) {
@@ -68,7 +71,9 @@ namespace cuexis::chart {
     if (const auto component = reader.optionalField("cuexis.renderable")) {
         constexpr std::array fields{std::string_view{"version"}, std::string_view{"mesh"},
                                     std::string_view{"material"}};
-        component->rejectUnknownFields(fields);
+        if (!candidate) {
+            component->rejectUnknownFields(fields);
+        }
         const auto meshReader = component->requiredField("mesh");
         const auto materialReader = component->requiredField("material");
         const bool versionValid = readComponentVersion(*component, diagnostics);
@@ -206,6 +211,13 @@ namespace cuexis::chart {
     return components;
 }
 
+auto parseComponents(const json::Value& value, std::string path, const ChartLimits& limits,
+                     core::Diagnostics& diagnostics, bool concreteObject)
+    -> std::optional<ObjectComponents> {
+    return parseStaticComponents(value, std::move(path), limits, diagnostics, concreteObject,
+                                 false);
+}
+
 [[nodiscard]] auto parseObjects(const json::Reader& reader,
                                 const std::map<std::string, json::Value>& templates,
                                 const ChartLimits& limits, core::Diagnostics& diagnostics)
@@ -337,8 +349,8 @@ namespace cuexis::chart {
     return result;
 }
 
-[[nodiscard]] auto readCamera(const json::Reader& reader, core::Diagnostics& diagnostics)
-    -> CameraData {
+[[nodiscard]] auto readCamera(const json::Reader& reader, core::Diagnostics& diagnostics,
+                              bool candidate) -> CameraData {
     constexpr std::array knownFields{
         std::string_view{"type"},  std::string_view{"fovY"},
         std::string_view{"near"},  std::string_view{"far"},
@@ -431,12 +443,33 @@ namespace cuexis::chart {
     if (transformReader) {
         constexpr std::array transformFields{std::string_view{"position"}};
         if (transformReader->readObject() != nullptr) {
-            transformReader->rejectUnknownFields(transformFields);
+            if (!candidate) {
+                transformReader->rejectUnknownFields(transformFields);
+            }
+            auto rotation = transformReader->optionalField("rotation");
+            auto scale = transformReader->optionalField("scale");
+            if (candidate && (rotation || scale) &&
+                (!rotation || !scale || pitchReader || yawReader || rollReader)) {
+                diagnostics.add(core::Diagnostic{
+                    core::DiagnosticSeverity::Error, "chart.v5.behavior_candidate.invalid",
+                    "Full camera transform requires rotation and scale and excludes Euler fields",
+                    std::string{transformReader->fieldPath()}}
+                                    .withContext("reason", "source_authority_conflict"));
+                return camera;
+            }
             const auto posReader = transformReader->requiredField("position");
             const auto position = posReader ? readVec3(*posReader, diagnostics) : std::nullopt;
             if (position) {
                 camera.defaultTransform =
                     TransformData{*position, {0.0F, 0.0F, 0.0F, 1.0F}, {1.0F, 1.0F, 1.0F}};
+                if (candidate && rotation && scale) {
+                    if (auto q = readQuat(*rotation, diagnostics)) {
+                        camera.defaultTransform->rotation = *q;
+                    }
+                    if (auto v = readVec3(*scale, diagnostics)) {
+                        camera.defaultTransform->scale = *v;
+                    }
+                }
             }
         }
     }

@@ -104,6 +104,28 @@ TEST_CASE("TypedPlaybackProjectSource owns documents and selects the exact entry
     CHECK(info->chartFormatVersion == 3U);
 }
 
+TEST_CASE("TypedPlaybackProjectSource ignores undeclared documents when compiling the entry",
+          "[playback][source][cfu-e1]") {
+    cuexis::playback::TypedPlaybackProjectSource project{
+        .sourceId = "typed-project-unselected-document",
+        .entryChartPath = "charts/main.cuexis.chart.json",
+        .projectDocuments = {{.path = "charts/main.cuexis.chart.json", .utf8Text = staticV3Chart()},
+                             {.path = "templates/undeclared.cxt",
+                              .utf8Text = "{ this is not valid JSON and must not be compiled"}},
+        .assets = {},
+    };
+    auto source = cuexis::playback::PlaybackSource::fromTypedProjectSource(std::move(project),
+                                                                           unusedProvider());
+    REQUIRE(source.has_value());
+
+    cuexis::playback::PlaybackSession session;
+    REQUIRE(
+        session.load(std::move(*source), cuexis::playback::PlaybackMode::ChartClock).has_value());
+    const auto info = session.contentInfo();
+    REQUIRE(info.has_value());
+    CHECK(info->chartFormatVersion == 3U);
+}
+
 TEST_CASE("TypedPlaybackProjectSource rejects invalid document tables",
           "[playback][source][cfu-e1]") {
     const auto provider = unusedProvider();

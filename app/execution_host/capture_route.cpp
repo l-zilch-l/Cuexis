@@ -32,17 +32,18 @@ auto reconciliationIdentity(const GameplayReconciliation& r)
     return computeGameplayReconciliationIdentity(r);
 }
 CaptureRouteOwner::CaptureRouteOwner(GameplayExecutionContext c, std::size_t capacity,
-                                     OwnerStepLedger ledger, std::size_t dataReserve)
-    : context_(c), capacity_(capacity), dataControlReserve_(dataReserve),
-      steps_(std::move(ledger)) {
+                                     OwnerStepLedger ledger, std::size_t dataReserve,
+                                     ResumeEpochPolicy policy)
+    : context_(c), capacity_(capacity), dataControlReserve_(dataReserve), steps_(std::move(ledger)),
+      resumePolicy_(policy) {
     batch_.reserve(capacity);
     tickMembers_.reserve(capacity);
     trace_.reserve(capacity);
     pending_.reserve(capacity);
 }
 auto CaptureRouteOwner::create(GameplayExecutionContext c, std::size_t capacity,
-                               std::size_t reserve, std::size_t dataReserve)
-    -> core::Result<CaptureRouteOwner> try {
+                               std::size_t reserve, std::size_t dataReserve,
+                               ResumeEpochPolicy policy) -> core::Result<CaptureRouteOwner> try {
     const internal::pd::memory::ExecutionTagScope memoryScope{
         internal::pd::memory::ownerMain, internal::pd::memory::domainCommandCapture};
     if (!c.clockSegment || !c.runEpoch || dataReserve >= capacity)
@@ -50,7 +51,7 @@ auto CaptureRouteOwner::create(GameplayExecutionContext c, std::size_t capacity,
     auto ledger = OwnerStepLedger::create(c.sessionScope, Participant::capture, capacity, reserve);
     if (!ledger)
         return core::unexpected(ledger.error());
-    return CaptureRouteOwner{c, capacity, std::move(*ledger), dataReserve};
+    return CaptureRouteOwner{c, capacity, std::move(*ledger), dataReserve, policy};
 } catch (...) {
     return core::unexpected(error("capacity_exceeded"));
 }
@@ -404,7 +405,9 @@ auto CaptureRouteOwner::resumeRoute(const StepRequest& r, GameplayExecutionConte
     if (r.target.context.sessionScope != context_.sessionScope ||
         r.target.context.clockSegment != context_.clockSegment ||
         r.target.context.runEpoch != context_.runEpoch || !paused_ || terminated_ ||
-        next.sessionScope != context_.sessionScope || next.runEpoch <= context_.runEpoch ||
+        next.sessionScope != context_.sessionScope ||
+        (resumePolicy_ == ResumeEpochPolicy::keepRun ? next.runEpoch != context_.runEpoch
+                                                     : next.runEpoch <= context_.runEpoch) ||
         next.clockSegment <= context_.clockSegment || r.key.phase != StepPhase::resumeRoute ||
         fault_.reason != FaultSlot::Reason::none || !pending_.empty())
         return core::unexpected(error("capture_gap"));

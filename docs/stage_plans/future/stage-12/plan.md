@@ -2,7 +2,7 @@
 
 状态：future；未启动，仅为方向提纲
 
-更新日期：2026-11-23
+更新日期：2026-11-29
 
 <!-- cuexis-meta
 id: PLAN-future.stage-12.plan
@@ -12,7 +12,7 @@ authority: none
 
 本文件是**未启动阶段的提纲**，不是执行计划。启动本阶段时，用 [plan.md](../../../templates/plan.md)（详细规划协议）重写，并在变更记录里注明替换关系。
 
-归档来源：[旧 Stage 9A 性能计划](../../historical-inputs/stage-09a/plan.md)、[Android 历史输入](../../historical-inputs/stage-09b/plan.md) 与 [Vulkan 历史输入](../../historical-inputs/stage-10/plan.md)。原 Stage 11 的规模化目标也并入本阶段。
+归档来源：[ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md)、[旧 Stage 9A 性能计划](../../historical-inputs/stage-09a/plan.md)、[Android 历史输入](../../historical-inputs/stage-09b/plan.md) 与 [Vulkan 历史输入](../../historical-inputs/stage-10/plan.md)。原 Stage 11 的规模化目标也并入本阶段。
 
 ## 阶段目标
 
@@ -20,7 +20,7 @@ authority: none
 
 ## 范围与边界
 
-- 前置基线为 Stage 8 正式验收的 Chart v5 + Gameplay v3、CXT v2 / Packed Chart 与所选 Stage 7.5 能力、Stage 9 Presentation Foundation、Stage 10 中测量场景所需的 Studio 工作流，以及 [Stage 11](../stage-11/plan.md) 的 Chart v7 几何合同（用于任何被测表现 profile）；Stage 7A/旧 v2 按已承诺旧内容兼容范围承接。
+- 前置基线为 Stage 8 正式验收的 Chart v5 + Gameplay v3、CXT v2 / Packed Chart 与所选 Stage 7.5 能力、Stage 9 Presentation Foundation、Stage 10 中测量场景所需的 Studio 工作流，以及 [Stage 11](../stage-11/plan.md) 的 Chart v7 几何合同（用于任何被测表现 profile）。只验证当前选定目标；不新增旧格式组合跨平台兼容义务，现役旧路径测试缺口仍按原门禁处理。
 - 基础架构承接 [RR §24](../../active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)届时实际接受的时间、资源、构建分层和会话控制成果；RPA 历史材料保留原证据限制。本阶段只据真实瓶颈做规模与平台优化，不重建基础架构，也不沿用旧批次结果预认证新阈值、设备或后端。
 - 与 Stage 14 的边界：本阶段交付 [Stage 14](../stage-14/plan.md) 所需的真实 consumer 与部署证据，但稳定 C ABI 唯一归属 Stage 14，本阶段不定义。
 
@@ -31,7 +31,7 @@ authority: none
 - Stage 10 中测量场景需要的 Studio 工作流可用。
 - Stage 11 的 Chart v7 几何合同可供被测表现 profile 消费。
 - 目标设备、测量方法与可接受的证据形式在启动时由 owner 接受。
-- 所消费 RR 交付绑定实现/验收基线及保留限制；本阶段据 Stage 8 正式 v3 的实际基线开展平台验收，被测正式组合、旧内容兼容组合和额外实验组合分别具名。RR 实验验证不替代 Stage 8 正式验收，也不证明目标平台或默认 SDK 已接受；不再要求完整新交付 v2 正式化。
+- 所消费 RR 交付绑定实现/验收基线及保留限制；本阶段据 Stage 8 正式 v3 的实际基线开展平台验收，被测正式组合与额外实验组合分别具名。RR 实验验证不替代 Stage 8 正式验收，也不证明目标平台或默认 SDK 已接受。
 
 ## 已确认约束
 
@@ -63,12 +63,13 @@ authority: none
 
 启动时定义。当前只写方向性判据：
 
+- 对纳入遮罩验收的桌面、Android 和可选 Vulkan 组合，用同一张移动空洞样谱检查画幅缩放、黑边映射和渲染开销。用同一段规范化输入比对各后端及 headless 回放的判定结果。
 - 获选的桌面、Android 和可选 Vulkan 矩阵绑定正式 v3 的实际实现、内容与播放组合，有可复现的真实测量，环境与设备限制明确记录；RR 的结构清理、实验夹具或其他平台结果不作为性能/平台认证。
 - 大规模内容下加载、展开、判定、采样和渲染预算分别有硬门禁或明确降级。
 - Android 生命周期、资源派生、音频、触摸时间戳和内存压力有真实设备证据。
 - Vulkan 形成接受、延期或拒绝产品化的 ADR；不可用后端稳定诊断，回退只由显式策略决定。
 - static/shared、external consumer、headless 与目标平台门禁通过，owner acceptance 完整。
-- 复验应用/引擎和作者/运行闭包、资源释放及单一 owner；设备确认前后、真实失败、Player 无期限/自定期限及迟到回执均按同一合同处理。跨平台旧内容仅对具名语料与独立预期作兼容结论，不外推未测组合。
+- 复验应用/引擎和作者/运行闭包、资源释放及单一 owner；设备确认前后、真实失败、Player 无期限/自定期限及迟到回执均按同一合同处理。跨平台验收只覆盖当前目标重制样谱与具名 profile，不新增旧内容跨平台兼容义务；旧路径仍被构建或当前调用时，其专属跨平台测试和既有缺证继续按原门禁处理。
 
 具体矩阵、命令、数值与证据形式在启动时由 owner 与规划模型制定，本提纲不承诺。
 

@@ -25,6 +25,12 @@ namespace cuexis::chart {
 
 using PropertySet = std::set<std::string, std::less<>>;
 
+struct ProgramTemplate final {
+    const AnimationTemplateDocument& document;
+    std::string importFieldPath;
+};
+using ProgramImports = std::map<std::string, ProgramTemplate, std::less<>>;
+
 struct ImportedTemplate final {
     AnimationTemplateDocument document;
     CanonicalContentIdentity identity;
@@ -134,10 +140,14 @@ void addScopedError(core::Diagnostics& diagnostics, std::string code, std::strin
     -> const ProgramDiagnosticScope*;
 
 [[nodiscard]] auto
-buildProgram(const ChartV4SourceDocument& source,
+buildProgram(std::span<const AnimationClip> clips,
              const std::map<std::string, AnimatorComponent, std::less<>>& animators,
-             const std::map<std::string, ImportedTemplate, std::less<>>& imports,
+             const ProgramImports& imports,
              const std::map<std::string, ChartParameterValue, std::less<>>& parameters,
              const ChartLimits& limits, core::Diagnostics& diagnostics) -> ProgramBuild;
+
+void validateProgram(const AnimationProgramInput& program, std::span<const ChartObject> objects,
+                     const ProgramPaths& paths, const ProgramImports& imports,
+                     const ChartLimits& limits, core::Diagnostics& diagnostics);
 
 } // namespace cuexis::chart

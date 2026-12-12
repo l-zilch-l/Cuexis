@@ -15,6 +15,8 @@ authority: owns
 [CURRENT_STATUS](../CURRENT_STATUS.md)。内部状态与恢复设计见
 [架构参考](../architecture/execution-state-and-recovery.md)。
 
+2026-11-29 维护范围：按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)，仅维护当前一份 Chart 与一份 Gameplay。本文 V2 合同及旧兼容矩阵待办用于解释既有实现，不再要求新主线补齐多代格式互换；当前目标仍须验证身份、载体、profile、资源与预算，现役旧代码既有测试继续执行。SDK API/ABI 版本规则仍按[版本政策](../guides/VERSIONING.md)。
+
 ## S7A-7/8 公共首用补充 revision 1（2026-10-07）
 
 本轮实施授权选择 P78 原推荐组合及 R78-01–08 A、09a B、09b A、10a B、10b A。
@@ -72,7 +74,7 @@ ADR，更**不是**已发布 SDK 的宿主 API。
 1. **内部 / preview typed 边界。** 本 ABI 描述的是 Gameplay typed kernel 与 Playback 集成之间的
    C++ 边界。它面向仓库内消费者与 reference host，不面向第三方宿主。ADR 0027 冻结的宿主入口仍是
    `cuexis::playback::PlaybackSession`；本文不新增、不替换、不重命名任何宿主入口。
-2. **不是已发布 SDK 的宿主 API。** 当前分支安装包（SDK API `0.9.1`）不直接暴露本文的内部执行类型。本文不改变
+2. **不是已发布 SDK 的宿主 API。** 当前分支安装包（SDK API `0.10.0`）不直接暴露本文的内部执行类型。本文不改变
    SDK API 版本，也不构成版本升级授权；Stage 7A 的 typed 类型即使实现，也只进入内部/preview 安装
    组件，且必须由实现批次的安装图（见 [依赖与安装图](../proposals/gameplay-v2-acceptance/TARGETS_AND_DEPENDENCIES.md)）
    显式登记。
@@ -1539,6 +1541,9 @@ scoreRule={phase,outcome,grade,delta,incrementsCombo}；binding={bindingId,sourc
 visible,start,end}；source={chartEntryId,invocationId,moduleId,exportId,requirementLocalId,emissionPath}；
 path step={nodeId,repeatIndex}。grade/end 显式 null 表示 absent/UntilReset。
 所有 Tick/score/rational/范围为 i64，combo/value/repeatIndex 为 u64；不经 f64。
+
+`repeatIndex` 在 JSON 表面（本 configuration 的 `path step`，以及 selected entry 元数据、compiled directory 元数据）统一为 canonical u64 十进制字符串：只允许 `^(0|[1-9][0-9]*)$`、最长 20 位、值域 `0..UINT64_MAX`；`encodeGameplayConfiguration` 只产出该形状，`decodeGameplayConfiguration` 只接受该形状，JSON number、前导零、加号/负号、空白、超长或超范围值均按 `playback.gameplay.invalid` 形状失败拒绝。最小形状：`"emissionPath":[{"nodeId":"__direct__","repeatIndex":"0"}]`。旧数字编码的候选配置与候选产物不再接受（候选实验面，S5 统一重冻结）；不升格式/SDK 版本，wire 二进制结构不变（由 owner 2026-12-04 决定严格字符串）。
+
 Phase 字符串为 tap/head/body/tail；outcome hit/miss；timing any/early/exact/late；
 programPolicy locked/extendable/open；outcomeScope declared/extended；arithmetic checked/clamp；
 hook consumer fold/kernel/shared，combine maximum/bit-or。其余 semantic 验证仍走实际 prepare。

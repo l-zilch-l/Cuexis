@@ -2,6 +2,7 @@
 //  validate(): 无副作用检查排序、parent 引用、Behavior 引用、组件一致性
 //  instantiate(): 创建 Entity → 设置 Transform/Hierarchy/Renderable/Behavior/GameplayTag
 //  → 建立层级 → 更新世界矩阵 → 构建 ObjectEntityMap
+//  父关系参与者没有 authored cuexis.transform 时补单位 local transform，保持层级可表示
 //  阶段 1A 无资源时 Renderable 返回明确错误；阶段 1B 从 Scope 注入 Handle
 
 #include <cuexis/runtime/chart_world_instantiator.hpp>
@@ -301,6 +302,13 @@ auto ChartWorldInstantiator::instantiate(
     const chart::ChartRuntime& runtime,
     std::span<const std::optional<ResolvedRenderableResources>> renderableResources,
     std::uint64_t expectedManagerToken) -> ChartWorldInstantiationResult {
+    return instantiate(runtime, renderableResources, expectedManagerToken, false);
+}
+
+auto ChartWorldInstantiator::instantiate(
+    const chart::ChartRuntime& runtime,
+    std::span<const std::optional<ResolvedRenderableResources>> renderableResources,
+    std::uint64_t expectedManagerToken, bool compiledCamera) -> ChartWorldInstantiationResult {
     ChartWorldInstantiationResult result;
 
     result.diagnostics.append(validate(runtime));
@@ -408,35 +416,66 @@ auto ChartWorldInstantiator::instantiate(
                 }
             }
 
+            // The World transform system composes a hierarchy child from its parent and requires
+            // every participant of a parent relation to carry a local transform. A chart may omit
+            // `cuexis.transform` on either side, so the missing side receives the identity local
+            // transform here. The declared ChartRuntime components stay untouched: semantic
+            // identity, wire payloads and Behavior target validation keep their meaning, and an
+            // authored transform is never replaced. This pass does not allocate.
+            {
+                const internal::pd::memory::SemanticOwnerScope memoryOwner{world.get()};
+                for (std::size_t index = 0; index < runtime.objects.size(); ++index) {
+                    const auto parentIndex = runtime.objects[index].parentIndex;
+                    if (!parentIndex.has_value()) {
+                        continue;
+                    }
+                    const entt::entity child = objects.entries_[index].entity;
+                    const entt::entity parent = objects.entries_[*parentIndex].entity;
+                    if (registry.try_get<world::TransformComponent>(child) == nullptr) {
+                        registry.emplace<world::TransformComponent>(child);
+                    }
+                    if (registry.try_get<world::TransformComponent>(parent) == nullptr) {
+                        registry.emplace<world::TransformComponent>(parent);
+                    }
+                }
+            }
+
             const internal::pd::memory::SemanticOwnerScope memoryOwner{world.get()};
             const auto cameraEntity = registry.create();
             core::Vec3 cameraPosition{};
             if (runtime.camera.defaultTransform.has_value()) {
                 cameraPosition = runtime.camera.defaultTransform->position;
             }
-            const auto pitchRad =
-                static_cast<float>(runtime.camera.pitch * 3.14159265358979323846 / 180.0);
-            const auto yawRad =
-                static_cast<float>(runtime.camera.yaw * 3.14159265358979323846 / 180.0);
-            const auto rollRad =
-                static_cast<float>(runtime.camera.roll * 3.14159265358979323846 / 180.0);
-            const auto halfPitch = pitchRad * 0.5F;
-            const auto halfYaw = yawRad * 0.5F;
-            const auto halfRoll = rollRad * 0.5F;
-            const auto cosPitch = std::cos(halfPitch);
-            const auto sinPitch = std::sin(halfPitch);
-            const auto cosYaw = std::cos(halfYaw);
-            const auto sinYaw = std::sin(halfYaw);
-            const auto cosRoll = std::cos(halfRoll);
-            const auto sinRoll = std::sin(halfRoll);
-            const core::Quat cameraRotation{
-                sinRoll * cosPitch * cosYaw - cosRoll * sinPitch * sinYaw,
-                cosRoll * sinPitch * cosYaw + sinRoll * cosPitch * sinYaw,
-                cosRoll * cosPitch * sinYaw - sinRoll * sinPitch * cosYaw,
-                cosRoll * cosPitch * cosYaw + sinRoll * sinPitch * sinYaw,
-            };
-            registry.emplace<world::TransformComponent>(
-                cameraEntity, cameraPosition, cameraRotation, core::Vec3{1.0F, 1.0F, 1.0F});
+            core::Quat cameraRotation{};
+            core::Vec3 cameraScale{1.0F, 1.0F, 1.0F};
+            if (compiledCamera && runtime.camera.defaultTransform) {
+                cameraRotation = runtime.camera.defaultTransform->rotation;
+                cameraScale = runtime.camera.defaultTransform->scale;
+            } else {
+                const auto pitchRad =
+                    static_cast<float>(runtime.camera.pitch * 3.14159265358979323846 / 180.0);
+                const auto yawRad =
+                    static_cast<float>(runtime.camera.yaw * 3.14159265358979323846 / 180.0);
+                const auto rollRad =
+                    static_cast<float>(runtime.camera.roll * 3.14159265358979323846 / 180.0);
+                const auto halfPitch = pitchRad * 0.5F;
+                const auto halfYaw = yawRad * 0.5F;
+                const auto halfRoll = rollRad * 0.5F;
+                const auto cosPitch = std::cos(halfPitch);
+                const auto sinPitch = std::sin(halfPitch);
+                const auto cosYaw = std::cos(halfYaw);
+                const auto sinYaw = std::sin(halfYaw);
+                const auto cosRoll = std::cos(halfRoll);
+                const auto sinRoll = std::sin(halfRoll);
+                cameraRotation = {
+                    sinRoll * cosPitch * cosYaw - cosRoll * sinPitch * sinYaw,
+                    cosRoll * sinPitch * cosYaw + sinRoll * cosPitch * sinYaw,
+                    cosRoll * cosPitch * sinYaw - sinRoll * sinPitch * cosYaw,
+                    cosRoll * cosPitch * cosYaw + sinRoll * sinPitch * sinYaw,
+                };
+            }
+            registry.emplace<world::TransformComponent>(cameraEntity, cameraPosition,
+                                                        cameraRotation, cameraScale);
             const internal::pd::memory::SemanticOwnerScope unclaimed{nullptr};
             registry.emplace<render::CameraComponent>(cameraEntity, runtime.camera.type,
                                                       runtime.camera.fovY, runtime.camera.nearPlane,

@@ -41,6 +41,8 @@ enum class WindowKey : std::uint8_t {
     S,
     B,
     Escape,
+    // Formal-judgement reload key. Appended so every existing value keeps its number.
+    F5 = 8,
 };
 
 struct WindowKeyEvent final {

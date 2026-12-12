@@ -46,29 +46,36 @@ auto CxtV2Loader::expand(std::string_view jsonText, const CxtV2Invocation& invoc
         result.diagnostics = std::move(diagnostics);
         return result;
     }
-    if (module->id != invocation.moduleId) {
+    return expandCoreModule(*module, invocation, limits, std::move(diagnostics));
+}
+
+auto expandCoreModule(const Module& module, const CxtV2Invocation& invocation,
+                      const ChartLimits& limits, core::Diagnostics diagnostics)
+    -> CxtV2ExpansionResult {
+    CxtV2ExpansionResult result;
+    if (module.id != invocation.moduleId) {
         addCxtError(diagnostics, "cxt.v2.module_mismatch",
                     "Invocation module does not match moduleId", "$/moduleId");
     }
     Bindings parameters;
-    for (const auto& [id, parameter] : module->parameters)
+    for (const auto& [id, parameter] : module.parameters)
         parameters.emplace(id, parameter.defaultValue);
     std::set<std::string> supplied;
     for (const auto& binding : invocation.parameters) {
-        const auto parameter = module->parameters.find(binding.id);
-        if (parameter == module->parameters.end() || !supplied.insert(binding.id).second) {
+        const auto parameter = module.parameters.find(binding.id);
+        if (parameter == module.parameters.end() || !supplied.insert(binding.id).second) {
             addCxtError(diagnostics, "cxt.v2.parameter_invalid",
                         "Unknown or duplicate parameter binding", binding.id);
             continue;
         }
         parameters[binding.id] = binding.value;
     }
-    if (invocation.exportId.empty() || invocation.exportId != module->exportId)
+    if (invocation.exportId.empty() || invocation.exportId != module.exportId)
         addCxtError(diagnostics, "cxt.v2.export_mismatch",
                     "Invocation export does not match module export", "$/exports/0/id");
     for (const auto& binding : invocation.parameters) {
-        const auto parameter = module->parameters.find(binding.id);
-        if (parameter != module->parameters.end()) {
+        const auto parameter = module.parameters.find(binding.id);
+        if (parameter != module.parameters.end()) {
             if (!valueMatches(binding.value, parameter->second.kind)) {
                 addCxtError(diagnostics, "cxt.v2.parameter_type_invalid",
                             "Parameter binding type does not match declaration", binding.id);
@@ -83,32 +90,32 @@ auto CxtV2Loader::expand(std::string_view jsonText, const CxtV2Invocation& invoc
     }
     Pattern syntheticPattern;
     const Pattern* pattern = nullptr;
-    if (module->moduleKind == "pattern") {
+    if (module.moduleKind == "pattern") {
         if (!invocation.slotBindings.empty())
             addCxtError(diagnostics, "cxt.v2.slot_bindings_invalid",
                         "Pattern invocations must not provide slot bindings", "$/slotBindings");
-        const auto patternIt = module->patterns.find(module->exportId);
-        if (patternIt == module->patterns.end()) {
+        const auto patternIt = module.patterns.find(module.exportId);
+        if (patternIt == module.patterns.end()) {
             addCxtError(diagnostics, "cxt.v2.exports_invalid", "Pattern export is missing",
                         "$/exports/0/id");
         } else {
             pattern = &patternIt->second;
         }
-    } else if (module->moduleKind == "prototype") {
-        if (module->prototypes.find(module->exportId) == module->prototypes.end()) {
+    } else if (module.moduleKind == "prototype") {
+        if (module.prototypes.find(module.exportId) == module.prototypes.end()) {
             addCxtError(diagnostics, "cxt.v2.exports_invalid", "Prototype export is missing",
                         "$/exports/0/id");
         } else {
             Node direct;
             direct.op = Node::Op::Emit;
             direct.nodeId = "__direct__";
-            direct.prototype = module->exportId;
+            direct.prototype = module.exportId;
             direct.parentKind =
                 invocation.parent ? Node::ParentKind::Invocation : Node::ParentKind::Root;
             std::set<std::string> suppliedSlots;
             for (const auto& binding : invocation.slotBindings) {
-                const auto slotIt = module->prototypes.at(module->exportId).slots.find(binding.id);
-                if (slotIt == module->prototypes.at(module->exportId).slots.end() ||
+                const auto slotIt = module.prototypes.at(module.exportId).slots.find(binding.id);
+                if (slotIt == module.prototypes.at(module.exportId).slots.end() ||
                     !suppliedSlots.insert(binding.id).second) {
                     addCxtError(diagnostics, "cxt.v2.slot_invalid",
                                 "Unknown or duplicate prototype slot binding", binding.id);
@@ -151,8 +158,8 @@ auto CxtV2Loader::expand(std::string_view jsonText, const CxtV2Invocation& invoc
         }
         for (const auto& node : nodes) {
             if (node.op == Node::Op::Emit) {
-                const auto prototypeIt = module->prototypes.find(node.prototype);
-                if (prototypeIt == module->prototypes.end()) {
+                const auto prototypeIt = module.prototypes.find(node.prototype);
+                if (prototypeIt == module.prototypes.end()) {
                     addCxtError(diagnostics, "cxt.v2.prototype_missing",
                                 "Emit references a missing prototype", node.prototype);
                     continue;
@@ -213,7 +220,7 @@ auto CxtV2Loader::expand(std::string_view jsonText, const CxtV2Invocation& invoc
     state.chart.chartId = invocation.chartId;
     Bindings indices;
     std::vector<SemanticIdentityStep> path;
-    expandNodes(pattern->nodes, *module, *pattern, invocation, parameters, indices, path, state,
+    expandNodes(pattern->nodes, module, *pattern, invocation, parameters, indices, path, state,
                 diagnostics, limits, 0U);
 
     // Resolve sibling emission parents after all entities exist, allowing forward references.

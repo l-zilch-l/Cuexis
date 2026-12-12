@@ -6,6 +6,8 @@ status: candidate
 authority: owns
 -->
 
+维护范围（2026-11-29）：[ADR 0048](../adr/0048-latest-chart-gameplay-only.md) 已取消本格式的持续旧版本兼容维护要求。本文保留字段与已有实现的解释；当前目标见 [CURRENT_STATUS](../CURRENT_STATUS.md)。现存旧代码不代表新线长期兼容承诺，但在役期间保留原有检查；实际退役后才移除专属测试，切换按原构建/测试矩阵验收。
+
 2026-10-11 RPA合同修订：owner已选择capture-time、T2/O1/I1/C1/L1、G1/Q1/K1、TB-05和R2，
 并授权其余普通设计由代理收敛。正常输入顺序/身份沿execution profile，控制cut、R2 Fact、
 连续前缀/时钟观察、Replay/Seek及新profile/Recovery版本归
@@ -29,7 +31,10 @@ projection scope 绑定当前 Ledger；Seek/restore/分支重建全部临时 cur
 一次 swap；失败保持旧画面。纯表现变动不进入判定四分量，恢复重取当前有效 binding/resource。
 
 resolver 层域固定 Initial < Behavior < Animation < GameplayOverride < HostOverride <
-StudioPreviewOverride。priority 仅在同层比较；不使用 Host magic priority 模拟 Gameplay。
+StudioPreviewOverride。priority 仅在同层比较；不使用 Host magic priority 模拟 Gameplay。求值由
+`RuntimeSession` 帧求值中的显式 `PropertyResolver::applyLayer`/`applyOverrides` 调用序列决定
+（`engine/runtime/src/runtime_session.cpp`）；`PropertyResolver` 的 `seenLayers` 只检测同一层内重复写，
+`PropertyLayer` 的物理 enum 值只作位掩码索引，不表示求值顺序。
 Gameplay PresentationTick 使用显式 signed i64 绝对区间：有限 [start,end)，start<end；
 或显式 UntilReset。T 上先去除 end<=T，再激活 start<=T<end；越过整段不补发瞬时画面。
 同 Tick 不按 queue 插入顺序选赢家；同 Fact/target 等值折叠，异值且不能静态证明互斥的绑定
@@ -160,6 +165,8 @@ W 类缺口（W-class gap）的编号规则、字段定义与登记位置**不�
 
 ## 2. 版本层级与兼容
 
+2026-11-29 维护范围澄清：按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)，当前与后继主线仅维护一份 Chart 和一份 Gameplay，具体目标见 [CURRENT_STATUS](../CURRENT_STATUS.md)。下文 §2.1–§2.5 的 V2 组合、迁移与兼容矩阵保留为旧实施合同，不能再用于要求新主线支持旧版本或补齐跨代兼容矩阵。当前目标的版本拒绝、源/成品一致性与构建测试仍须验证；在役旧实现继续执行既有检查，不能据此豁免失败。
+
 ### 2.1 唯一合法版本组合
 
 | 字段 | 归属 | 合法取值 | 处置 |
@@ -170,7 +177,7 @@ W 类缺口（W-class gap）的编号规则、字段定义与登记位置**不�
 | `candidateRevision` | Packed header | `2`（既有静态 Capsule） / `3`（execution profile） | 2 保留原 round-trip；3 完整执行字段见 Capsule §12；不自动迁移 |
 | gameplay revision | Packed header | 显式携带 | 必填；Reader 不得推断 |
 
-**唯一合法组合是外层 `version = 5` 与 `gameplay.version = 2`。** 该组合取代
+**本节 V2 旧实施基线的唯一合法组合是外层 `version = 5` 与 `gameplay.version = 2`；当前目标的 v3 作者面见 §2.6。** 该组合取代
 [FORMAT_BOUNDARY](../proposals/research/gameplay-v2/FORMAT_BOUNDARY.md) §5.1 / §6 中的
 `gameplay.version = 1` 草案取值（该研究稿的 §5.1 与 §6 与 PD §4.1 / AM §2 冲突，见 CM-V05）。
 被取代的只是版本条款本身；研究稿的其余内容按 `revise` 处置保留，不整篇 supersede
@@ -198,6 +205,8 @@ W 类缺口（W-class gap）的编号规则、字段定义与登记位置**不�
 
 ### 2.4 兼容矩阵
 
+本节记录 V2 原有互换性要求及当时的未决项，不再派发跨代 Chart/Gameplay 兼容矩阵细化工作。当前唯一目标仍验证实际工具链、载体、wire/profile、能力与预算，源输入和两种成品须恢复相同语义；同一目标的正确性验证不因取消跨代兼容而删除。
+
 兼容性分四层，与 CM-X03 一致：**格式层 / 语义层 / 判定层 / 设备层**。向后兼容只在对应层存在
 显式声明时成立。互换性至少需要覆盖下列维度的矩阵：
 
@@ -222,7 +231,7 @@ W 类缺口（W-class gap）的编号规则、字段定义与登记位置**不�
 ### 2.6 Candidate Gameplay v3 author face (beat-us)
 
 本节是候选 `gameplay.version=3` 作者面的字段与约束投影，随 RR-FMT / RR-ADV 的 T-11 交付，
-**尚未**成为默认发行格式；旧 v2 与 Chart v4 路径的接受集不变。文件位置为
+**尚未**成为默认发行格式；当前代码仍有旧 v2 与 Chart v4 路径，正式切换前按各自既有合同检查；切换后的当前主线不承诺接受这些旧输入。文件位置为
 `schemas/candidate/cuexis.gameplay-author.beat-us.v3.schema.json`，由
 `schemas/candidate/cuexis.chart.beat-us.v5.schema.json` 的根 `gameplay` 字段引用。外层 Chart 必须
 是 `format="cuexis.chart"`、`version=5`，且 `requiredExtensions` **只**声明格式扩展
@@ -1414,6 +1423,8 @@ Requirement 的稳定寻址身份（CM-I03、FB §7）：
 ```
 
 `emissionPath` 是由稳定 `nodeId` 与 Repeat index 构成的有序路径。
+
+JSON 表面（作者源、configuration JSON、selected entry 与 compiled directory 元数据）以 canonical u64 十进制字符串表示该 index；wire 的 E 仍为二进制 u64。编码与拒绝规则见 [author profile](gameplay-v2-author-profile.md) 与 [prepared-artifact](../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#cxc-条目源包及派发)（owner 2026-12-04 决定严格字符串；旧数字候选产物不再接受，S5 重冻结）。
 
 | 变化 | Requirement identity | canonical / judgement identity |
 | --- | --- | --- |

@@ -47,17 +47,18 @@ void HostCoordinator::reportAllocationFailure(std::optional<StepKey> key) const 
 
 HostCoordinator::HostCoordinator(HostContext context,
                                  std::vector<std::optional<ControlReceipt>> records,
-                                 std::uint64_t firstCommand)
-    : context_(context), records_(std::move(records)), nextCommand_(firstCommand) {}
-auto HostCoordinator::create(HostContext context, std::size_t capacity, std::uint64_t firstCommand)
-    -> core::Result<HostCoordinator> try {
+                                 std::uint64_t firstCommand, ResumeEpochPolicy policy)
+    : context_(context), records_(std::move(records)), nextCommand_(firstCommand),
+      resumePolicy_(policy) {}
+auto HostCoordinator::create(HostContext context, std::size_t capacity, std::uint64_t firstCommand,
+                             ResumeEpochPolicy policy) -> core::Result<HostCoordinator> try {
     const internal::pd::memory::ExecutionTagScope memoryScope{
         internal::pd::memory::ownerMain, internal::pd::memory::domainCommandHost};
     if (!context.sessionScope || !context.clockSegment || !context.runEpoch || capacity < 2)
         return core::unexpected(
             failure("profile_incomplete", "Explicit coordinator context and capacity required"));
     return HostCoordinator{context, std::vector<std::optional<ControlReceipt>>(capacity),
-                           firstCommand};
+                           firstCommand, policy};
 } catch (...) {
     return core::unexpected(failure("capacity_exceeded", "Control record reservation failed"));
 }
@@ -88,7 +89,7 @@ auto HostCoordinator::accept(const ControlRequest& request, std::uint64_t decisi
         request.target.context != request.context || context_.controlSequence == UINT64_MAX ||
         request.context.controlSequence != context_.controlSequence + 1 || !request.operationId ||
         request.operationId < nextOperation_ || request.commandOrdinal < nextCommand_ ||
-        !validNextContext(request))
+        !validNextContext(request, resumePolicy_))
         return core::unexpected(failure("context_stale", "Control identity or context invalid"));
     if (active_ && request.kind != ControlKind::close)
         return ControlReceipt{
@@ -156,7 +157,7 @@ auto HostCoordinator::preflight(const ControlRequest& request) -> core::Result<b
         request.target.context != request.context || context_.controlSequence == UINT64_MAX ||
         request.context.controlSequence != context_.controlSequence + 1 || !request.operationId ||
         request.operationId < nextOperation_ || request.commandOrdinal < nextCommand_ ||
-        !validNextContext(request))
+        !validNextContext(request, resumePolicy_))
         return core::unexpected(failure("context_stale", "Control identity or context invalid"));
     if (active_)
         return false;

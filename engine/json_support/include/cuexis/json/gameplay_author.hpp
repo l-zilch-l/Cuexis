@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 
+namespace cuexis::json {
+class Value;
+}
 namespace cuexis::json::gameplay {
 // Owning semantic DTOs. JSON objects, readers and third-party DOM types do not escape this module.
 struct Q {
@@ -294,6 +297,9 @@ struct AuthorSource {
 struct SourceLimits {
     std::size_t maxInputBytes, maxNestingDepth, maxStringBytes;
 };
+// Build-only projection of a schema-validated v3 payload and its owning Core module.
+[[nodiscard]] auto readBeatGraphFields(const Value& payload, const Value* module)
+    -> core::Result<AuthorSource>;
 [[nodiscard]] auto readAuthorSource(std::string_view original, SourceKind kind, SourceLimits limits)
     -> core::Result<AuthorSource>;
 } // namespace cuexis::json::gameplay

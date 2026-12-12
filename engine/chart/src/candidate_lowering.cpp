@@ -1,4 +1,5 @@
 #include <cuexis/chart/candidate_lowering.hpp>
+#include <cuexis/chart/execution_identity.hpp>
 
 #include "diagnostic_limit.hpp"
 #include "packed_identity_internal.hpp"
@@ -46,22 +47,9 @@ struct OrderedEntity final {
     const CanonicalEntity* entity{};
 };
 
-[[nodiscard]] auto executionId(const CanonicalEntityIdentity& identity,
-                               std::span<const std::byte> identityBytes) -> std::string {
-    if (const auto* explicitIdentity = std::get_if<ExplicitEntityIdentity>(&identity)) {
-        return explicitIdentity->objectId.value;
-    }
-
-    constexpr std::string_view domain{"cuexis.entity.execution-id.v5.candidate.1"};
-    std::vector<std::byte> preimage;
-    preimage.reserve(domain.size() + 1U + identityBytes.size());
-    const auto domainBytes = std::as_bytes(std::span<const char>{domain.data(), domain.size()});
-    preimage.insert(preimage.end(), domainBytes.begin(), domainBytes.end());
-    preimage.push_back(std::byte{0});
-    preimage.insert(preimage.end(), identityBytes.begin(), identityBytes.end());
-    const auto digest =
-        detail::sha256(std::span<const std::byte>{preimage.data(), preimage.size()});
-    return "v5g1:" + detail::sha256Hex(digest);
+[[nodiscard]] auto executionId(const CanonicalEntityIdentity& identity, std::span<const std::byte>)
+    -> std::string {
+    return candidateExecutionId(identity);
 }
 
 [[nodiscard]] auto toRuntimeComponents(const CanonicalEntity& entity,
@@ -103,6 +91,26 @@ struct OrderedEntity final {
 }
 
 } // namespace
+
+auto candidateExecutionId(const CanonicalEntityIdentity& identity) -> std::string {
+    if (const auto* explicitIdentity = std::get_if<ExplicitEntityIdentity>(&identity)) {
+        return explicitIdentity->objectId.value;
+    }
+    const auto identityBytes = packed::identity_detail::canonicalIdentityBytes(identity);
+    if (!identityBytes) {
+        return {};
+    }
+    constexpr std::string_view domain{"cuexis.entity.execution-id.v5.candidate.1"};
+    std::vector<std::byte> preimage;
+    preimage.reserve(domain.size() + 1U + identityBytes->size());
+    const auto domainBytes = std::as_bytes(std::span<const char>{domain.data(), domain.size()});
+    preimage.insert(preimage.end(), domainBytes.begin(), domainBytes.end());
+    preimage.push_back(std::byte{0});
+    preimage.insert(preimage.end(), identityBytes->begin(), identityBytes->end());
+    const auto digest =
+        detail::sha256(std::span<const std::byte>{preimage.data(), preimage.size()});
+    return "v5g1:" + detail::sha256Hex(digest);
+}
 
 auto lowerStaticCandidateRuntime(const CanonicalSemanticChart& chart, const ChartLimits& limits,
                                  bool gameplayValidated) -> CandidateRuntimeArtifactResult {

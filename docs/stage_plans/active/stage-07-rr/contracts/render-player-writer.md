@@ -2,9 +2,9 @@
 
 状态：candidate
 
-更新日期：2026-11-23
+更新日期：2026-12-05
 
-实现状态：未实施。
+实现状态：部分实施。应用目录与根配置迁移（F313/F316 的目录与构建方向）已实施；P5 内部 Writer 与显式迁移（T-16 S1–S7）已实施并通过库/进程验收（两个 checked 写重载、v4 差分写、迁移 `chart.migration.data_loss`、`cuexis_chart_migrator` 帮助/退出/提交恢复行为、RR-F143 Windows worker 宽路径、`chart.writer.identity_loss`）。S8 已删除旧 `ChartWriter::write(ChartDocument)` 与 `writeV4` 过渡入口及对应 parity/characterization 引用，production/test-only 调用方均已清零。其余候选能力未实施。
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.contract-render-player-writer
@@ -14,6 +14,12 @@ topics: player.wait-policy, chart-v5.render-alpha
 -->
 
 初始代码核对基线：`9623efa3`；当前设计包含后续已接受修订。本页给定 P2/P4/P5 的实施规则，相关任务已按[计划采用入口](../plan.md#唯一派单授权入口)纳入本轮统一安排，不再单列 P4/P5 范围审批。旧内容布局、桥接和替代探针归 R5，其余作者数据、会话、Player 与 Writer 按对应任务验收；生产启动、正式发布和保护符号退出各依原门禁执行。`candidate` 表示未实施、未发布，已定行为见[架构设计附页](../architecture-design.md)。
+
+维护范围（2026-11-29）：按 [ADR 0048](../../../../adr/0048-latest-chart-gameplay-only.md)只维护当前选定目标，不新增长期旧版本兼容义务。本文既有构建与验收向量完整保留；P5-01–07 等在对应代码仍在役时继续执行，只有旧实现从所有受支持构建路径退役、调用清理并完成原有适用检查后，才可调整其专属验收。当前目标仍使用的共享路径继续保持全部测试。
+
+**P5/T-16 实施快照（2026-12-05）。** S1–S5 已提交并推送。`ChartWriter::write` 的两个 checked 重载返回 `ChartWriteResult`（合法文本 + 完整损失列表）；v3 反向编码补全 typed 字段，v4 从 typed 差分编辑保留原 DOM 与未编辑参数引用，重读后按 Reader 值和引用比较。`ChartMigrator` 在转换与 Writer 两阶段收集损失，按全定位/`kind`/`detail` 排序去重并合并来源，任一损失发 `chart.migration.data_loss` 且 `artifact=nullopt`、不产生 report/chartJson/reportJson；成功报告与三组 golden 字节不变。`cuexis_chart_migrator` 单独 `--help` 为 stdout/退出 0、无文件副作用，迁移损失拒交退出 1，参数/读取/路径/提交失败退出 2；双文件临时/备份/rename 提交失败附阶段、路径与系统错误，恢复失败保留备份。RR-F143 Windows worker 使用 native 宽路径与显式 UTF-8 参数转换/Windows argv 引用。库与进程证据在本地 `out/review/stage-07-rr/t16-*`（不入库）。
+
+剩余（2026-12-05 S8 后）：`chart.writer.identity_loss` 已实现并由 `behavior_candidate.cpp` 的 identity 路径使用；旧 `write(ChartDocument)`/`writeV4` 入口及 parity/characterization 引用已删除。RR-F143 合同只针对 Windows worker 的逐字节宽化，非 Windows 分支使用 byte path、不属该发现验收面（可选 WSL 证据方案见 [T-16](../tasks/T-16.md)）。
 
 ## P2：同提交布局与呈现
 
@@ -279,7 +285,7 @@ Player 根据已校验内容描述精确匹配随发行编入的支持表：`(�
 
 观察和呈现步进用真实 owner 采样/处理时序上的可靠 frontier，沿 P1/P3 的容量与时钟门禁；手工 `hStep/tStep` 保留于显式开发输入。普通设备偏好、音量或现有受校验的设备校正配置可使用，仍需符合宿主行的边界。
 
-启动来源、选定条目标识、用途、启动偏好锁定到进程结束。显式 path 解析 CLI 后即绑定；自动选择在第一次成功解析到条目标识时绑定，包括随后设备/准备失败的情形；若首次打开失败尚无条目标识，F5 再按启动参数解析一次。`Load` 仅入场一次；外壳没有选谱/热换用途。无来源正式普通启动：Empty、可关闭窗口「无资源」，测试专用缺省样例另留。正式来源形状有效时先有可关闭外壳，Load 成功为 Loaded，再沿当前启动行为发一次 Play；有来源但文件缺失、坏谱、缺资源、模式校验、准备或接入失败进入 Failed，窗口显示简短实际原因，详细诊断带来源和底层原因写 stderr，窗口保留可 F5 或 Quit，不显示「无资源」或悄悄降级。Reload 重读**同一配置来源和条目**、重新按主音乐声明选择新内容的时钟并核验同一用途，成功仍零点暂停、静音等待 Play；Retry 保持 A 的已准备配置，不走 I/O。CLI 语法正确但不受支持的内容同样保留错误窗口并停播；沿用 `player.session.prepare_failed` 的阶段/cause 或已有具体能力诊断，不把能力不足报为未知参数或包损坏，不降级。
+启动来源、选定条目标识、用途、启动偏好锁定到进程结束。显式 path 解析 CLI 后即绑定；自动选择在第一次成功解析到条目标识时绑定，包括随后设备/准备失败的情形；若首次打开失败尚无条目标识，F5 再按启动参数解析一次。`Load` 仅入场一次；外壳没有选谱/热换用途。无来源正式普通启动：Empty、可关闭窗口英文 `No source`（2026-12-12 owner 要求 Player 只显示英文，窗口内文字统一用 SDL 自带的 ASCII 调试字体，不手工绘制字形），测试专用缺省样例另留。正式来源形状有效时先有可关闭外壳，Load 成功为 Loaded，再沿当前启动行为发一次 Play；有来源但文件缺失、坏谱、缺资源、模式校验、准备或接入失败进入 Failed，窗口显示简短实际原因，详细诊断带来源和底层原因写 stderr，窗口保留可 F5 或 Quit，不显示 `No source` 空态或悄悄降级。Reload 重读**同一配置来源和条目**、重新按主音乐声明选择新内容的时钟并核验同一用途，成功仍零点暂停、静音等待 Play；Retry 保持 A 的已准备配置，不走 I/O。CLI 语法正确但不受支持的内容同样保留错误窗口并停播；沿用 `player.session.prepare_failed` 的阶段/cause 或已有具体能力诊断，不把能力不足报为未知参数或包损坏，不降级。
 
 关闭时仍有未恢复加载或运行故障则非零退出，即使曾成功加载过；发生过错误但已恢复后正常关闭为 0。无资源窗口正常关闭，以及 Stop、自然结束后的正常关闭均为 0；Stop 和自然结束不强制关闭。普通被拒控制命令不自动计作未恢复运行故障。语法错误和致命外壳错误非零退出；沿用现有错误出口，不新建退出码框架。
 
@@ -298,7 +304,7 @@ Player 根据已校验内容描述精确匹配随发行编入的支持表：`(�
 
 `Retry@0` 默认 `Playing@0`；提交前已受理独立新 Pause 时，Pause 优先，直接静音提交 `Paused@0`，中间无 Play 或输出。Seek 使用现有有限、非负与音频可达性校验，实时游玩拒绝 `player.command.seek_gameplay_unsupported`。普通 Stop 重置待播位置至 0；Stopped 后普通 Seek 只改下一次 Play 起点，Retry 总从零。有 A 的 Failed Retry 需先恢复必要设备再开始；Failed Rebuild 只清画面原因，局已 Faulted 或仍有非画面故障则保持 Failed，不能借其续局。无配置的 Reload 一律 `player.command.source_unavailable`（先于表中 Reload 状态判断）。单一事务期间普通准入仅允许 Quit、独立持久 Pause 登记及当前事务所需回执；设备等待态至多一个用户 Retry 重开意图由唯一 owner 写入既有事务记录，暂不调用 `evaluatePlayerCommand`，也不声称设备已回滚或新局成功。原事务按既有取消/终态、清理和 ACK 收束并清除 `transactionInProgress` 后，该意图才作为一次普通 Retry 经过纯函数准入，再按 D-13 建立新 `RunKey` 且仍须满足原设备条件。其他重叠 Retry/Reload/Rebuild/Seek/Load/Play/Stop 仍拒绝 `player.command.transaction_in_progress`，不排队重做。收尾正在运行时 Stop 与 EOF 共用该次收尾，重复 Stop 不再结算。
 
-**准入纯值与提交事实（T-14）。** 基线 `engine/player_support/include/cuexis/player_support/player_command.hpp` 的 Context 只有 `state/transactionInProgress`，Decision 只有 `state/duplicate`；不足以直接实施上表。该库为仓内静态支持库；T-14 先按[应用分层](#应用分层与内部入口f313f316)迁至 `app/player_support`，再在同一非安装头追加以下值，不改已装 Playback 类型。Context 保留原成员，追加 `bool hasActiveContent, hasConfiguredSource, initialLoad, realtimeGameplay`（均缺省 false）及 `PlayerPauseAdmission pauseAdmission{None}`；该枚举为 `None, CurrentRun, PendingNewRun, AlreadyHeld`。唯一 owner 在受理命令时，从当前 A、锁定来源、首装是否尚未尝试、用途和原暂停原因/事务记录构造值；Pause 的 context/operation 和非零来源先过原门禁，再区分本局新来源、新局事务待定来源或已登记来源。`initialLoad` 在第一次 Load 受理时耗尽，失败后也不恢复；PendingNewRun 仅用于已受理的 Retry/Reload 事务；其中重复的 pending 来源仍归 PendingNewRun，共享该事务终态。AlreadyHeld 只表示本局已完成冻结确认的既有原因，不能提前确认尚未提交的新局。不能据调用方自填值绕过 owner 校验。
+**准入纯值与提交事实（T-14）。** 基线 `engine/player_support/include/cuexis/player_support/player_command.hpp` 的 Context 只有 `state/transactionInProgress`，Decision 只有 `state/duplicate`；不足以直接实施上表。该库为仓内静态支持库；T-14 先按[应用分层](#应用分层与内部入口f313f316)迁至 `app/player_support`（2026-12-05 目录迁移已实施），再在同一非安装头追加以下值，不改已装 Playback 类型。Context 保留原成员，追加 `bool hasActiveContent, hasConfiguredSource, initialLoad, realtimeGameplay`（均缺省 false）及 `PlayerPauseAdmission pauseAdmission{None}`；该枚举为 `None, CurrentRun, PendingNewRun, AlreadyHeld`。唯一 owner 在受理命令时，从当前 A、锁定来源、首装是否尚未尝试、用途和原暂停原因/事务记录构造值；Pause 的 context/operation 和非零来源先过原门禁，再区分本局新来源、新局事务待定来源或已登记来源。`initialLoad` 在第一次 Load 受理时耗尽，失败后也不恢复；PendingNewRun 仅用于已受理的 Retry/Reload 事务；其中重复的 pending 来源仍归 PendingNewRun，共享该事务终态。AlreadyHeld 只表示本局已完成冻结确认的既有原因，不能提前确认尚未提交的新局。不能据调用方自填值绕过 owner 校验。
 
 Decision 保留原成员，追加 `PlayerCommandEffect effect{Execute}`（`Execute, RegisterPause, AlreadySatisfied`）和 `PlayerSuccessStatePolicy successPolicy{Fixed}`（`Fixed, RetryAfterDevices, ReloadPaused, ResumeAfterReasons, RebuildAfterFacts`）。`evaluatePlayerCommand` 仍为纯函数，返回准入/成功策略或已有稳定拒绝，不读设备、不登记暂停、不发布状态。先拒未知 kind 和 Empty 持 A 的不一致，再检查 Reload 有来源，之后处理事务互斥：合格 Pause 返回 RegisterPause 或 AlreadySatisfied，不能先被 busy 分支拒绝；其余重叠命令拒绝。非事务按上表查 A/来源/首装/用途。Paused 的同源 Pause 成功返回 AlreadySatisfied、`duplicate=true`，不重复冻结；Playing 的 Play、Stopped 的 Stop 仍是表中 duplicate 错误，正在收尾的重复 Stop 由 owner 合流。Quit 沿既有关闭请求，不塞入这八命令枚举。
 
@@ -377,8 +383,9 @@ Stop 复用现有 capture epoch/fence。T-14 的 Playing 路径先预检槽/时�
 2026-11-23 owner 选择将完整应用分层纳入本轮，以下为已接受范围的实施设计，尚未实现。目标是让应用职责位于 `app/`、引擎不反向装配应用，并让每条跨模块内部访问都有明确的提供方和消费者。沿 D-11 复用同一会话控制实现；保留参考应用所需的窄内部协作，不增加另一个 Player SDK 或通用桥接框架。
 
 - **T-08 内部入口。** 将 `engine/playback/src/replay_identity.hpp` 的现有实现原样迁至 `engine/playback/internal/cuexis/playback/replay_identity.hpp`，更新 Playback、自带 Player、host 和现有测试的全部引用。保留 `ReplayIdentityAccess` 的现有 friend、签名、身份字节与拒绝规则，不增加导出或安装头。与已有 `execution_host_access.hpp` 一起，只向具名仓内 host/测试目标提供 PRIVATE include 根；不得把整个 `playback/src` 暴露给应用。共享库继续消费同一个 Playback，旧已安装入口遵守其兼容窗口。
-- **T-14 应用目录与配置。** 将 `engine/player_support` 整体迁至 `app/player_support`，保留 `cuexis_player_support`、alias、原 include 拼写与命名空间，不安装该目标或头。根 CMake 在 `engine` 之后、`tools/tests` 之前进入 `app`：Player 开启或其支持测试开启时创建 player_support；候选且 Player 或相关测试开启时创建 execution_host_support；只有 Player 开启才进入窗口程序目录。移除 `engine/CMakeLists.txt` 对上述两个 app 支持目标的创建，根 active-target/ALLOWED 按实际存在性登记，`tests/player_support` 同条件注册。SDK-only、Player OFF 的 headless 测试均可独立配置，不为测试引入 SDL/GL。
+- **T-14 应用目录与配置。** 将 `engine/player_support` 整体迁至 `app/player_support`，保留 `cuexis_player_support`、alias、原 include 拼写与命名空间，不安装该目标或头。根 CMake 在 `engine` 之后、`tools/tests` 之前进入 `app`：Player 开启或其支持测试开启时创建 player_support；候选且 Player 或相关测试开启时创建 execution_host_support；只有 Player 开启才进入窗口程序目录。移除 `engine/CMakeLists.txt` 对上述两个 app 支持目标的创建，根 active-target/ALLOWED 按实际存在性登记，`tests/player_support` 同条件注册。SDK-only、Player OFF 的 headless 测试均可独立配置，不为测试引入 SDL/GL。2026-12-05 该段已实施：目录迁移、根/engine/app 配置、active-target 存在性登记与架构门禁的应用边界检查已落地，隔离副本的未许可 internal、`engine/*/src` 引用、engine 侧 app 目标引用与 app 头安装阴性对照均按预期拒绝；Player ON/candidate/shared 配置与安装面复验仍待完成。
 - **T-14 唯一控制权。** `app/execution_host` 继续持有 owner/channel/protocol 和设备协调；Player 只做配置、输入与窗口装配。迁移后的 `player_support` 对消费者提供纯值命令/配置，不依赖 Playback、SDL 或 GL，头与跨目标签名不泄漏 JSON DOM。内部配置解析复用原 `config_json` 与 `json_support`，随目录整体迁移，保持校验、诊断和配置身份；不为消除内部解析依赖另建配置层。T-14 按原 D-11 完成旧控制分支的实际消费者迁移后删除重复控制实现；暂存的旧公开 SDK 转发不重新持有状态。不得把同一控制器复制为普通/判定两套。
+- **T-14 重开凭据（2026-12-05 实施）。** 文件 Project 与文件 CXC 工厂在首次实际解析时于 `PlaybackSource` 内部状态记录实际 carrier、原始载体路径与首次实际 entry；build-only 入口 `cuexis/playback/source_credential_access.hpp` 只向具名仓内消费者 `app/player/src/player_control.cpp` 提供读取与按锁定 entry 重开，默认共享库仅具名导出 `detail::SourceCredentialAccess::credential` 与 `reopen`，`detail` 命名空间整体仍封闭，安装公共头只增加 friend 与 private static 接缝声明。Player 在首次解析成功后把规范 locator（`carrier:path|entry:entryPath`）记为会话锁定身份；Reload/F5 重开同一 carrier 与同一 entry 并重读字节，bootstrap 或配置路径变化不能改选其它 entry，首次 prepare/设备失败不清除该身份。chart text、typed project、CXC memory 与候选 gameplay 载体没有文件凭据，保持原配置身份；显式 candidate entry 继续按 `|candidate:` 保留。
 - **合法的内部工具。** 现有 `cuexis_internal/sha256.hpp` 是配置/路由身份的共享算法，保留同一实现与原摘要；`allocation_observer.hpp`、`presentation_metrics.hpp`、`execution_diagnostics.hpp` 是原测量/故障观察设施，保留 testOnly 开关和非致命观察语义；`pixel_probe.hpp` 仅由既有 `player_smoke.cpp` 使用。T-08 在现有 `VerifyArchitecture.cmake` 中登记实际消费文件到这些具名头的封闭许可，T-14 随目录搬迁更新路径。该许可不授予其它引擎内部头、其它源文件或目录通配访问，也不把测试设施安装到 SDK。
 
 F313 的门禁扩展在现有 CMake 检查中完成：扫描全部 `app/` 的头与 TU（T-14 完成后包含搬迁的支持库），规范化引号相对路径与尖括号 include，拒绝解析到任意 `engine/*/src` 的直接引用；跨模块 internal 引用仅允许上列具名入口与实际消费者。同步检查提供目标的 include 可见性、引擎链接图不得到达 app 目标、安装目录不得含 app/内部头。T-08 引入入口和 include 规则，T-14 完成目录/构建方向门禁，T-15 的新增装配同样接受规则。封闭表与现有检查脚本为唯一维护点，不另建依赖数据库或声称自动证明合同语义。
@@ -415,7 +422,7 @@ struct ChartWriteResult final {
 
 ### 工具外部行为
 
-按 [D-16 已接受共识](../architecture-design.md#外部行为2026-11-21-owner-已接受拟实施)，离线迁移、编译、打包工具一次命令完成后退出，明确输入/输出，成功 0、失败非零；沿用各工具现有诊断码、路径及各自已有错误分类。迁移工具保留现有具体 1/2 分类，不将这些数字推广到编译/打包工具。本轮具名四个入口：T-13 的 `cuexis_gameplay_assemble`、`cuexis_chart_candidate`、`cuexis_cxc_pack`，T-16 的 `cuexis_chart_migrator`。只有单独传 `--help` 才走帮助分支：在打开输入/输出前向 stdout 输出帮助、stderr 为空、退出 0，无文件副作用；混用及其它坏参数沿每个工具既有分类。迁移工具现有单独 `--help` 被当作参数错误返回 2，后续须更新；主体参数保留单输入及显式 `--input`、`--output`、`--report`（各一次）与可选 `--target 3|4` 默认 3。迁移单独 `--help` 到 stdout、退出 0，无文件操作；混用 `--help` 与迁移选项仍是参数错误，输出 usage 到 stderr、返回 2。
+按 [D-16 已接受共识](../architecture-design.md#外部行为2026-11-21-owner-已接受拟实施)，离线迁移、编译、打包工具一次命令完成后退出，明确输入/输出，成功 0、失败非零；沿用各工具现有诊断码、路径及各自已有错误分类。迁移工具保留现有具体 1/2 分类，不将这些数字推广到编译/打包工具。本轮具名四个入口：T-13 的 `cuexis_gameplay_assemble`、`cuexis_chart_candidate`、`cuexis_cxc_pack`，T-16 的 `cuexis_chart_migrator`。只有单独传 `--help` 才走帮助分支：在打开输入/输出前向 stdout 输出帮助、stderr 为空、退出 0，无文件副作用；混用及其它坏参数沿每个工具既有分类。迁移工具单独 `--help` 已实现为 stdout 帮助、退出 0、无文件操作（2026-12-05 T-16）；主体参数保留单输入及显式 `--input`、`--output`、`--report`（各一次）与可选 `--target 3|4` 默认 3。混用 `--help` 与迁移选项仍是参数错误，输出 usage 到 stderr、返回 2。
 
 迁移发现损失即在 stderr 报具体码与路径并失败，不交付有损成品，也不写失败报告文件。进入提交前已有输出及报告字节不变；两个目标与输入须按现有 `samePath` 校验互异。进入写盘沿用现有同目录两个临时文件都写好、备份已存在目标、依次 rename 新输出及新报告的顺序。失败时撤已发布的新文件、尝试从各自备份恢复原目标、清本次临时件；回滚操作失败时保留未恢复的备份，沿 `chart.migration.output_commit_failed` 写 stderr，附失败阶段（`stage=write_temporary|backup_output|backup_report|publish_output|publish_report|restore_output|restore_report|remove_new_output`）、目标/备份路径及系统错误；仍返回 2。恢复失败时不宣称文件已回到原状。保留 [D-19 保存职责](../architecture-design.md#d-19-sdk-示例与宿主试用)：Writer 报告损失，Studio/编辑器决定确认覆盖、另存或取消。编译、打包由各自任务完成外部行为，本节不扩 T-16。
 
@@ -458,10 +465,10 @@ Animator patch 采用 Resolver 的存在性语义：先按编辑后的模板拓�
 
 | 基线入口/调用方 | 新去向 |
 | --- | --- |
-| `ChartWriter::write(ChartDocument)`，`chart_migrator.cpp::migrateToV3` | `write(migrated,3,limits)`。先检查转换，再检查 Writer；两旧纯文本入口同批删，无转发。 |
-| `ChartWriter::writeV4`：`chart_migrator.cpp::finishV4Migration`、`behavior_candidate.cpp`、`tests/chart/{chart_writer_tests,chart_v4_c2_closure_tests,parse_characterization_tests}.cpp` | `write(source,4,limits)`；迁移、identity、closure/golden 样本仅在成功且无损后用 `text`。身份路径有损发 `chart.writer.identity_loss`，带首损失全定位及原因，无 identity。 |
+| `ChartWriter::write(ChartDocument)`，`chart_migrator.cpp::migrateToV3` | 已删除（T-16 S8）；迁移改用 `write(migrated,3,limits)`，先检查转换，再检查 Writer。 |
+| `ChartWriter::writeV4`：`chart_migrator.cpp::finishV4Migration`、`behavior_candidate.cpp`、`tests/chart/{chart_writer_tests,chart_v4_c2_closure_tests,parse_characterization_tests}.cpp` | 已删除（T-16 S8）；迁移与 `behavior_candidate.cpp` 用 `write(source,4,limits)`，identity 路径遇损失发 `chart.writer.identity_loss`（首损失全定位/kind/detail，无 identity）；closure/characterization 样本用 checked 写且要求 `losses` 空，parity oracle 改为同源 canonical 字节对照。 |
 | `chart_writer.cpp::chartDocumentValue` | 完整 v3 反向编码器；输出 JSON DOM 继续只在 Chart 内部。 |
-| `detail::writeV4Value`（旧 Writer、`chart_v4_resolver.cpp`） | 改为 `detail::serializeV4CanonicalValue(json::Value,const ChartLimits&)`；Writer 传编辑且核对的文档树，Resolver 继续传已解析原树，normal form 不变。移除旧 helper 名。 |
+| `detail::writeV4Value`（旧 Writer、`chart_v4_resolver.cpp`） | 保留原名，仅 `chart_v4_resolver.cpp` 继续使用（`serializeCanonical(..., true)` 的 v4 normal form）；S8 未改名以缩小内部 churn，旧公共入口 `writeV4` 已删除。 |
 | `detail::writeCanonicalValue`（`writeCanonicalJson`、`chart_v4_loader.cpp`） | 保留，作为全量 JSON 正规化，无 typed 源损失语义；删 `chart_v4_resolver_patching.cpp` / `chart_v4_resolver_program.cpp` 无使用的 writer-internal include。 |
 | `ChartWriter::writeCanonicalJson`：Migrator、`playback_session_prepare_stages.cpp`、`playback_identity_tests.cpp`、`parse_characterization_tests.cpp` | 保留 API、字节和调用目的；不得改走保存重载。 |
 | `ChartWriter::writeAnimationTemplate`：`chart_v4_resolver_program.cpp`、Writer/CXT 及解析特征测试 | 保留唯一 CXT 序列化及 golden。v4 loader 本身仍只读。 |

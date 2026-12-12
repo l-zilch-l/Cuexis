@@ -1,0 +1,23 @@
+T-06 F427 result excerpt (2026-12-02)
+
+Execution: two F427 implementation agents; owner relayed the result.
+Change revision: fd48ab09981627dd9ca23e2a5616305c433a174c
+Environment: Windows MSVC debug, real OpenGL.
+
+Presentation renderer test: F427 candidate detach terminates off owner and permits owner control
+- All tests passed (6 assertions in 1 test case).
+- destructForeign: exit=91; marker candidate-ready / before destruct-foreign / worker-start destruct.
+- moveForeign: exit=91; marker candidate-ready / before move-assign-foreign / worker-start move.
+- ownerControl: exit=0; marker candidate-ready / owner-complete.
+
+OpenGL test: F427 OpenGL candidate detach terminates off owner and permits owner control
+- All tests passed (6 assertions in 1 test case).
+- Both foreign-thread cases exit=91 with the same complete markers; owner control exits 0.
+
+Corroboration:
+- CTest lists both F427 tests; final F427 plus adjacent lifecycle run is 4/4, exit 0.
+- cuexis_architecture_tests is 1/1, exit 0.
+- The earlier 21:19 format failure is superseded by the final full-repository format pass.
+
+Scope: local F427 acceptance only. No cross-platform, Release, shared, or stage-level acceptance
+is implied.

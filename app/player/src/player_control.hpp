@@ -9,6 +9,8 @@
 #include "player_options.hpp"
 #include "player_surface.hpp"
 
+#include "../../execution_host/frame_layout_binding.hpp"
+
 #include <cuexis/audio/audio_clip.hpp>
 #include <cuexis/audio/audio_transport.hpp>
 #include <cuexis/playback/playback_session.hpp>
@@ -21,6 +23,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string_view>
 
 namespace cuexis::player {
@@ -39,18 +42,36 @@ struct PlayerCommand final {
         player_support::PlayerReloadPolicy::KeepChartTime};
     // Explicit replacement source. When empty the controller asks its configured source port.
     std::optional<playback::PlaybackSource> source{};
-    // Explicit target mode for Load. When empty the controller resolves the mode from the source
-    // instead of guessing from a failed load.
+    // Explicit target mode for Load, or for a Reload that must recover before the first bundle.
     std::optional<playback::PlaybackMode> mode{};
+    // Pause/Resume source. Zero means no source; one is the window player and every other
+    // participant uses its own non-zero value. The controller rejects a zero-source pause from a
+    // classified entry, while unclassified direct callers keep their legacy duplicate handling.
+    std::uint64_t pauseSource{};
 };
+
+// The window player's pause source. Other participants allocate their own non-zero values.
+inline constexpr std::uint64_t windowPauseSource = 1;
 
 // Operations the control layer cannot implement itself. The assembly layer supplies them.
 struct PlayerControlPorts final {
     std::function<core::Result<playback::PlaybackSource>()> makeSource;
+    // Identifies the source the factory just resolved. The controller stores this value on the
+    // first successful resolution so every later Reload can reopen that exact source without
+    // asking the factory again.
+    std::function<std::string(const playback::PlaybackSource&)> sourceLocator;
+    // Reopens the source named by a previously returned locator. The assembly must reopen that
+    // locator exactly and must not fall back to the currently configured path.
+    std::function<core::Result<playback::PlaybackSource>(std::string_view)> openLockedSource;
     std::function<core::Result<audio::AudioClipHandle>(playback::PreparedPlayback&,
                                                        audio::AudioClipStore&)>
         prepareClip;
     PlayerAudioOpener openAudio;
+    // Production realtime owner seam. When supplied, a HostClock Stop is handled by the
+    // ExecutionHost owner (capture route cut/flush, StopCut, one CompletedRun) instead of the
+    // legacy PlaybackSession control call. The ChartClock path and the no-seam fallback stay on
+    // the legacy branch.
+    std::function<core::Result<void>()> stopExecution;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     std::optional<PlayerGameplayProfile> gameplay{};
 #endif
@@ -81,6 +102,9 @@ struct PlayerLoadBundle final {
     playback::PreparedPlayback prepared;
     playback::PlaybackMode mode{playback::PlaybackMode::ChartClock};
     player_support::ResolvedSessionConfig config;
+    // Exact source identity resolved by the startup path. Interactive Load fills the controller's
+    // lock from the source factory instead.
+    std::string sourceLocator;
 };
 
 // Prepares one Load bundle without touching a renderer or an audio device. The caller owns the
@@ -124,6 +148,10 @@ class PlayerController final {
     void markFailed(std::string_view reason);
 
     [[nodiscard]] auto state() const noexcept -> player_support::PlayerAppState;
+    // Controller-local generation of the current run. Retry and Reload start a new generation and
+    // retire the previous pause reasons; the HostContext RunKey migration is a separate owner
+    // slice.
+    [[nodiscard]] auto runEpoch() const noexcept -> std::uint64_t;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     [[nodiscard]] auto gameplay() noexcept -> PlayerGameplay* {
         return gameplay_ ? &*gameplay_ : nullptr;
@@ -153,6 +181,10 @@ class PlayerController final {
     [[nodiscard]] auto shutdown() -> core::Result<void>;
 
   private:
+    // Why the application entered Failed. Rebuild clears only a presentation fault; any audio or
+    // run fault keeps the application Failed after the presentation repair.
+    enum class PlayerFailureKind : std::uint8_t { None, Presentation, Audio, Run };
+
     [[nodiscard]] auto runLoad(PlayerCommand& command) -> core::Result<void>;
     [[nodiscard]] auto runReload(PlayerCommand& command) -> core::Result<void>;
     [[nodiscard]] auto runRebuild(PlayerCommand& command) -> core::Result<void>;
@@ -160,7 +192,18 @@ class PlayerController final {
     [[nodiscard]] auto runPause() -> core::Result<void>;
     [[nodiscard]] auto runStop() -> core::Result<void>;
     [[nodiscard]] auto runSeek(double targetMs) -> core::Result<void>;
+    [[nodiscard]] auto runRetry() -> core::Result<void>;
 
+    // Retry helpers. `reconnectAudioForRetry` reuses the healthy decoded clip and only reopens the
+    // seat when the device is missing or reported an error.
+    [[nodiscard]] auto reconnectAudioForRetry() -> core::Result<void>;
+    [[nodiscard]] auto rewindRunToZero() -> core::Result<void>;
+    [[nodiscard]] auto startRunAfterRetry() -> core::Result<void>;
+
+    // Fills the pure context from the facts this adapter actually owns: active content, locked
+    // source, initial-install marker, gameplay use, and the pause classification it can prove.
+    [[nodiscard]] auto commandContext(const PlayerCommand& command) const
+        -> player_support::PlayerCommandContext;
     [[nodiscard]] auto sourceFor(PlayerCommand& command) -> core::Result<playback::PlaybackSource>;
     // Steps 1 to 6 of the fixed transaction. `session` becomes the active bundle on success.
     [[nodiscard]] auto commitBundle(playback::PlaybackSession& session,
@@ -168,9 +211,11 @@ class PlayerController final {
                                     playback::PreparedPlayback&& prepared,
                                     playback::PlaybackMode mode,
                                     player_support::ResolvedSessionConfig config,
-                                    bool restartTimeline) -> core::Result<void>;
+                                    bool restartTimeline, bool keepPaused) -> core::Result<void>;
     void discardClip(const std::optional<audio::AudioClipHandle>& clip);
-    void publishFailure(std::string_view reason) noexcept;
+    void publishFailure(std::string_view reason, PlayerFailureKind kind) noexcept;
+    // Stops the active output after a transaction fails before commit without discarding A.
+    void stopPlaybackAfterFailure() noexcept;
     [[nodiscard]] auto seekChartClock(double targetMs) -> core::Result<void>;
     [[nodiscard]] auto seekAudio(double targetMs) -> core::Result<void>;
 
@@ -183,7 +228,31 @@ class PlayerController final {
 
     player_support::PlayerAppState state_{player_support::PlayerAppState::Empty};
     bool transactionInProgress_{};
+    // True while the owning transaction is a Retry or Reload that will establish a new run. A
+    // qualified Pause received during it registers as PendingNewRun.
+    bool newRunTransaction_{};
+    // True once a bundle has been committed and until shutdown unloads it. The session object
+    // itself outlives shutdown so callers can still query its empty state.
+    bool hasActiveContent_{};
+    // True until the table accepts the initial Load. A failed transaction does not restore it.
+    bool initialLoad_{true};
+    // True after the first successful source resolution. Reload reopens the locked configured
+    // source instead of accepting a different one.
+    std::optional<std::string> lockedSourceLocator_;
     bool bundleReplaced_{};
+    PlayerFailureKind failureKind_{PlayerFailureKind::None};
+    // True when a presentation fault interrupted a Playing application. D-14 may resume that
+    // ordinary playback once the picture is repaired and no pause reason remains.
+    bool wasPlayingBeforePresentationFault_{};
+    std::uint64_t runEpoch_{};
+    // Pause reasons held by the current run, keyed by their source. Zero-source direct callers do
+    // not register a reason and keep the legacy duplicate handling.
+    std::set<std::uint64_t> pauseSources_;
+    // Pause reasons accepted while a Retry/Reload transaction was pending. They bind to the new
+    // run only when that transaction commits.
+    std::set<std::uint64_t> pendingPauseSources_;
+    std::optional<playback::PlaybackMode> requestedMode_;
+    std::optional<player_support::PlayerAppState> rebuildSuccessState_;
     playback::PlaybackMode activeMode_{playback::PlaybackMode::ChartClock};
     player_support::ResolvedSessionConfig sessionConfig_{};
     double timingOffsetMs_{};
@@ -219,6 +288,7 @@ struct PlayerPresentedFrame final {
     double renderMicroseconds{};
     presentation_renderer::IPresentationRenderer& renderer;
     PlayerController& controller;
+    const playback::experimental::LaidOutFrame* laidOutFrame{};
 };
 
 struct PlayerHooks final {
@@ -227,6 +297,9 @@ struct PlayerHooks final {
     std::function<core::Result<void>(const playback::FrameSnapshot& snapshot,
                                      std::uint32_t renderedFrames)>
         beforeSubmit;
+    std::function<core::Result<void>(const playback::experimental::LaidOutFrame&,
+                                     const playback::experimental::FrameTarget&, std::uint32_t)>
+        beforeLaidOutSubmit;
     std::function<core::Result<void>(const PlayerPresentedFrame& presented)> notePresented;
     std::function<core::Result<void>(const PlayerPresentedFrame& presented)> validatePresented;
 };
@@ -244,6 +317,11 @@ struct PlayerFrameLoop final {
     bool debugAxes{};
     bool showFps{};
     FrameDiagnostics* diagnostics{};
+    // Optional laid-out submit bridge installed by the assembly on the same backend as `renderer`.
+    // Without it the loop keeps the legacy snapshot path.
+    const playback::detail::FrameLayoutRendererBinding* layoutBinding{};
+    // By default the physical drawable is the full host. An embedding owner can supply a target.
+    std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget{};
     PlayerHooks hooks{};
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
     ScriptedPlaybackTrace* measurementTrace{};
@@ -252,6 +330,38 @@ struct PlayerFrameLoop final {
 };
 
 [[nodiscard]] auto openConfiguredPlaybackSource(const PlayerOptions& options)
+    -> core::Result<playback::PlaybackSource>;
+
+// True when --candidate-entry selects a compiled gameplay-entry.v2 record (capsule.5 or graph.2).
+// Such a record is its own compiled source: --gameplay-packed must not be read or attached.
+[[nodiscard]] auto candidateSelectsCompiledGameplayEntry(const PlayerOptions& options) -> bool;
+
+//  Stable reference-Player projection for a validated pure-source successor CXC entry. The
+//  Playback SDK still compiles the source in a candidate build; the reference Player has no
+//  release support row for it, so startup reports this code without decoding or falling back.
+[[nodiscard]] auto unsupportedSourceEncodingError(std::string_view entryPath,
+                                                  std::string_view encoding,
+                                                  std::string_view releaseId) -> core::Error;
+
+// Stable identity of the source the current options resolve to. The controller stores this value
+// after the first successful resolution and later reopens only that locked source.
+[[nodiscard]] auto configuredPlaybackSourceLocator(const PlayerOptions& options) -> std::string;
+
+// Canonical locked locator for a source the factory just resolved. The file Project and file CXC
+// source factories record the first actually resolved entry, so the locator keeps that entry and
+// every later Reload reopens the same carrier and entry instead of resolving the bootstrap again.
+// Sources without a recorded file credential and explicit command-line candidate/gameplay entries
+// keep the configured-path identity from configuredPlaybackSourceLocator.
+[[nodiscard]] auto lockedPlaybackSourceLocator(const PlayerOptions& options,
+                                               const playback::PlaybackSource& source)
+    -> std::string;
+
+// Reopens a source previously identified by configuredPlaybackSourceLocator. The function
+// rebuilds pinned options from the locator and ignores the currently configured path, so a later
+// configuration change cannot silently select a different source. It refuses only when the
+// locator is malformed or the locked source can no longer be opened.
+[[nodiscard]] auto openConfiguredPlaybackSourceAt(const PlayerOptions& options,
+                                                  std::string_view locator)
     -> core::Result<playback::PlaybackSource>;
 
 [[nodiscard]] auto runPlayerFrameLoop(PlayerFrameLoop& loop) -> core::Result<void>;

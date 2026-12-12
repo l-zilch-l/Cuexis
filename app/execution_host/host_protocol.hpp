@@ -38,7 +38,12 @@ using ::cuexis::playback::StepTarget;
                                  const std::optional<core::Error>&) -> bool;
 struct FaultSlot final {
     enum class Reason : std::uint8_t { none, capacity, allocation, conflict, captureGap } reason{};
+    // Fixed failure stage of the observation bridge. Kept in the preallocated slot so a fault
+    // remains attributable after an allocation failure without building another diagnostic. The
+    // preallocated slot and an interned Error carry the same core::ErrorStage value.
+    using Stage = core::ErrorStage;
     std::optional<StepKey> step;
+    Stage stage{};
 };
 // Fixed records are allocated at create; fault publication never allocates.
 class OwnerStepLedger final {
@@ -84,7 +89,10 @@ class OwnerStepLedger final {
     std::size_t reserve_;
     std::vector<std::optional<Record>> records_;
     mutable FaultSlot fault_;
-    core::Error allocationFailure_{"host.rpa.capacity_exceeded", "Reserved owner allocation fault"};
+    // Prebuilt interned error: copying it in a catch path never allocates.
+    core::Error allocationFailure_{
+        core::Error::interned(core::intern("host.rpa.capacity_exceeded"),
+                              core::intern("Reserved owner allocation fault"))};
     bool failNextCompletion_{};
 };
 enum class HostState : std::uint8_t {
@@ -96,11 +104,15 @@ enum class HostState : std::uint8_t {
     closing,
     closed
 };
+// Which context a Resume may adopt. The mode is selected by the owning session at prepare time;
+// commands, clock samples and clients cannot choose it.
+enum class ResumeEpochPolicy : std::uint8_t { legacyNewRun = 0, keepRun = 1 };
 // Explicit coordinator drive: acknowledgements are evidence, never inferred from timeout.
 class HostCoordinator final {
   public:
     [[nodiscard]] static auto create(HostContext, std::size_t capacity,
-                                     std::uint64_t firstCommand = 0)
+                                     std::uint64_t firstCommand = 0,
+                                     ResumeEpochPolicy policy = ResumeEpochPolicy::legacyNewRun)
         -> core::Result<HostCoordinator>;
     HostCoordinator(HostCoordinator&&) noexcept = default;
     HostCoordinator(const HostCoordinator&) = delete;
@@ -125,7 +137,8 @@ class HostCoordinator final {
     }
 
   private:
-    HostCoordinator(HostContext, std::vector<std::optional<ControlReceipt>>, std::uint64_t);
+    HostCoordinator(HostContext, std::vector<std::optional<ControlReceipt>>, std::uint64_t,
+                    ResumeEpochPolicy);
     void reportAllocationFailure(std::optional<StepKey> = {}) const noexcept;
     core::ThreadChecker owner_;
     HostContext context_;
@@ -134,9 +147,12 @@ class HostCoordinator final {
     std::optional<std::size_t> active_;
     std::uint64_t nextOperation_{1}, nextCommand_{};
     std::optional<std::uint64_t> lastDecision_;
+    ResumeEpochPolicy resumePolicy_{ResumeEpochPolicy::legacyNewRun};
     bool resumeTerminated_{};
     mutable FaultSlot fault_;
-    core::Error allocationFailure_{"host.rpa.capacity_exceeded",
-                                   "Reserved coordinator allocation fault"};
+    // Prebuilt interned error: copying it in a catch path never allocates.
+    core::Error allocationFailure_{
+        core::Error::interned(core::intern("host.rpa.capacity_exceeded"),
+                              core::intern("Reserved coordinator allocation fault"))};
 };
 } // namespace cuexis::playback::detail

@@ -2,6 +2,7 @@
 
 // Private, owner-thread adapter. Prepared definitions never contain session state.
 #include <cuexis/core/diagnostic.hpp>
+#include <cuexis/judgement/advance.hpp>
 #include <cuexis/judgement/publication.hpp>
 #include <cuexis/playback/gameplay_candidate.hpp>
 
@@ -57,6 +58,23 @@ struct ProjectionCandidate final {
     std::size_t matchedRows{};
 };
 
+struct ProjectionPrefix final {
+    std::shared_ptr<const std::uint8_t> runScope;
+    std::uint64_t fromCursor{}, publishableCursor{};
+    bool mayProject{};
+};
+
+// Allocated at prepare, before ingress or a seal. The v3 advance path appends scalars only.
+struct SettlementProjectionHistory final {
+    judgement::RunKey run{};
+    std::shared_ptr<const std::uint8_t> scope;
+    std::vector<judgement::SettlementPhase> phases;
+    std::vector<judgement::SettlementEvent> events;
+    std::size_t written{};
+    bool mayProject{true};
+    void append(std::span<const judgement::SettlementEvent>, judgement::AdvanceStatus) noexcept;
+};
+
 class PresentationProjectionAdapter final {
   public:
     // Binding support for both currently compiled kernel profiles: Tap/Head/Body/Tail,
@@ -69,8 +87,14 @@ class PresentationProjectionAdapter final {
     using ReadFact = std::function<core::Result<judgement::detail::PublicationFact>(std::uint64_t)>;
     // Must recheck the current closure, even for a prepared target index.
     using HasTarget = std::function<core::Result<bool>(std::size_t, std::string_view)>;
+    // An explicit reader is authoritative even when it returns absent (timer Miss).
+    using ReadTiming = std::function<std::optional<GameplayTimingClass>(std::uint64_t)>;
     static auto project(const PreparedProjection&, const ProjectionState&,
                         const judgement::detail::PublicationMetadata&, GameplayPresentationTick,
                         const ReadFact&, const HasTarget&) -> core::Result<ProjectionCandidate>;
+    static auto projectFacts(const PreparedProjection&, const ProjectionState&,
+                             const ProjectionPrefix&, GameplayPresentationTick, const ReadFact&,
+                             const HasTarget&, const ReadTiming&)
+        -> core::Result<ProjectionCandidate>;
 };
 } // namespace cuexis::playback::detail

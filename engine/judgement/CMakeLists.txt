@@ -5,7 +5,9 @@ set_target_properties(cuexis_judgement PROPERTIES EXPORT_NAME InternalJudgement)
 
 target_sources(cuexis_judgement
     PRIVATE
+        src/advance_kernel.cpp
         src/diagnostic.cpp
+        src/derived_score.cpp
         src/execution_profile.cpp
         src/execution_scheduler.cpp
         src/execution_kernel_advance.cpp
@@ -19,7 +21,6 @@ target_sources(cuexis_judgement
         src/execution_kernel_query.cpp
         src/execution_kernel_restore.cpp
         src/execution_kernel_submit.cpp
-        src/gameplay_assembler_assemble.cpp
         src/gameplay_assembler_compile.cpp
         src/gameplay_assembler_compile_internal.hpp
         src/gameplay_assembler_compile_measure.cpp
@@ -34,11 +35,16 @@ target_sources(cuexis_judgement
         src/gameplay_graph_diff.cpp
         src/gameplay_graph_render.cpp
         src/gameplay_graph_render_internal.hpp
-        src/gameplay_prepare.cpp
         src/input.cpp
         src/input_helpers.hpp
         src/input_mapping.cpp
         src/kernel_types.cpp
+        src/legacy_prepared_gameplay.cpp
+        src/legacy_prepared_gameplay_internal.hpp
+        src/normalized_score.cpp
+        src/phase_types.cpp
+        src/prepared_gameplay.cpp
+        src/prepared_identity_bytes.cpp
         src/recovery_codec.cpp
         src/recovery.cpp
         src/ruleset.cpp
@@ -50,11 +56,15 @@ target_sources(cuexis_judgement
 # S1-04 / S7A-1: the internal archive is exported through CUEXIS_STATIC_IMPLEMENTATION_TARGETS and
 # the headers are not. There is deliberately no FILE_SET HEADERS and no install() rule here, so no
 # judgement header can reach the install tree.
-target_include_directories(cuexis_judgement PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+# The public build interface is the runtime value root. Legacy author headers stay private here and
+# are exposed only by the explicit compile-side target to consumers that still prepare old content.
+target_include_directories(cuexis_judgement
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/runtime_include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/internal
 )
-
-target_include_directories(cuexis_judgement PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/internal)
 
 target_compile_features(cuexis_judgement PUBLIC cxx_std_20)
 

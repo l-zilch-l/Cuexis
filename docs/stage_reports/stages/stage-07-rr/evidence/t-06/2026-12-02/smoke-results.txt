@@ -1,0 +1,22 @@
+T-06 real Player smoke result excerpt (2026-12-02)
+
+Before fix:
+- shared-debug rebuild reproduced a successful reload that published Paused.
+- Frame 5 did not reach 625 ms; the run failed with
+  player.smoke_test.transparent_frame_invalid: Transparent smoke frame did not draw one Mesh.
+
+Fix scope:
+- player_smoke.cpp SHA-256: A43BB5CD30451576E118BA45DDF61F44A7C140046DDBB92CDF5CB05F169598F0
+- app/player/src/player_smoke.cpp explicitly sends Play after a successful reload.
+- Assertions, pixels, digests, product frame loop, and static test registration were not changed.
+
+After fix:
+- shared-debug: Completed frames: 6; Frame 5 digest 18316288860163381829;
+  consumer digest ea6dc57b97c837da.
+- candidate-shared-debug: Completed frames: 6; the same Frame 5 and consumer digests.
+- static debug: rr_frame_layout_shared remains registered and completed 6 frames.
+- OpenGL: real OpenGL context on Windows.
+
+Formatting:
+- Final full-repository cuexis_format_check exited 0 after formatting.
+- cuexis_format_check.log is copied beside this excerpt; the earlier failure remains historical only.

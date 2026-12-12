@@ -2,7 +2,7 @@
 
 状态：现行应用结构
 
-更新日期：2026-10-28
+更新日期：2026-12-05
 
 <!-- cuexis-meta
 id: ARCH-PLAYER_APPLICATION
@@ -49,6 +49,8 @@ cuexis_player 装配源文件与 smoke 源文件
 ```
 
 `cuexis_player_support` 拥有偏好、音频 profile、配置目录、session 配置身份和应用命令表。它不进入安装列表。它的源文件不包含 Playback、SDL、OpenGL、AudioSDL 或 nlohmann JSON DOM。Playback 不反向依赖 Player 或 `cuexis_player_support`。
+
+应用层支持库位于 `app/`：`app/player_support` 创建 `cuexis_player_support`，`app/execution_host` 创建 `cuexis_execution_host_support`。根 CMake 在 `engine` 之后按条件创建它们（Player 开启或其支持测试开启时创建 player_support；候选且 Player 或相关测试开启时创建 execution_host_support），`engine/CMakeLists.txt` 不创建任何 app 目标，Player OFF 的 headless 配置仍构建并测试 player_support。
 
 `cuexis_player` 直接链接 Playback、audio、AudioSDL、core、filesystem、platform_sdl、render、render_opengl、player_support 和 spdlog。`IPresentationRenderer` 经 `cuexis_render_opengl` 的公开依赖到达控制源文件，Player 不再为它增加一条直接 CMake 链接。
 
@@ -137,7 +139,7 @@ Player，并要求 `--bogus`、缺失 chart 参数与不可读 chart 分别返�
 - `makePlayerSurface` 返回 `SdlPlayerSurface`。`quitRequested` 每帧调用一次 `pollEvents`。
 - `SdlPlayerAudioSeat` 拥有 SDL subsystem 和 transport，把 `recheckBoundDevice`、`prepareReplacement`、`activateReplacement`、`applyGain` 和 `unload` 转到具体 transport。
 
-### 3.4 `cuexis_player_support` 命令表
+### 3.4 `app/player_support` 命令表
 
 `player_command.hpp` 只依赖 `cuexis_core`，因此应用状态机可以无 GPU、无窗口、无音频设备地测试。
 
@@ -159,6 +161,8 @@ Player，并要求 `--bogus`、缺失 chart 参数与不可读 chart 分别返�
 `PlayerController` 拥有活动 bundle、应用状态和固定事务顺序。这个翻译单元包含 Playback、presentation renderer、后端无关 audio 和 player_support。它不包含 SDL、`platform_sdl`、`render_opengl`、`audio_sdl` 或 GLAD。
 
 `apply` 先查命令表，再按 kind 分派到 `runLoad` / `runReload` / `runRebuild` / `runPlay` / `runPause` / `runStop` / `runSeek`。命令按值接收，因为显式 `PlaybackSource` 只能移动一次。只有成功时才发布 `decision.state`；失败保留原状态，除非该阶段已经显式进入 `Failed`。
+
+`PlayerController` 在首次成功解析源后记录锁定身份：文件 Project 与文件 CXC 源携带 build-only 重开凭据（实际 carrier、原始载体路径、首次实际 entry），控制器把规范 locator `carrier:path|entry:entryPath` 存为会话身份。之后的 `Reload`/F5 只重开该 carrier 与该 entry 并重读字节，bootstrap 或配置路径变化不会改选其它 entry；首次解析后的 prepare 或设备接入失败不清除该身份。chart text、typed project、CXC memory 和候选 gameplay 载体没有文件凭据时保持原配置路径身份，显式 candidate entry 继续按 `|candidate:` 保留。该凭据入口不安装、不进入公共 SDK。
 
 命令语义：
 

@@ -1,4 +1,8 @@
+#include "player_control.hpp"
 #include "player_options.hpp"
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include "player_source_only_cxc_fixture.hpp"
+#endif
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 
@@ -45,3 +49,49 @@ TEST_CASE("Separate Gameplay content requires explicit execution mode", "[player
         pointers[i] = arguments[i].data();
     REQUIRE_FALSE(cuexis::player::parsePlayerOptions(7, pointers.data()));
 }
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+TEST_CASE("Player projects a pure-source successor CXC entry as encoding unsupported",
+          "[player][candidate]") {
+    const auto error = cuexis::player::unsupportedSourceEncodingError(
+        "assets/charts/main.cuexis.chart.json", "source-json", "reference-player");
+    CHECK(error.code() == "player.source.encoding_unsupported");
+    const auto context = [&error](std::string_view key) -> std::string_view {
+        for (const auto& item : error.context())
+            if (item.key == key)
+                return item.value;
+        return {};
+    };
+    CHECK(context("entryPath") == "assets/charts/main.cuexis.chart.json");
+    CHECK(context("encoding") == "source-json");
+    CHECK(context("releaseId") == "reference-player");
+}
+#endif
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+TEST_CASE("P4-06 P4-08 Player startup rejects a source-only successor CXC entry",
+          "[player][candidate][p4]") {
+    const player_source_only_fixture::SourceOnlyPackage package;
+    cuexis::player::PlayerOptions options;
+    options.cxcPath = package.path();
+    options.candidateEntry = std::string{player_source_only_fixture::entryPath};
+    options.gameplayConfiguration =
+        std::filesystem::path{CUEXIS_BUILD_DIR} / "s7a78-public-fixture/configuration.json";
+    options.gameplayBudget = "131072,64,8192,16384,8192";
+    options.executionTestOnly = true;
+
+    const auto source = cuexis::player::openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(source.has_value());
+    CHECK(source.error().code() == "player.source.encoding_unsupported");
+    const auto context = [&source](std::string_view key) -> std::string_view {
+        for (const auto& item : source.error().context())
+            if (item.key == key)
+                return item.value;
+        return {};
+    };
+    CHECK(context("entryPath") == player_source_only_fixture::entryPath);
+    CHECK(context("encoding") == "source-json");
+    CHECK(context("releaseId") == "reference-player");
+    //  The package has no second entry and the startup path returned before compile; there is no
+    //  PlaybackSource value to adopt, hence no window or fallback can be produced by this call.
+}
+#endif

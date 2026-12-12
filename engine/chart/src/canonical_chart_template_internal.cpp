@@ -2,6 +2,8 @@
 
 #include <cuexis/chart/uuid.hpp>
 
+#include "chart_v4_animation_reader_values_internal.hpp"
+
 #include <array>
 #include <utility>
 
@@ -97,7 +99,7 @@ void addWarning(core::Diagnostics& diagnostics, std::string code, std::string me
 
 void applyPatches(json::Value& components, const json::Value::Array& patches,
                   std::string_view patchesPath, const ChartLimits& limits,
-                  core::Diagnostics& diagnostics) {
+                  core::Diagnostics& diagnostics, bool useV5Syntax) {
     if (patches.size() > limits.maxPatchesPerTemplate) {
         addError(diagnostics, "chart.limit.patches", "Patch count exceeds the configured limit",
                  std::string{patchesPath});
@@ -140,11 +142,17 @@ void applyPatches(json::Value& components, const json::Value::Array& patches,
         }
 
         const auto segments = splitPatchPath(*targetPath);
-        if ((segments.size() != 2 && segments.size() != 3) || segments[0] != "components" ||
-            !isPatchableComponent(segments[1]) ||
-            (segments.size() == 3 && !isPatchableField(segments[1], segments[2]))) {
+        const bool validPath =
+            (segments.size() == 2 || segments.size() == 3) && segments[0] == "components";
+        const bool alpha = useV5Syntax && validPath && segments.size() == 3 &&
+                           segments[1] == "cuexis.renderable" && segments[2] == "alpha";
+        const bool animator =
+            useV5Syntax && validPath && segments.size() == 2 && segments[1] == "cuexis.animator";
+        if (!validPath || (!animator && !isPatchableComponent(segments[1])) ||
+            (segments.size() == 3 && !alpha && !isPatchableField(segments[1], segments[2]))) {
             addError(diagnostics, "chart.patch.path_unsupported",
-                     "Patch path is outside the fixed chart v1 component schema",
+                     useV5Syntax ? "Patch path is outside the Chart v5 component schema"
+                                 : "Patch path is outside the fixed chart v1 component schema",
                      std::string{pathReader->fieldPath()});
             continue;
         }
@@ -160,6 +168,16 @@ void applyPatches(json::Value& components, const json::Value::Array& patches,
             addError(diagnostics, "chart.patch.value_missing", "Patch operation requires a value",
                      json::appendFieldPath(patchReader.fieldPath(), "value"));
             continue;
+        }
+
+        if (useV5Syntax && valueReader && segments[1] == "cuexis.renderable") {
+            const auto alphaReader =
+                alpha ? valueReader
+                      : (segments.size() == 2 ? valueReader->optionalField("alpha") : std::nullopt);
+            if (alphaReader &&
+                !readAuthorAlphaByte(*alphaReader, diagnostics, "chart.renderable.alpha_invalid")) {
+                continue;
+            }
         }
 
         json::Value::Object* targetObject = componentsObject;
@@ -215,8 +233,8 @@ struct RawTemplate final {
 
 [[nodiscard]] auto resolveTemplate(const std::string& id,
                                    std::map<std::string, RawTemplate>& templates,
-                                   const ChartLimits& limits, core::Diagnostics& diagnostics)
-    -> std::optional<json::Value> {
+                                   const ChartLimits& limits, core::Diagnostics& diagnostics,
+                                   bool useV5Patches) -> std::optional<json::Value> {
     std::vector<std::string> chain;
     std::string current = id;
     std::optional<json::Value> components;
@@ -273,7 +291,7 @@ struct RawTemplate final {
         auto& item = templates.at(chain.back());
         if (item.extends) {
             applyPatches(*components, item.patches, json::appendFieldPath(item.path, "patch"),
-                         limits, diagnostics);
+                         limits, diagnostics, useV5Patches);
         }
         item.expanded = *components;
         item.state = RawTemplate::State::Resolved;
@@ -397,7 +415,7 @@ auto parseTemplates(const json::Reader& reader, const ChartLimits& limits,
         if (diagnostics.limitReached()) {
             break;
         }
-        auto expanded = resolveTemplate(id, templates, limits, diagnostics);
+        auto expanded = resolveTemplate(id, templates, limits, diagnostics, callbacks.useV5Patches);
         if (!expanded) {
             continue;
         }

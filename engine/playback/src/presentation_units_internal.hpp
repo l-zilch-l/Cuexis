@@ -283,7 +283,8 @@ parameterizedMaterialIdentity(const PortableParameterizedMaterial& material) noe
 
 [[nodiscard]] auto looksPortable(std::span<const std::byte> bytes) noexcept -> bool;
 
-[[nodiscard]] auto collectRequiredResources(const chart::ChartRuntime& chartRuntime)
+[[nodiscard]] auto collectRequiredResources(const chart::ChartRuntime& chartRuntime,
+                                            std::span<const std::string> compiledMaterials)
     -> core::Result<std::map<std::string, PresentationResourceType, std::less<>>>;
 
 [[nodiscard]] auto unavailableResource(std::string_view assetId, PresentationResourceType type,

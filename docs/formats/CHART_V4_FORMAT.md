@@ -11,6 +11,8 @@ status: accepted
 authority: owns
 -->
 
+维护范围（2026-11-29）：[ADR 0048](../adr/0048-latest-chart-gameplay-only.md) 已取消本格式的持续旧版本兼容维护要求。本文保留字段与已有实现的解释；当前目标见 [CURRENT_STATUS](../CURRENT_STATUS.md)。现存旧代码不代表新线长期兼容承诺，但在役期间保留原有检查；实际退役后才移除专属测试，切换按原构建/测试矩阵验收。
+
 更新日期：2026-09-01
 
 依据：[ADR 0038](../adr/0038-cxc-v1-and-chart-v4-boundary.md)
@@ -613,12 +615,21 @@ World 发布前失败。
 该空字段合同不因实现批次而改变。迁移不生成 CXT、Template Binding、参数声明、Animator、Clip、
 Binding、capability workaround 或运行时脚本。迁移必须显式执行、输出到独立路径并生成结构化报告。
 
-实现入口是内部 `ChartMigrator::migrateToV4` 与 `cuexis_chart_migrator --target 4`。默认 CLI
-仍输出 v3。v1/v2 → v4 必须先复用现有 `migrateToV3`，再对规范化 v3 JSON 做 lift；不得把
-`ChartWriter::write` 的 v3 投影当作 v3 → v4 输入，也不得从 typed `ChartDocument` 手填
-`ChartV4SourceDocument`。已是 v4 的输入报告 `chart.migration.source_version_unsupported`。
-v4 报告记录 source/target canonical identity（Writer canonical bytes 的 SHA-256）、字段计数、
-生成计数和稳定 diagnostics；不能把 CXC pack 误称为迁移。
+实现入口是内部 `ChartMigrator::migrateToV4` 与 `cuexis_chart_migrator --target 4`（2026-12-05
+T-16 已实现）。默认 CLI 仍输出 v3。v1/v2 → v4 必须先复用现有 `migrateToV3`，再对规范化 v3
+JSON 做 lift；不得把 `ChartWriter::write` 的 v3 投影当作 v3 → v4 输入，也不得从 typed
+`ChartDocument` 手填 `ChartV4SourceDocument`。v4 写出使用 checked
+`ChartWriter::write(source,4,limits)`：以 `ChartV4Loader` 建立 baseline typed 值并保留原 DOM，
+只把 typed 差分编辑回写，未编辑参数引用、继承 patch 与作者数据保留；输出须可由同一 Reader
+重读，未定位差异或预算超限直接失败。把 Writer 字节当 identity 的调用方（behavior candidate）
+使用同一 checked 写；遇已知损失发 `chart.writer.identity_loss`（首损失全定位与原因），不产生
+identity。已是 v4 的输入报告
+`chart.migration.source_version_unsupported`。转换与 Writer 两阶段的结构化损失按全定位、
+`kind`、`detail` 合并去重后以 `chart.migration.data_loss` 诊断报告，任一损失
+`artifact=nullopt`、不写 chart/report、既有目标字节不变；CLI 退出码、损失拒交与提交恢复
+行为见 [CHART_FORMAT](CHART_FORMAT.md) 的迁移器进程说明。v4 报告记录 source/target
+canonical identity（Writer canonical bytes 的 SHA-256）、字段计数、生成计数和稳定
+diagnostics；成功且无损时 `discardedFields` 为空数组；不能把 CXC pack 误称为迁移。
 
 迁移后的静态 v4 与源 v3 必须产生相同 FrameSnapshot 和 FrameDigest v3。Chart format version 和
 capability summary 可以不同。该运行时等价证据属于 CFU-D3，已由

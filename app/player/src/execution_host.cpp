@@ -1,7 +1,7 @@
 #include "execution_host.hpp"
 
-#include "../../../engine/playback/src/replay_identity.hpp"
 #include "execution_host_units_internal.hpp"
+#include <cuexis/playback/replay_identity.hpp>
 
 #include <algorithm>
 #include <cuexis_internal/execution_diagnostics.hpp>
@@ -30,7 +30,8 @@ ExecutionHost::ExecutionHost(presentation_renderer::IPresentationRenderer& rende
 auto ExecutionHost::create(presentation_renderer::IPresentationRenderer& renderer,
                            ExecutionHostOptions options, ExecutionHostPorts ports)
     -> core::Result<std::unique_ptr<ExecutionHost>> try {
-    if (!options.session.testOnly || !options.audio.testOnly || options.replyDeadline.count() < 1 ||
+    if (!options.session.testOnly || !options.audio.testOnly ||
+        (!options.deviceWaitUnbounded && options.replyDeadline.count() < 1) ||
         options.hostCapacity < 2 || options.captureCapacity <= options.captureReserve ||
         !options.captureReserve || options.captureCapacity < 3 || !options.viewport.width ||
         !options.viewport.height)
@@ -96,7 +97,7 @@ void ExecutionHost::pump(std::chrono::steady_clock::time_point deadline) {
     auto duration = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
         std::chrono::milliseconds{1});
     if (deadline != std::chrono::steady_clock::time_point::max()) {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = closeNow();
         if (now >= deadline)
             return;
         duration = std::min(deadline - now, duration);
@@ -110,12 +111,22 @@ auto ExecutionHost::sessionCommand(SessionCommand command, bool control) -> Sess
     if (sessionJob_)
         throw Failure{error("control_pending")};
     sessionJob_ = take(session_->post(std::move(command), control));
-    sessionDeadline_ = closeNow() + options_.replyDeadline;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    settlementJobPending_ = false;
+#endif
+    sessionDeadline_ = replyDeadline();
     return awaitSession();
+}
+auto ExecutionHost::replyDeadline() const -> std::chrono::steady_clock::time_point {
+    if (options_.deviceWaitUnbounded)
+        return std::chrono::steady_clock::time_point::max();
+    return closeNow() + options_.replyDeadline;
 }
 auto ExecutionHost::closeNow() const -> std::chrono::steady_clock::time_point {
     if (closePhase_ != ExecutionClosePhase::idle && ports_.closeNow)
         return ports_.closeNow();
+    if (ports_.now)
+        return ports_.now();
     return std::chrono::steady_clock::now();
 }
 void ExecutionHost::closeBoundary(ExecutionClosePhase phase) {
@@ -136,9 +147,19 @@ auto ExecutionHost::awaitSession() -> SessionReply {
             if (closePhase_ == ExecutionClosePhase::awaitAcceptance)
                 closeBoundary(ExecutionClosePhase::acceptReplyReady);
             take(session_->acknowledge(*sessionJob_));
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            settlementJobPending_ = false;
+#endif
             sessionJob_.reset();
             if (!*result)
                 pendingControlAccept_ = false;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            if (testFailDrainReplyAfterAck_) {
+                testFailDrainReplyAfterAck_ = false;
+                throw Failure{core::Error{"host.rpa.control_pending",
+                                          "Injected drain reply failure after ACK"}};
+            }
+#endif
             return take(std::move(*result));
         }
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
@@ -161,13 +182,294 @@ auto ExecutionHost::awaitSession() -> SessionReply {
         rpa::seekWait(rpa::seekPhaseSink, rpa::seekWaitReply | rpa::seekWaitPump,
                       rpa::nowUs() - waitStarted);
 #endif
+        // A Player that chose no device-wait deadline must still not hang on a worker that exited
+        // without ever answering. Every bounded wait already fails on its own deadline above.
+        if (closePhase_ == ExecutionClosePhase::idle && options_.deviceWaitUnbounded &&
+            session_->exited()) {
+            diagnostic.emit("worker-exited");
+            throw Failure{error("control_pending")};
+        }
     }
 }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto ExecutionHost::takeSettlementBuffer() -> playback::GameplaySettlementBuffer {
+    if (recoveredSettlementBuffer_) {
+        auto buffer = std::move(*recoveredSettlementBuffer_);
+        recoveredSettlementBuffer_.reset();
+        return buffer;
+    }
+    if (!settlementBuffer_)
+        throw Failure{error("capacity_exceeded")};
+    auto buffer = std::move(*settlementBuffer_);
+    settlementBuffer_.reset();
+    return buffer;
+}
+bool ExecutionHost::tryReturnSettlementBuffer(
+    std::shared_ptr<playback::GameplaySettlementBuffer> buffer) noexcept {
+    if (!buffer || settlementBuffer_)
+        return false;
+    try {
+        settlementBuffer_.emplace(std::move(*buffer));
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+void ExecutionHost::restoreSettlementBuffer(playback::GameplaySettlementBuffer&& buffer) noexcept {
+    if (!settlementBuffer_) {
+        try {
+            settlementBuffer_.emplace(std::move(buffer));
+            return;
+        } catch (...) {
+        }
+    }
+    if (!recoveredSettlementBuffer_) {
+        try {
+            recoveredSettlementBuffer_.emplace(std::move(buffer));
+        } catch (...) {
+        }
+    }
+}
+void ExecutionHost::returnSettlementBuffer(
+    std::shared_ptr<playback::GameplaySettlementBuffer> buffer) {
+    if (!buffer)
+        throw Failure{error("capacity_exceeded")};
+    if (settlementBuffer_)
+        throw Failure{error("capacity_exceeded")};
+    settlementBuffer_.emplace(std::move(*buffer));
+}
+void ExecutionHost::recoverSettlementJob() noexcept {
+    if (!sessionJob_)
+        return;
+    const auto id = *sessionJob_;
+    try {
+        auto taken = session_->takeSettlement(id);
+        if (taken && *taken) {
+            auto reply =
+                std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+            if (reply->buffer && !tryReturnSettlementBuffer(reply->buffer) &&
+                !recoveredSettlementBuffer_) {
+                try {
+                    recoveredSettlementBuffer_.emplace(std::move(*reply->buffer));
+                } catch (...) {
+                }
+            }
+            if (reply->error)
+                recoveredSettlementError_ = *reply->error;
+            try {
+                if (!session_->acknowledge(id))
+                    settlementAckRetryId_ = id;
+            } catch (...) {
+                settlementAckRetryId_ = id;
+            }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            settlementJobPending_ = false;
+#endif
+            sessionJob_.reset();
+            return;
+        }
+        // A non-terminal (or still unavailable) reply owns the buffer in the worker. Keep the id so
+        // a later drain can take it; never ACK/drop it while the job can still become terminal.
+        settlementRecoveryId_ = id;
+    } catch (...) {
+        settlementRecoveryId_ = id;
+    }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    settlementJobPending_ = false;
+#endif
+    sessionJob_.reset();
+}
+void ExecutionHost::drainSettlementRecovery() noexcept {
+    if (settlementAckRetryId_) {
+        auto acknowledged = false;
+        try {
+            acknowledged = static_cast<bool>(session_->acknowledge(*settlementAckRetryId_));
+        } catch (...) {
+        }
+        if (acknowledged) {
+            settlementAckRetryId_.reset();
+            settlementRecoveryAttempts_ = 0;
+        } else if (++settlementRecoveryAttempts_ > 64) {
+            // ACK retries share the same bound as terminal-reply retries; an id that can never be
+            // acknowledged is dropped only after the explicit limit is reached.
+            settlementAckRetryId_.reset();
+            settlementRecoveryExhausted_ = true;
+            return;
+        }
+    }
+    if (!settlementRecoveryId_ || settlementRecoveryExhausted_)
+        return;
+    // A worker that never reaches a terminal reply must not keep the host in an unbounded retry
+    // loop: after this bound the host drops the retained id and rejects settlement work.
+    if (++settlementRecoveryAttempts_ > 64) {
+        settlementRecoveryId_.reset();
+        settlementRecoveryExhausted_ = true;
+        return;
+    }
+    try {
+        auto taken = session_->takeSettlement(*settlementRecoveryId_);
+        if (!taken || !*taken)
+            return;
+        auto reply = std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+        if (reply->buffer) {
+            if (!tryReturnSettlementBuffer(reply->buffer) && !recoveredSettlementBuffer_)
+                recoveredSettlementBuffer_.emplace(std::move(*reply->buffer));
+        }
+        if (reply->error)
+            recoveredSettlementError_ = *reply->error;
+        const auto id = *settlementRecoveryId_;
+        settlementRecoveryId_.reset();
+        settlementRecoveryAttempts_ = 0;
+        try {
+            if (!session_->acknowledge(id))
+                settlementAckRetryId_ = id;
+        } catch (...) {
+            settlementAckRetryId_ = id;
+        }
+    } catch (...) {
+    }
+}
+auto ExecutionHost::settlementCommand(playback::detail::GameplaySettlementCommand& command)
+    -> std::shared_ptr<playback::detail::SessionSettlementReply> {
+    drainSettlementRecovery();
+    auto restoreOnThrow = [&] { restoreSettlementBuffer(std::move(command.buffer)); };
+    if (recoveredSettlementError_) {
+        const auto failure = *recoveredSettlementError_;
+        recoveredSettlementError_.reset();
+        restoreOnThrow();
+        throw Failure{failure};
+    }
+    if (settlementRecoveryExhausted_) {
+        restoreOnThrow();
+        throw Failure{
+            core::Error{"host.rpa.control_pending", "Settlement recovery limit exceeded"}};
+    }
+    if (settlementRecoveryId_ || settlementAckRetryId_) {
+        restoreOnThrow();
+        throw Failure{error("control_pending")};
+    }
+    if (sessionJob_) {
+        restoreOnThrow();
+        throw Failure{error("control_pending")};
+    }
+    auto posted = session_->postSettlement(command);
+    if (!posted) {
+        settlementBuffer_.emplace(std::move(command.buffer));
+        throw Failure{posted.error()};
+    }
+    sessionJob_ = *posted;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    settlementJobPending_ = true;
+#endif
+    sessionDeadline_ = replyDeadline();
+    try {
+        return awaitSettlement();
+    } catch (...) {
+        recoverSettlementJob();
+        throw;
+    }
+}
+auto ExecutionHost::awaitSettlement() -> std::shared_ptr<playback::detail::SessionSettlementReply> {
+    if (!sessionJob_)
+        throw Failure{error("control_pending")};
+    const auto deadline = closePhase_ == ExecutionClosePhase::idle
+                              ? sessionDeadline_
+                              : std::min(sessionDeadline_, closeDeadline_);
+    for (;;) {
+        auto projected = session_->pollProjected(*sessionJob_);
+        if (!projected) {
+            const auto failure = projected.error();
+            recoverSettlementJob();
+            throw Failure{failure};
+        }
+        if (projected->terminal) {
+            auto published = session_->poll(*sessionJob_);
+            if (!published) {
+                const auto failure = published.error();
+                recoverSettlementJob();
+                throw Failure{failure};
+            }
+            if (*published) {
+                if (!**published) {
+                    const auto failure = (**published).error();
+                    recoverSettlementJob();
+                    throw Failure{failure};
+                }
+                auto taken = session_->takeSettlement(*sessionJob_);
+                if (!taken) {
+                    const auto failure = taken.error();
+                    recoverSettlementJob();
+                    throw Failure{failure};
+                }
+                if (!*taken) {
+                    recoverSettlementJob();
+                    throw Failure{error("capacity_exceeded")};
+                }
+                auto reply =
+                    std::make_shared<playback::detail::SessionSettlementReply>(std::move(**taken));
+                auto acknowledged = session_->acknowledge(*sessionJob_);
+                if (!acknowledged) {
+                    settlementAckRetryId_ = *sessionJob_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                    settlementJobPending_ = false;
+#endif
+                    sessionJob_.reset();
+                    if (reply->buffer && !tryReturnSettlementBuffer(reply->buffer) &&
+                        !recoveredSettlementBuffer_) {
+                        recoveredSettlementBuffer_.emplace(std::move(*reply->buffer));
+                    }
+                    throw Failure{acknowledged.error()};
+                }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                settlementJobPending_ = false;
+#endif
+                sessionJob_.reset();
+                return reply;
+            }
+        }
+        if (closeNow() >= deadline) {
+            pump(deadline);
+            recoverSettlementJob();
+            throw Failure{error("control_pending")};
+        }
+        pump(deadline);
+        if (closePhase_ == ExecutionClosePhase::idle && options_.deviceWaitUnbounded &&
+            session_->exited()) {
+            recoverSettlementJob();
+            throw Failure{error("control_pending")};
+        }
+    }
+}
+void ExecutionHost::consumeSettlementOutcome(
+    const playback::GameplayAdvanceOutcome& outcome) noexcept {
+    capturedSealedOutcome_ = outcome;
+    deliverSettlementRun(outcome);
+}
+void ExecutionHost::deliverSettlementRun(const playback::GameplayAdvanceOutcome& outcome) noexcept {
+    const auto value = playback::detail::completedRunFromOutcome(outcome.run, outcome);
+    if (!value)
+        return;
+    if (!runRail_) {
+        if (!ports_.onRunFinished)
+            return;
+        runRail_.emplace([this](playback::detail::CompletedRun&& run) {
+            completedRun_ = run;
+            if (ports_.onRunFinished)
+                ports_.onRunFinished(std::move(run));
+        });
+    }
+    if (runRail_->delivered() || resultDelivered_)
+        return;
+    resultDelivered_ = true;
+    if (!runRail_->deliver(*value))
+        resultDelivered_ = false;
+}
+#endif
 auto ExecutionHost::audio(AudioWorkerCommand command) -> AudioWorkerReply {
     if (!audio_ || audioJob_)
         throw Failure{error("control_pending")};
     audioJob_ = take(audio_->post(std::move(command), true));
-    audioDeadline_ = closeNow() + options_.replyDeadline;
+    audioDeadline_ = replyDeadline();
     return awaitAudio();
 }
 auto ExecutionHost::awaitAudio() -> AudioWorkerReply {
@@ -186,6 +488,10 @@ auto ExecutionHost::awaitAudio() -> AudioWorkerReply {
             throw Failure{error("control_pending")};
         }
         pump(deadline);
+        if (closePhase_ == ExecutionClosePhase::idle && options_.deviceWaitUnbounded &&
+            audio_->exited()) {
+            throw Failure{error("control_pending")};
+        }
     }
 }
 void ExecutionHost::waitFor(std::chrono::milliseconds duration) {
@@ -241,7 +547,7 @@ void ExecutionHost::postControl() {
     if (sessionJob_)
         throw Failure{error("control_pending")};
     sessionJob_ = take(session_->post(SessionAcceptControl{control_}, true));
-    sessionDeadline_ = closeNow() + options_.replyDeadline;
+    sessionDeadline_ = replyDeadline();
     pendingControlAccept_ = true;
     ++operation_;
 }
@@ -352,6 +658,7 @@ auto ExecutionHost::revokeRetained() -> core::Result<void> try {
     return core::unexpected(error("capacity_exceeded"));
 }
 void ExecutionHost::failed() noexcept {
+    failedUnrecovered_ = true;
     if (closePhase_ != ExecutionClosePhase::idle)
         return;
     suspended_ = true;
