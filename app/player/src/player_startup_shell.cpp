@@ -3,71 +3,11 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <string_view>
-#include <utility>
-#include <vector>
 
 namespace cuexis::player {
 namespace {
-
-// Author-created stroke figures for 「无资源」: simple hand-drawn line segments on a 16x16 grid,
-// owned by this project and not derived from any font file or font outline. They are only
-// decorative window text for the D-16 Empty state.
-struct GlyphStroke final {
-    std::int8_t x1;
-    std::int8_t y1;
-    std::int8_t x2;
-    std::int8_t y2;
-};
-
-struct Glyph final {
-    std::string_view name;
-    std::vector<GlyphStroke> strokes;
-};
-
-const std::array<Glyph, 3> noResourcesGlyphs{{
-    {"wu",
-     {{2, 3, 12, 3},
-      {1, 6, 14, 6},
-      {8, 4, 4, 12},
-      {8, 4, 8, 12},
-      {3, 12, 12, 12},
-      {12, 12, 12, 9}}},
-    {"zi",
-     {{2, 2, 2, 4},
-      {5, 3, 5, 5},
-      {6, 2, 12, 2},
-      {10, 2, 7, 7},
-      {7, 4, 7, 6},
-      {8, 6, 13, 6},
-      {9, 6, 9, 9},
-      {12, 7, 9, 9},
-      {4, 8, 12, 8},
-      {4, 8, 4, 13},
-      {12, 8, 12, 13},
-      {4, 13, 12, 13},
-      {5, 13, 3, 15},
-      {11, 13, 13, 15}}},
-    {"yuan",
-     {{2, 3, 2, 4},
-      {2, 6, 2, 7},
-      {2, 9, 2, 10},
-      {5, 2, 14, 2},
-      {5, 2, 5, 14},
-      {7, 5, 11, 5},
-      {7, 5, 7, 9},
-      {11, 5, 11, 9},
-      {7, 9, 11, 9},
-      {9, 10, 9, 14},
-      {7, 12, 11, 12},
-      {7, 13, 5, 15},
-      {11, 13, 13, 15}}},
-}};
-
-constexpr int glyphCell = 16;
-constexpr int glyphSpacing = 2;
 
 [[nodiscard]] auto asciiLines(std::string_view text) -> std::size_t {
     return 1 + static_cast<std::size_t>(std::count(text.begin(), text.end(), '\n'));
@@ -143,8 +83,7 @@ auto StartupShellRenderer::draw(const StartupShellText& text) -> core::Result<vo
     constexpr int characterWidth = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
     constexpr int lineHeight = characterWidth + 4;
     const int lineCount = static_cast<int>(asciiLines(text.ascii));
-    const int glyphBlockHeight = text.noResources ? glyphCell + 12 : 0;
-    int cursorY = std::max((logicalHeight - (lineCount * lineHeight + glyphBlockHeight)) / 2, 4);
+    int cursorY = std::max((logicalHeight - (lineCount * lineHeight)) / 2, 4);
 
     if (!SDL_SetRenderDrawColor(renderer_, 235, 235, 240, 255)) {
         return core::unexpected(sdlFailure("set text color"));
@@ -164,25 +103,6 @@ auto StartupShellRenderer::draw(const StartupShellText& text) -> core::Result<vo
             lineStart = text.ascii.size();
         } else {
             lineStart = lineEnd + 1;
-        }
-    }
-
-    if (text.noResources) {
-        cursorY += 6;
-        constexpr int glyphBlockWidth =
-            static_cast<int>(noResourcesGlyphs.size()) * glyphCell +
-            (static_cast<int>(noResourcesGlyphs.size()) - 1) * glyphSpacing;
-        const int startX = (logicalWidth - glyphBlockWidth) / 2;
-        for (std::size_t glyphIndex = 0; glyphIndex < noResourcesGlyphs.size(); ++glyphIndex) {
-            const int glyphX = startX + static_cast<int>(glyphIndex) * (glyphCell + glyphSpacing);
-            for (const auto& stroke : noResourcesGlyphs[glyphIndex].strokes) {
-                if (!SDL_RenderLine(renderer_, static_cast<float>(glyphX + stroke.x1),
-                                    static_cast<float>(cursorY + stroke.y1),
-                                    static_cast<float>(glyphX + stroke.x2),
-                                    static_cast<float>(cursorY + stroke.y2))) {
-                    return core::unexpected(sdlFailure("draw no-resources glyph"));
-                }
-            }
         }
     }
 
@@ -235,7 +155,6 @@ auto StartupShellRenderer::draw(const StartupShellText& text) -> core::Result<vo
         return core::unexpected(sdlFailure("present"));
     }
     lastAsciiBytes_ = text.ascii.size();
-    lastGlyphCount_ = text.noResources ? static_cast<int>(noResourcesGlyphs.size()) : 0;
     ++drawCount_;
     return {};
 }
