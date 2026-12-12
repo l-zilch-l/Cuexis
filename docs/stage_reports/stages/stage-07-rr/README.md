@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-11
+更新日期：2026-12-13
 
 <!-- cuexis-meta
 id: INDEX-reports.stage-07-rr
@@ -51,6 +51,7 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-13 | [T-15 批次 B：surface 键路由、keymap fixture、轨迹差分与证据随仓](verification/2026-12-13-t15-batch-b.md) | R-06 窗口侧闭环（保留键过滤修复，D-14 冻结画面确认仍属 ExecutionHost）、R-10 keymap 读取/校验与 test-only fixture 行、R-16 wrapper/正式入口轨迹差分可复跑、R-17 批次证据随仓并绑定实现提交 `5f69cc50`；正式支持行、CLI 接线、设备与全量仍开放。 |
 | 2026-12-11 | [T-13 hosted CI 与 WSL Linux 车道验证](verification/2026-12-11-t-13-hosted-wsl-lane.md) | hosted 8 个 run 终态仅既有已知红、0 新红；WSL Linux static 1,194/1,194 通过，shared 注册 1,137 中 1 失败（仅 hosted 同款 KR-3 staging 红）、5 跳过，非全绿；owner 接受 T-13 candidate 为部分成立，真实设备与 candidate Release 为具名例外。 |
 | 2026-12-11 | [T-13 波次 11 双 Debug 全量、安装与定向验收](verification/2026-12-11-t-13-wave-11-acceptance.md) | `336d8532` 双 Debug 全量（Shared 1,689、Headless 1,541 注册，0 失败）、同构建安装、包运行 41/41、PA-06 21/21 与 R5 20/20；RR-F549/F550 转已修。 |
 | 2026-12-11 | [候选 Player 暂停重载的 WASAPI 实测](verification/2026-12-11-paused-reload-wasapi.md) | 三次实机 F5 重载记录首帧前非零混音，登记 T-15 的 RR-F551。 |
