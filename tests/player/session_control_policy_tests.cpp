@@ -1,6 +1,7 @@
 #include "session_control_policy.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <cuexis/player_support/player_command.hpp>
 
 #include <chrono>
 
@@ -88,6 +89,54 @@ TEST_CASE("Only a terminal disposition resolves a waiting advance", "[player][se
     CHECK(isCompletedDecision(GameplayAdvanceDisposition::CanceledNotExecuted));
     CHECK(isCompletedDecision(GameplayAdvanceDisposition::ClockInvalidNotExecuted));
     CHECK(isCompletedDecision(GameplayAdvanceDisposition::Retired));
+}
+
+TEST_CASE("A Pause pending on a new-run transaction must match its accepted context",
+          "[player][session-control][pause][transaction]") {
+    using cuexis::player::session_control::pendingPauseMatchesTransactionContext;
+    using cuexis::player_support::PlayerAppState;
+    using cuexis::player_support::PlayerCommandContext;
+    using cuexis::player_support::PlayerPauseAdmission;
+
+    auto accepted = PlayerCommandContext{};
+    accepted.state = PlayerAppState::Playing;
+    accepted.hasActiveContent = true;
+    accepted.hasConfiguredSource = true;
+    accepted.initialLoad = false;
+    accepted.realtimeGameplay = false;
+
+    auto current = accepted;
+    current.transactionInProgress = true;
+    current.pauseAdmission = PlayerPauseAdmission::PendingNewRun;
+    CHECK(pendingPauseMatchesTransactionContext(accepted, current));
+
+    SECTION("the transaction's own flags do not name the accepted context") {
+        // Only the owner facts the transaction was accepted in are compared; the admission values
+        // describe the Pause itself and are expected to differ.
+        current.pauseAdmission = PlayerPauseAdmission::CurrentRun;
+        CHECK(pendingPauseMatchesTransactionContext(accepted, current));
+    }
+    SECTION("a changed owner fact is not the accepted context") {
+        auto stale = current;
+        stale.state = PlayerAppState::Paused;
+        CHECK_FALSE(pendingPauseMatchesTransactionContext(accepted, stale));
+
+        stale = current;
+        stale.hasActiveContent = false;
+        CHECK_FALSE(pendingPauseMatchesTransactionContext(accepted, stale));
+
+        stale = current;
+        stale.hasConfiguredSource = false;
+        CHECK_FALSE(pendingPauseMatchesTransactionContext(accepted, stale));
+
+        stale = current;
+        stale.initialLoad = true;
+        CHECK_FALSE(pendingPauseMatchesTransactionContext(accepted, stale));
+
+        stale = current;
+        stale.realtimeGameplay = true;
+        CHECK_FALSE(pendingPauseMatchesTransactionContext(accepted, stale));
+    }
 }
 
 TEST_CASE("The Player chooses a bounded or unbounded device-wait window",

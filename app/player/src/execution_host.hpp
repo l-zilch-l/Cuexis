@@ -312,6 +312,20 @@ class ExecutionHost final {
     [[nodiscard]] auto settlementRunIsActive(playback::GameplayRunKey) const noexcept -> bool;
     [[nodiscard]] auto settlementStepMatchesControl(const playback::StepRequest&,
                                                     playback::ControlKind) const noexcept -> bool;
+    // The complete identity gate of one top-level settlement reply: the active run, the active
+    // clock segment and the exact advance this host admitted (the posted request, or the request a
+    // capture delivery may settle). A reply that fails it is reclaimed with its buffer and its
+    // prefix/score never reach the active run. Top-level replies are produced only by the
+    // advance/capture envelope, so their origin must bind that advance request; a StepKey or
+    // monostate origin cannot identify an advance and is refused here.
+    [[nodiscard]] auto
+    settlementReplyIsDeliverable(const playback::detail::SessionSettlementReply&) const noexcept
+        -> bool;
+    // The same gate for a Pause/Resume/Stop alternative: the step receipt already proves the
+    // control transaction; the sealed run and (for Stop) the posted cutoff must also be the
+    // active ones before its prefix is delivered.
+    [[nodiscard]] auto
+    stopSettlementIsDeliverable(const playback::detail::SessionStopResult&) const noexcept -> bool;
     void deliverSettlementRun(const playback::GameplayAdvanceOutcome&) noexcept;
 #endif
     template <class Command>
@@ -437,6 +451,14 @@ class ExecutionHost final {
     // The controller's P slot. It moves into exactly one settlement envelope at a time and comes
     // back from the reply only after the worker seals or rejects that attempt.
     std::optional<playback::GameplaySettlementBuffer> settlementBuffer_;
+    // The one advance request this host admitted for the currently posted settlement envelope. An
+    // immediate advance must echo the posted request; a capture delivery may only echo the advance
+    // already waiting. The value is retained across a timed-out job so its later recovery drain
+    // applies the same identity gate.
+    std::optional<playback::GameplayAdvanceRequest> expectedSettlementRequest_;
+    // The Stop cutoff this host posted. The reply must name the same cutoff and the active run
+    // before its sealed prefix is delivered; a foreign or stale Stop reply only reclaims its slot.
+    std::optional<playback::GameplayTick> expectedStopCutoff_;
     // Settlement jobs whose worker reply was still non-terminal at timeout. Their owning buffer
     // remains in the worker until a later drain can take it; never acknowledged or dropped here.
     std::optional<std::uint64_t> settlementRecoveryId_;

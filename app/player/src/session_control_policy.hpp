@@ -68,6 +68,24 @@ struct DeviceWaitWindow final {
     }
 };
 
+// A Pause accepted while a Retry/Reload transaction owns the application must match the active
+// context that transaction was accepted in; it is a new independent request, not the receipt of an
+// older operation (render-player-writer.md:343). The transaction publishes nothing while it runs,
+// so every owner fact the pure command context carries must still agree with the accepted one.
+//
+// `Context` is `player_support::PlayerCommandContext`; it stays a template so the header keeps its
+// Playback-only include surface (the playback test target compiles this translation unit too).
+template <class Context>
+[[nodiscard]] constexpr auto pendingPauseMatchesTransactionContext(const Context& accepted,
+                                                                   const Context& current) noexcept
+    -> bool {
+    return accepted.state == current.state &&
+           accepted.hasActiveContent == current.hasActiveContent &&
+           accepted.hasConfiguredSource == current.hasConfiguredSource &&
+           accepted.initialLoad == current.initialLoad &&
+           accepted.realtimeGameplay == current.realtimeGameplay;
+}
+
 [[nodiscard]] constexpr auto makeDeviceWaitWindow(std::chrono::steady_clock::time_point started,
                                                   std::chrono::milliseconds limit,
                                                   bool unbounded) noexcept -> DeviceWaitWindow {

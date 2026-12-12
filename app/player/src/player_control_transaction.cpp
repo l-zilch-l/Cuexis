@@ -2,6 +2,7 @@
 
 #include "player_control_internal.hpp"
 #include "player_log.hpp"
+#include "session_control_policy.hpp"
 
 #include <array>
 #include <cmath>
@@ -120,9 +121,17 @@ auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
 
     // A qualified Pause received while a Retry/Reload transaction owns the application is
     // registered against that future run. The transaction binds it on commit and answers with
-    // the shared terminal.
+    // the shared terminal. Contract 343 additionally requires the pending request to match the
+    // context the transaction was accepted in, not the receipt of an older operation.
     if (decision->effect == player_support::PlayerCommandEffect::RegisterPause &&
         transactionInProgress_) {
+        if (!newRunTransaction_ || !newRunAcceptedContext_ ||
+            !session_control::pendingPauseMatchesTransactionContext(*newRunAcceptedContext_,
+                                                                    context)) {
+            return core::unexpected(core::Error{
+                "player.command.state_inconsistent",
+                "A Pause accepted during a transaction does not match its accepted context"});
+        }
         pendingPauseSources_.insert(command.pauseSource);
         return {};
     }
@@ -145,6 +154,9 @@ auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
                         command.kind == player_support::PlayerCommandKind::Reload;
     if (newRun) {
         newRunTransaction_ = true;
+        // Lock the accepted context before the transaction runs. Every Pause that registers
+        // against the future run must still match these owner facts.
+        newRunAcceptedContext_ = context;
         pauseSources_.clear();
         pendingPauseSources_.clear();
     }
@@ -190,7 +202,12 @@ auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
     }
     if (!result) {
         if (newRun) {
+            // Contract 343: the pending independent Pause requests are resolved by the same
+            // transaction failure/cancellation cause instead of silently disappearing with the
+            // aborted run.
+            recordPendingPauseTerminals(result.error());
             newRunTransaction_ = false;
+            newRunAcceptedContext_.reset();
             pendingPauseSources_.clear();
         }
         return core::unexpected(std::move(result.error()));
@@ -201,6 +218,7 @@ auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
         pauseSources_ = std::move(pendingPauseSources_);
         pendingPauseSources_.clear();
         newRunTransaction_ = false;
+        newRunAcceptedContext_.reset();
     }
     if (newRun || command.kind == player_support::PlayerCommandKind::Load) {
         // A recovered entry starts from a clean failure ledger.
@@ -647,6 +665,16 @@ auto PlayerController::rewindRunToZero() -> core::Result<void> {
         chartClock_->markDiscontinuity();
     }
     return {};
+}
+
+void PlayerController::recordPendingPauseTerminals(std::optional<core::Error> failure) noexcept {
+    // The allocation is bookkeeping only; a failure to record it must not change the transaction's
+    // own result or throw out of a command entry.
+    try {
+        for (const auto source : pendingPauseSources_)
+            pendingPauseTerminals_.push_back(PendingPauseTerminal{source, failure});
+    } catch (...) {
+    }
 }
 
 auto PlayerController::runRetry() -> core::Result<void> {

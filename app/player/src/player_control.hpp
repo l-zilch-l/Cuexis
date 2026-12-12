@@ -25,6 +25,7 @@
 #include <optional>
 #include <set>
 #include <string_view>
+#include <vector>
 
 namespace cuexis::player {
 
@@ -114,6 +115,17 @@ struct PlayerLoadBundle final {
                                            std::int64_t profileCorrectionUs)
     -> core::Result<PlayerLoadBundle>;
 
+// The deferred terminal of one independent Pause accepted while a Retry/Reload transaction owns
+// the application. The synchronous adapter has already answered that acceptance; the owner records
+// how the transaction resolved it. On commit the source binds to the new run (empty `failure`); on
+// failure or cancellation every pending source carries the same cause as the transaction itself, so
+// no request is left reporting a freeze of a new run that was never established
+// (render-player-writer.md:343).
+struct PendingPauseTerminal final {
+    std::uint64_t pauseSource{};
+    std::optional<core::Error> failure{};
+};
+
 // Owns the active content bundle, the application state, and the fixed transaction order for
 // load, reload, and rebuild. Every command runs on the owner thread and at most one transaction
 // owns the application at a time.
@@ -176,6 +188,9 @@ class PlayerController final {
     // True once after a transaction replaced the active bundle, so the loop re-samples the clock
     // and re-advances before extracting the frame.
     [[nodiscard]] auto consumeBundleReplaced() noexcept -> bool;
+    // Takes the resolved deferred terminals of independent Pause requests that were accepted
+    // during a Retry/Reload transaction. Empty until one such transaction has resolved them.
+    [[nodiscard]] auto takePendingPauseTerminals() -> std::vector<PendingPauseTerminal>;
 
     // Unloads audio, the active clip, and the session in the documented close order.
     [[nodiscard]] auto shutdown() -> core::Result<void>;
@@ -204,6 +219,9 @@ class PlayerController final {
     // source, initial-install marker, gameplay use, and the pause classification it can prove.
     [[nodiscard]] auto commandContext(const PlayerCommand& command) const
         -> player_support::PlayerCommandContext;
+    // Records the deferred terminal of every independent Pause accepted during a new-run
+    // transaction, sharing the transaction's cause (empty on commit).
+    void recordPendingPauseTerminals(std::optional<core::Error> failure) noexcept;
     [[nodiscard]] auto sourceFor(PlayerCommand& command) -> core::Result<playback::PlaybackSource>;
     // Steps 1 to 6 of the fixed transaction. `session` becomes the active bundle on success.
     [[nodiscard]] auto commitBundle(playback::PlaybackSession& session,
@@ -251,6 +269,13 @@ class PlayerController final {
     // Pause reasons accepted while a Retry/Reload transaction was pending. They bind to the new
     // run only when that transaction commits.
     std::set<std::uint64_t> pendingPauseSources_;
+    // The accepted context of the new-run transaction that currently owns the application. A
+    // Pause accepted during it must still match these owner facts; the transaction publishes
+    // nothing while it runs, so a mismatch can only be a stale operation.
+    std::optional<player_support::PlayerCommandContext> newRunAcceptedContext_;
+    // The deferred terminals recorded when that transaction resolved: the shared cause on failure
+    // or cancellation, an empty failure on commit, in acceptance order.
+    std::vector<PendingPauseTerminal> pendingPauseTerminals_;
     std::optional<playback::PlaybackMode> requestedMode_;
     std::optional<player_support::PlayerAppState> rebuildSuccessState_;
     playback::PlaybackMode activeMode_{playback::PlaybackMode::ChartClock};

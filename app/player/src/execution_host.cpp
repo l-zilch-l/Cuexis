@@ -363,12 +363,27 @@ auto ExecutionHost::settlementCommand(playback::detail::GameplaySettlementComman
         restoreOnThrow();
         throw Failure{error("control_pending")};
     }
+    // Record the exact advance this envelope may settle. An immediate advance must echo the posted
+    // request; a capture delivery may only settle the advance that was already waiting. A capture
+    // with no waiting advance has nothing it may deliver, so the expectation stays empty and any
+    // sealed prefix in its reply is reclaimed as foreign. The value is captured before the post
+    // moves the command into the worker.
+    const auto expectedSettlement = [&]() -> std::optional<playback::GameplayAdvanceRequest> {
+        if (const auto* advance =
+                std::get_if<playback::detail::SessionCoherentAdvance>(&command.operation))
+            return playback::GameplayAdvanceRequest{
+                advance->context, advance->requestId, advance->commandOrdinal, {}};
+        if (waitingAdvance_ && waitingRequest_)
+            return *waitingRequest_;
+        return std::nullopt;
+    }();
     auto posted = session_->postSettlement(command);
     if (!posted) {
         settlementBuffer_.emplace(std::move(command.buffer));
         throw Failure{posted.error()};
     }
     sessionJob_ = *posted;
+    expectedSettlementRequest_ = expectedSettlement;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     settlementJobPending_ = true;
 #endif
@@ -472,6 +487,36 @@ auto ExecutionHost::settlementStepMatchesControl(const playback::StepRequest& re
            request.key.phase == playback::StepPhase::softwareCommit &&
            request.target == control_.target;
 }
+auto ExecutionHost::settlementReplyIsDeliverable(
+    const playback::detail::SessionSettlementReply& reply) const noexcept -> bool {
+    if (!reply.outcome || !settlementRunIsActive(reply.outcome->run))
+        return false;
+    const auto* origin = std::get_if<playback::detail::RealtimeAdvanceOrigin>(&reply.origin);
+    if (origin == nullptr || !expectedSettlementRequest_)
+        return false;
+    const auto& expected = *expectedSettlementRequest_;
+    // The sealed segment comes from the origin context and must be the active one. The request id,
+    // command ordinal and context must be exactly the advance this host admitted: a capture
+    // reply that seals another request, an old segment or a Retry-era run cannot deliver here.
+    return origin->context == playback::GameplayExecutionContext{expected.context.sessionScope,
+                                                                 expected.context.clockSegment,
+                                                                 expected.context.runEpoch} &&
+           origin->context.sessionScope == context_.sessionScope &&
+           origin->context.runEpoch == context_.runEpoch &&
+           origin->context.clockSegment == context_.clockSegment &&
+           origin->requestId == expected.requestId &&
+           origin->commandOrdinal == expected.commandOrdinal;
+}
+auto ExecutionHost::stopSettlementIsDeliverable(
+    const playback::detail::SessionStopResult& stopped) const noexcept -> bool {
+    if (!stopped.outcome || !expectedStopCutoff_)
+        return false;
+    if (!settlementRunIsActive(stopped.proof.run) || stopped.proof.run != stopped.outcome->run)
+        return false;
+    // The proof already carries the worker-reported ingress upper bound; the host only verifies
+    // that this reply answers the Stop it posted for the active run at the requested cutoff.
+    return stopped.proof.cutoff.value == expectedStopCutoff_->value;
+}
 void ExecutionHost::deliverSettlementEvents(
     playback::GameplayRunKey run, const playback::GameplayAdvanceOutcome& outcome,
     const playback::GameplaySettlementBuffer& buffer) noexcept {
@@ -494,30 +539,42 @@ void ExecutionHost::consumeSettlementReply(
     const playback::detail::SessionSettlementReply& reply) noexcept {
     if (!reply.buffer || !reply.outcome)
         return;
+    // The whole reply passes one identity gate before any value reaches the active run: wrong run,
+    // segment or advance request only reclaims the slot/buffer (render-player-writer.md:333,
+    // runtime-timing.md:315/317). A rejected reply must also not occupy the one-shot completed-run
+    // latch, so the gate runs before both the event rail and the score rail.
+    if (!settlementReplyIsDeliverable(reply))
+        return;
     deliverSettlementEvents(reply.outcome->run, *reply.outcome, *reply.buffer);
     deliverSettlementRun(*reply.outcome);
 }
 void ExecutionHost::consumeSessionReply(const playback::detail::SessionReply& reply) noexcept {
     if (const auto* paused = std::get_if<playback::detail::SessionPauseResult>(&reply)) {
         if (paused->buffer && paused->settlement &&
-            settlementStepMatchesControl(paused->receipt.request, playback::ControlKind::pause))
+            settlementStepMatchesControl(paused->receipt.request, playback::ControlKind::pause) &&
+            settlementRunIsActive(paused->settlement->run))
             deliverSettlementEvents(paused->settlement->run, paused->settlement->outcome,
                                     *paused->buffer);
         return;
     }
     if (const auto* resumed = std::get_if<playback::detail::SessionResumeResult>(&reply)) {
         if (resumed->buffer && resumed->settlement &&
-            settlementStepMatchesControl(resumed->receipt.request, playback::ControlKind::resume))
+            settlementStepMatchesControl(resumed->receipt.request, playback::ControlKind::resume) &&
+            settlementRunIsActive(resumed->settlement->run))
             deliverSettlementEvents(resumed->settlement->run, resumed->settlement->outcome,
                                     *resumed->buffer);
         return;
     }
     if (const auto* stopped = std::get_if<playback::detail::SessionStopResult>(&reply)) {
-        if (stopped->buffer && stopped->outcome)
+        if (stopped->buffer && stopped->outcome && stopSettlementIsDeliverable(*stopped))
             deliverSettlementEvents(stopped->outcome->run, *stopped->outcome, *stopped->buffer);
     }
 }
 void ExecutionHost::deliverSettlementRun(const playback::GameplayAdvanceOutcome& outcome) noexcept {
+    // Defense in depth: the settlement gate already refused a foreign run; the completed-run rail
+    // additionally never accepts a score for a run that is not the active one.
+    if (!settlementRunIsActive(outcome.run))
+        return;
     const auto value = playback::detail::completedRunFromOutcome(outcome.run, outcome);
     if (!value)
         return;

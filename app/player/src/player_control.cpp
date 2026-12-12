@@ -440,6 +440,12 @@ auto PlayerController::consumeBundleReplaced() noexcept -> bool {
     return replaced;
 }
 
+auto PlayerController::takePendingPauseTerminals() -> std::vector<PendingPauseTerminal> {
+    auto terminals = std::move(pendingPauseTerminals_);
+    pendingPauseTerminals_.clear();
+    return terminals;
+}
+
 void PlayerController::noteRuntimeFrame(const playback::RuntimeFrame& frame) noexcept {
     lastFrame_ = frame;
 }

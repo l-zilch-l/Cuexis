@@ -685,8 +685,12 @@ auto ExecutionHost::stop(playback::GameplayTick cutoff, const ClockSource& sourc
             settlementBuffer_.reset();
         }
         stopBufferFallback = stopBuffer;
-        auto result = value<playback::detail::SessionStopResult>(
-            session(playback::detail::SessionStop{cutoff, std::move(stopBuffer)}));
+        // The Stop reply must answer the Stop just posted at this cutoff; consumeSessionReply uses
+        // the same value to keep a foreign prefix from reaching the observer.
+        expectedStopCutoff_ = cutoff;
+        auto reply = session(playback::detail::SessionStop{cutoff, std::move(stopBuffer)});
+        expectedStopCutoff_.reset();
+        auto result = value<playback::detail::SessionStopResult>(std::move(reply));
         if (result.buffer) {
             stopBufferFallback.reset();
             returnSettlementBuffer(std::move(result.buffer));
@@ -695,6 +699,11 @@ auto ExecutionHost::stop(playback::GameplayTick cutoff, const ClockSource& sourc
             throw Failure{*result.error};
         if (!result.outcome)
             throw Failure{error("control_pending")};
+        // Identity gate before the score can reach the completed-run rail: a foreign run, an
+        // outcome that disagrees with its own proof or a stale cutoff only reclaims the P slot.
+        if (!settlementRunIsActive(result.proof.run) || result.proof.run != result.outcome->run ||
+            result.proof.cutoff.value != cutoff.value)
+            throw Failure{error("message_conflict")};
         auto receipt = playback::detail::hostStopReceipt(result.proof, std::move(*result.outcome));
         if (!receipt)
             throw Failure{receipt.error()};

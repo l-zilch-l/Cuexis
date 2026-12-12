@@ -626,6 +626,10 @@ TEST_CASE(
     CHECK(fixture.audio.transport->snapshot().source.state ==
           cuexis::audio::PlaybackState::Stopped);
 
+    // A committed transaction binds the pending sources to the new run: the deferred terminals
+    // carry no failure, and a fresh read is empty.
+    CHECK(fixture.controller->takePendingPauseTerminals().empty());
+
     // Releasing one source keeps the application paused; the last release resumes only once.
     REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Play, .pauseSource = 11})
                 .has_value());
@@ -636,6 +640,66 @@ TEST_CASE(
     CHECK(fixture.audio.transport->snapshot().source.state ==
           cuexis::audio::PlaybackState::Playing);
     CHECK(fixture.controller->runEpoch() == 1);
+}
+
+TEST_CASE("PlayerController resolves pending pause sources with the retry failure cause",
+          "[player][control][command][retry][pause][transaction][failure]") {
+    Fixture fixture;
+    REQUIRE(fixture.loadAudio(audioProject).has_value());
+    REQUIRE(fixture.play().has_value());
+    REQUIRE(fixture.audio.transport != nullptr);
+
+    // The same real device-error admission as the success path: Retry owns the application and
+    // reopens the seat, but the device-open step now fails after the Pause requests registered.
+    REQUIRE(fixture.audio.transport->pause().has_value());
+    fixture.audio.transport->failNextService();
+    REQUIRE_FALSE(fixture.audio.transport->play().has_value());
+    REQUIRE(fixture.audio.transport->snapshot().source.state ==
+            cuexis::audio::PlaybackState::Error);
+
+    std::optional<Error> pauseElevenError;
+    std::optional<Error> pauseTwelveError;
+    fixture.audio.failOpen = true;
+    fixture.onOpenAudio = [&] {
+        if (const auto pause = fixture.controller->apply(
+                PlayerCommand{.kind = PlayerCommandKind::Pause, .pauseSource = 11});
+            !pause) {
+            pauseElevenError = pause.error();
+        }
+        if (const auto pause = fixture.controller->apply(
+                PlayerCommand{.kind = PlayerCommandKind::Pause, .pauseSource = 12});
+            !pause) {
+            pauseTwelveError = pause.error();
+        }
+        // The same pending source stays idempotent: it does not add a second deferred terminal.
+        CHECK(fixture.controller->apply(
+            PlayerCommand{.kind = PlayerCommandKind::Pause, .pauseSource = 11}));
+    };
+
+    const auto retried = fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry});
+    REQUIRE_FALSE(retried.has_value());
+    CHECK(retried.error().code() == "test.audio.device_open_failed");
+    CHECK(contextValue(retried.error(), "command") == "retry");
+    // The independent Pause requests were accepted against the transaction; they are not the
+    // rejected overlap commands.
+    CHECK_FALSE(pauseElevenError.has_value());
+    CHECK_FALSE(pauseTwelveError.has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Failed);
+    CHECK(fixture.controller->runEpoch() == 0);
+
+    // Contract 343: every request registered for the aborted future run is resolved by the same
+    // failure cause as the transaction (it reports no freeze of a run that was never established).
+    const auto terminals = fixture.controller->takePendingPauseTerminals();
+    REQUIRE(terminals.size() == 2);
+    CHECK(terminals[0].pauseSource == 11);
+    CHECK(terminals[1].pauseSource == 12);
+    for (const auto& terminal : terminals) {
+        REQUIRE(terminal.failure.has_value());
+        CHECK(terminal.failure->code() == retried.error().code());
+        CHECK(terminal.failure->message() == retried.error().message());
+        CHECK(contextValue(*terminal.failure, "command") == "retry");
+    }
+    CHECK(fixture.controller->takePendingPauseTerminals().empty());
 }
 
 TEST_CASE("PlayerController retry without pending sources starts the new run immediately",
