@@ -206,6 +206,9 @@ void FrameObservationLedger::dropAttempt(std::size_t index) noexcept {
         return;
     attemptsEvicted_ = true;
     rememberLoss(slot->frameId, slot->frameId);
+    // The evicted attempt is one individually identified missing record. Its present evidence may
+    // be unknown, but that does not make the loss count inexact.
+    recordKnownLoss();
     if ((slot->submitted ||
          (slot->dispatch && slot->dispatch->state.load() != DispatchState::notSubmitted)) &&
         (!slot->receipt || slot->receipt->status == PresentStatus::unknown)) {
@@ -213,7 +216,6 @@ void FrameObservationLedger::dropAttempt(std::size_t index) noexcept {
             for (auto& f : feedback_)
                 if (f && f->id == id && f->status == FeedbackStatus::created)
                     f->status = FeedbackStatus::unknownEvidence;
-        recordMissing();
     }
     journalBytes_ -= slot->bytes;
     slot.reset();
@@ -223,7 +225,8 @@ void FrameObservationLedger::dropFeedback(std::size_t index) noexcept {
     if (!slot)
         return;
     feedbackEvicted_ = true;
-    recordMissing();
+    // One identified feedback observation record is lost.
+    recordKnownLoss();
     if (slot->id.projectionScope == scope_)
         feedbackLossCommitThrough_ = std::max(feedbackLossCommitThrough_, slot->id.commitId);
     if (slot->id.projectionScope == scope_)
@@ -231,8 +234,11 @@ void FrameObservationLedger::dropFeedback(std::size_t index) noexcept {
     if (slot->status == FeedbackStatus::created)
         slot->status = FeedbackStatus::unknownEvidence;
     auto& old = tombstones_[tombstoneNext_];
-    if (old)
+    if (old) {
+        // Overwriting the bounded tombstone ring is another identified lost record.
+        recordKnownLoss();
         journalBytes_ -= feedbackBytes(*old);
+    }
     old = std::move(slot);
     tombstoneTimes_[tombstoneNext_] = feedbackTimes_[index];
     slot.reset();
@@ -249,7 +255,8 @@ void FrameObservationLedger::trim(std::size_t needed) noexcept {
         if (old) {
             journalBytes_ -= feedbackBytes(*old);
             old.reset();
-            recordMissing();
+            // A trimmed tombstone is one identified historical observation record lost.
+            recordKnownLoss();
         }
     }
 }
@@ -270,7 +277,8 @@ void FrameObservationLedger::maintain(std::int64_t now) noexcept {
             if (elapsed(f->insertedAt, limits_.receiptDeadlineUs) && !f->receipt &&
                 (f->submitted ||
                  (f->dispatch && f->dispatch->state.load() == DispatchState::transferred))) {
-                // Preserve the unknown receipt so an eventual success is only late evidence.
+                // Preserve the unknown receipt so an eventual success is only late evidence. The
+                // frame record still exists, so this is unknown evidence, not a missing record.
                 f->receipt = PresentReceipt{
                     f->context, f->frameId, f->projectionScope, PresentStatus::unknown, 0, {}};
                 for (const auto& id : f->membership)
@@ -287,7 +295,8 @@ void FrameObservationLedger::maintain(std::int64_t now) noexcept {
         if (tombstones_[i] && elapsed(tombstoneTimes_[i], limits_.retentionUs)) {
             journalBytes_ -= feedbackBytes(*tombstones_[i]);
             tombstones_[i].reset();
-            recordMissing();
+            // An expired tombstone is one identified historical observation record lost.
+            recordKnownLoss();
         }
 }
 auto FrameObservationLedger::coverage() const noexcept -> CoverageView {
@@ -297,7 +306,10 @@ auto FrameObservationLedger::coverage() const noexcept -> CoverageView {
             first = std::min(first, f->frameId);
             last = std::max(last, f->frameId);
         }
-    return {coverage_,        last ? first : 0, last,         unknownCount_, false,
+    // Exact only if every lost record was counted individually and the count did not saturate. A
+    // non-zero unknown marker keeps the report conservative; it is never added to lossEvents.
+    const bool exact = unknownCount_ == 0 && knownLosses_ != UINT64_MAX;
+    return {coverage_,        last ? first : 0, last,         knownLosses_,  exact,
             attemptsEvicted_, feedbackEvicted_, receiptLoss_, historyMisses_};
 }
 void FrameObservationLedger::recordMissing() noexcept {
@@ -305,8 +317,15 @@ void FrameObservationLedger::recordMissing() noexcept {
     if (unknownCount_ != UINT64_MAX)
         ++unknownCount_;
 }
+void FrameObservationLedger::recordKnownLoss() noexcept {
+    // Saturation is reported by exactLossCount=false; the count itself never wraps.
+    if (knownLosses_ != UINT64_MAX)
+        ++knownLosses_;
+}
 void FrameObservationLedger::coverageLost() noexcept {
     recordMissing();
+    // At least one record or operation outcome was lost; the cardinality beyond it is unknown.
+    recordKnownLoss();
     for (auto& f : feedback_)
         if (f && f->status == FeedbackStatus::created)
             f->status = FeedbackStatus::unknownEvidence;
@@ -317,6 +336,9 @@ void FrameObservationLedger::receiptLost(std::uint64_t sessionFirst, std::uint64
                                          std::uint64_t frameLast) noexcept {
     receiptLoss_ = true;
     recordMissing();
+    // Receipt ranges are merged before they reach the ledger, so at least one receipt was lost but
+    // the exact number inside the ranges is not countable.
+    recordKnownLoss();
     for (const auto& f : frames_)
         if (f && f->context.sessionScope >= sessionFirst &&
             f->context.sessionScope <= sessionLast && f->projectionScope >= scopeFirst &&

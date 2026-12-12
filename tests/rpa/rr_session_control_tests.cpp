@@ -92,6 +92,47 @@ TEST_CASE("rr_session_control gives every owner request exactly one terminal and
     CHECK(afterAcks.size() == closedAcks.size());
 }
 
+TEST_CASE("rr_session_control F420 reports exact coverage through SessionObservationQuery",
+          "[rpa][rr-session-control][f420][observation]") {
+    presentation_renderer::TestPresentationRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    auto settings = options();
+    test_support::SessionTestContent fixture;
+    settings.realtime = detail::SessionRealtimeStart{
+        {1000000, 10, 128, "", true}, {{0, 1}, {0, 1}, {0, 1}, {1, 1}}, {}, "pd3c"};
+    test_support::rpa(fixture, settings.realtime->mapping);
+    auto created = player::ExecutionHost::create(renderer, settings, ports(pumps));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    REQUIRE(host->load(test_support::presentation(), fixture.content()));
+
+    // Before the first actual sample there is no frame observation ledger. The query keeps the
+    // historical conservative default (exact false) instead of claiming an exact empty history.
+    auto before = host->observationInfo();
+    REQUIRE(before);
+    CHECK(before->lossEvents == 0);
+    CHECK_FALSE(before->exactLossCount);
+
+    // Complete coverage from the actual sample/submit/present path: no loss source runs, so the
+    // known missing count is an exact zero.
+    auto frame = host->sample(0, {0, 0, host->context().clockSegment}, false);
+    REQUIRE(frame);
+    auto receipt = host->present(*frame);
+    REQUIRE(receipt);
+    CHECK(receipt->status == playback::detail::PresentStatus::succeeded);
+
+    auto info = host->observationInfo();
+    REQUIRE(info);
+    CHECK(info->lossEvents == 0);
+    CHECK(info->incomplete.empty());
+    CHECK_FALSE(info->attemptsEvicted);
+    CHECK_FALSE(info->feedbackEvicted);
+    CHECK_FALSE(info->receiptLoss);
+    CHECK_FALSE(info->historyMisses);
+    CHECK(info->exactLossCount);
+    REQUIRE(host->close());
+}
+
 TEST_CASE("rr_session_control waits past the observation window when the Player sets no deadline",
           "[rpa][rr-session-control][f525][clock]") {
     presentation_renderer::TestPresentationRenderer renderer;

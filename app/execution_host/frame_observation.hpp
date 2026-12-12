@@ -229,6 +229,11 @@ class FrameObservationLedger final {
     struct CoverageInterval final {
         std::uint64_t first{}, last{};
     };
+    // `lossEvents` is the known missing-record count: every individually identified loss adds one,
+    // and an uncountable source contributes its known lower bound. `exactLossCount` is true only
+    // when every loss source was counted individually (no range/unknown-cardinality source) and
+    // the known-loss counter did not saturate. It never claims complete observation: an observed
+    // Unknown receipt keeps it false.
     struct CoverageView final {
         std::span<const CoverageInterval> incomplete;
         std::uint64_t retainedFirst{}, retainedLast{}, lossEvents{};
@@ -271,6 +276,8 @@ class FrameObservationLedger final {
     // A control-only transition keeps the same feedback identities and source-time frontier.
     [[nodiscard]] auto rebind(HostContext) -> core::Result<void>;
     [[nodiscard]] auto query(const FeedbackId&) const -> core::Result<FeedbackObservation>;
+    // Unknown-evidence marker counter, not a loss count: it is never reported as `lossEvents`.
+    // A non-zero value forces `exactLossCount=false` because the missing count cannot be complete.
     [[nodiscard]] auto unknownCount() const noexcept -> std::uint64_t {
         return unknownCount_;
     }
@@ -278,6 +285,18 @@ class FrameObservationLedger final {
         return fault_;
     }
     // Observation loss never stops the execution or owns payload lifetime.
+    //
+    // Loss-source classification (RR-F420; a source is exact only when each lost record is
+    // individually identified):
+    // - exact, +1 `lossEvents` per record: attempt eviction (`dropAttempt`), feedback eviction
+    //   (`dropFeedback`), tombstone trim/expiry/overwrite. They never add an unknown marker.
+    // - unknown cardinality, +1 known lower bound and a `recordMissing()` marker: `coverageLost`
+    //   (range/count not enumerable), `receiptLost` (receipt ranges are merged, so the number of
+    //   lost receipts in the range is not known) and `historyMiss` (history unavailable; the
+    //   missing-record count is not derivable, so it adds no known lower bound).
+    // - observed Unknown receipt, receipt deadline expiry, expiry with an unresolved attempt: the
+    //   record exists, so they only raise the unknown-evidence marker; `exactLossCount` stays
+    //   false because incomplete observation must not read as complete evidence.
     void coverageLost() noexcept;
     void historyMiss() noexcept {
         historyMisses_ = true;
@@ -295,6 +314,11 @@ class FrameObservationLedger final {
     // carried stage can be measured instead of presumed.
     [[nodiscard]] static auto allocationFailureForTest(FaultSlot::Stage stage) noexcept
         -> core::Error;
+    // Test seam: place the saturating known-loss counter at a boundary without fabricating a
+    // coverage interval, source flag or evidence status. Compiled only into the test closure.
+    void seedKnownLossesForTest(std::uint64_t value) noexcept {
+        knownLosses_ = value;
+    }
 #endif
 
   private:
@@ -314,6 +338,8 @@ class FrameObservationLedger final {
     FrameObservationLedger(HostContext, std::uint64_t, std::vector<std::optional<FrameRecord>>,
                            std::vector<std::optional<FeedbackObservation>>);
     void recordMissing() noexcept;
+    // Known, individually identified loss: saturates at UINT64_MAX instead of wrapping.
+    void recordKnownLoss() noexcept;
     void dropAttempt(std::size_t) noexcept;
     void dropFeedback(std::size_t) noexcept;
     void trim(std::size_t needed) noexcept;
@@ -326,7 +352,7 @@ class FrameObservationLedger final {
     }
     core::ThreadChecker owner_;
     HostContext context_;
-    std::uint64_t scope_, lastFrame_{}, unknownCount_{};
+    std::uint64_t scope_, lastFrame_{}, unknownCount_{}, knownLosses_{};
     std::optional<std::int64_t> lastTick_;
     std::vector<std::optional<FrameRecord>> frames_;
     std::vector<std::optional<FeedbackObservation>> feedback_;

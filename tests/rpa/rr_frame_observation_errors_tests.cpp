@@ -23,6 +23,7 @@ namespace {
 using cuexis::playback::detail::FaultSlot;
 using cuexis::playback::detail::FeedbackId;
 using cuexis::playback::detail::FeedbackObservation;
+using cuexis::playback::detail::FeedbackStatus;
 using cuexis::playback::detail::FrameEnvelope;
 using cuexis::playback::detail::frameObservationInjectedFaultAttempts;
 using cuexis::playback::detail::FrameObservationLedger;
@@ -251,5 +252,155 @@ TEST_CASE("rr_frame_observation_errors", "[rpa][observation][f135]") {
         CHECK(frameObservationInjectedFaultAttempts() == attemptsBefore + deliveries.size());
         CHECK(ledger->unknownCount() == unknownBefore);
         CHECK(ledger->retainedAttempts() == retainedBefore);
+    }
+
+    // RR-F420: lossEvents reports the known missing-record count and exactLossCount states whether
+    // every source could be counted individually. Losses are observation-only: they never replace
+    // the real submit/present result or turn into a device/session fault.
+    SECTION("F420 complete coverage reports an exact zero-loss count") {
+        auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 2, 4);
+        REQUIRE(ledger);
+        FeedbackId id{1, 1, 0, 0, "target", "binding"};
+        REQUIRE(ledger->feedback(id, 0, 10).has_value());
+
+        auto frame = matchingFrame();
+        frame.presentationTick = 0;
+        frame.membership = {id};
+        REQUIRE(ledger->publish(frame).has_value());
+        auto latest = ledger->takeLatest();
+        REQUIRE(latest);
+        REQUIRE(*latest);
+
+        // Complete coverage starts from the actual submit/present bridge, then the matching receipt
+        // is observed. No loss source ran, so the zero count is exact.
+        ThrowingRenderer renderer(ThrowingRenderer::Mode::none);
+        auto receipt = cuexis::playback::detail::presentOwnedFrame(
+            **latest, (*latest)->context, 1, 7, renderer, [] { return 5; }, std::nullopt);
+        REQUIRE(receipt);
+        CHECK(receipt->status == PresentStatus::succeeded);
+        CHECK(renderer.submitCalls == 1);
+        CHECK(renderer.presentCalls == 1);
+        REQUIRE(ledger->observe(*receipt).has_value());
+
+        const auto coverage = ledger->coverage();
+        CHECK(coverage.lossEvents == 0);
+        CHECK(coverage.incomplete.empty());
+        CHECK_FALSE(coverage.attemptsEvicted);
+        CHECK_FALSE(coverage.feedbackEvicted);
+        CHECK_FALSE(coverage.receiptLoss);
+        CHECK_FALSE(coverage.historyMisses);
+        CHECK(coverage.exactLossCount);
+        CHECK(ledger->fault().reason == FaultSlot::Reason::none);
+        auto observed = ledger->query(id);
+        REQUIRE(observed);
+        CHECK(observed->status == FeedbackStatus::confirmedPresent);
+    }
+
+    SECTION("F420 one identified attempt loss keeps the count exact") {
+        auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 1, 4);
+        REQUIRE(ledger);
+        auto first = matchingFrame();
+        first.presentationTick = 0;
+        REQUIRE(ledger->publish(first).has_value());
+        auto taken = ledger->takeLatest();
+        REQUIRE(taken);
+        REQUIRE(*taken);
+
+        // The isolated fixture only evicts this already-taken attempt: no feedback, tombstone,
+        // receipt or history record is touched in the same step.
+        auto second = matchingFrame();
+        second.frameId = 2;
+        second.presentationTick = 1;
+        REQUIRE(ledger->publish(second).has_value());
+
+        const auto coverage = ledger->coverage();
+        CHECK(coverage.lossEvents == 1);
+        REQUIRE(coverage.incomplete.size() == 1);
+        CHECK(coverage.incomplete[0].first == 1);
+        CHECK(coverage.incomplete[0].last == 1);
+        CHECK(coverage.attemptsEvicted);
+        CHECK_FALSE(coverage.feedbackEvicted);
+        CHECK_FALSE(coverage.receiptLoss);
+        CHECK_FALSE(coverage.historyMisses);
+        CHECK(coverage.exactLossCount);
+
+        // The missing observation record does not change the actual submit/present result.
+        ThrowingRenderer renderer(ThrowingRenderer::Mode::none);
+        auto receipt = cuexis::playback::detail::presentOwnedFrame(
+            **taken, (*taken)->context, 1, 7, renderer, [] { return 6; }, std::nullopt);
+        REQUIRE(receipt);
+        CHECK(receipt->status == PresentStatus::succeeded);
+        CHECK(renderer.submitCalls == 1);
+        CHECK(renderer.presentCalls == 1);
+        CHECK(ledger->fault().reason == FaultSlot::Reason::none);
+    }
+
+    SECTION("F420 an unknown-cardinality source reports only a known lower bound") {
+        auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 2, 4);
+        REQUIRE(ledger);
+        FeedbackId id{1, 1, 0, 0, "target", "unknown"};
+        REQUIRE(ledger->feedback(id, 0, 10).has_value());
+        REQUIRE(ledger->coverage().lossEvents == 0);
+
+        // The existing unknown-cardinality path: the count can only be a known lower bound and the
+        // incomplete observation must never read as exact evidence.
+        ledger->coverageLost();
+
+        const auto coverage = ledger->coverage();
+        CHECK(coverage.lossEvents == 1);
+        CHECK_FALSE(coverage.exactLossCount);
+        CHECK(coverage.incomplete.empty());
+        auto observed = ledger->query(id);
+        REQUIRE(observed);
+        CHECK(observed->status == FeedbackStatus::unknownEvidence);
+
+        ThrowingRenderer renderer(ThrowingRenderer::Mode::none);
+        auto frame = matchingFrame();
+        auto receipt = cuexis::playback::detail::presentOwnedFrame(
+            frame, frame.context, 1, 7, renderer, [] { return 7; }, std::nullopt);
+        REQUIRE(receipt);
+        CHECK(receipt->status == PresentStatus::succeeded);
+        CHECK(renderer.presentCalls == 1);
+        CHECK(ledger->fault().reason == FaultSlot::Reason::none);
+    }
+
+    SECTION("F420 a saturated loss count does not wrap and is not exact") {
+        auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 1, 2);
+        REQUIRE(ledger);
+        // Test seam: only the saturated counter boundary is seeded; no interval, flag or evidence
+        // status is fabricated.
+        ledger->seedKnownLossesForTest(UINT64_MAX - 1);
+
+        auto first = matchingFrame();
+        REQUIRE(ledger->publish(first).has_value());
+        REQUIRE(ledger->takeLatest());
+        auto second = matchingFrame();
+        second.frameId = 2;
+        REQUIRE(ledger->publish(second).has_value());
+        // First known loss reaches saturation; the acceptance only constrains the count here.
+        CHECK(ledger->coverage().lossEvents == UINT64_MAX);
+
+        // A second, different identified source (feedback-ring eviction) cannot wrap the counter.
+        REQUIRE(ledger->feedback(FeedbackId{1, 1, 0, 0, "target", "one"}, 0, 10).has_value());
+        REQUIRE(ledger->feedback(FeedbackId{1, 2, 0, 0, "target", "two"}, 1, 20).has_value());
+        REQUIRE(ledger->feedback(FeedbackId{1, 3, 0, 0, "target", "three"}, 2, 30).has_value());
+
+        const auto coverage = ledger->coverage();
+        CHECK(coverage.lossEvents == UINT64_MAX);
+        CHECK_FALSE(coverage.exactLossCount);
+        CHECK(coverage.attemptsEvicted);
+        CHECK(coverage.feedbackEvicted);
+        REQUIRE_FALSE(coverage.incomplete.empty());
+        CHECK(coverage.incomplete.front().first <= 1);
+        CHECK(coverage.incomplete.front().last >= 1);
+
+        ThrowingRenderer renderer(ThrowingRenderer::Mode::none);
+        auto frame = matchingFrame();
+        auto receipt = cuexis::playback::detail::presentOwnedFrame(
+            frame, frame.context, 1, 7, renderer, [] { return 8; }, std::nullopt);
+        REQUIRE(receipt);
+        CHECK(receipt->status == PresentStatus::succeeded);
+        CHECK(renderer.presentCalls == 1);
+        CHECK(ledger->fault().reason == FaultSlot::Reason::none);
     }
 }
