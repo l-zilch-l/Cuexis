@@ -117,10 +117,10 @@ target_link_libraries(cuexis_frame_layout_shared_consumer PRIVATE
     cuexis::core
 )
 
-# Process-level D-16 startup windows: the Empty window with drawn Chinese strokes, Escape close, F5
-# no-op, unrecovered/repeated failure windows, F5 recovery, bad chart, missing chart, missing
-# resource, a successful load followed by an unresolved runtime/reload failure, and the no-hook
-# Release probes. The real executable, window, event loop, framed pixels and exit code are exercised.
+# Process-level D-16 startup windows: the English Empty window, Escape close, F5 no-op,
+# unrecovered/repeated failure windows, F5 recovery, bad chart, missing chart, missing resource, a
+# successful load followed by an unresolved runtime/reload failure, and the no-hook Release probes.
+# The real executable, window, event loop, framed pixels and exit code are exercised.
 if(TARGET cuexis_player)
     set(cuexis_player_startup_cases
         no_source

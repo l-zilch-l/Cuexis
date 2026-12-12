@@ -2,8 +2,9 @@
 
 // Draws the two D-16 startup states inside the real window: the no-source Empty window and the
 // retryable error window. The shell has no OpenGL context and no Playback snapshot, so it owns a
-// small SDL renderer and paints a dark background, ASCII reason lines and, for the Empty state,
-// author-created stroke figures for 「无资源」. SDL types stay out of the header.
+// small SDL renderer and paints a dark background plus ASCII reason lines. Policy: every in-window
+// text line is ASCII rendered with SDL_RenderDebugText; hand-drawn glyphs and CJK glyphs are not
+// used, so the window shows English only. SDL types stay out of the header.
 
 #include <cuexis/core/result.hpp>
 #include <cuexis/platform_sdl/sdl_window.hpp>
@@ -23,8 +24,6 @@ struct StartupShellText final {
     // Lines drawn with SDL_RenderDebugText. Non-ASCII characters are replaced before this point;
     // a newline starts a new line.
     std::string ascii;
-    // Draws the author-created 「无资源」 stroke figures under the ASCII lines.
-    bool noResources{false};
 };
 
 // One renderer bound to the shell window. create() reports a platform failure; the caller may still
@@ -50,9 +49,6 @@ class StartupShellRenderer final {
     [[nodiscard]] auto lastAsciiBytes() const noexcept -> std::size_t {
         return lastAsciiBytes_;
     }
-    [[nodiscard]] auto lastGlyphCount() const noexcept -> int {
-        return lastGlyphCount_;
-    }
     [[nodiscard]] auto drawCount() const noexcept -> std::size_t {
         return drawCount_;
     }
@@ -76,7 +72,6 @@ class StartupShellRenderer final {
     SDL_Renderer* renderer_;
     std::string lastTitle_;
     std::size_t lastAsciiBytes_{};
-    int lastGlyphCount_{};
     std::size_t drawCount_{};
     std::size_t lastNonBackgroundPixels_{};
     std::uint64_t lastPixelHash_{};

@@ -7,8 +7,8 @@
 # normally the probe fails (or reports exit 2 when no window/display is available).
 #
 # This file must stay pure ASCII and compatible with Windows PowerShell 5.1: PowerShell 5.1 reads a
-# BOM-less script as ANSI, so any non-ASCII byte would break parsing. The the no-resources marker title check is
-# built from code points below, never from literal non-ASCII text.
+# BOM-less script as ANSI, so any non-ASCII byte would break parsing. The Empty window title marker
+# is the plain English text "No source".
 param(
     [Parameter(Mandatory = $true)][string]$Player,
     [Parameter(Mandatory = $true)][ValidateSet('chart', 'project', 'empty')][string]$Mode,
@@ -19,9 +19,6 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-
-# U+65E0 U+8D44 U+6E90 = the three characters shown by the Empty window title.
-$noResources = [string]::Concat([char]0x65E0, [char]0x8D44, [char]0x6E90)
 
 Add-Type @'
 using System;
@@ -110,8 +107,8 @@ $stdout = $stdoutTask.Result
 $stderr = $stderrTask.Result
 
 if ($Mode -eq 'empty') {
-    if (-not $windowTitle.Contains($noResources)) {
-        Write-Error "The Empty window title did not contain the no-resources marker: '$windowTitle'"
+    if ($windowTitle -notmatch ' - No source$') {
+        Write-Error "The Empty window title did not contain the English no-source marker: '$windowTitle'"
         exit 1
     }
     if ($realExitCode -ne 0) {

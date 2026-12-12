@@ -478,7 +478,6 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
             shellEvidenceLogged = true;
             logger.info("player.startup.shell_drawn",
                         std::string{"ascii_bytes="} + std::to_string(renderer->lastAsciiBytes()) +
-                            " glyphs=" + std::to_string(renderer->lastGlyphCount()) +
                             " draws=" + std::to_string(renderer->drawCount()));
             logger.info("player.startup.shell_pixels",
                         std::string{"non_background_pixels="} +
@@ -504,17 +503,16 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
             options.projectPath = std::move(*pathResult);
         } else {
             // D-16: a normal launch without a source loads no content, starts no playback and
-            // judges nothing. The shell draws 「无资源」 inside a closable window; F5 keeps it
-            // Empty instead of reading a file or reporting an error.
+            // judges nothing. The shell draws the English "No source" state inside a closable
+            // window; F5 keeps it Empty instead of reading a file or reporting an error.
             auto runtimeResult = createPlayerRuntime(logger);
             if (!runtimeResult) {
                 return core::unexpected(std::move(runtimeResult.error()));
             }
             auto shellRuntime = std::move(*runtimeResult);
             StartupShellText shellText;
-            shellText.title = playerWindowTitle("\u65e0\u8d44\u6e90");
+            shellText.title = playerWindowTitle("No source");
             shellText.ascii = "No source requested\nF5: stay empty    Esc: close";
-            shellText.noResources = true;
             auto windowResult =
                 createPlayerShellWindow(shellRuntime, appConfig->app.requested, shellText.title);
             if (!windowResult) {
