@@ -16,11 +16,14 @@ struct PlayerDrawableSize final {
     int height{0};
 };
 
-[[nodiscard]] inline auto fullDrawableTarget(PlayerDrawableSize drawable) noexcept
+[[nodiscard]] inline auto
+fullDrawableTarget(PlayerDrawableSize drawable,
+                   playback::experimental::FrameRotation rotation =
+                       playback::experimental::FrameRotation::Deg0) noexcept
     -> playback::experimental::FrameTarget {
     const auto width = static_cast<std::uint32_t>(std::max(drawable.width, 0));
     const auto height = static_cast<std::uint32_t>(std::max(drawable.height, 0));
-    return {{width, height}, {0, 0, width, height}, playback::experimental::FrameRotation::Deg0};
+    return {{width, height}, {0, 0, width, height}, rotation};
 }
 
 // One user action a control surface can report. The action is independent of the windowing system

@@ -387,6 +387,10 @@ auto PlayerController::state() const noexcept -> player_support::PlayerAppState 
     return state_;
 }
 
+auto PlayerController::runEndReason() const noexcept -> PlayerRunEndReason {
+    return runEndReason_;
+}
+
 auto PlayerController::runEpoch() const noexcept -> std::uint64_t {
     return runEpoch_;
 }
@@ -474,13 +478,29 @@ void PlayerController::observeTransport(const audio::SourceClockSample& sample) 
         observation = player_support::PlayerTransportObservation::Error;
         break;
     }
+    const auto previousState = state_;
     state_ = player_support::observeTransportState(state_, observation);
     if (observation == player_support::PlayerTransportObservation::Error &&
         state_ == player_support::PlayerAppState::Failed) {
         publishFailure("transport_error", PlayerFailureKind::Audio);
     } else if (observation == player_support::PlayerTransportObservation::Ended) {
-        // The run is over; its pause reasons retire with it.
+        // The run is over; its pause reasons retire with it. Record the natural end explicitly only
+        // when end of stream actually stopped a playing application: before this marker the only
+        // evidence of a natural end was the content duration, so the P4-01 vector could not be read
+        // from the log. A later repeat of the same observation keeps the first recorded reason and
+        // emits nothing.
+        const bool runEnded = previousState == player_support::PlayerAppState::Playing &&
+                              state_ == player_support::PlayerAppState::Stopped &&
+                              runEndReason_ == PlayerRunEndReason::None;
         pauseSources_.clear();
+        if (runEnded) {
+            runEndReason_ = PlayerRunEndReason::NaturalEnd;
+            logger_.info("player.lifecycle.natural_end",
+                         std::string{"Audio end of stream stopped the run; positionMs="} +
+                             std::to_string(sample.positionMs) +
+                             " runEpoch=" + std::to_string(runEpoch_) +
+                             " state=" + std::string{player_support::playerAppStateName(state_)});
+        }
     }
 }
 

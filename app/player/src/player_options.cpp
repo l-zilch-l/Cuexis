@@ -93,6 +93,7 @@ auto playerUsageText() -> std::string_view {
            "  --keymap PATH       judgement keymap file; only valid with --judge\n"
            "  --aspect auto|W:H   startup frame aspect; auto picks the largest declared ratio\n"
            "  --rotate 0|90|180|270  startup rotation in quarter turns\n"
+           "  --frame-stats PATH  export frame diagnostics; normal playback only\n"
            "  --help              print this text and exit 0\n";
 }
 
@@ -390,6 +391,19 @@ auto parsePlayerOptions(int argumentCount, char** arguments) -> core::Result<Pla
     if (options.candidateEntry && (!options.projectPath && !options.cxcPath)) {
         return core::unexpected(core::Error{"player.arguments.candidate_source_required",
                                             "Candidate entry requires project or CXC locator"});
+    }
+    // The execution test line owns its own host diagnostics and exports no FrameDiagnostics
+    // artifacts, so accepting --frame-stats there would silently ignore the request (RR-F418).
+    // Its host also cannot consume a framing selection request yet, so a startup aspect request is
+    // refused instead of being silently dropped; the startup rotation is carried by the physical
+    // target and is therefore accepted.
+    if (options.executionTestOnly && options.frameStatsPrefix) {
+        return core::unexpected(
+            unknownArgument("The frame stats option is unavailable for execution test mode"));
+    }
+    if (options.executionTestOnly && options.aspect) {
+        return core::unexpected(
+            unknownArgument("The aspect option is unavailable for execution test mode"));
     }
     const bool gameplay = options.gameplayConfiguration || options.gameplayBudget ||
                           options.gameplayHStep || options.gameplayTStep ||

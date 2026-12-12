@@ -2,6 +2,7 @@
 #include "execution_host.hpp"
 #include "player_assembly.hpp"
 #include "player_control.hpp"
+#include "player_frame_selection.hpp"
 #include "player_gameplay.hpp"
 #include "player_realtime_owner.hpp"
 #include "scripted_playback_trace.hpp"
@@ -181,6 +182,7 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
     hostOptions.captureCapacity = 4096;
     hostOptions.captureReserve = 128;
     hostOptions.replyDeadline = std::chrono::seconds{5};
+    const auto startupRotation = startupFrameRotation(options);
     const auto readFrameTarget = [&]() -> core::Result<playback::experimental::FrameTarget> {
         auto drawable = surface->drawableSize();
         if (!drawable) {
@@ -190,7 +192,8 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
         if (!minimized)
             return core::unexpected(minimized.error());
         // SDL can retain a positive pixel size while the window is minimized.
-        return *minimized ? playback::experimental::FrameTarget{} : fullDrawableTarget(*drawable);
+        return *minimized ? playback::experimental::FrameTarget{}
+                          : fullDrawableTarget(*drawable, startupRotation);
     };
     hostOptions.realtime = SessionRealtimeStart{scheduling, mapping, {1, 1, 1}, "steady.us"};
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -610,6 +613,11 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
         }
         auto clock = host->tail() ? host->tail()->eof : take(observation(host->context()));
         if (clock.playback == ClockPlaybackState::EndOfStream && !host->tail()) {
+            // Explicit natural-end marker: the run reached its end of stream without a Stop. The
+            // legacy evidence could only infer this boundary from the content duration.
+            logger.info("player.lifecycle.natural_end",
+                        "Audio end of stream observed; an explicit tail input deadline decides the "
+                        "terminal horizon");
             if (!options.executionTailDeadline)
                 throw Failure{core::Error{"host.rpa.profile_incomplete",
                                           "EOF requires explicit --execution-tail-input-deadline"}};

@@ -496,8 +496,12 @@ TEST_CASE("PlayerController ChartClock transport commands publish one discontinu
     REQUIRE(target.has_value());
     CHECK(*target == Catch::Approx(1750.0));
 
-    // Stop rewinds a ChartClock session to chart time zero.
+    // Stop rewinds a ChartClock session to chart time zero and records the Stop boundary
+    // explicitly; before that marker the process evidence could not distinguish Stop from a
+    // natural end.
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
     REQUIRE(fixture.stop().has_value());
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::Stop);
     target = fixture.controller->consumeChartSeekTarget();
     REQUIRE(target.has_value());
     CHECK(*target == Catch::Approx(0.0));
@@ -927,6 +931,7 @@ TEST_CASE("PlayerController HostClock Stop uses the injected realtime owner seam
     REQUIRE(fixture.stop().has_value());
     CHECK(fixture.stopExecutionCalls == 1);
     CHECK(fixture.controller->state() == PlayerAppState::Stopped);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::Stop);
     const auto again = fixture.stop();
     REQUIRE_FALSE(again.has_value());
     CHECK(again.error().code() == "player.command.duplicate");

@@ -54,6 +54,18 @@ struct PlayerCommand final {
 // The window player's pause source. Other participants allocate their own non-zero values.
 inline constexpr std::uint64_t windowPauseSource = 1;
 
+// How the current (or most recently installed) run reached its end, as observed by the controller.
+// The shell and the process evidence read this explicit marker instead of inferring the end from
+// the content duration, which was the only evidence available before this value existed. It is
+// reset whenever a new run is installed (Load, Reload, Retry).
+enum class PlayerRunEndReason : std::uint8_t {
+    None,
+    // An explicit user Stop sealed the active run.
+    Stop,
+    // The observed transport reached end of stream and stopped a playing application.
+    NaturalEnd,
+};
+
 // Operations the control layer cannot implement itself. The assembly layer supplies them.
 struct PlayerControlPorts final {
     std::function<core::Result<playback::PlaybackSource>()> makeSource;
@@ -160,6 +172,9 @@ class PlayerController final {
     void markFailed(std::string_view reason);
 
     [[nodiscard]] auto state() const noexcept -> player_support::PlayerAppState;
+    // Explicit end marker of the active run, recorded once when the run actually ends. A duplicate
+    // Stop or a repeated end-of-stream observation keeps the first recorded reason.
+    [[nodiscard]] auto runEndReason() const noexcept -> PlayerRunEndReason;
     // Controller-local generation of the current run. Retry and Reload start a new generation and
     // retire the previous pause reasons; the HostContext RunKey migration is a separate owner
     // slice.
@@ -259,6 +274,8 @@ class PlayerController final {
     std::optional<std::string> lockedSourceLocator_;
     bool bundleReplaced_{};
     PlayerFailureKind failureKind_{PlayerFailureKind::None};
+    // Explicit end marker of the current run; reset when a new run is installed.
+    PlayerRunEndReason runEndReason_{PlayerRunEndReason::None};
     // True when a presentation fault interrupted a Playing application. D-14 may resume that
     // ordinary playback once the picture is repaired and no pause reason remains.
     bool wasPlayingBeforePresentationFault_{};
@@ -347,6 +364,11 @@ struct PlayerFrameLoop final {
     const playback::detail::FrameLayoutRendererBinding* layoutBinding{};
     // By default the physical drawable is the full host. An embedding owner can supply a target.
     std::function<core::Result<playback::experimental::FrameTarget>()> readFrameTarget{};
+    // Startup --rotate/--aspect request. The rotation belongs to the physical target of every
+    // request, and every laid-out extraction asks for the same framing selection, so a resize
+    // re-selects against the new drawable and a Reload re-selects against the new content.
+    playback::experimental::FrameRotation rotation{};
+    playback::experimental::FramingRequest framingRequest{};
     PlayerHooks hooks{};
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
     ScriptedPlaybackTrace* measurementTrace{};

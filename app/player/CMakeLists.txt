@@ -7,6 +7,8 @@ add_executable(
     src/player_app.hpp
     src/player_options.cpp
     src/player_options.hpp
+    src/player_frame_selection.cpp
+    src/player_frame_selection.hpp
     src/player_surface.hpp
     src/player_audio_seat.hpp
     src/player_assembly.cpp

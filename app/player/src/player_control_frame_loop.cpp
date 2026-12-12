@@ -95,7 +95,7 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
             return core::unexpected(
                 std::move(drawable.error()).withContext("operation", "query_drawable_size"));
         }
-        return fullDrawableTarget(*drawable);
+        return fullDrawableTarget(*drawable, input.rotation);
     };
     const auto targetChanged = [&](const FrameTarget& requested, const FrameTarget& current) {
         if (sameFrameTarget(requested, current)) {
@@ -341,8 +341,8 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
 #endif
         laidOutFrame.reset();
         if (layoutPath) {
-            auto extracted =
-                playback::experimental::extractLaidOutFrame(controller.session(), *frameTarget);
+            auto extracted = playback::experimental::extractLaidOutFrame(
+                controller.session(), *frameTarget, {}, input.framingRequest);
             if (!extracted) {
                 return core::unexpected(std::move(extracted.error()));
             }

@@ -407,6 +407,15 @@ elseif(CUEXIS_CASE STREQUAL "no_source_release_probe")
     require_case_line_output("player.startup.shell_drawn\\] ascii_bytes=[1-9][0-9]* draws=1")
     require_drawn_pixels()
     require_case_absent_output("player.candidate.disabled")
+elseif(CUEXIS_CASE STREQUAL "execution_frame_stats_rejected")
+    # R-07/RR-F418: the execution test line does not export FrameDiagnostics, so the combination is
+    # refused while parsing; no window, device or SDL driver is required for this case.
+    run_player_case(1
+        "${CUEXIS_PLAYER}" --execution-test-only --frame-stats "${CMAKE_CURRENT_BINARY_DIR}/frame-stats-prefix"
+    )
+    require_case_output("player.arguments.unknown")
+    require_case_output("The frame stats option is unavailable for execution test mode")
+    require_case_absent_output("player.startup")
 else()
     message(FATAL_ERROR "Unknown CUEXIS_CASE '${CUEXIS_CASE}'")
 endif()

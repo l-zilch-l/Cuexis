@@ -152,4 +152,49 @@ TEST_CASE("rr_player_startup", "[player][rr][startup][cli]") {
         REQUIRE_FALSE(duplicate);
         CHECK(duplicate.error().code() == "player.arguments.unknown");
     }
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    SECTION("frame stats is refused on the execution test line instead of being ignored") {
+        // RR-F418: the execution test line owns its own host diagnostics and exports no
+        // FrameDiagnostics artifacts, so accepting the option there silently dropped it. The
+        // combination is refused before any window or device exists.
+        const auto rejected = parse({"--execution-test-only", "--frame-stats", "out/stats"});
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "player.arguments.unknown");
+        CHECK(rejected.error().message() ==
+              "The frame stats option is unavailable for execution test mode");
+
+        // The same observation option stays valid for normal playback.
+        auto normal = parse({"--chart", "main.chart.json", "--frame-stats", "out/stats"});
+        REQUIRE(normal);
+        REQUIRE(normal->frameStatsPrefix.has_value());
+        CHECK(normal->frameStatsPrefix->generic_string() == "out/stats");
+
+        // A plain execution request without the observation option still reaches the gameplay
+        // admission check, so the new refusal is scoped to the option combination.
+        const auto executionOnly = parse({"--execution-test-only"});
+        REQUIRE_FALSE(executionOnly);
+        CHECK(executionOnly.error().code() == "player.arguments.unknown");
+        CHECK(executionOnly.error().message().find("Gameplay requires") != std::string::npos);
+    }
+
+    SECTION("aspect is refused on the execution test line while rotate stays accepted") {
+        // The execution host does not consume a framing selection request yet, so an accepted
+        // startup aspect would be silently dropped (the same class of defect as RR-F418). The
+        // rotation travels in the physical target and stays accepted.
+        const auto rejected =
+            parse({"--chart", "main.chart.json", "--execution-test-only", "--aspect", "auto"});
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "player.arguments.unknown");
+        CHECK(rejected.error().message() ==
+              "The aspect option is unavailable for execution test mode");
+
+        const auto rotated =
+            parse({"--chart", "main.chart.json", "--execution-test-only", "--rotate", "90"});
+        REQUIRE_FALSE(rotated);
+        CHECK(rotated.error().code() == "player.arguments.unknown");
+        // Rejected by the gameplay admission rule, not by the rotation itself.
+        CHECK(rotated.error().message().find("Gameplay requires") != std::string::npos);
+    }
+#endif
 }

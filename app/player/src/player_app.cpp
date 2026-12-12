@@ -4,6 +4,7 @@
 #include "player_assembly.hpp"
 #include "player_control.hpp"
 #include "player_execution.hpp"
+#include "player_frame_selection.hpp"
 #include "player_log.hpp"
 #include "player_options.hpp"
 #include "player_smoke.hpp"
@@ -689,6 +690,13 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
         if (!prepared) {
             return core::unexpected(std::move(prepared.error()).withContext("command", "load"));
         }
+        // The startup aspect request is validated at the content stage, before any device exists:
+        // an undeclared Exact ratio enters the same D-16 error window path as a failed Load, and a
+        // later F5 retries against the reloaded content. Default/BestFit keep accepting the legacy
+        // no-framing contents.
+        if (auto selected = validateStartupFrameSelection(prepared->prepared, options); !selected) {
+            return core::unexpected(std::move(selected.error()).withContext("command", "load"));
+        }
         prepared->sourceLocator = std::move(locator);
         return std::move(*prepared);
     };
@@ -1018,6 +1026,8 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
                          .showFps = options.showFps,
                          .diagnostics = frameDiagnostics ? &*frameDiagnostics : nullptr,
                          .layoutBinding = &layoutBinding,
+                         .rotation = startupFrameRotation(options),
+                         .framingRequest = startupFramingRequest(options),
                          .hooks = std::move(hooks),
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
                          .measurementTrace = &measurementTrace,

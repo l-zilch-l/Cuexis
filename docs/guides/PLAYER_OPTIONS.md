@@ -26,8 +26,8 @@ authority: references
 
 | 选项 | 取值 | 重复 | 构建门控 | 含义 |
 | --- | --- | --- | --- | --- |
-| `--aspect` | `auto` / `W:H` | 一次 | — | 启动画幅；`auto` 取当前 drawable 最大已声明比例，`W:H` 为未旋转作者比；要求来源 |
-| `--rotate` | `0` / `90` / `180` / `270` | 一次 | — | 启动旋转角；省略为 0，无来源也允许 |
+| `--aspect` | `auto` / `W:H` | 一次 | — | 启动画幅；`auto` 取当前 drawable 最大已声明比例，`W:H` 为未旋转作者比；要求来源；执行测试线拒收 |
+| `--rotate` | `0` / `90` / `180` / `270` | 一次 | — | 启动旋转角；省略为 0，无来源也允许；执行测试线按物理 target 生效 |
 | `--judge` | 开关 | 一次 | — | 正式判定请求；需要恰一个来源，发行支持表决定是否可用 |
 | `--keymap` | 路径 | 一次 | 运行时要求 `--judge` | 正式判定键位文件；只读普通宿主文件 |
 
@@ -40,7 +40,7 @@ authority: references
 | `--show-fps` | 开关 | 不查重 | — | 显示 FPS |
 | `--debug-axes` | 开关 | 不查重 | — | 绘制调试轴 |
 | `--shader-cache-dir` | 路径 | 一次 | — | OpenGL shader cache 目录 |
-| `--frame-stats` | 路径前缀 | 一次 | — | 帧诊断导出前缀 |
+| `--frame-stats` | 路径前缀 | 一次 | — | 帧诊断导出前缀；仅普通播放，执行测试线按 `player.arguments.unknown` 拒收 |
 
 ## 候选与执行
 
@@ -64,4 +64,5 @@ authority: references
 - 布尔开关不检查重复；带值选项按实现分别返回 `player.arguments.duplicate_*` 或 `player.arguments.unknown`。
 - `entry` 只用于 `project`/`cxc`，必须是相对路径；`chart` 不带 entry。
 - `aspect` 需要来源；`rotate` 可无来源且省略为 0；两者各至多一次。
+- `frame-stats` 与 `execution-test` 互斥（执行线不导出帧诊断）；`aspect` 在执行线拒收（host 尚不消费所选画幅）；`rotate` 在执行线随物理 target 生效。
 - `judge` 需要恰一来源；`keymap` 只在 `judge` 下有效；单独 `--help` 输出帮助并退出 0，混用为参数错误。

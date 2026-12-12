@@ -46,9 +46,11 @@ add_executable(cuexis_player_control_tests
     player_control_session_tests.cpp
     player_control_source_tests.cpp
     player_candidate_options_tests.cpp
+    player_frame_selection_tests.cpp
     rr_player_startup_tests.cpp
     rr_player_commands_tests.cpp
     "${PROJECT_SOURCE_DIR}/app/player/src/player_options.cpp"
+    "${PROJECT_SOURCE_DIR}/app/player/src/player_frame_selection.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control_transaction.cpp"
     "${PROJECT_SOURCE_DIR}/app/player/src/player_control_frame_loop.cpp"
@@ -181,6 +183,23 @@ if(TARGET cuexis_player)
                 SKIP_REGULAR_EXPRESSION "skipped \\(helper unavailable\\)")
         endif()
     endforeach()
+    if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+        # R-07/RR-F418: the execution test line refuses --frame-stats during parsing instead of
+        # silently ignoring it. No window or device exists for this case.
+        add_test(
+            NAME rr_player_startup_execution_frame_stats_rejected
+            COMMAND "${CMAKE_COMMAND}"
+                "-DCUEXIS_PLAYER=$<TARGET_FILE:cuexis_player>"
+                "-DCUEXIS_CASE=execution_frame_stats_rejected"
+                "-DCUEXIS_SOURCE_DIR=${PROJECT_SOURCE_DIR}"
+                "-DCMAKE_CURRENT_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/run_player_startup.cmake"
+        )
+        set_tests_properties(rr_player_startup_execution_frame_stats_rejected PROPERTIES
+            LABELS "player;startup;process;cli"
+            TIMEOUT 60
+            RESOURCE_LOCK cuexis_external_consumer)
+    endif()
 endif()
 
 # S2 production entry selection: the candidate realtime branch must keep its explicit admission

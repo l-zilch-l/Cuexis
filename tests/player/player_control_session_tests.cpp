@@ -161,15 +161,26 @@ TEST_CASE("PlayerController folds device observations into the application state
     REQUIRE(fixture.loadAudio(audioProject).has_value());
     REQUIRE(fixture.play().has_value());
 
-    // End of stream stops a playing application without losing its position.
+    // End of stream stops a playing application without losing its position. The end is recorded
+    // explicitly instead of being inferred from the content duration by the process evidence.
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
     fixture.controller->observeTransport(cuexis::audio::SourceClockSample{
         .positionMs = 1000.0, .state = cuexis::audio::PlaybackState::Ended, .discontinuityId = 2});
     CHECK(fixture.controller->state() == PlayerAppState::Stopped);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::NaturalEnd);
 
-    // A stopped application keeps its state while the device keeps reporting the end.
+    // A stopped application keeps its state while the device keeps reporting the end; the first
+    // recorded reason is not overwritten or re-announced.
     fixture.controller->observeTransport(cuexis::audio::SourceClockSample{
         .positionMs = 1000.0, .state = cuexis::audio::PlaybackState::Ended, .discontinuityId = 2});
     CHECK(fixture.controller->state() == PlayerAppState::Stopped);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::NaturalEnd);
+
+    // Installing the next run retires the previous run's marker: a later retry/reload starts from
+    // "not ended" instead of inheriting the stopped run's boundary.
+    REQUIRE(fixture.reload().has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
 
     // A device error is the observation that fails the application.
     fixture.controller->observeTransport(cuexis::audio::SourceClockSample{

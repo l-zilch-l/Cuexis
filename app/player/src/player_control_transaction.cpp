@@ -224,6 +224,8 @@ auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
         // A recovered entry starts from a clean failure ledger.
         failureKind_ = PlayerFailureKind::None;
         wasPlayingBeforePresentationFault_ = false;
+        // A new run has not ended yet: retire the previous run's end marker with the previous run.
+        runEndReason_ = PlayerRunEndReason::None;
     }
     if (command.kind == player_support::PlayerCommandKind::Pause && command.pauseSource != 0) {
         // RegisterPause for the current run: the source stays held until a matching Resume.
@@ -232,6 +234,14 @@ auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
     state_ = publishedState(decision->successPolicy, decision->state, previousState,
                             !pauseSources_.empty(), rebuildSuccessState_);
     rebuildSuccessState_.reset();
+    if (command.kind == player_support::PlayerCommandKind::Stop) {
+        // Stop is a run terminal, not a process terminal: record the boundary explicitly so the
+        // P4-01 evidence does not have to infer it from the content duration.
+        runEndReason_ = PlayerRunEndReason::Stop;
+        logger_.info("player.lifecycle.stop",
+                     std::string{"Stop boundary; runEpoch="} + std::to_string(runEpoch_) +
+                         " state=" + std::string{player_support::playerAppStateName(state_)});
+    }
     return {};
 }
 
