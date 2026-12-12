@@ -206,16 +206,22 @@ void FrameObservationLedger::dropAttempt(std::size_t index) noexcept {
         return;
     attemptsEvicted_ = true;
     rememberLoss(slot->frameId, slot->frameId);
-    // The evicted attempt is one individually identified missing record. Its present evidence may
-    // be unknown, but that does not make the loss count inexact.
+    // The evicted attempt is one individually identified missing record.
     recordKnownLoss();
     if ((slot->submitted ||
          (slot->dispatch && slot->dispatch->state.load() != DispatchState::notSubmitted)) &&
         (!slot->receipt || slot->receipt->status == PresentStatus::unknown)) {
+        bool unknownEvidence = false;
         for (const auto& id : slot->membership)
             for (auto& f : feedback_)
-                if (f && f->id == id && f->status == FeedbackStatus::created)
+                if (f && f->id == id && f->status == FeedbackStatus::created) {
                     f->status = FeedbackStatus::unknownEvidence;
+                    unknownEvidence = true;
+                }
+        // The known loss is counted, but a visible feedback observation left without present
+        // evidence is incomplete: the report must not claim an exact count for that state.
+        if (unknownEvidence)
+            recordMissing();
     }
     journalBytes_ -= slot->bytes;
     slot.reset();

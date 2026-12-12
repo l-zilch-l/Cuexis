@@ -254,9 +254,11 @@ TEST_CASE("rr_frame_observation_errors", "[rpa][observation][f135]") {
         CHECK(ledger->retainedAttempts() == retainedBefore);
     }
 
-    // RR-F420: lossEvents reports the known missing-record count and exactLossCount states whether
-    // every source could be counted individually. Losses are observation-only: they never replace
-    // the real submit/present result or turn into a device/session fault.
+    // RR-F420: lossEvents reports the known missing count and exactLossCount states whether every
+    // source could be counted individually. Losses are observation-only: they never replace the
+    // real submit/present result or turn into a device/session fault. The contract leaves the
+    // record-vs-loss-event counting basis to T-14; that reading is pending the owner ruling
+    // recorded in the T-14 card, so these sections only lock the current ledger behavior.
     SECTION("F420 complete coverage reports an exact zero-loss count") {
         auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 2, 4);
         REQUIRE(ledger);
@@ -343,7 +345,11 @@ TEST_CASE("rr_frame_observation_errors", "[rpa][observation][f135]") {
         REQUIRE(ledger->coverage().lossEvents == 0);
 
         // The existing unknown-cardinality path: the count can only be a known lower bound and the
-        // incomplete observation must never read as exact evidence.
+        // incomplete observation must never read as exact evidence. 2026-12-13 review: the contract
+        // also asks the gap to be explained by a coverage interval and the four source flags, but
+        // this source has neither an attributable interval nor a dedicated existing flag; closing
+        // that needs a contract or public-field decision (pending owner ruling in T-14). The
+        // assertions below only lock the current lower-bound/inexact behavior.
         ledger->coverageLost();
 
         const auto coverage = ledger->coverage();
@@ -402,5 +408,125 @@ TEST_CASE("rr_frame_observation_errors", "[rpa][observation][f135]") {
         CHECK(receipt->status == PresentStatus::succeeded);
         CHECK(renderer.presentCalls == 1);
         CHECK(ledger->fault().reason == FaultSlot::Reason::none);
+    }
+
+    // 2026-12-13 independent review item 4: the following sections only lock the current ledger
+    // behavior for sources whose exact reading is a T-14 card-level ruling rather than accepted
+    // contract text. The pending owner ruling is recorded in the T-14 card; the tests must not be
+    // read as accepting those readings.
+    SECTION("F420 a merged receipt loss reports a known lower bound and is not exact") {
+        auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 2, 4);
+        REQUIRE(ledger);
+        FeedbackId id{1, 1, 0, 0, "target", "receipt-lost"};
+        REQUIRE(ledger->feedback(id, 0, 10).has_value());
+        auto frame = matchingFrame();
+        frame.presentationTick = 0;
+        frame.membership = {id};
+        REQUIRE(ledger->publish(frame).has_value());
+        REQUIRE(ledger->takeLatest());
+        const auto unknownBefore = ledger->unknownCount();
+
+        // Receipt ranges are merged before they reach the ledger, so only one known lower bound and
+        // an unknown marker can be reported; the exact reading is the pending card-level ruling.
+        ledger->receiptLost(1, 1, 1, 1, 1, 1);
+
+        const auto coverage = ledger->coverage();
+        CHECK(coverage.lossEvents == 1);
+        CHECK(ledger->unknownCount() == unknownBefore + 1);
+        CHECK_FALSE(coverage.exactLossCount);
+        CHECK(coverage.receiptLoss);
+        CHECK_FALSE(coverage.attemptsEvicted);
+        CHECK_FALSE(coverage.feedbackEvicted);
+        CHECK_FALSE(coverage.historyMisses);
+        auto observed = ledger->query(id);
+        REQUIRE(observed);
+        CHECK(observed->status == FeedbackStatus::unknownEvidence);
+    }
+
+    SECTION("F420 unavailable history adds only the unknown marker") {
+        auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 2, 4);
+        REQUIRE(ledger);
+        const auto before = ledger->coverage();
+        const auto unknownBefore = ledger->unknownCount();
+
+        // History that was never retained cannot be enumerated; the pending card-level ruling adds
+        // no known lower bound because it could overlap records already counted.
+        ledger->historyMiss();
+
+        const auto coverage = ledger->coverage();
+        CHECK(coverage.lossEvents == before.lossEvents);
+        CHECK(ledger->unknownCount() == unknownBefore + 1);
+        CHECK(ledger->historyUnavailable());
+        CHECK_FALSE(coverage.exactLossCount);
+        CHECK(coverage.historyMisses);
+        CHECK_FALSE(coverage.receiptLoss);
+    }
+
+    SECTION("F420 an observed Unknown receipt keeps the report conservative") {
+        auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 2, 4);
+        REQUIRE(ledger);
+        FeedbackId id{1, 1, 0, 0, "target", "unknown-receipt"};
+        REQUIRE(ledger->feedback(id, 0, 10).has_value());
+        auto frame = matchingFrame();
+        frame.presentationTick = 0;
+        frame.membership = {id};
+        REQUIRE(ledger->publish(frame).has_value());
+        auto taken = ledger->takeLatest();
+        REQUIRE(taken);
+        REQUIRE(*taken);
+        const auto unknownBefore = ledger->unknownCount();
+
+        // The record still exists but its present evidence is unknown; the pending card-level
+        // ruling keeps exact false so an incomplete observation never reads as complete evidence.
+        PresentReceipt unknown{};
+        unknown.context = (*taken)->context;
+        unknown.frameId = (*taken)->frameId;
+        unknown.projectionScope = (*taken)->projectionScope;
+        unknown.status = PresentStatus::unknown;
+        REQUIRE(ledger->observe(unknown).has_value());
+
+        CHECK(ledger->unknownCount() == unknownBefore + 1);
+        const auto coverage = ledger->coverage();
+        CHECK(coverage.lossEvents == 0);
+        CHECK_FALSE(coverage.exactLossCount);
+        CHECK_FALSE(coverage.receiptLoss);
+        CHECK_FALSE(coverage.historyMisses);
+        auto observed = ledger->query(id);
+        REQUIRE(observed);
+        CHECK(observed->status == FeedbackStatus::unknownEvidence);
+    }
+
+    SECTION("F420 evicting a submitted attempt with unknown receipt stays conservative") {
+        auto ledger = FrameObservationLedger::create(rpa_b4_fixture::context(), 1, 1, 4);
+        REQUIRE(ledger);
+        FeedbackId id{1, 1, 0, 0, "target", "pending"};
+        REQUIRE(ledger->feedback(id, 0, 10).has_value());
+        auto first = matchingFrame();
+        first.presentationTick = 0;
+        first.membership = {id};
+        REQUIRE(ledger->publish(first).has_value());
+        auto taken = ledger->takeLatest();
+        REQUIRE(taken);
+        REQUIRE(*taken);
+        const auto unknownBefore = ledger->unknownCount();
+
+        // Capacity evicts the submitted attempt before its receipt was observed. The attempt loss
+        // is one known record, but its membership feedback is left UnknownEvidence, so the report
+        // must stay inexact even though the loss itself was counted.
+        auto second = matchingFrame();
+        second.frameId = 2;
+        second.presentationTick = 1;
+        REQUIRE(ledger->publish(second).has_value());
+
+        const auto coverage = ledger->coverage();
+        CHECK(coverage.lossEvents == 1);
+        CHECK(coverage.attemptsEvicted);
+        CHECK_FALSE(coverage.receiptLoss);
+        CHECK_FALSE(coverage.historyMisses);
+        CHECK_FALSE(coverage.exactLossCount);
+        CHECK(ledger->unknownCount() == unknownBefore + 1);
+        auto observed = ledger->query(id);
+        REQUIRE(observed);
+        CHECK(observed->status == FeedbackStatus::unknownEvidence);
     }
 }

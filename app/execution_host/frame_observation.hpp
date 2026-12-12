@@ -289,7 +289,10 @@ class FrameObservationLedger final {
     // Loss-source classification (RR-F420; a source is exact only when each lost record is
     // individually identified):
     // - exact, +1 `lossEvents` per record: attempt eviction (`dropAttempt`), feedback eviction
-    //   (`dropFeedback`), tombstone trim/expiry/overwrite. They never add an unknown marker.
+    //   (`dropFeedback`), tombstone trim/expiry/overwrite. They add no unknown marker while the
+    //   affected evidence is known; evicting a submitted/transferred attempt whose present
+    //   receipt is unknown raises the marker only when it turns a created feedback observation
+    //   into `UnknownEvidence`, so an incomplete observation cannot read as exact evidence.
     // - unknown cardinality, +1 known lower bound and a `recordMissing()` marker: `coverageLost`
     //   (range/count not enumerable), `receiptLost` (receipt ranges are merged, so the number of
     //   lost receipts in the range is not known) and `historyMiss` (history unavailable; the
