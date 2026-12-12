@@ -11,13 +11,15 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 状态：current
 
-更新日期：2026-12-11
+更新日期：2026-12-13
 
 当前任务、下一步与阻塞见 [交接页](HANDOFF.md)。
 
 本文只维护当前阶段、正在进行的任务和未解决的问题。实施与测量细节见带日期的阶段报告。
 
 ## 当前任务
+
+2026-12-13 交付分支 `codex/t13-wave11-paused` 已把 `codex/player-english-ui` 合并为 merge commit `5f71f4c7c08d62fdef59f9a936e33370783c92c2`（tree `f50d33a9ae297cdbaa111e3c4df39da4eb426054`，父 `b5da4fc8` + `8a05ae5e`），相对 `origin/stage-7-rr`（`28d17d77`）ahead 4 / behind 0，尚未推送。合并内容为 D-16 Empty 外壳英文 `No source`、窗口内文字统一 SDL ASCII 调试字体、删除手绘汉字笔画；合并后六道文档门禁通过。分支与工作树清理同日完成：本地分支从 15 个减到 3 个（`master` `aac83e5e`、`stage-7-rr` `6ac3617b`、`codex/t13-wave11-paused` `5f71f4c7`），删除 12 个旧分支，移除 15 个旧工作树目录、保留 6 个（`E:\Cuexis`、`E:\Cuexis-latest`、`E:\Cuexis-worktree` 含嵌套 `prepd-original`、`E:\cx13close`、`E:\cx13h`），释放约 72.89 GiB，归档 `E:/cx13-evidence/branch-cleanup-20261212/`。`D:/cx-is13` 为独立 clone／证据目录，tip `a02a8bf0` 已在 `origin/stage-7-rr` 历史中（0 独有提交），77 个未提交改动已归档，T-13 引用的 4 个文件与 patch 已复制进该归档（`d-cx-is13/references/files/`），目录保留到 T-13 关闭。T-13 保持 active／部分成立，余真实设备回填与 candidate Release 具名例外；下一步为 owner 批准评论 → Version Gate → 推送 → CI，本轮不推送。
 
 2026-12-11 波次 11 由 T-13 独占，任务保持 active／部分成立。本机双 Debug 全量验收已完成：Shared 注册 1,689（实际执行通过 1,682、失败 0、跳过 7、退出 0），Headless 注册 1,541（通过 1,539、失败 0、跳过 2、退出 0）；同构建安装绑定、包运行 14 进程/41/41、PA-06 独立消费者 21/21 与 R5 定向 20/20（1,889 assertions）通过；RR-F549、RR-F550 已核实／已修。见[波次 11 验收报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md)。本批为 test-only 验收，复用同一 SHA 的既有 prepare 构建（未重建）。已交付 docs 提交 `28d17d77`（tree `cb8246bb`，产品文件与 `336d8532` 相同，仅 docs）到 PR #47 的 `stage-7-rr` 分支；审批评论 `7623080253`、受信 Version Gate `48799684045` success；8 个 workflow run 终态，红项均为既有已知红、0 新红；证据见 `E:/cx13-evidence/wave11-delivery/push2/` 与 [HANDOFF 验证状态](HANDOFF.md#验证状态)。hosted CI 车道与 WSL Linux static/shared Release 车道已取得验证回执（static 成立、shared 部分成立）：hosted 8 个 run 终态仅既有已知红、0 新红；WSL static 1,194/1,194 通过，shared 注册 1,137、1 失败（仅 hosted 同款既有红 `cuexis_reference_host_staging`）、5 跳过，非全绿。owner 同日接受 T-13 candidate 为部分成立，范围为 candidate Debug 双配置、hosted CI 车道与 WSL Linux static/shared Release 车道；真实设备验证与 candidate Release 为后续/阶段具名例外，卡级保持 active／部分成立。见 [hosted/WSL 车道报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-hosted-wsl-lane.md)。暂停位置见 [HANDOFF](HANDOFF.md#当前任务)，Reader 检查点见[本地检查点](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md)。
 
@@ -57,7 +59,7 @@ T-16（候选 Writer 与损失报告）S1–S8 已提交并推送（push15–pus
 
 | 阶段 | 当前状态 | 入口 |
 | --- | --- | --- |
-| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品本地检查点 `336d8532`（tree `875afb6c`，版本 `26.12.11-1`），本地 HEAD 已有未推送 docs 提交 `3a0094ca`（交付回执）；本轮回填提交后仍未推送（若本轮单独成提交，则本地将比 PR head 多出两条，HEAD 以 git 为准）；下次推送前须重新发布 SDK 批准评论并重跑 Version Gate/CI；PR #47 远端 head 为 `28d17d77`（tree `cb8246bb`，docs 交付；产品文件与 `336d8532` 相同，仅改 docs；审批评论 `7623080253`，受信 Version Gate `48799684045` success）。上一交付 docs 提交 `1b1fcd89`（tree `ef6dda50`，审批评论 `7620636773`，Version Gate `48783998589` success）；此前产品版本交付 head `c36d01d4` 的日期构建为 `26.12.10-1`（UTC 2026-12-10）。8 个 workflow run 终态，红项均为既有已知红、0 新红；T-10/T-11 completed，T-13 部分成立（波次 11 双 Debug 全量、同构建安装、PA-06 与 R5 定向通过；hosted CI 与 WSL Linux static/shared Release 车道已闭、owner 接受 candidate 为部分成立；RR-F549/F550 已修；余真实设备验证与 candidate Release 具名例外），T-14 B5 已入、P4-03/05/11/13 部分成立/P4-07 无法核实，T-15 S2 已入、RR-F551 已核实/开放、release/设备未闭，设备验证与阶段接受待定；下一步 owner 的真实设备验证与回填、candidate Release 例外恢复、B6 归属、T-14/T-15/T-09、设备/发布/阶段接受 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
+| Stage 7-RR | 当前阶段，active，未接受；13 张卡 active / 5 张 completed（T-10、T-11、T-12、T-16、T-18）；验收 9 成立（T-02/T-03/T-04/T-10/T-11/T-12/T-16/T-17 主体/T-18）、8 部分成立（T-01/T-05/T-06/T-07/T-08/T-13/T-14/T-15）、1 不成立（T-09）；产品本地检查点 `336d8532`（tree `875afb6c`，历史构建 `26.12.11-1`），交付分支 HEAD `5f71f4c7`（merge，tree `f50d33a9`，相对 `origin/stage-7-rr` ahead 4 / behind 0，未推送，HEAD 以 git 为准）；下次推送前须重新发布 SDK 批准评论并重跑 Version Gate/CI；PR #47 远端 head 为 `28d17d77`（tree `cb8246bb`，docs 交付；产品文件与 `336d8532` 相同，仅改 docs；审批评论 `7623080253`，受信 Version Gate `48799684045` success）。上一交付 docs 提交 `1b1fcd89`（tree `ef6dda50`，审批评论 `7620636773`，Version Gate `48783998589` success）；此前产品版本交付 head `c36d01d4` 的日期构建为 `26.12.10-1`（UTC 2026-12-10）。8 个 workflow run 终态，红项均为既有已知红、0 新红；T-10/T-11 completed，T-13 部分成立（波次 11 双 Debug 全量、同构建安装、PA-06 与 R5 定向通过；hosted CI 与 WSL Linux static/shared Release 车道已闭、owner 接受 candidate 为部分成立；RR-F549/F550 已修；余真实设备验证与 candidate Release 具名例外），T-14 B5 已入、P4-03/05/11/13 部分成立/P4-07 无法核实，T-15 S2 已入、RR-F551 已核实/开放、release/设备未闭，设备验证与阶段接受待定；下一步 owner 的真实设备验证与回填、candidate Release 例外恢复、B6 归属、T-14/T-15/T-09、设备/发布/阶段接受 | [总计划](stage_plans/active/stage-07-rr/plan.md)、[文档治理分册](stage_plans/active/stage-07-rr/documentation-governance.md) |
 | Stage 7.5 | 尚未实施；以 RR 完成并获接受为入场前置 | [计划](stage_plans/active/stage-07-5/plan.md) |
 | Stage 8–14 | 尚未启动；Stage 8 以 Chart v5＋Gameplay v3 为正式主线。二维遮罩按 Stage 9 视觉、Stage 11 基础判定裁切规划 | [路线图](ROADMAP.md)、[计划索引](stage_plans/README.md) |
 
