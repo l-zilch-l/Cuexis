@@ -2,7 +2,7 @@
 
 状态：future；未启动，仅为方向提纲
 
-更新日期：2026-11-29
+更新日期：2026-12-13
 
 <!-- cuexis-meta
 id: PLAN-future.stage-08.plan
@@ -26,6 +26,7 @@ authority: none
 - 诊断码正式命名由[诊断独立前置](../../completed/stage-07/02-diagnostics/plan.md)承接，实时架构与实体设备/实时同步验收由 [Stage 7-RPA 子阶段](../../completed/stage-07/03-rpa-legacy/plan.md) 承接；本阶段复用实际交接，完成 v3 正式化与发行兼容，不重复实时基础架构建设。
 - 前置交接包含诊断独立前置、RPA、Stage 7-RR 与 Stage 7.5；RR 的当前实施安排由其计划管理，本提纲不重复调度。规划登记不表示这些前置已完成。Stage 7.5 当前计划的真实功能验收不因本政策跳过。
 - 正式发行认证覆盖对外默认、发行组合和安装消费者承诺；Stage 7.5 → Stage 8 及后续阶段闭合要求保持不变。旧路径仍被构建或当前调用时，其专属测试继续运行；只有代码真正退役且调用清理后，才可撤除只覆盖退役路径的测试。
+- 承接 Stage 7-RR 延后的 candidate Release 接受（owner 2026-12-13 决定延后到本阶段）：candidate ON + Release 配置，需补 T-13 A/B/C 矩阵与安装/ABI/导出证据后接受；延后记录见 [Stage 7-RR 阶段验收](../../active/stage-07-rr/acceptance.md#延后记录)。
 - 关闭后的交接边界：Stage 9 可消费稳定的 v5 Presentation/Requirement 边界，Stage 10 可开始正式 Studio authoring；v5 提供无二维遮罩的当前目标样谱和播放、判定及回放结果，供 [Stage 9 的视觉遮罩](../stage-09/plan.md)与 [Stage 11 的基础判定裁切](../stage-11/plan.md)分别作回归对照。遮罩的格式和能力声明由对应阶段定义。
 - 详细格式工作包见 [Chart v5 format plan](../../active/chart-format-update-for-v5/plan.md)。
 

@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-11-29
+更新日期：2026-12-13
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.acceptance
@@ -47,6 +47,8 @@ A-01–A-10 覆盖本轮 T-01–T-18；T-09 是统一退出任务，必须核对
 ## 延后记录
 
 `NEXT` 已按[授权入口](plan.md#唯一派单授权入口)纳入本阶段实施；不再整体移交后继。A-05 核验全部已采用任务。阶段内的延后须逐项链接任务/发现 ID、原始失败或缺证据、原因、目的阶段与责任、恢复门槛和 owner 接受记录。技术合同、当前证据结论与延后处置各按其原始时点记录。
+
+2026-12-13 owner 决定：T-13 candidate Release 接受延后到 Stage 8，登记为具名例外；A-05/A-07 已记录的历史结论与 T-13 candidate 部分成立范围保持不变。恢复条件：Stage 8 正式化 candidate Release 时补跑 candidate ON + Release 构建、T-13 A/B/C 矩阵与安装/ABI/导出检查并接受；责任阶段 Stage 8；接受记录日期 2026-12-13。承接边界见 [Stage 8 计划范围与边界](../../future/stage-08/plan.md#范围与边界)，任务见 [T-09](tasks/T-09.md#2026-12-13-candidate-release-延后到-stage-8)。
 
 ## 合同与实际验证追踪
 
