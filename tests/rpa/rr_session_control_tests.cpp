@@ -707,3 +707,420 @@ TEST_CASE("rr_session_control P4-05 real owner StopCut uses the reported ingress
     CHECK(stopped->status == pb::GameplayAdvanceStatus::Completed);
     CHECK(stopped->run == query.run);
 }
+
+namespace {
+
+// Deterministic audio-owner dispatch gate used by the RR-F525 audio-pending cases. The hook runs on
+// the audio owner thread; the host pump callback and the test observe and release it.
+struct AudioDispatchGate final {
+    std::atomic<bool> armed{};
+    std::atomic<bool> entered{};
+    std::atomic<bool> release{};
+
+    void block(AudioWorkerCommandKind kind) {
+        if (!armed.load(std::memory_order_acquire) || kind != AudioWorkerCommandKind::fence)
+            return;
+        entered.store(true, std::memory_order_release);
+        const auto guard = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+        while (!release.load(std::memory_order_acquire) && std::chrono::steady_clock::now() < guard)
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    }
+};
+
+// A real audio-bearing project plus legacy gameplay content: the only in-repo fixture that both
+// enters the realtime owner (so Pause issues an audio fence) and carries a main-music lease (so the
+// audio worker exists). Compiled carriers keep the settlement P slot but have no audio lease.
+auto fixtureBytes(const std::filesystem::path& path) -> std::vector<std::byte> {
+    std::ifstream in{path, std::ios::binary};
+    REQUIRE(in);
+    std::string text{std::istreambuf_iterator<char>{in}, {}};
+    std::vector<std::byte> bytes(text.size());
+    std::memcpy(bytes.data(), text.data(), text.size());
+    return bytes;
+}
+
+// Same chart identity as test_support::presentation(), with a main-music lease added so the real
+// audio owner exists next to the legacy gameplay content.
+auto audioPresentation() -> pb::PlaybackSource {
+    const auto projectAssets =
+        std::filesystem::path{CUEXIS_SOURCE_DIR} / "assets/projects/stage3_project/assets";
+    const auto music = fixtureBytes(std::filesystem::path{CUEXIS_SOURCE_DIR} /
+                                    "assets/projects/stage1d_project/assets/audio/main.wav");
+    auto provider = content::MemoryContentProvider::create(
+        {{"main", "meshes/triangle.mesh.bin",
+          fixtureBytes(projectAssets / "meshes/triangle.mesh.bin")},
+         {"main", "materials/opaque.material.bin",
+          fixtureBytes(projectAssets / "materials/opaque.material.bin")},
+         {"main", "audio/main.wav", music}});
+    if (!provider) {
+        UNSCOPED_INFO(provider.error().code() << ": " << provider.error().message());
+        REQUIRE(provider);
+    }
+    std::string chartJson = R"({"format":"cuexis.chart","version":2,
+    "chartId":"019b0000-0000-7abc-8def-000000000001","metadata":{},
+    "timing":{"offsetMs":0,"defaultBpm":120,"bpmChanges":[],"stops":[]},
+    "audio":{"version":1,"mainMusic":{"domain":"asset","id":"audio.main"}},
+    "camera":{"type":"perspective","fovY":60,"near":0.1,"far":1000,
+    "pitch":0,"yaw":0,"roll":0,"defaultTransform":{"position":[0,0,-10]}},
+    "templates":[],"behaviors":[],"objects":[{"id":"019b0000-0000-7abc-8def-000000000002","parent":null,
+    "components":{"cuexis.transform":{"version":1,"position":[0,0,0],"rotation":[0,0,0,1],"scale":[1,1,1]},
+    "cuexis.renderable":{"version":1,"mesh":{"domain":"asset","id":"mesh"},"material":{"domain":"asset","id":"material"}}},"extensions":{}}],
+    "requiredExtensions":[],"extensions":{}})";
+    auto source = pb::PlaybackSource::fromTypedProject(
+        {.sourceId = "gameplay-presentation",
+         .chartJson = std::move(chartJson),
+         .assets = {{.id = "mesh",
+                     .type = pb::PlaybackAssetType::Mesh,
+                     .rootId = "main",
+                     .logicalSource = "meshes/triangle.mesh.bin"},
+                    {.id = "material",
+                     .type = pb::PlaybackAssetType::Material,
+                     .rootId = "main",
+                     .logicalSource = "materials/opaque.material.bin"},
+                    {.id = "audio.main",
+                     .type = pb::PlaybackAssetType::Audio,
+                     .rootId = "main",
+                     .logicalSource = "audio/main.wav"}}},
+        std::move(*provider));
+    if (!source) {
+        UNSCOPED_INFO(source.error().code() << ": " << source.error().message());
+        REQUIRE(source);
+    }
+    return std::move(*source);
+}
+
+struct AudioProjectFixture final {
+    test_support::SessionTestContent gameplay;
+    AudioProjectFixture() {
+        test_support::rpa(gameplay, mapping());
+    }
+    [[nodiscard]] static auto mapping() -> ClockMappingConfiguration {
+        return {{0, 1}, {0, 1}, {0, 1}, {1, 1}};
+    }
+    [[nodiscard]] auto source() -> pb::PlaybackSource {
+        return audioPresentation();
+    }
+};
+
+auto audioRealtimeSettings() -> player::ExecutionHostOptions {
+    auto settings = options();
+    settings.sourceMode = PlaybackMode::HostClock;
+    settings.realtime = playback::detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                               AudioProjectFixture::mapping(),
+                                                               GameplayExecutionContext{1, 1, 1},
+                                                               "test.clock"};
+    return settings;
+}
+
+const auto steadyNowUs = [] {
+    return std::chrono::duration_cast<std::chrono::microseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+};
+
+auto pauseClockAfter(const ClockObservation& clock) -> ClockObservation {
+    auto result = clock;
+    result.publicationSequence = clock.publicationSequence + 1;
+    result.sampleMonotonicUs = steadyNowUs();
+    result.validUntilMonotonicUs = result.sampleMonotonicUs + 1000000;
+    result.source = ClockFramePosition{5000000, 1000000};
+    result.presented = result.source;
+    return result;
+}
+
+auto runningClock(const player::ExecutionHost& host) -> ClockObservation {
+    auto clock = CarrierFixture::clock();
+    clock.segment = host.context().clockSegment;
+    clock.sampleMonotonicUs = steadyNowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    return clock;
+}
+
+} // namespace
+
+TEST_CASE("rr_session_control audio pending holds the Pause without failing the host",
+          "[rpa][rr-session-control][f525][audio][control-pending]") {
+    AudioProjectFixture fixture;
+    SessionControlRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    AudioDispatchGate gate;
+    auto settings = audioRealtimeSettings();
+    settings.session.monotonicNow = [] { return steadyNowUs(); };
+    settings.audio.beforeDispatchForTest = [&](std::uint64_t, const AudioWorkerCommand& command) {
+        gate.block(command.kind);
+    };
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    player::ExecutionHost* hostPointer = nullptr;
+    bool runningWhileBlocked{}, audioWhileBlocked{}, publicationWhileBlocked{},
+        failedWhileBlocked{};
+    wired.pumpMain = [&]() -> core::Result<void> {
+        ++pumps;
+        if (gate.entered.load(std::memory_order_acquire) &&
+            !gate.release.load(std::memory_order_acquire)) {
+            // The audio fence is in flight and the Pause control is accepted and preparing, so the
+            // owner must stay alive and publish instead of reporting a premature failure.
+            const auto state = hostPointer->state();
+            runningWhileBlocked = state == playback::detail::HostState::running ||
+                                  state == playback::detail::HostState::controlPreparing;
+            audioWhileBlocked = hostPointer->hasAudio();
+            publicationWhileBlocked = bool(hostPointer->audioPublication());
+            failedWhileBlocked = hostPointer->failedUnrecovered();
+            gate.release.store(true, std::memory_order_release);
+        }
+        return {};
+    };
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    hostPointer = host.get();
+    if (const auto loaded = host->load(fixture.source(), fixture.gameplay.content()); !loaded) {
+        UNSCOPED_INFO(loaded.error().code() << ": " << loaded.error().message());
+        REQUIRE(loaded);
+    }
+    REQUIRE(host->hasAudio());
+    const auto clock = runningClock(*host);
+
+    gate.armed.store(true, std::memory_order_release);
+    const auto paused = host->pause(pauseClockAfter(clock));
+    if (!paused) {
+        UNSCOPED_INFO(paused.error().code() << ": " << paused.error().message());
+        REQUIRE(paused);
+    }
+    gate.armed.store(false, std::memory_order_release);
+    CHECK(gate.entered.load());
+    CHECK(runningWhileBlocked);
+    CHECK(audioWhileBlocked);
+    CHECK(publicationWhileBlocked);
+    CHECK_FALSE(failedWhileBlocked);
+    CHECK(host->state() == playback::detail::HostState::paused);
+    CHECK(host->hasAudio());
+    CHECK(host->audioPublication());
+    const auto closed = host->close();
+    if (!closed) {
+        UNSCOPED_INFO(closed.error().code() << ": " << closed.error().message());
+        for (const auto& context : closed.error().context())
+            UNSCOPED_INFO(context.key << "=" << context.value);
+    }
+    REQUIRE(closed);
+}
+
+TEST_CASE("rr_session_control audio pending drains through the budget after release",
+          "[rpa][rr-session-control][f525][audio][control-pending][budget]") {
+    AudioProjectFixture fixture;
+    SessionControlRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    AudioDispatchGate gate;
+    std::atomic<std::int64_t> logicalNs{};
+    std::atomic<bool> advanceClock{};
+    auto settings = audioRealtimeSettings();
+    settings.replyDeadline = std::chrono::milliseconds{50};
+    settings.session.monotonicNow = [] { return steadyNowUs(); };
+    settings.audio.beforeDispatchForTest = [&](std::uint64_t, const AudioWorkerCommand& command) {
+        gate.block(command.kind);
+    };
+    auto wired = ports(pumps);
+    wired.now = [&] {
+        return std::chrono::steady_clock::time_point{std::chrono::nanoseconds{logicalNs.load()}};
+    };
+    wired.pumpMain = [&]() -> core::Result<void> {
+        ++pumps;
+        // Only the blocked audio fence moves the logical clock, so the ordinary Pause deadline
+        // expires deterministically while every other owner reply stays responsive.
+        if (advanceClock.load(std::memory_order_acquire) &&
+            gate.entered.load(std::memory_order_acquire))
+            logicalNs.fetch_add(10'000'000, std::memory_order_acq_rel);
+        return {};
+    };
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    if (const auto loaded = host->load(fixture.source(), fixture.gameplay.content()); !loaded) {
+        UNSCOPED_INFO(loaded.error().code() << ": " << loaded.error().message());
+        REQUIRE(loaded);
+    }
+    REQUIRE(host->hasAudio());
+    const auto clock = runningClock(*host);
+
+    advanceClock.store(true, std::memory_order_release);
+    gate.armed.store(true, std::memory_order_release);
+    const auto blocked = host->pause(pauseClockAfter(clock));
+    advanceClock.store(false, std::memory_order_release);
+    gate.armed.store(false, std::memory_order_release);
+    REQUIRE_FALSE(blocked);
+    CHECK(blocked.error().code() == "host.rpa.control_pending");
+    REQUIRE(gate.entered.load());
+    // The timed-out audio fence is a real in-flight audio job, not a session job.
+    CHECK(host->testHasPendingAudioJob());
+    CHECK_FALSE(host->testHasPendingSessionJob());
+    CHECK(host->failedUnrecovered());
+    CHECK(host->hasAudio());
+
+    // While the owner is still blocked the budget drains without a premature terminal error.
+    for (int attempt = 0; attempt != 3; ++attempt) {
+        const auto observed = host->advance(clock);
+        REQUIRE_FALSE(observed);
+        CHECK(observed.error().code() == "host.rpa.control_pending");
+    }
+    CHECK(host->testHasPendingAudioJob());
+    CHECK(host->hasAudio());
+
+    gate.release.store(true, std::memory_order_release);
+    host->waitFor(std::chrono::milliseconds{200});
+    const auto drained = host->advance(clock);
+    REQUIRE_FALSE(drained);
+    CHECK(drained.error().code() == "host.rpa.control_pending");
+    CHECK_FALSE(host->testHasPendingAudioJob());
+    CHECK(host->audioPublication());
+    // Registered residual (T-14 card, 2026-12-14): a control aborted at the audio fence leaves the
+    // coordinator's confirmed owner identity incomplete, so Close reports context_stale instead of
+    // completing cleanup. The audio wait itself returned normally and the owner is still alive.
+    const auto closed = host->close();
+    if (!closed)
+        CHECK(closed.error().code() == "host.rpa.context_stale");
+}
+
+TEST_CASE("rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
+          "[rpa][rr-session-control][f525][audio][control-pending][budget][cap]") {
+    AudioProjectFixture fixture;
+    SessionControlRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    AudioDispatchGate gate;
+    std::atomic<std::int64_t> logicalNs{};
+    std::atomic<bool> advanceClock{};
+    auto settings = audioRealtimeSettings();
+    settings.replyDeadline = std::chrono::milliseconds{50};
+    settings.session.monotonicNow = [] { return steadyNowUs(); };
+    settings.audio.beforeDispatchForTest = [&](std::uint64_t, const AudioWorkerCommand& command) {
+        gate.block(command.kind);
+    };
+    auto wired = ports(pumps);
+    wired.now = [&] {
+        return std::chrono::steady_clock::time_point{std::chrono::nanoseconds{logicalNs.load()}};
+    };
+    wired.pumpMain = [&]() -> core::Result<void> {
+        ++pumps;
+        if (advanceClock.load(std::memory_order_acquire) &&
+            gate.entered.load(std::memory_order_acquire))
+            logicalNs.fetch_add(10'000'000, std::memory_order_acq_rel);
+        return {};
+    };
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    if (const auto loaded = host->load(fixture.source(), fixture.gameplay.content()); !loaded) {
+        UNSCOPED_INFO(loaded.error().code() << ": " << loaded.error().message());
+        REQUIRE(loaded);
+    }
+    REQUIRE(host->hasAudio());
+    const auto clock = runningClock(*host);
+
+    advanceClock.store(true, std::memory_order_release);
+    gate.armed.store(true, std::memory_order_release);
+    const auto blocked = host->pause(pauseClockAfter(clock));
+    advanceClock.store(false, std::memory_order_release);
+    gate.armed.store(false, std::memory_order_release);
+    REQUIRE_FALSE(blocked);
+    REQUIRE(gate.entered.load());
+    CHECK(host->testHasPendingAudioJob());
+    CHECK(host->hasAudio());
+
+    // The injected clock is frozen after the Pause timeout, so the wall-clock budget stays at zero
+    // and only the 1,024-attempt cap can end the loop.
+    const auto started = std::chrono::steady_clock::now();
+    std::uint32_t drainedAttempts = 0;
+    std::optional<core::Error> terminal;
+    for (int attempt = 0; attempt != 4096 && !terminal; ++attempt) {
+        const auto observed = host->advance(clock);
+        if (observed) {
+            FAIL("advance returned a decision while the audio job stayed blocked");
+        } else if (observed.error().code() == "host.rpa.control_pending") {
+            ++drainedAttempts;
+        } else {
+            terminal = observed.error();
+        }
+    }
+    const auto elapsed = std::chrono::steady_clock::now() - started;
+    REQUIRE(terminal.has_value());
+    CHECK(terminal->code() == "host.rpa.control_pending_exhausted");
+    // One attempt does not exceed the cap, so the first 1,024 observations stay retryable.
+    CHECK(drainedAttempts == 1024);
+    CHECK(elapsed < std::chrono::seconds{1});
+    CHECK(host->failedUnrecovered());
+    CHECK(host->testHasPendingAudioJob());
+    CHECK(host->hasAudio());
+
+    gate.release.store(true, std::memory_order_release);
+    host->waitFor(std::chrono::milliseconds{200});
+    const auto drained = host->advance(clock);
+    REQUIRE_FALSE(drained);
+    CHECK(drained.error().code() == "host.rpa.control_pending");
+    CHECK_FALSE(host->testHasPendingAudioJob());
+    CHECK(host->audioPublication());
+    // Same registered Close residual as the release case above; the drain itself completed.
+    const auto closed = host->close();
+    if (!closed)
+        CHECK(closed.error().code() == "host.rpa.context_stale");
+}
+
+TEST_CASE("rr_session_control pending session job drains without touching the audio owner",
+          "[rpa][rr-session-control][f525][session][control-pending][budget]") {
+    presentation_renderer::TestPresentationRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    std::atomic<bool> gateArmed{};
+    std::atomic<bool> gateRelease{};
+    std::atomic<std::int64_t> logicalNs{};
+    auto settings = options();
+    settings.replyDeadline = std::chrono::milliseconds{50};
+    settings.session.beforeDispatch = [&](std::uint64_t, const SessionCommand&) {
+        if (!gateArmed.load(std::memory_order_acquire))
+            return;
+        const auto guard = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+        while (!gateRelease.load(std::memory_order_acquire) &&
+               std::chrono::steady_clock::now() < guard)
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
+    };
+    auto wired = ports(pumps);
+    wired.now = [&] {
+        return std::chrono::steady_clock::time_point{std::chrono::nanoseconds{logicalNs.load()}};
+    };
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    REQUIRE(host->load(test_support::presentation()));
+    auto frame = host->sample(0, {0, 0, host->context().clockSegment}, false);
+    REQUIRE(frame);
+    REQUIRE(host->present(*frame));
+    frame->payload.reset();
+
+    gateArmed.store(true, std::memory_order_release);
+    REQUIRE(host->testPostPendingObservation());
+    CHECK(host->testHasPendingSessionJob());
+    CHECK_FALSE(host->testHasPendingAudioJob());
+    // Move past the 50 ms owner reply deadline; each retry then drains the blocked session job.
+    logicalNs.store(100'000'000, std::memory_order_release);
+    for (int attempt = 0; attempt != 3; ++attempt) {
+        const auto observed = host->trySample(attempt + 1, {}, false);
+        REQUIRE_FALSE(observed);
+        CHECK(observed.error().code() == "host.rpa.control_pending");
+        CHECK_FALSE(host->failedUnrecovered());
+        CHECK(host->state() == playback::detail::HostState::running);
+    }
+    CHECK(host->testHasPendingSessionJob());
+    CHECK_FALSE(host->testHasPendingAudioJob());
+
+    gateArmed.store(false, std::memory_order_release);
+    gateRelease.store(true, std::memory_order_release);
+    host->waitFor(std::chrono::milliseconds{200});
+    const auto drained = host->trySample(4, {}, false);
+    REQUIRE_FALSE(drained);
+    CHECK(drained.error().code() == "host.rpa.control_pending");
+    CHECK_FALSE(host->testHasPendingSessionJob());
+    CHECK_FALSE(host->testHasPendingAudioJob());
+    CHECK_FALSE(host->failedUnrecovered());
+    // The session path stays live: once the job is drained the next sample proceeds normally.
+    const auto progressed = host->trySample(5, {}, false);
+    REQUIRE(progressed);
+    CHECK_FALSE(host->failedUnrecovered());
+    static_cast<void>(host->close());
+}

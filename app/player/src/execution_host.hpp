@@ -234,6 +234,11 @@ class ExecutionHost final {
     [[nodiscard]] auto testHasPendingSessionJob() const noexcept -> bool {
         return sessionJob_.has_value();
     }
+    // Same app-internal probe for the audio owner; used to prove the control_pending drain
+    // reclaimed the in-flight audio job instead of a session job.
+    [[nodiscard]] auto testHasPendingAudioJob() const noexcept -> bool {
+        return audioJob_.has_value();
+    }
     void testFailNextDrainReplyAfterAck() {
         testFailDrainReplyAfterAck_ = true;
     }

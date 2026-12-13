@@ -71,6 +71,10 @@ struct AudioWorkerOptions final {
     std::chrono::milliseconds serviceInterval{2};
     // Deterministic test gate after local retirement/draining, before exit publication.
     std::function<void()> beforeExitForTest;
+    // Optional test-only dispatch gate; called on the audio owner before a taken command is
+    // executed and completed. It may block to hold one in-flight audio job, so the host's
+    // control_pending drain can be observed against the real owner channel and deadline path.
+    std::function<void(std::uint64_t, const AudioWorkerCommand&)> beforeDispatchForTest;
 };
 class AudioWorker final {
   public:

@@ -237,6 +237,8 @@ void AudioWorker::run(State& state) noexcept {
                             return AudioWorkerReply{{}, std::move(*receipt)};
                         };
                         try {
+                            if (state.options.beforeDispatchForTest)
+                                state.options.beforeDispatchForTest(job->first, job->second);
                             state.channel.complete(job->first, execute());
                         } catch (...) {
                             state.channel.complete(job->first,

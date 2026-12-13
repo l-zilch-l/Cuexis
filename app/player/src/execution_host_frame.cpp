@@ -288,7 +288,9 @@ constexpr std::uint32_t kControlPendingAttemptCap = 1024;
 auto ExecutionHost::controlPendingBudget(
     std::uint32_t& run, std::optional<std::chrono::steady_clock::time_point>& since)
     -> std::optional<core::Error> {
-    const auto started = std::chrono::steady_clock::now();
+    // The budget is an ordinary wait/deadline decision, so it uses the same injectable clock as
+    // the other waits. Production installs no clock port and keeps the steady clock.
+    const auto started = closeNow();
     if (!since)
         since = started;
     bool drained = false;
@@ -317,8 +319,7 @@ auto ExecutionHost::controlPendingBudget(
         return std::nullopt;
     }
     ++run;
-    if (std::chrono::steady_clock::now() - *since >= kControlPendingWallBudget ||
-        run > kControlPendingAttemptCap) {
+    if (closeNow() - *since >= kControlPendingWallBudget || run > kControlPendingAttemptCap) {
         failed();
         return core::Error{"host.rpa.control_pending_exhausted",
                            "control_pending made no progress across the wall-clock budget"};
