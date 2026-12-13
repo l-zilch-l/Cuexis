@@ -823,6 +823,24 @@ TEST_CASE("PlayerController retry starts a new run from each prepared entry",
         REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry}).has_value());
         CHECK(fixture.controller->state() == PlayerAppState::Playing);
         CHECK(fixture.controller->runEpoch() == 1);
+        // Every accepted Retry is a new run: the run epoch keeps increasing and the old one is not
+        // restored by a later command.
+        REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry}).has_value());
+        CHECK(fixture.controller->state() == PlayerAppState::Playing);
+        CHECK(fixture.controller->runEpoch() == 2);
+    }
+    {
+        // Playing entry: Retry is admitted directly from the running state without any Pause/Stop
+        // in between, and it starts a new run from zero.
+        Fixture fixture;
+        REQUIRE(fixture.load(chartClockProject).has_value());
+        REQUIRE(fixture.play().has_value());
+        fixture.controller->noteRuntimeFrame(
+            cuexis::playback::RuntimeFrame{.chartTimeMs = 1200.0, .simulationDeltaTimeMs = 16.0});
+        REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry}).has_value());
+        CHECK(fixture.controller->state() == PlayerAppState::Playing);
+        CHECK(fixture.controller->runEpoch() == 1);
+        CHECK(fixture.controller->lastRuntimeFrame().chartTimeMs == 0.0);
     }
     {
         Fixture fixture;
@@ -910,11 +928,17 @@ TEST_CASE("PlayerController publishes Failed when a retry cannot start the new r
     // The seat itself is healthy, so Retry reaches the start step; the injected service failure
     // then makes the new run fail. The application must publish Failed instead of staying Playing
     // after the transport was already rewound.
+    const auto before = snapshotBundle(fixture);
     fixture.audio.transport->failNextService();
     const auto retried = fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry});
     REQUIRE_FALSE(retried.has_value());
     CHECK(retried.error().code() == "audio.fake.service_failed");
     CHECK(fixture.controller->state() == PlayerAppState::Failed);
+    // A failed Retry does not commit a new run: the retained content and device path are A's, the
+    // run epoch does not advance, and no extra bundle replacement is published.
+    checkBundleUnchanged(fixture, before, PlayerAppState::Failed);
+    CHECK(fixture.controller->runEpoch() == 0);
+    CHECK(fixture.controller->takePendingPauseTerminals().empty());
 }
 
 TEST_CASE("PlayerController HostClock Stop uses the injected realtime owner seam",
@@ -955,4 +979,77 @@ TEST_CASE("PlayerController HostClock Stop uses the injected realtime owner seam
     REQUIRE_FALSE(rejected.has_value());
     CHECK(rejected.error().code() == "test.host_stop.failed");
     CHECK(failed.stopExecutionCalls == 1);
+}
+
+TEST_CASE("PlayerController retries a naturally ended run from the retained healthy content",
+          "[player][control][command][retry][entry][d13]") {
+    Fixture fixture;
+    REQUIRE(fixture.loadAudio(audioProject).has_value());
+    const auto loadedClip = fixture.controller->activeAudioHandle();
+    REQUIRE(loadedClip.has_value());
+    REQUIRE(fixture.play().has_value());
+    REQUIRE(fixture.audio.transport != nullptr);
+    REQUIRE(fixture.sourceMakeCalls == 1);
+    const auto opensBefore = fixture.audio.openCalls;
+    const auto clipPreparationsBefore = fixture.clipPreparationCalls;
+
+    // The real fake device reaches end of stream; the controller observes the transport fact and
+    // retires the run with an explicit natural-end marker.
+    REQUIRE(fixture.audio.transport->advance(5000.0).has_value());
+    const auto ended = fixture.audio.transport->snapshot();
+    REQUIRE(ended.source.state == cuexis::audio::PlaybackState::Ended);
+    fixture.controller->observeTransport(ended.source);
+    REQUIRE(fixture.controller->state() == PlayerAppState::Stopped);
+    REQUIRE(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::NaturalEnd);
+
+    // D-13: Retry from the natural end reuses the parsed content, the healthy decoded clip and the
+    // open device; it starts a new run at zero instead of replaying the old progress.
+    REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry}).has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.controller->runEpoch() == 1);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
+    CHECK(fixture.sourceMakeCalls == 1);
+    CHECK(fixture.clipPreparationCalls == clipPreparationsBefore);
+    CHECK(fixture.audio.openCalls == opensBefore);
+    CHECK(fixture.controller->activeAudioHandle() == loadedClip);
+    CHECK(fixture.audio.transport->snapshot().source.positionMs == Catch::Approx(0.0));
+    CHECK(fixture.controller->lastRuntimeFrame().chartTimeMs == 0.0);
+    CHECK(fixture.controller->takePendingPauseTerminals().empty());
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // Ordinary playback never created a judgement/score/combo/adapter state to inherit.
+    CHECK(fixture.controller->gameplay() == nullptr);
+#endif
+}
+
+TEST_CASE("PlayerController picture repair resume failure is a fault, not a silent pause",
+          "[player][control][command][rebuild][fault][d14]") {
+    Fixture fixture;
+    REQUIRE(fixture.loadAudio(audioProject).has_value());
+    const auto loadedClip = fixture.controller->activeAudioHandle();
+    REQUIRE(loadedClip.has_value());
+    REQUIRE(fixture.play().has_value());
+    REQUIRE(fixture.audio.transport != nullptr);
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = 1750.0, .simulationDeltaTimeMs = 16.0});
+
+    // A presentation fault freezes the playing run; no independent pause reason is held.
+    fixture.controller->markFailed("present");
+    REQUIRE(fixture.controller->state() == PlayerAppState::Failed);
+    REQUIRE(fixture.audio.transport->snapshot().source.state ==
+            cuexis::audio::PlaybackState::Paused);
+
+    // D-14's automatic resume from the frozen position fails on the real device. The application
+    // must report the existing failure class instead of publishing a silent Paused state.
+    fixture.audio.transport->failNextService();
+    const auto rebuilt = fixture.rebuild();
+    if (!rebuilt) {
+        UNSCOPED_INFO(rebuilt.error().code() << ": " << rebuilt.error().message());
+    }
+    REQUIRE_FALSE(rebuilt.has_value());
+    CHECK(rebuilt.error().code() == "audio.fake.service_failed");
+    CHECK(contextValue(rebuilt.error(), "command") == "play");
+    CHECK(fixture.controller->state() == PlayerAppState::Failed);
+    CHECK(fixture.audio.transport->snapshot().source.state == cuexis::audio::PlaybackState::Error);
+    CHECK(fixture.controller->activeAudioHandle() == loadedClip);
+    CHECK(fixture.controller->runEpoch() == 0);
 }

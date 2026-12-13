@@ -2,14 +2,19 @@
 
 #include "../rpa/compiled_realtime_fixture.hpp"
 #include "../rpa/rpa_b5_host_fixture.hpp"
+#include "rr_host_settlement_test_access.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace {
 using namespace cuexis;
@@ -446,5 +451,215 @@ TEST_CASE("t14_s2_control_pending_drain_reply_failure_after_ack_does_not_latch_o
     REQUIRE(progressed);
     CHECK_FALSE(owner.host().failedUnrecovered());
     CHECK(owner.exitCode() == 0);
+    static_cast<void>(owner.close());
+}
+
+// R13: owner-level P-slot assertions. The same app-internal test probe the host case units use is
+// applied to the PlayerRealtimeOwner lifecycle: start owns the one slot, take/return moves the same
+// owning buffer, Stop returns it, an explicit Quit/close relinquishes it, a full session capacity
+// rejection keeps it, and Quit never synthesizes a second result.
+TEST_CASE("t14_r13_realtime_owner_p_slot_round_trip_relinquishes_on_close",
+          "[player][realtime][owner][p-slot][r13]") {
+    CompiledRealtimeFixture fixture;
+    OwnerRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    auto settings = options();
+    settings.session.monotonicNow = nowUs;
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
+    auto source = ok(PlaybackSource::fromGameplayPacked(
+        "owner.p-slot", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
+        fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
+    REQUIRE(owner.start(std::move(source)));
+
+    // The load reply hands the unique P slot to the owner before the first run step.
+    REQUIRE(player::HostSettlementTestAccess::owns(owner.host()));
+    CHECK(player::HostSettlementTestAccess::recoveryCount(owner.host()) == 0);
+
+    // Take and return the same owning buffer: the slot is empty in between and the returned buffer
+    // is the same allocation, not a fresh replacement.
+    auto taken = player::HostSettlementTestAccess::take(owner.host());
+    const auto* bufferIdentity = &taken.dictionary();
+    CHECK_FALSE(player::HostSettlementTestAccess::owns(owner.host()));
+    auto held = std::make_shared<playback::GameplaySettlementBuffer>(std::move(taken));
+    player::HostSettlementTestAccess::give(owner.host(), held);
+    REQUIRE(player::HostSettlementTestAccess::owns(owner.host()));
+    auto returned = player::HostSettlementTestAccess::take(owner.host());
+    CHECK(&returned.dictionary() == bufferIdentity);
+    auto returnedOwned = std::make_shared<playback::GameplaySettlementBuffer>(std::move(returned));
+    player::HostSettlementTestAccess::give(owner.host(), returnedOwned);
+    REQUIRE(player::HostSettlementTestAccess::owns(owner.host()));
+
+    // Close (the caller's explicit Quit path) must relinquish the P slot instead of dropping the
+    // owning buffer. The injected close attempt observes the host after its own cleanup.
+    std::optional<bool> ownsAfterCloseCleanup;
+    std::optional<std::size_t> recoveryAfterCloseCleanup;
+    owner.testSetCloseAttempt([&]() -> core::Result<void> {
+        auto closed = owner.host().close();
+        if (closed) {
+            ownsAfterCloseCleanup = player::HostSettlementTestAccess::owns(owner.host());
+            recoveryAfterCloseCleanup =
+                player::HostSettlementTestAccess::recoveryCount(owner.host());
+        }
+        return closed;
+    });
+    REQUIRE(owner.close());
+    owner.testSetCloseAttempt({});
+    CHECK(owner.closed());
+    REQUIRE(ownsAfterCloseCleanup.has_value());
+    CHECK_FALSE(*ownsAfterCloseCleanup);
+    REQUIRE(recoveryAfterCloseCleanup.has_value());
+    CHECK(*recoveryAfterCloseCleanup == 0);
+    CHECK(owner.exitCode() == 0);
+}
+
+TEST_CASE("t14_r13_realtime_owner_stop_returns_p_slot_and_quit_delivers_no_second_result",
+          "[player][realtime][owner][p-slot][quit][r13]") {
+    CompiledRealtimeFixture fixture;
+    OwnerRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    std::optional<detail::CompletedRun> completed;
+    int finished = 0;
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onRunFinished = [&](detail::CompletedRun&& run) {
+        REQUIRE_FALSE(completed.has_value());
+        ++finished;
+        completed = std::move(run);
+    };
+    auto settings = options();
+    settings.session.monotonicNow = nowUs;
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
+    auto source = ok(PlaybackSource::fromGameplayPacked(
+        "owner.p-slot-quit", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
+        fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
+    REQUIRE(owner.start(std::move(source)));
+
+    auto clock = fixture.clock();
+    clock.segment = owner.host().context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    REQUIRE(owner.tick(clock));
+    auto event = input();
+    event.observationTick = {4000000};
+    event.sequence = 1;
+    REQUIRE(owner.host().capture(event));
+
+    const auto stopSource = [&](const HostContext& context) {
+        auto sample = fixture.clock();
+        sample.segment = context.clockSegment;
+        sample.publicationSequence = 2;
+        sample.sampleMonotonicUs = nowUs();
+        sample.validUntilMonotonicUs = sample.sampleMonotonicUs + 1000000;
+        sample.source = {6000000, 1000000};
+        sample.presented = sample.source;
+        return core::Result<ClockObservation>{sample};
+    };
+    REQUIRE(owner.stop(stopSource));
+    CHECK(owner.stopped());
+    CHECK(finished == 1);
+    REQUIRE(completed.has_value());
+    // Stop returns the Stop settlement buffer to the single owner P slot instead of losing it, so a
+    // later run step could still take it (no second run exists here, but the slot is not leaked).
+    CHECK(player::HostSettlementTestAccess::owns(owner.host()));
+    CHECK(player::HostSettlementTestAccess::recoveryCount(owner.host()) == 0);
+
+    // Explicit Quit after Stop: close is not a second terminal and must not re-deliver a result.
+    std::optional<bool> ownsAfterCloseCleanup;
+    owner.testSetCloseAttempt([&]() -> core::Result<void> {
+        auto closed = owner.host().close();
+        if (closed) {
+            ownsAfterCloseCleanup = player::HostSettlementTestAccess::owns(owner.host());
+        }
+        return closed;
+    });
+    REQUIRE(owner.close());
+    owner.testSetCloseAttempt({});
+    CHECK(finished == 1);
+    CHECK(owner.completedRun().has_value() == false);
+    CHECK(owner.exitCode() == 0);
+    REQUIRE(ownsAfterCloseCleanup.has_value());
+    CHECK_FALSE(*ownsAfterCloseCleanup);
+}
+
+TEST_CASE("t14_r13_realtime_owner_full_session_capacity_keeps_p_slot",
+          "[player][realtime][owner][p-slot][capacity][r13]") {
+    CompiledRealtimeFixture fixture;
+    OwnerRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    auto settings = options();
+    settings.replyDeadline = std::chrono::seconds{2};
+    settings.session.capacity = 8;
+    settings.session.controlReserve = 1;
+    settings.session.stepCapacity = 8;
+    settings.session.stepReserve = 1;
+    settings.session.receiptCapacity = 16;
+    settings.session.monotonicNow = nowUs;
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
+    auto source = ok(PlaybackSource::fromGameplayPacked(
+        "owner.p-slot-full", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
+        fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
+    REQUIRE(owner.start(std::move(source)));
+    REQUIRE(player::HostSettlementTestAccess::owns(owner.host()));
+
+    auto clock = fixture.clock();
+    clock.segment = owner.host().context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    auto waiting = owner.tick(clock);
+    REQUIRE(waiting);
+    CHECK(waiting->disposition == GameplayAdvanceDisposition::Waiting);
+    auto event = input();
+    event.observationTick = {4000000};
+    event.sequence = 1;
+    REQUIRE(owner.host().capture(event));
+
+    // Fill every non-control session slot without acknowledging so the settlement post that the
+    // capture delivery needs is refused by the real worker.
+    std::vector<std::uint64_t> fills;
+    const auto slots = settings.session.capacity - settings.session.controlReserve;
+    for (std::size_t i = 0; i < slots; ++i) {
+        auto posted =
+            player::HostSettlementTestAccess::worker(owner.host()).post(detail::SessionInspect{});
+        REQUIRE(posted);
+        fills.push_back(*posted);
+    }
+    auto flushClock = clock;
+    flushClock.publicationSequence = clock.publicationSequence + 1;
+    flushClock.sampleMonotonicUs = nowUs();
+    flushClock.validUntilMonotonicUs = flushClock.sampleMonotonicUs + 1000000;
+    flushClock.source = {8000000, 1000000};
+    flushClock.presented = flushClock.source;
+    auto failed = owner.tick(flushClock);
+    REQUIRE_FALSE(failed);
+    CHECK(failed.error().code() == "host.rpa.capacity_exceeded");
+    CHECK(player::HostSettlementTestAccess::owns(owner.host()));
+    CHECK(player::HostSettlementTestAccess::recoveryCount(owner.host()) == 0);
+    CHECK(owner.failed());
+    CHECK(owner.exitCode() != 0);
+
+    for (const auto id : fills) {
+        player::HostSettlementTestAccess::worker(owner.host())
+            .waitForReply(id, std::chrono::seconds{1});
+        static_cast<void>(player::HostSettlementTestAccess::worker(owner.host()).acknowledge(id));
+    }
     static_cast<void>(owner.close());
 }

@@ -118,6 +118,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         rr_settlement_realtime_tests.cpp
         rr_compiled_host_settlement_tests.cpp
         rr_player_realtime_owner_tests.cpp
+        rr_safe_resume_tests.cpp
         "${PROJECT_SOURCE_DIR}/app/player/src/player_realtime_owner.cpp"
         ../player/compiled_clock_mapping_tests.cpp
         rr_t17_session_tests.cpp

@@ -1,6 +1,7 @@
 #include "../../app/player/src/execution_host_units_internal.hpp"
 #include "../rpa/compiled_realtime_fixture.hpp"
 #include "../rpa/rpa_b5_host_fixture.hpp"
+#include "rr_host_settlement_test_access.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -80,87 +81,6 @@ class CompiledCapabilityRenderer final : public presentation_renderer::IPresenta
     PresentationCapabilities capabilities_;
 };
 } // namespace
-
-namespace cuexis::player {
-struct HostSettlementTestAccess final {
-    static auto owns(ExecutionHost& host) -> bool {
-        return host.settlementBuffer_.has_value();
-    }
-    static auto take(ExecutionHost& host) -> playback::GameplaySettlementBuffer {
-        return host.takeSettlementBuffer();
-    }
-    static void give(ExecutionHost& host, std::shared_ptr<playback::GameplaySettlementBuffer> b) {
-        host.returnSettlementBuffer(std::move(b));
-    }
-    static auto recoveryCount(ExecutionHost& host) -> std::size_t {
-        return (host.settlementRecoveryId_ ? 1U : 0U) + (host.settlementAckRetryId_ ? 1U : 0U) +
-               (host.recoveredSettlementBuffer_ ? 1U : 0U) +
-               (host.recoveredSettlementError_ ? 1U : 0U);
-    }
-    static auto worker(ExecutionHost& host) -> playback::detail::SessionWorker& {
-        return *host.session_;
-    }
-    static auto post(ExecutionHost& host, playback::detail::GameplaySettlementCommand& command)
-        -> std::shared_ptr<playback::detail::SessionSettlementReply> {
-        return host.settlementCommand(command);
-    }
-    static void drain(ExecutionHost& host) {
-        host.drainSettlementRecovery();
-    }
-    static auto exhausted(ExecutionHost& host) -> bool {
-        return host.settlementRecoveryExhausted_;
-    }
-    static auto ackRetry(ExecutionHost& host) -> bool {
-        return host.settlementAckRetryId_.has_value();
-    }
-    static void seedAckRetry(ExecutionHost& host) {
-        host.settlementAckRetryId_ = std::numeric_limits<std::uint64_t>::max();
-    }
-    static void seedExhausted(ExecutionHost& host) {
-        host.settlementRecoveryExhausted_ = true;
-    }
-    static void seedRecoveryId(ExecutionHost& host, std::uint64_t id) {
-        host.settlementRecoveryId_ = id;
-    }
-    static auto flush(ExecutionHost& host, const playback::ClockObservation& clock) -> bool {
-        try {
-            host.flush(clock, true);
-            return true;
-        } catch (...) {
-            return false;
-        }
-    }
-    static auto flushCapture(ExecutionHost& host, const playback::ClockObservation& clock)
-        -> std::optional<playback::GameplayAdvanceDecision> {
-        host.flush(clock, true);
-        return host.capturedSealedAdvance_;
-    }
-    static auto captureDecisionError(const ExecutionHost& host,
-                                     const playback::detail::SessionSettlementReply& settled,
-                                     bool hasWaitingAdvance) -> std::optional<core::Error> {
-        return host.captureSettlementDecisionError(settled, hasWaitingAdvance);
-    }
-    // White-box delivery probe: the identity gate is inside the host helper, so a test can prove a
-    // foreign RunKey delivers nothing while the active key delivers the same buffer prefix.
-    static void deliverEvents(ExecutionHost& host, playback::GameplayRunKey run,
-                              const playback::GameplayAdvanceOutcome& outcome,
-                              const playback::GameplaySettlementBuffer& buffer) {
-        host.deliverSettlementEvents(run, outcome, buffer);
-    }
-    // White-box reply probe: the whole top-level settlement gate (run, segment and the admitted
-    // advance request) must run before either the event rail or the one-shot score rail.
-    static void consume(ExecutionHost& host,
-                        const playback::detail::SessionSettlementReply& reply) {
-        host.consumeSettlementReply(reply);
-    }
-    // Seeds the request the host is currently allowed to settle. A real reply has already recorded
-    // it when its envelope was posted; a synthetic identity-gate reply sets it here.
-    static void expectAdvance(ExecutionHost& host,
-                              const playback::GameplayAdvanceRequest& request) {
-        host.expectedSettlementRequest_ = request;
-    }
-};
-} // namespace cuexis::player
 
 TEST_CASE("rr_s4_3_realtime_host_compiled_p_slot_and_capture_seal",
           "[rpa][host][rr][settlement][s4-3][realtime]") {
