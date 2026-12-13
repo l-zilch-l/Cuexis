@@ -1042,6 +1042,129 @@ TEST_CASE("CLK-02 rejects a capture upper bound change between query and advance
     CHECK(player::HostSettlementTestAccess::owns(**host));
 }
 
+TEST_CASE("CLK-02 a Stop from Paused reuses the closed prefix and completes once",
+          "[compiled-clock][rpa][host][rr][settlement][stop][pause][clk-02]") {
+    CompiledRealtimeFixture fixture;
+    CompiledCapabilityRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    auto settings = options();
+    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    settings.session.capabilities = fixture.caps();
+    settings.resumePolicy = detail::ResumeEpochPolicy::keepRun;
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    std::vector<pb::GameplaySettlementEvent> events;
+    std::vector<std::string> order;
+    unsigned finished = 0;
+    std::optional<playback::detail::CompletedRun> completed;
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onSettlement = [&](pb::GameplayRunKey, pb::GameplaySettlementEvent event,
+                             const pb::GameplaySettlementDictionary&) {
+        events.push_back(event);
+        order.push_back("event");
+    };
+    wired.onRunFinished = [&](playback::detail::CompletedRun&& run) {
+        ++finished;
+        completed = std::move(run);
+        order.push_back("finished");
+    };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.clk02-paused-stop", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
+        fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
+    REQUIRE((*host)->load(std::move(source)));
+    // Stay below the fixture's natural terminal horizon: the Pause must seal a prefix of a run that
+    // is still live, otherwise the kernel has already latched its completed score.
+    auto clock = fixture.clock();
+    clock.segment = (*host)->context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    clock.source = pb::ClockFramePosition{1000000, 1000000};
+    clock.presented = clock.source;
+    REQUIRE((*host)->advance(clock));
+    // One closed batch is pending when the Pause cuts the capture route. The input tick stays
+    // behind the Pause cut so the route can close it instead of rejecting the cut.
+    auto first = input();
+    first.observationTick = {1050000};
+    first.sequence = 1;
+    auto captured = (*host)->capture(first);
+    if (!captured) {
+        UNSCOPED_INFO(captured.error().code() << ": " << captured.error().message());
+        for (const auto& entry : captured.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(captured);
+
+    // Pause first closes the capture route and seals the prefix through the owning P slot, before
+    // the run reaches its natural terminal horizon. The following Stop must reuse that frozen
+    // prefix rather than cut the route a second time.
+    auto pauseClock = clock;
+    pauseClock.publicationSequence = clock.publicationSequence + 1;
+    pauseClock.sampleMonotonicUs = nowUs();
+    pauseClock.validUntilMonotonicUs = pauseClock.sampleMonotonicUs + 1000000;
+    pauseClock.source = pb::ClockFramePosition{1100000, 1000000};
+    pauseClock.presented = pauseClock.source;
+    auto paused = (*host)->pause(pauseClock);
+    if (!paused) {
+        UNSCOPED_INFO(paused.error().code() << ": " << paused.error().message());
+        for (const auto& entry : paused.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(paused);
+    CHECK((*host)->state() == playback::detail::HostState::paused);
+    const auto eventsAtPause = events.size();
+
+    // The Pause froze the capture frontier at its cut. A Stop cutoff behind that frozen frontier
+    // would be a time reversal, so the Stop asks for the ordinary terminal cutoff past it.
+    auto stopped = (*host)->stop(playback::GameplayTick{2000000});
+    if (!stopped) {
+        UNSCOPED_INFO(stopped.error().code() << ": " << stopped.error().message());
+        for (const auto& entry : stopped.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(stopped);
+    REQUIRE(completed);
+    CHECK(finished == 1);
+    // Any StopCut events predate the one completed score, and the paused prefix is not delivered a
+    // second time: every event that arrives with the Stop differs from the paused ones.
+    REQUIRE(order.size() >= eventsAtPause + 1);
+    CHECK(order.back() == "finished");
+    for (std::size_t index = 0; index + 1 < order.size(); ++index)
+        CHECK(order[index] == "event");
+    CHECK(events.size() == order.size() - 1);
+    // The paused prefix itself carries no sealed events for this fixture; the StopCut still must
+    // deliver its own events before the one completed score, without replaying an earlier copy.
+    CHECK_FALSE(events.empty());
+    for (std::size_t later = eventsAtPause; later < events.size(); ++later) {
+        for (std::size_t earlier = 0; earlier < eventsAtPause; ++earlier) {
+            const bool duplicate = events[later].tick.value == events[earlier].tick.value &&
+                                   events[later].phaseIndex == events[earlier].phaseIndex &&
+                                   events[later].gradeIndex == events[earlier].gradeIndex &&
+                                   events[later].outcome == events[earlier].outcome &&
+                                   events[later].error == events[earlier].error &&
+                                   events[later].direction == events[earlier].direction;
+            CHECK_FALSE(duplicate);
+        }
+    }
+    CHECK(player::HostSettlementTestAccess::owns(**host));
+
+    auto again = (*host)->stop(playback::GameplayTick{3000000});
+    CHECK_FALSE(again);
+    CHECK(finished == 1);
+    // Cleanup after a Stop from Paused is not part of this vector: the host `close()` currently
+    // rejects the capture route with `host.rpa.context_stale` after this sequence, which is
+    // registered as an unclosed product defect in the T-14 card. The owning host destructs here.
+}
+
 namespace {
 struct DeliveredSettlement final {
     pb::GameplayRunKey run;

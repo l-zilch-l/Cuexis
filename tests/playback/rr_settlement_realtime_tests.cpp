@@ -356,6 +356,20 @@ TEST_CASE("rr_s4_3_realtime_stop_uses_the_real_ingress_upper_bound",
     CHECK(stopped->status == pb::GameplayAdvanceStatus::Completed);
 }
 
+TEST_CASE("CLK-02 the production StopCut query has no accepted cursor before ingress",
+          "[compiled-clock][playback][judgement][rr][settlement][clk-02]") {
+    CompiledRealtimeFixture fixture;
+    pb::PlaybackSession session{fixture.caps()};
+    startSession(session, fixture);
+
+    // No capture has been received yet, so the bound run has no accepted ingress cursor. The
+    // empty prefix is therefore distinct from an accepted cursor at sequence zero; the sequence
+    // zero side stays blocked while the production capture cursor reports nothing (see card).
+    auto empty = ok(pb::experimental::queryGameplayStopCut(session));
+    CHECK(empty.run.sessionScope != 0);
+    CHECK_FALSE(empty.acceptedThrough.has_value());
+}
+
 TEST_CASE("rr_s4_3_realtime_compiled_owner_state_and_effects",
           "[playback][judgement][rr][settlement][s4-3][realtime]") {
     CompiledRealtimeFixture fixture;
