@@ -967,6 +967,8 @@ TEST_CASE("rr_session_control audio pending drains through the budget after rele
 
     gate.release.store(true, std::memory_order_release);
     host->waitFor(std::chrono::milliseconds{200});
+    // The wait only observes the reply; the job must still be owned until the budget drains it.
+    CHECK(host->testHasPendingAudioJob());
     const auto drained = host->advance(clock);
     REQUIRE_FALSE(drained);
     CHECK(drained.error().code() == "host.rpa.control_pending");
@@ -975,9 +977,10 @@ TEST_CASE("rr_session_control audio pending drains through the budget after rele
     // Registered residual (T-14 card, 2026-12-14): a control aborted at the audio fence leaves the
     // coordinator's confirmed owner identity incomplete, so Close reports context_stale instead of
     // completing cleanup. The audio wait itself returned normally and the owner is still alive.
+    // When cleanup is fixed this becomes REQUIRE(closed).
     const auto closed = host->close();
-    if (!closed)
-        CHECK(closed.error().code() == "host.rpa.context_stale");
+    REQUIRE_FALSE(closed);
+    CHECK(closed.error().code() == "host.rpa.context_stale");
 }
 
 TEST_CASE("rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
@@ -1052,15 +1055,18 @@ TEST_CASE("rr_session_control audio pending reaches the 1,024 drain cap within t
 
     gate.release.store(true, std::memory_order_release);
     host->waitFor(std::chrono::milliseconds{200});
+    // The wait only observes the reply; the budget below is the component that owns the job.
+    CHECK(host->testHasPendingAudioJob());
     const auto drained = host->advance(clock);
     REQUIRE_FALSE(drained);
     CHECK(drained.error().code() == "host.rpa.control_pending");
     CHECK_FALSE(host->testHasPendingAudioJob());
     CHECK(host->audioPublication());
-    // Same registered Close residual as the release case above; the drain itself completed.
+    // Same registered Close residual as the release case above; the drain itself completed. When
+    // cleanup is fixed this becomes REQUIRE(closed).
     const auto closed = host->close();
-    if (!closed)
-        CHECK(closed.error().code() == "host.rpa.context_stale");
+    REQUIRE_FALSE(closed);
+    CHECK(closed.error().code() == "host.rpa.context_stale");
 }
 
 TEST_CASE("rr_session_control pending session job drains without touching the audio owner",
@@ -1088,6 +1094,7 @@ TEST_CASE("rr_session_control pending session job drains without touching the au
     REQUIRE(created);
     auto host = std::move(*created);
     REQUIRE(host->load(test_support::presentation()));
+    CHECK_FALSE(host->hasAudio());
     auto frame = host->sample(0, {0, 0, host->context().clockSegment}, false);
     REQUIRE(frame);
     REQUIRE(host->present(*frame));
