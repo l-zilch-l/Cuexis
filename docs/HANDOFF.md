@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-13
+更新日期：2026-12-14
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -12,7 +12,7 @@ authority: owns
 
 ## 当前阶段与工作项
 
-2026-12-13 当前工作项为 [T-09](stage_plans/active/stage-07-rr/tasks/T-09.md) 出口包准备（只读核对与状态同步；T-09 不成立／active）与 T-14/T-15 残留收口；交付分支交付代码 HEAD `8c8d94c8`（21 笔本地未推；其上另有状态文档提交，仓库 HEAD 以 git 为准）。详见下方「当前任务」。
+2026-12-14 当前工作项为 [T-09](stage_plans/active/stage-07-rr/tasks/T-09.md) 出口包准备（只读核对与状态同步；T-09 不成立／active）与 T-14/T-15 残留收口；交付分支 HEAD `de644427`（27 笔本地未推，含状态文档提交；仓库 HEAD 以 git 为准）。详见下方「当前任务」。
 
 2026-12-11 方案 A 的定位验证提交为 `c6f300a9824c1f794535e6973fa3aa794c0c0fda`（tree `4fd0573…`，定向 20/20）；全量候选 Shared 回执绑定 `842bafdd`（tree `6c3c49b…`）。T-13 保持 active／部分成立，继续独占波次 11。[方案 A 验证报告](stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md)。
 
@@ -27,6 +27,8 @@ authority: owns
 PR #47 更早的产品版本交付 head `c36d01d4`（tree `c3acf7a7`，审批评论 `7596138225`，Version Gate `48615870025` success，UTC 2026-12-10 的日期构建 `26.12.10-1`）；上一交付 docs 提交 `1b1fcd89`（tree `ef6dda50`，审批评论 `7620636773`，Version Gate `48783998589` success）；最新交付 docs 提交 `28d17d77`（tree `cb8246bb`，审批评论 `7623080253`，Version Gate `48799684045` success）已推送到 `stage-7-rr`（PR head 以 git 为准）。`204a30a0` 的 MinGW Release push 和 PR 构建报告普通 Player 可选 target reader 缺少显式初始化。后续为普通 Player 与 worker 的新可选 reader 写明空默认值，保留原调用语义。复验见 `E:/cx13-evidence/option-a-r5/delivery-mingw-followup-r5/`，最新 commit、tree、审批及线上状态见 `E:/cx13-evidence/option-a-r5/remote-mingw-followup/remote-delivery.json`。首轮推送的原始回执见 `E:/cx13-evidence/option-a-r5/remote/remote-delivery.json`。前一轮回执保留于 `E:/cx13-evidence/option1-takeover/remote-delivery.json`。
 
 ## 当前任务
+
+2026-12-14 05:30 当前状态（11:40 及更早快照保留在下文作历史）：交付分支 `codex/t13-wave11-paused` HEAD 为 `de6444278f7e9fa65df83b070d005a4529bb9271`（tree `359478de076213e468c20868be0af963ef05e91f`），相对 `origin/stage-7-rr`（`97707f8eb041665de3a687aab18cf7e7bc0c5b4e`）ahead 27 / behind 0，**尚未推送**，HEAD 不在任何 remote-tracking 分支上；tracked 干净，仓库根保留既有未跟踪日志/patch（未入库）。本轮新增 4 笔：`8025982d`（T-14 audio pending drain seam 与 1,024 次上限，产品代码）、`93763fa6`（audio pending 证据绑定最终源码）、`7138b84f`（T-15 R-08/RR-F506 读盘探针与计数）、`de644427`（RR-F506 证据精度修正，含 T-09 卡 R-08 条目）；此前另有 `468ee9f0`、`d592163f` 两笔状态文档提交。27 笔累计范围 66 文件、+7,124/−159。T-14 audio pending（部分成立）：audio/session 预算分支与 1,024 次上限边界成立（新增 4 例；`cuexis_execution_host_tests` 92 cases/52,548 assertions），但 audio fence 被弃止后 `close()` 仍返回 `host.rpa.context_stale`（"Confirmed owner identity mismatch"），未修复，与本卡 S5 段 Paused Stop 后的 close 失败同属清理路径问题；现有 fixture 无 audio-bearing compiled carrier，audio 路径的 P 槽断言仍由既有 compiled `P4-13` 用例覆盖，本切片未补。T-15 R-08/RR-F506（部分成立）：普通启动入口只解析一次并使用首次读取结果成立；候选 CXC gameplay 分支仍对同一载体读包两次（选择一次、`fromCxcFileGameplayEntry` 一次）；执行线 `--gameplay-packed` 的第三次读包仅读码、未做进程级计数，两次读取之间任意载体变化的 TOCTOU 未测；跨卡“从已解析 `GameplayPackage` 构造 `PlaybackSource`”的 `engine/playback` 工厂未定，仅复用字节可去掉第二次读盘但会解析两次，RR-F506 是否收口待 owner/T-09 裁定（T-09 卡已补条目，未关闭发现、未改登记册受保护行）。其余沿用：T-13 真实设备回填已并入卡（部分成立）、T-14 R13–R16 与 R18 S5 部分成立、T-15 批次 A/B 部分成立、T-14 R14 compiled realtime Resume 空指针停止点仍待 owner 裁定修复归属。T-09 出口包仍缺 2026-12-13 退出报告、A-01–A-10 索引、阴性复核与 owner 接受；T-09 不成立／active，阶段未接受。证据 `E:/cx13-evidence/t14-audio-pending-20261214/`、`E:/cx13-evidence/t15-r08-20261214/`。
 
 2026-12-13 11:40 当前状态（早间的合并与清理快照保留在下段作历史）：交付分支 `codex/t13-wave11-paused` HEAD 为 `8c8d94c8d2bcc8a48343c8ad8cdf8e8ed834f9a5`（tree `738937144002a1d93a8092a5929ca29cdc554560`），相对 `origin/stage-7-rr`（`97707f8eb041665de3a687aab18cf7e7bc0c5b4e`，tree `11050eba5cb830b6fb7f3a34b270c6428d663b35`）ahead 21 / behind 0（交付代码；其上 `468ee9f0` 与本次交接提交为状态文档提交，仓库 HEAD 以 git 为准），**尚未推送**，HEAD 不在任何 remote-tracking 分支上；tracked 干净，仓库根保留既有未跟踪日志/patch（未入库）。21 笔覆盖 T-13 candidate Release 延后记录（`8108d590`）、T-14 B6/F420（`1171ca60`–`fdf18e76`）、T-14 事件交付/Retry 与复核修复（`9130eafd`、`b12d734c`、`953f7f8e`）、T-15 批次 A/B 与复核修正（`70008961`–`8724fb0a`）、T-14 R13–R16 测试向量与复核修正（`a78bcca4`、`aa44b2c3`）、T-09 出口包准备同步（`1cf6ebe6`）、T-14 R18 S5 CLK 补测与复核修正（`b0a940f6`、`8c8d94c8`）、T-13 真实设备回填与复核修正（`93b633f2`、`2afe9b8d`），范围 62 文件、+6,135/−152。T-14 R13–R16 批次（测试与文档，零产品改动）：R13 成立；R14 部分成立并登记**产品停止点**——compiled realtime `resumeSettlement` 对非空 trace 解引用 `GameplayAccess::content()` 的 nullptr（`engine/playback/src/playback_session_realtime.cpp:940-943`；`compiled=1`、`trace=1` 时 SIGSEGV，冻结期间有输入的 Resume 均可能命中，属生产可达路径），修复归属待 owner 裁定（T-10/T-16 均已 completed，不能默认承接）；R15/R16 部分成立；批次整体部分成立，卡级 active／部分成立。证据 `E:/cx13-evidence/t14-tests-20261213/`。T-13 真实设备回填已并入卡（`93b633f2`、`2afe9b8d`；自动套件 4/5 项成立、audio-smoke KNOWN、人工 observations 空白→听感项无法核实，卡级 active／部分成立）；T-14 R18 S5 已补测并订正卡面（`b0a940f6`、`8c8d94c8`；注册/生产接入成立、CLK-01/03 成立、CLK-02 精确上界与 Paused Stop 清理部分成立）；T-15 批次 A/B 已入、S3/D-16/`--judge`/全量 CTest/Release/真实设备未闭；T-07 20 个 ID 待 T-09 逐项核实；T-09 出口包准备材料已形成（`E:/cx13-evidence/t09-exit-prep-20261213/`），缺 2026-12-13 退出报告、A-01–A-10 索引、阴性复核与 owner 接受。T-09 不成立／active，阶段未接受。
 
@@ -93,12 +95,12 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 ## 下一步
 
 1. owner 裁定 T-14 R14 停止点的修复归属：compiled realtime `resumeSettlement` 对非空 trace 解引用 `GameplayAccess::content()` 的 nullptr（`engine/playback/src/playback_session_realtime.cpp:940-943`；`compiled=1`、`trace=1` 时 SIGSEGV，冻结期间有输入的 Resume 均可能命中，属生产可达路径）。T-10 与 T-16 均已 completed，不能默认承接；需在重开 T-10、重开 T-16 切片或新建切片间裁定，修复后把未提交的冲突输入向量作为回归用例补回。
-2. owner 裁定 T-09 出口包待决项：B6 `lossEvents`/`coverageLost`、P4-12 公共面切片、T-15 S3 归属、D-16 真实关闭、RR-F551、T-13 人工观察/audio-smoke/播放中 F5、`--judge`/`--entry`、全量 CTest/Release 矩阵、F306/F405/F510、A-01 采用、设备具名例外与最终阶段接受；清单与证据见 `E:/cx13-evidence/t09-exit-prep-20261213/owner-decisions.md`。
-3. 本地 21 笔交付提交 + 状态文档提交推送：owner 针对新 candidate 发布 SDK 批准评论并重跑 Version Gate，再推送 `codex/t13-wave11-paused`（HEAD `8c8d94c8`，tree `73893714`）并逐 run/job 对照既有已知红基线（KR-1/2/3/4）；已推送候选 `97707f8e` 的审批 `7657699880`、Version Gate `49012077217` success 与 8 run 终态 0 新红回执见 `E:/cx13-evidence/wave11-delivery/push3-20261212T1845Z/`，只覆盖该 head。
-4. T-14 收口：B6 `lossEvents`/`coverageLost`（owner 两项）、P4-12 公共面切片、Player 外壳 `onSettlement`/deferred terminal 消费方、held/outcome、release 预算、迟到输入 fact、owner 级 P 槽与最终接受；R13–R16 测试向量与 R18 S5 已入并复核，S5 的 CLK-02 精确上界/Paused Stop 清理仍部分成立。
-5. T-15 收口：批次 A/B 与复核修正已入；S3/release 实时预算、D-16 真实关闭失败、`--judge`/支持表与 `--entry` 接线、audio-smoke、全量 CTest/Release 与真实设备仍未闭。
+2. owner 裁定 T-09 出口包待决项：B6 `lossEvents`/`coverageLost`、RR-F506/R-08 收口口径（候选 CXC 二次读取残余与跨卡 `engine/playback` 工厂）、P4-12 公共面切片、T-15 S3 归属、D-16 真实关闭、RR-F551、T-13 人工观察/audio-smoke/播放中 F5、`--judge`/`--entry`、全量 CTest/Release 矩阵、F306/F405/F510、A-01 采用、设备具名例外与最终阶段接受；清单与证据见 `E:/cx13-evidence/t09-exit-prep-20261213/owner-decisions.md`。
+3. 本地 27 笔推送：owner 针对新 candidate 发布 SDK 批准评论并重跑 Version Gate，再推送 `codex/t13-wave11-paused`（HEAD `de644427`，tree `359478de`）并逐 run/job 对照既有已知红基线（KR-1/2/3/4）；已推送候选 `97707f8e` 的审批 `7657699880`、Version Gate `49012077217` success 与 8 run 终态 0 新红回执见 `E:/cx13-evidence/wave11-delivery/push3-20261212T1845Z/`，只覆盖该 head。
+4. T-14 收口：B6 `lossEvents`/`coverageLost`（owner 两项）、audio pending 已补（预算与 1,024 次上限成立；audio fence 弃止后 `close()` 的 `host.rpa.context_stale` 清理路径与 audio-bearing compiled carrier/P 槽断言仍缺）、P4-12 公共面切片、Player 外壳 `onSettlement`/deferred terminal 消费方、held/outcome、release 预算、迟到输入 fact、owner 级 P 槽与最终接受；R13–R16 测试向量与 R18 S5 已入并复核，S5 的 CLK-02 精确上界/Paused Stop 清理仍部分成立。
+5. T-15 收口：批次 A/B 与复核修正已入；R-08/RR-F506 已补（普通入口单次解析成立；候选 CXC 二次读包、执行线 `--gameplay-packed` 第三次读包、TOCTOU 与跨卡已解析包接口未闭）；S3/release 实时预算、D-16 真实关闭失败、`--judge`/支持表与 `--entry` 接线、audio-smoke、全量 CTest/Release 与真实设备仍未闭。
 6. T-13 回填：真实设备机器侧证据已并入 T-13 卡（`93b633f2`、`2afe9b8d`）；owner 补填或书面确认两次 `observations.md`；候选内容（Chart v5/Gameplay v3）设备端到端与本次构建之后的构建（含 D-16 英文外壳合并 `5f71f4c7`）仍为未覆盖边界；candidate Release 按 2026-12-13 延后记录交 Stage 8（恢复条件不变）。
-7. T-07 20 个 ID 逐项核实并同步登记册处置；T-09 出口材料（2026-12-13 退出报告、A-01–A-10 证据索引、阴性复核、最终门禁、状态同步）按缺口矩阵推进。
+7. T-07 20 个 ID 逐项核实并同步登记册处置；T-09 出口材料（2026-12-13 退出报告、A-01–A-10 证据索引、阴性复核、最终门禁、状态同步）按缺口矩阵推进；RR-F506/R-08 由 T-09 按证据整理处置建议，不关闭发现、不改登记册受保护行。
 8. 按需更新本交接与 [CURRENT_STATUS](CURRENT_STATUS.md)；未取得 owner 接受前保持 T-09 不成立／active、阶段未接受。
 
 2026-12-06 更新：
@@ -111,6 +113,8 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 6. T-13/T-09：T-13 补 A/B/C、installed facade、R5/hosted/Release 与最终接受；T-09 逐项核实 T-07 20 个 ID，执行阴性复核与最终门禁，退场仍不成立；清 T-06/T-08/T-17 残项。设备/发布按 `device-verification-checklist.md` 取得 R5/GL、Darwin、音频、实体设备/GPU 证据；owner 裁定 hosted/WSL、candidate Release、F306/F405/F510、D-02/D-06/A-01；最后请求阶段接受。
 
 ## 阻塞与待决
+
+2026-12-14 05:30 当前阻塞：① T-14 audio pending（部分成立）——audio/session 预算与 1,024 次上限成立，但 audio fence 被弃止后 `close()` 仍返回 `host.rpa.context_stale`（"Confirmed owner identity mismatch"），清理路径未修复，与 S5 段 Paused Stop 后的 close 失败同类；现有 fixture 无 audio-bearing compiled carrier，audio 路径 P 槽断言缺，若需补齐要新增载体（身份重生成，另立切片）。② T-15 R-08/RR-F506（部分成立）——普通入口单次解析成立，候选 CXC 仍二次读包；执行线 `--gameplay-packed` 第三次读包仅读码、未做进程计数；两次读取之间任意载体变化的 TOCTOU 未测；真正单次解析需跨卡 `engine/playback` 从已解析 `GameplayPackage` 构造 `PlaybackSource` 的工厂（实验/公共头），是否以“仅复用字节”收口待 owner/T-09 裁定。③ T-14 R14 compiled realtime `resumeSettlement` 空指针停止点仍待 owner 裁定修复归属（T-10/T-16 均已 completed，不能默认承接）。④ 本地 27 笔未推送、无新 candidate 的批准评论/Version Gate/CI 回执；PR #47 在线状态与远端实时 head 未联网核实（已知回执 head `97707f8e`）。⑤ T-09 出口包仍缺 2026-12-13 退出报告、A-01–A-10 证据索引、阴性复核、登记册处置同步与 owner 接受；T-09 不成立／active。⑥ T-14 held/outcome、P4-12、release 预算、迟到输入 fact、owner 级 P 槽；T-15 S3、D-16、`--judge`/`--entry`、audio-smoke、全量 CTest/Release、真实设备；T-13 人工观察；T-07 20 个 ID 核实。owner 裁定项汇总见 `E:/cx13-evidence/t09-exit-prep-20261213/owner-decisions.md`。
 
 2026-12-13 11:40 当前阻塞：① 新产品缺陷（修复归属待 owner 裁定）——compiled realtime 会话在 Pause 冻结期间接收输入后 Resume，`engine/playback/src/playback_session_realtime.cpp::resumeSettlement` 对非空 trace 无条件以 `GameplayAccess::content(...)` 归一化；compiled 会话该指针为 nullptr，`trace` 非空时稳定 SIGSEGV，属生产可达路径（T-14 R14 停止点，向量未提交、未改 engine；日志与根因见 `E:/cx13-evidence/t14-tests-20261213/d12-conflicted-boundary-analysis.md`）。T-10/T-16 均已 completed，不能默认承接，需 owner 裁定重开或新建切片。② 本地 21 笔未推送、无新 candidate 的批准评论/Version Gate/CI 回执；PR #47 在线状态与远端实时 head 未联网核实（已知回执 head `97707f8e`）。③ T-09 出口包仍缺 2026-12-13 退出报告、A-01–A-10 证据索引、阴性复核、登记册处置同步与 owner 接受；T-09 不成立／active。④ T-14 held/outcome、S4-4/S5、release 预算、迟到输入 fact、owner 级 P 槽、P4-12、CLK-02 精确上界/Paused Stop 清理未断言；T-15 S3、D-16 真实关闭、`--judge`/`--entry`、audio-smoke、全量 CTest/Release、真实设备；T-13 人工观察与候选内容设备端到端；T-07 20 个 ID 核实。⑤ owner 裁定项汇总见 `E:/cx13-evidence/t09-exit-prep-20261213/owner-decisions.md`（B6 两项、P4-12、S3、D-16、RR-F551、T-13 人工项、全量矩阵、F306/F405/F510、A-01、设备例外、R14 空指针修复归属、最终接受）。
 
@@ -129,6 +133,8 @@ F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节
 [RR-F550](stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 2026-12-11 全量验收后更新为已修，覆盖两 Reader 的既有结构诊断上下文。RR-F549 的完整修复须同时核对结构先于预算、预算先于关系与摘要，避免提前单项限额时掩盖其他结构错误。
 
 ## 验证状态
+
+2026-12-14 05:30 当前验证状态：HEAD `de644427`（tree `359478de`）相对 `origin/stage-7-rr`（`97707f8e`）ahead 27 / behind 0、未推送、tracked 干净。本机 `candidate-debug` 批次回执：`cuexis_execution_host_tests` 92 cases/52,548 assertions、`cuexis_player_control_tests` 83/2,657、`cuexis_playback_tests` 260/40,948，均 exit 0；audio pending 定向 ctest `^rr_session_control` 13/13、`[f525]` 5/5、`[cap]` 20/20；T-15 R-08 定向 ctest `^(t14_r16|rr_f506)` 10/10；`cuexis_format_check` exit 0（证据 `E:/cx13-evidence/t14-audio-pending-20261214/`、`E:/cx13-evidence/t15-r08-20261214/`）。六道文档门禁与 `git diff --check` 在本轮工作树与提交后复跑均 exit 0（回执 `E:/cx13-evidence/t09-exit-prep-20261213/gates/t3-*`；`test_check_docs_facts` 另报 2 条 `NOT CHECKED: CMake target facts are missing`，缺 `CUEXIS_TARGETS_FILE`）。**未验证**：本地 27 笔的远端 CI、全量 CTest/Release、真实设备复测、PR #47 在线状态、R14 崩溃向量的独立复现与空指针修复、候选 CXC 跨卡单次解析。T-13/T-14/T-15 部分成立/active，T-09 不成立/active。
 
 2026-12-13 11:40 当前验证状态：HEAD `8c8d94c8`（tree `73893714`）相对 `origin/stage-7-rr`（`97707f8e`）ahead 21 / behind 0、未推送、tracked 干净。本机 `candidate-debug` 回执：T-14 R13–R16 批次 `cuexis_playback_tests` 256/40,878、`cuexis_player_control_tests` 78/2,572、`cuexis_execution_host_tests` 88/52,314；T-14 R18 S5 `[compiled-clock]` 12/157、全量 playback 260/40,948、`cuexis_player_diagnostics_tests` 12/190；均 exit 0，定向 ctest 14/14 与合同 target 1/1 通过。T-13 回填文档复核独立核验结果包/现场 `out` 28 文件哈希、`E:\cx13close` 构建身份与文档门禁，均成立。本提交同步后六道文档门禁与治理自测应全部 exit 0；`test_check_docs_facts` 另有 2 条 `NOT CHECKED: CMake target facts are missing`（缺 `CUEXIS_TARGETS_FILE`）。**未验证**：本地 21 笔的远端 CI、全量 CTest/Release、真实设备复测、PR #47 在线状态、R14 崩溃向量的独立复现（临时断言/诊断未提交）、`engine/playback` 空指针修复、CLK-02 Paused Stop 的 capture route/`acceptedThrough` 复用断言（已收窄表述并登记）。T-13/T-14/T-15 部分成立/active，T-09 不成立/active。
 
@@ -230,6 +236,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-14 收尾状态同步：更新本交接与 CURRENT_STATUS 到交付分支 HEAD `de644427`（tree `359478de`，27 笔本地未推，相对 `origin/stage-7-rr` ahead 27 / behind 0），记录 T-14 audio pending（预算与 1,024 次上限成立；audio fence 弃止后 close `context_stale` 清理路径、audio-bearing compiled carrier/P 槽断言未闭）与 T-15 R-08/RR-F506（普通入口单次解析成立；候选 CXC 二次读包、执行线第三次读包仅读码、TOCTOU 未测、跨卡工厂待定），并刷新计数（execution host 92/52,548、player control 83/2,657、playback 260/40,948、audio pending ctest 13/13、R-08 定向 10/10）。T-09 卡已有 R-08 条目（`de644427`），本次只核对不重复；未改登记册受保护行。证据 `E:/cx13-evidence/t14-audio-pending-20261214/`、`E:/cx13-evidence/t15-r08-20261214/`。仅文档改动，未推送。
 
 2026-12-13 11:40 收尾同步：交付分支 HEAD `8c8d94c8`（tree `73893714`，21 笔本地未推，相对 `origin/stage-7-rr` `97707f8e` ahead 21 / behind 0）。本轮补入 T-14 R18 S5 CLK 补测与卡面订正（`b0a940f6`、`8c8d94c8`）、T-13 真实设备回填与复核修正（`93b633f2`、`2afe9b8d`）；两笔均经独立复核，需修项已落地。T-14 R13–R16、T-13 回填、T-09 出口包准备的当前口径见「当前任务」「阻塞与待决」「验证状态」。本次仅文档改动，未推送。
 
