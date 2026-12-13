@@ -51,6 +51,7 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
+| 2026-12-13 | [T-13 真实设备结果包回填证据索引](verification/2026-12-13-t-13-device-backfill.md) | 2026-12-12 owner 结果包的随仓索引：自动套件 4/5 项成立、audio-smoke 已知问题 #1（KNOWN）、第二次人工会话机器侧成立、`observations.md` 逐项空白；结论部分成立，T-13 保持 active／部分成立。 |
 | 2026-12-13 | [T-15 批次 B：surface 键路由、keymap fixture、轨迹差分与证据随仓](verification/2026-12-13-t15-batch-b.md) | R-06 窗口侧闭环（保留键过滤修复，D-14 冻结画面确认归属待 owner/T-14）、R-10 keymap 读取/校验与 test-only fixture 行（8+ 默认分配按合同 token 序）、R-16 wrapper/正式入口轨迹差分可复跑（P4-06）、R-17 批次证据随仓并绑定实现提交 `5f69cc50`；独立复核的覆盖/身份/标签修正已并入；正式支持行、CLI 接线、设备与全量仍开放。 |
 | 2026-12-11 | [T-13 hosted CI 与 WSL Linux 车道验证](verification/2026-12-11-t-13-hosted-wsl-lane.md) | hosted 8 个 run 终态仅既有已知红、0 新红；WSL Linux static 1,194/1,194 通过，shared 注册 1,137 中 1 失败（仅 hosted 同款 KR-3 staging 红）、5 跳过，非全绿；owner 接受 T-13 candidate 为部分成立，真实设备与 candidate Release 为具名例外。 |
 | 2026-12-11 | [T-13 波次 11 双 Debug 全量、安装与定向验收](verification/2026-12-11-t-13-wave-11-acceptance.md) | `336d8532` 双 Debug 全量（Shared 1,689、Headless 1,541 注册，0 失败）、同构建安装、包运行 41/41、PA-06 21/21 与 R5 20/20；RR-F549/F550 转已修。 |
