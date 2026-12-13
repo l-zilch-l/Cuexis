@@ -2,6 +2,9 @@
 
 #include "player_control_internal.hpp"
 #include "player_log.hpp"
+#if defined(CUEXIS_PLAYER_SOURCE_READ_PROBE)
+#include "player_source_read_probe.hpp"
+#endif
 
 #include <cuexis/filesystem/secure_file.hpp>
 #include <cuexis/playback/source_credential_access.hpp>
@@ -17,7 +20,58 @@
 #include <string_view>
 #include <utility>
 
+#if defined(CUEXIS_PLAYER_SOURCE_READ_PROBE)
+#define CUEXIS_PLAYER_NOTE_SOURCE_READ(kind)                                                       \
+    ::cuexis::player::notePlayerSourceRead(::cuexis::player::PlayerSourceReadKind::kind)
+#else
+#define CUEXIS_PLAYER_NOTE_SOURCE_READ(kind) static_cast<void>(0)
+#endif
+
 namespace cuexis::player {
+
+#if defined(CUEXIS_PLAYER_SOURCE_READ_PROBE)
+namespace {
+PlayerSourceReadCounts sourceReadCounts;
+PlayerSourceReadObserver sourceReadObserver = nullptr;
+void* sourceReadObserverContext = nullptr;
+} // namespace
+
+void notePlayerSourceRead(PlayerSourceReadKind kind) noexcept {
+    ++sourceReadCounts.carrierReads;
+    switch (kind) {
+    case PlayerSourceReadKind::Carrier:
+        break;
+    case PlayerSourceReadKind::GameplayPackage:
+        ++sourceReadCounts.gameplayPackageLoads;
+        if (sourceReadObserver != nullptr) {
+            sourceReadObserver(sourceReadObserverContext);
+        }
+        break;
+    case PlayerSourceReadKind::SourceFactory:
+        ++sourceReadCounts.sourceFactoryCalls;
+        break;
+    case PlayerSourceReadKind::ChartText:
+        ++sourceReadCounts.chartTextReads;
+        break;
+    case PlayerSourceReadKind::LockedReopen:
+        ++sourceReadCounts.lockedReopens;
+        break;
+    }
+}
+
+void setPlayerSourceReadObserver(PlayerSourceReadObserver observer, void* context) noexcept {
+    sourceReadObserver = observer;
+    sourceReadObserverContext = context;
+}
+
+void resetPlayerSourceReadCounts() noexcept {
+    sourceReadCounts = {};
+}
+
+auto playerSourceReadCounts() noexcept -> PlayerSourceReadCounts {
+    return sourceReadCounts;
+}
+#endif
 
 namespace {
 
@@ -75,6 +129,7 @@ auto candidateSelectsCompiledGameplayEntry(const PlayerOptions& options) -> bool
     if (!options.gameplayConfiguration || !options.cxcPath || !options.candidateEntry)
         return false;
     const auto package = cxc::loadGameplayPackageFile(*options.cxcPath);
+    CUEXIS_PLAYER_NOTE_SOURCE_READ(GameplayPackage);
     if (!package.package)
         return false;
     const auto selected = package.package->select(*options.candidateEntry);
@@ -104,16 +159,19 @@ auto openConfiguredPlaybackSource(const PlayerOptions& options)
                                                         b.maxContainerElements,
                                                         b.maxContainerElements,
                                                         b.maxStringBytes};
-        if (compiledGameplayEntry)
+        if (compiledGameplayEntry) {
+            CUEXIS_PLAYER_NOTE_SOURCE_READ(SourceFactory);
             return playback::PlaybackSource::fromCxcFileGameplayEntry(
                 *options.cxcPath, *options.candidateEntry, profile->configuration, b, graph,
                 playback::GameplayPrepareIntent::Presentation);
+        }
         if (!options.gameplayPacked) {
             if (options.cxcPath && options.candidateEntry) {
                 //  The reference Player has no release support row for source-only successor CXC
                 //  entries. Validate the package and selection first, then report the stable
                 //  encoding projection without compiling or trying another entry.
                 const auto package = cxc::loadGameplayPackageFile(*options.cxcPath);
+                CUEXIS_PLAYER_NOTE_SOURCE_READ(GameplayPackage);
                 if (package.package) {
                     const auto entry = package.package->select(*options.candidateEntry);
                     if (entry && entry->encoding == cxc::GameplayEncoding::sourceJson)
@@ -121,6 +179,7 @@ auto openConfiguredPlaybackSource(const PlayerOptions& options)
                             entry->path, "source-json", "reference-player"));
                 }
             }
+            CUEXIS_PLAYER_NOTE_SOURCE_READ(SourceFactory);
             return options.cxcPath
                        ? playback::PlaybackSource::fromCxcFileGameplayEntry(
                              *options.cxcPath, *options.candidateEntry, profile->configuration, b,
@@ -132,11 +191,13 @@ auto openConfiguredPlaybackSource(const PlayerOptions& options)
     }
 #endif
     if (options.cxcPath) {
+        CUEXIS_PLAYER_NOTE_SOURCE_READ(SourceFactory);
         return options.candidateEntry ? playback::PlaybackSource::fromCxcFileEntry(
                                             *options.cxcPath, *options.candidateEntry)
                                       : playback::PlaybackSource::fromCxcFile(*options.cxcPath);
     }
     if (options.projectPath.has_value()) {
+        CUEXIS_PLAYER_NOTE_SOURCE_READ(SourceFactory);
         auto source = options.candidateEntry
                           ? playback::PlaybackSource::fromFilesystemProjectEntry(
                                 *options.projectPath, *options.candidateEntry)
@@ -151,6 +212,7 @@ auto openConfiguredPlaybackSource(const PlayerOptions& options)
     const auto chartPath = *options.chartPath;
     const auto chartRoot =
         chartPath.parent_path().empty() ? std::filesystem::path{"."} : chartPath.parent_path();
+    CUEXIS_PLAYER_NOTE_SOURCE_READ(ChartText);
     auto chartText =
         readBoundedFile(chartPath, chartRoot, chartInputMaxBytes, "player.chart", "chart");
     if (!chartText) {
@@ -285,6 +347,7 @@ auto openConfiguredPlaybackSourceAt(const PlayerOptions& options, std::string_vi
         credential.entryPath = *parsed.resolvedEntry;
         // Reopen the recorded carrier and entry from the current bytes; a changed bootstrap cannot
         // redirect the source. The factory owns the ordinary validation and diagnostics.
+        CUEXIS_PLAYER_NOTE_SOURCE_READ(LockedReopen);
         return playback::detail::SourceCredentialAccess::reopen(credential);
     }
 

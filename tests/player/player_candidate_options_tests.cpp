@@ -1,5 +1,6 @@
 #include "player_control.hpp"
 #include "player_options.hpp"
+#include "player_source_read_probe.hpp"
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include "player_source_only_cxc_fixture.hpp"
 #endif
@@ -79,9 +80,16 @@ TEST_CASE("P4-06 P4-08 Player startup rejects a source-only successor CXC entry"
     options.gameplayBudget = "131072,64,8192,16384,8192";
     options.executionTestOnly = true;
 
+    cuexis::player::resetPlayerSourceReadCounts();
     const auto source = cuexis::player::openConfiguredPlaybackSource(options);
     REQUIRE_FALSE(source.has_value());
     CHECK(source.error().code() == "player.source.encoding_unsupported");
+    // The successor encoding is decided from a preliminary package read and the projection path
+    // reads the same package a second time: two carrier reads for one rejected resolution.
+    const auto reads = cuexis::player::playerSourceReadCounts();
+    CHECK(reads.carrierReads == 2);
+    CHECK(reads.gameplayPackageLoads == 2);
+    CHECK(reads.sourceFactoryCalls == 0);
     const auto context = [&source](std::string_view key) -> std::string_view {
         for (const auto& item : source.error().context())
             if (item.key == key)

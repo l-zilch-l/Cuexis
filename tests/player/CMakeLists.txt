@@ -74,6 +74,9 @@ target_compile_definitions(cuexis_player_control_tests
     PRIVATE
         CUEXIS_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
         CUEXIS_BUILD_DIR="${PROJECT_BINARY_DIR}"
+        # Test-only source-resolution read probe (R-08/RR-F506). The Player target never defines
+        # this macro, so the probe and its counters stay in this test executable.
+        CUEXIS_PLAYER_SOURCE_READ_PROBE=1
 )
 target_include_directories(cuexis_player_control_tests
     PRIVATE
