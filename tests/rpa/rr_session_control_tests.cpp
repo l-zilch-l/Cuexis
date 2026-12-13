@@ -694,7 +694,11 @@ TEST_CASE("rr_session_control P4-05 real owner StopCut uses the reported ingress
     REQUIRE(settled);
     const auto query = ok(pb::experimental::queryGameplayStopCut(session));
     REQUIRE(query.run.sessionScope != 0);
-    // The production query, not the test, supplies the inclusive ingress bound.
+    // The production query, not the test, supplies the inclusive ingress bound. This legacy check
+    // only runs when the production cursor is present; it expects 8 while the CLK-02 contract says
+    // the inclusive upper bound for eight closed batches is 7. The mismatch and the empty cursor
+    // are registered as the R01 pending check; this batch deliberately does not change the
+    // assertion.
     if (query.acceptedThrough)
         CHECK(*query.acceptedThrough == 8);
     auto stopped = pb::experimental::advanceGameplayStopCut(

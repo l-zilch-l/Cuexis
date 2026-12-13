@@ -1042,7 +1042,7 @@ TEST_CASE("CLK-02 rejects a capture upper bound change between query and advance
     CHECK(player::HostSettlementTestAccess::owns(**host));
 }
 
-TEST_CASE("CLK-02 a Stop from Paused reuses the closed prefix and completes once",
+TEST_CASE("CLK-02 a Stop from Paused completes and delivers one score",
           "[compiled-clock][rpa][host][rr][settlement][stop][pause][clk-02]") {
     CompiledRealtimeFixture fixture;
     CompiledCapabilityRenderer renderer;
@@ -1105,8 +1105,7 @@ TEST_CASE("CLK-02 a Stop from Paused reuses the closed prefix and completes once
     REQUIRE(captured);
 
     // Pause first closes the capture route and seals the prefix through the owning P slot, before
-    // the run reaches its natural terminal horizon. The following Stop must reuse that frozen
-    // prefix rather than cut the route a second time.
+    // the run reaches its natural terminal horizon; the run is then stopped from the paused state.
     auto pauseClock = clock;
     pauseClock.publicationSequence = clock.publicationSequence + 1;
     pauseClock.sampleMonotonicUs = nowUs();
@@ -1121,7 +1120,6 @@ TEST_CASE("CLK-02 a Stop from Paused reuses the closed prefix and completes once
     }
     REQUIRE(paused);
     CHECK((*host)->state() == playback::detail::HostState::paused);
-    const auto eventsAtPause = events.size();
 
     // The Pause froze the capture frontier at its cut. A Stop cutoff behind that frozen frontier
     // would be a time reversal, so the Stop asks for the ordinary terminal cutoff past it.
@@ -1134,35 +1132,24 @@ TEST_CASE("CLK-02 a Stop from Paused reuses the closed prefix and completes once
     REQUIRE(stopped);
     REQUIRE(completed);
     CHECK(finished == 1);
-    // Any StopCut events predate the one completed score, and the paused prefix is not delivered a
-    // second time: every event that arrives with the Stop differs from the paused ones.
-    REQUIRE(order.size() >= eventsAtPause + 1);
+    // Everything the StopCut delivers arrives before the one completed score. The paused prefix
+    // carries no sealed events for this fixture, so this vector proves the stop success, event
+    // ordering and single delivery only. Whether the stop reuses the paused prefix or re-cuts the
+    // capture route is not observable through this fixture, and `close()` after this sequence is
+    // registered separately in the T-14 card with a temporary-run log.
+    CHECK(order.size() >= 2);
     CHECK(order.back() == "finished");
     for (std::size_t index = 0; index + 1 < order.size(); ++index)
         CHECK(order[index] == "event");
     CHECK(events.size() == order.size() - 1);
-    // The paused prefix itself carries no sealed events for this fixture; the StopCut still must
-    // deliver its own events before the one completed score, without replaying an earlier copy.
     CHECK_FALSE(events.empty());
-    for (std::size_t later = eventsAtPause; later < events.size(); ++later) {
-        for (std::size_t earlier = 0; earlier < eventsAtPause; ++earlier) {
-            const bool duplicate = events[later].tick.value == events[earlier].tick.value &&
-                                   events[later].phaseIndex == events[earlier].phaseIndex &&
-                                   events[later].gradeIndex == events[earlier].gradeIndex &&
-                                   events[later].outcome == events[earlier].outcome &&
-                                   events[later].error == events[earlier].error &&
-                                   events[later].direction == events[earlier].direction;
-            CHECK_FALSE(duplicate);
-        }
-    }
     CHECK(player::HostSettlementTestAccess::owns(**host));
 
     auto again = (*host)->stop(playback::GameplayTick{3000000});
     CHECK_FALSE(again);
     CHECK(finished == 1);
-    // Cleanup after a Stop from Paused is not part of this vector: the host `close()` currently
-    // rejects the capture route with `host.rpa.context_stale` after this sequence, which is
-    // registered as an unclosed product defect in the T-14 card. The owning host destructs here.
+    // The owning host destructs here; `close()` after a Stop from Paused fails in this fixture and
+    // is recorded as an unclosed product defect in the T-14 card instead of being asserted.
 }
 
 namespace {
