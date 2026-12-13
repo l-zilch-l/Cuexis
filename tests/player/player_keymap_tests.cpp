@@ -16,6 +16,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -121,12 +122,38 @@ const PlayerContentIdentity fixtureIdentity{
     return result;
 }
 
+// The v1 token order written out from the contract table (render-player-writer.md, "物理键 token
+// 表（v1）"): KeyA..KeyZ, Digit0..Digit9, the punctuation row, Space/Enter/Tab/Backspace/Escape,
+// arrows, F1..F12. Writing the expectation from the contract instead of mirroring
+// playerKeyTokens() keeps a production table reorder visible to these tests.
+[[nodiscard]] auto contractTokenOrder() -> std::span<const std::string_view> {
+    static constexpr std::array<std::string_view, 68> tokens{
+        "KeyA",      "KeyB",      "KeyC",   "KeyD",   "KeyE",        "KeyF",         "KeyG",
+        "KeyH",      "KeyI",      "KeyJ",   "KeyK",   "KeyL",        "KeyM",         "KeyN",
+        "KeyO",      "KeyP",      "KeyQ",   "KeyR",   "KeyS",        "KeyT",         "KeyU",
+        "KeyV",      "KeyW",      "KeyX",   "KeyY",   "KeyZ",        "Digit0",       "Digit1",
+        "Digit2",    "Digit3",    "Digit4", "Digit5", "Digit6",      "Digit7",       "Digit8",
+        "Digit9",    "Backquote", "Minus",  "Equal",  "BracketLeft", "BracketRight", "Backslash",
+        "Semicolon", "Quote",     "Comma",  "Period", "Slash",       "Space",        "Enter",
+        "Tab",       "Backspace", "Escape", "Left",   "Right",       "Up",           "Down",
+        "F1",        "F2",        "F3",     "F4",     "F5",          "F6",           "F7",
+        "F8",        "F9",        "F10",    "F11",    "F12"};
+    return tokens;
+}
+
+// The eight reserved control keys, also written out from the contract instead of calling the
+// production predicate, so the skipped-token expectation does not mirror the implementation.
+[[nodiscard]] auto contractReservedToken(std::string_view token) -> bool {
+    return token == "KeyR" || token == "KeyS" || token == "KeyB" || token == "Space" ||
+           token == "Left" || token == "Right" || token == "Escape" || token == "F5";
+}
+
 [[nodiscard]] auto expectedDefaultToken(std::size_t index, std::size_t count) -> std::string {
-    static const std::array<std::string_view, 4> four{"KeyD", "KeyF", "KeyJ", "KeyK"};
-    static const std::array<std::string_view, 6> six{"KeyA", "KeyD", "KeyF",
-                                                     "KeyJ", "KeyK", "KeyL"};
-    static const std::array<std::string_view, 7> seven{"KeyA", "KeyD", "KeyF", "KeyG",
-                                                       "KeyJ", "KeyK", "KeyL"};
+    static constexpr std::array<std::string_view, 4> four{"KeyD", "KeyF", "KeyJ", "KeyK"};
+    static constexpr std::array<std::string_view, 6> six{"KeyA", "KeyD", "KeyF",
+                                                         "KeyJ", "KeyK", "KeyL"};
+    static constexpr std::array<std::string_view, 7> seven{"KeyA", "KeyD", "KeyF", "KeyG",
+                                                           "KeyJ", "KeyK", "KeyL"};
     if (count <= four.size()) {
         return std::string{four[index]};
     }
@@ -136,17 +163,31 @@ const PlayerContentIdentity fixtureIdentity{
     if (count == seven.size()) {
         return std::string{seven[index]};
     }
-    // Table order, skipping the eight reserved control keys.
     std::size_t seen = 0;
-    for (const auto& token : cuexis::player::playerKeyTokens()) {
-        if (cuexis::player::playerReservedKeyToken(token.token)) {
+    for (const auto token : contractTokenOrder()) {
+        if (contractReservedToken(token)) {
             continue;
         }
         if (seen++ == index) {
-            return std::string{token.token};
+            return std::string{token};
         }
     }
     return {};
+}
+
+// Ordered channel pairs for the 8+ channel default assignment. The zero-padded names keep the
+// ASCII sort of sortedPlayerLogicalInputPairs equal to the insertion order.
+[[nodiscard]] auto contractChannelPairs(std::size_t count) -> std::vector<PlayerLogicalInputPair> {
+    std::vector<PlayerLogicalInputPair> result;
+    result.reserve(count);
+    for (std::size_t index = 0; index < count; ++index) {
+        std::string channel = "lane.";
+        channel.push_back(static_cast<char>('0' + (index / 10)));
+        channel.push_back(static_cast<char>('0' + (index % 10)));
+        result.push_back(
+            PlayerLogicalInputPair{.domain = "domain.lane", .channel = std::move(channel)});
+    }
+    return cuexis::player::sortedPlayerLogicalInputPairs(std::move(result));
 }
 
 [[nodiscard]] auto fixtureChannelPairs(std::size_t count) -> std::vector<PlayerLogicalInputPair> {
@@ -398,6 +439,60 @@ TEST_CASE("rr_player_keymap", "[player][rr][keymap][judge]") {
                 }
             }
         }
+    }
+
+    SECTION("the token table and the 8+ default assignment follow the contract order") {
+        const auto contract = contractTokenOrder();
+        REQUIRE(contract.size() == 68);
+        REQUIRE(playerKeyTokens().size() == contract.size());
+        for (std::size_t index = 0; index < contract.size(); ++index) {
+            CHECK(playerKeyTokens()[index].token == contract[index]);
+        }
+        // The contract's 27th token is Digit0; a scancode-ordered table put Digit1 there.
+        CHECK(contract[26] == "Digit0");
+
+        std::vector<std::string_view> assignable;
+        for (const auto token : contract) {
+            if (!contractReservedToken(token)) {
+                assignable.push_back(token);
+            }
+        }
+        REQUIRE(assignable.size() == 60);
+        CHECK(assignable.back() == "F12");
+        // 23 non-reserved letters come first, so channel 24 is Digit0 and channel 27 is Digit3;
+        // a scancode-ordered table started the digit group with Digit1 and diverged from here.
+        REQUIRE(assignable[23] == "Digit0");
+        REQUIRE(assignable[26] == "Digit3");
+
+        for (const auto count : {std::size_t{27}, std::size_t{60}}) {
+            const auto required = contractChannelPairs(count);
+            REQUIRE(required.size() == count);
+            const auto assignment = cuexis::player::defaultPlayerKeyboardAssignment(required);
+            REQUIRE(assignment);
+            REQUIRE(assignment->bindings.size() == count);
+            for (std::size_t index = 0; index < count; ++index) {
+                const auto expectedScanCode = *cuexis::player::playerKeyScanCode(assignable[index]);
+                const auto found =
+                    std::find_if(assignment->bindings.begin(), assignment->bindings.end(),
+                                 [&](const auto& binding) {
+                                     return binding.domain == required[index].domain &&
+                                            binding.channel == required[index].channel;
+                                 });
+                REQUIRE(found != assignment->bindings.end());
+                CHECK(found->scanCode == expectedScanCode);
+            }
+            // The assignment vector keeps the documented scanCode order.
+            CHECK(std::is_sorted(assignment->bindings.begin(), assignment->bindings.end(),
+                                 [](const auto& left, const auto& right) {
+                                     return left.scanCode < right.scanCode;
+                                 }));
+        }
+
+        // The table offers 60 assignable keys; 61 channels exceed that capacity.
+        const auto overCapacity =
+            cuexis::player::defaultPlayerKeyboardAssignment(contractChannelPairs(61));
+        REQUIRE_FALSE(overCapacity);
+        CHECK(overCapacity.error().code() == "player.judge.profile_unsupported");
     }
 
     SECTION("the schema file and the bounded reader agree on a valid keymap") {

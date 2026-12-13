@@ -15,24 +15,26 @@
 namespace cuexis::player {
 namespace {
 
-// The SDL3 scancode values of the v1 token table. The keymap file contract never names these
-// numbers; the surface reports them and the tests cross-check every entry against the SDL3
-// constants of the same build.
+// The SDL3 scancode values of the v1 token table, listed in the contract's token order (letters,
+// Digit0..Digit9, punctuation, Space/Enter/Tab/Backspace/Escape, arrows, F1..F12), not in
+// scancode order. The keymap file contract never names these numbers; the surface reports them and
+// the tests cross-check every entry against the SDL3 constants of the same build. The 8+ channel
+// default assignment walks this list, so it has to stay exactly the contract table order.
 constexpr std::array<PlayerKeyToken, 68> keyTokens{{
-    {"KeyA", 4},       {"KeyB", 5},       {"KeyC", 6},    {"KeyD", 7},         {"KeyE", 8},
-    {"KeyF", 9},       {"KeyG", 10},      {"KeyH", 11},   {"KeyI", 12},        {"KeyJ", 13},
-    {"KeyK", 14},      {"KeyL", 15},      {"KeyM", 16},   {"KeyN", 17},        {"KeyO", 18},
-    {"KeyP", 19},      {"KeyQ", 20},      {"KeyR", 21},   {"KeyS", 22},        {"KeyT", 23},
-    {"KeyU", 24},      {"KeyV", 25},      {"KeyW", 26},   {"KeyX", 27},        {"KeyY", 28},
-    {"KeyZ", 29},      {"Digit1", 30},    {"Digit2", 31}, {"Digit3", 32},      {"Digit4", 33},
-    {"Digit5", 34},    {"Digit6", 35},    {"Digit7", 36}, {"Digit8", 37},      {"Digit9", 38},
-    {"Digit0", 39},    {"Enter", 40},     {"Escape", 41}, {"Backspace", 42},   {"Tab", 43},
-    {"Space", 44},     {"Minus", 45},     {"Equal", 46},  {"BracketLeft", 47}, {"BracketRight", 48},
-    {"Backslash", 49}, {"Semicolon", 51}, {"Quote", 52},  {"Backquote", 53},   {"Comma", 54},
-    {"Period", 55},    {"Slash", 56},     {"F1", 58},     {"F2", 59},          {"F3", 60},
-    {"F4", 61},        {"F5", 62},        {"F6", 63},     {"F7", 64},          {"F8", 65},
-    {"F9", 66},        {"F10", 67},       {"F11", 68},    {"F12", 69},         {"Left", 80},
-    {"Right", 79},     {"Up", 82},        {"Down", 81},
+    {"KeyA", 4},          {"KeyB", 5},       {"KeyC", 6},       {"KeyD", 7},    {"KeyE", 8},
+    {"KeyF", 9},          {"KeyG", 10},      {"KeyH", 11},      {"KeyI", 12},   {"KeyJ", 13},
+    {"KeyK", 14},         {"KeyL", 15},      {"KeyM", 16},      {"KeyN", 17},   {"KeyO", 18},
+    {"KeyP", 19},         {"KeyQ", 20},      {"KeyR", 21},      {"KeyS", 22},   {"KeyT", 23},
+    {"KeyU", 24},         {"KeyV", 25},      {"KeyW", 26},      {"KeyX", 27},   {"KeyY", 28},
+    {"KeyZ", 29},         {"Digit0", 39},    {"Digit1", 30},    {"Digit2", 31}, {"Digit3", 32},
+    {"Digit4", 33},       {"Digit5", 34},    {"Digit6", 35},    {"Digit7", 36}, {"Digit8", 37},
+    {"Digit9", 38},       {"Backquote", 53}, {"Minus", 45},     {"Equal", 46},  {"BracketLeft", 47},
+    {"BracketRight", 48}, {"Backslash", 49}, {"Semicolon", 51}, {"Quote", 52},  {"Comma", 54},
+    {"Period", 55},       {"Slash", 56},     {"Space", 44},     {"Enter", 40},  {"Tab", 43},
+    {"Backspace", 42},    {"Escape", 41},    {"Left", 80},      {"Right", 79},  {"Up", 82},
+    {"Down", 81},         {"F1", 58},        {"F2", 59},        {"F3", 60},     {"F4", 61},
+    {"F5", 62},           {"F6", 63},        {"F7", 64},        {"F8", 65},     {"F9", 66},
+    {"F10", 67},          {"F11", 68},       {"F12", 69},
 }};
 
 [[nodiscard]] auto keymapInvalid(std::string message) -> core::Error {
@@ -407,6 +409,12 @@ auto defaultPlayerKeyboardAssignment(std::span<const PlayerLogicalInputPair> req
             .channel = requiredPairs[index].channel,
         });
     }
+    // The contract fixes which channel gets which token, not the vector order; keep the documented
+    // scanCode order of PlayerKeyboardAssignment for traces and for parity with the file path.
+    std::sort(assignment.bindings.begin(), assignment.bindings.end(),
+              [](const PlayerKeyboardBinding& left, const PlayerKeyboardBinding& right) {
+                  return left.scanCode < right.scanCode;
+              });
     return assignment;
 }
 

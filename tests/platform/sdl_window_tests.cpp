@@ -323,3 +323,64 @@ TEST_CASE("rr_player_physical_keys", "[platform][window][keys][rr]") {
     REQUIRE(capslock.keys.size() == 1);
     CHECK(capslock.keys[0].key == cuexis::platform_sdl::WindowKey::R);
 }
+
+TEST_CASE("rr_player_reserved_scan_codes", "[platform][window][keys][rr]") {
+    // Direct unit coverage for the surface filter helper. The Player surface compares every
+    // window event's physical scancode against this predicate, so the two seek keys must be
+    // included even though they are not gameplay keys; ordinary keys and the modifier scancodes
+    // themselves stay outside the filter because their transitions remain gameplay input.
+    for (const auto scancode :
+         {SDL_SCANCODE_SPACE, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_R, SDL_SCANCODE_S,
+          SDL_SCANCODE_B, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_F5}) {
+        CHECK(
+            cuexis::platform_sdl::reservedControlKeyScanCode(static_cast<std::uint32_t>(scancode)));
+    }
+    for (const auto scancode :
+         {SDL_SCANCODE_H, SDL_SCANCODE_Q, SDL_SCANCODE_UP, SDL_SCANCODE_F6, SDL_SCANCODE_LSHIFT,
+          SDL_SCANCODE_RSHIFT, SDL_SCANCODE_LCTRL, SDL_SCANCODE_RCTRL, SDL_SCANCODE_LALT,
+          SDL_SCANCODE_RALT, SDL_SCANCODE_LGUI, SDL_SCANCODE_RGUI}) {
+        CHECK_FALSE(
+            cuexis::platform_sdl::reservedControlKeyScanCode(static_cast<std::uint32_t>(scancode)));
+    }
+
+    // A held modifier makes the named key Unknown but keeps the physical scancode, which is what
+    // the reserved-key filter compares. Cover the two seek keys: their named command is suppressed
+    // by the modifier while the press remains identifiable as a reserved control key.
+    auto runtimeResult = cuexis::platform_sdl::SdlRuntime::create();
+    REQUIRE(runtimeResult.has_value());
+    auto created =
+        cuexis::platform_sdl::SdlWindow::create(runtimeResult.value(), dummyWindowConfig());
+    REQUIRE(created.has_value());
+    auto window = std::move(created).value();
+    const auto lease = window.lease();
+    const SDL_WindowID windowId = SDL_GetWindowID(static_cast<SDL_Window*>(lease.nativeHandle()));
+    REQUIRE(windowId != 0);
+    const auto pushKey = [&](SDL_Scancode scancode, bool pressed, SDL_Keymod modifiers) {
+        SDL_Event event{};
+        event.type = pressed ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        event.key.windowID = windowId;
+        event.key.scancode = scancode;
+        event.key.key = SDLK_Q;
+        event.key.mod = modifiers;
+        REQUIRE(SDL_PushEvent(&event));
+    };
+    for (const auto scancode : {SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT}) {
+        const auto named = scancode == SDL_SCANCODE_LEFT ? cuexis::platform_sdl::WindowKey::Left
+                                                         : cuexis::platform_sdl::WindowKey::Right;
+        const SDL_Keymod modifiers[] = {SDL_KMOD_LSHIFT, SDL_KMOD_LCTRL, SDL_KMOD_LALT,
+                                        SDL_KMOD_LGUI};
+        for (const SDL_Keymod modifier : modifiers) {
+            pushKey(scancode, true, modifier);
+            const auto pressed = window.pollEvents();
+            REQUIRE(pressed.keys.size() == 1);
+            CHECK(pressed.keys[0].key == cuexis::platform_sdl::WindowKey::Unknown);
+            CHECK(pressed.keys[0].scanCode == static_cast<std::uint32_t>(scancode));
+            CHECK(cuexis::platform_sdl::reservedControlKeyScanCode(pressed.keys[0].scanCode));
+            pushKey(scancode, false, modifier);
+            const auto released = window.pollEvents();
+            REQUIRE(released.keys.size() == 1);
+            CHECK(released.keys[0].key == named);
+            CHECK_FALSE(released.keys[0].pressed);
+        }
+    }
+}

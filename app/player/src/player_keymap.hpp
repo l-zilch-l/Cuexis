@@ -30,8 +30,9 @@ struct PlayerKeyToken final {
     std::uint32_t scanCode;
 };
 
-// The complete, case-sensitive v1 token table in contract order: KeyA..KeyZ, Digit0..Digit9,
-// punctuation, Space/Enter/Tab/Backspace/Escape, arrows, F1..F12.
+// The complete, case-sensitive v1 token table exactly in the contract's group order, not in
+// scancode order: KeyA..KeyZ, Digit0..Digit9, punctuation, Space/Enter/Tab/Backspace/Escape,
+// arrows, F1..F12. The 8+ channel default assignment walks this sequence.
 [[nodiscard]] auto playerKeyTokens() -> std::span<const PlayerKeyToken>;
 
 // Exact token lookup. Unknown tokens (wrong case, unsupported keys) return nullopt.
@@ -100,7 +101,8 @@ struct PlayerKeyboardAssignment final {
     -> core::Result<PlayerKeyboardAssignment>;
 
 // Default assignment without a keymap file: 1-4 channels take D/F/J/K prefixes, 5-6 take
-// A/D/F/J/K/L, 7 takes A/D/F/G/J/K/L and 8+ walk the token table top-down, skipping reserved keys.
+// A/D/F/J/K/L, 7 takes A/D/F/G/J/K/L and 8+ walk the contract token table top-down, skipping
+// reserved keys.
 [[nodiscard]] auto
 defaultPlayerKeyboardAssignment(std::span<const PlayerLogicalInputPair> requiredPairs)
     -> core::Result<PlayerKeyboardAssignment>;
