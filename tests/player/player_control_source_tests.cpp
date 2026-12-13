@@ -5,7 +5,11 @@
 #include "fake_audio_transport.hpp"
 
 #include <cuexis/audio/audio_clip.hpp>
+#include <cuexis/cxc/cxc_gameplay_package.hpp>
 #include <cuexis/cxc/cxc_writer.hpp>
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis_internal/sha256.hpp>
+#endif
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 
 #include <catch2/catch_approx.hpp>
@@ -983,6 +987,9 @@ class TemporaryCompiledCarrier final {
     [[nodiscard]] auto package() const -> std::filesystem::path {
         return root_ / "candidate.cxc";
     }
+    [[nodiscard]] auto directory() const -> const std::filesystem::path& {
+        return root_;
+    }
     [[nodiscard]] auto hiddenPackage() const -> std::filesystem::path {
         return root_ / "candidate.hidden.cxc";
     }
@@ -1006,6 +1013,64 @@ class TemporaryCompiledCarrier final {
 
 void hidePackageAfterSelectionRead(void* context) noexcept {
     static_cast<TemporaryCompiledCarrier*>(context)->hidePackage();
+}
+
+// Writes a valid successor CXC that declares the same entry path as the compiled carrier but with
+// source-json encoding. Swapping it in after the selection read makes the two reads disagree about
+// the branch while both carriers are individually valid.
+void writeSourceOnlyGameplayCarrier(const std::filesystem::path& target,
+                                    std::string_view entryPath) {
+    const auto source = readBinaryText(std::filesystem::path{CUEXIS_SOURCE_DIR} /
+                                       "tests/fixtures/gameplay_author/compiled_source.json");
+    const auto sourceBytes = entryBytes(source);
+    const auto identity = cuexis::core::detail::sha256Hex(sourceBytes);
+    std::string project = "{\"format\":\"cuexis.project\",\"version\":1,";
+    project += "\"projectId\":\"019f0000-0000-7abc-8def-000000000d90\",";
+    project += "\"assetRoots\":[{\"id\":\"main\",\"path\":\"assets\"}],";
+    project += "\"entry\":{\"chart\":{\"root\":\"main\",\"path\":\"";
+    project += std::string{entryPath}.substr(std::string{"assets/"}.size());
+    project += "\"}},";
+    project += "\"extensions\":{\"cuexis.gameplay-entry.v2\":{\"entries\":[{";
+    project += "\"format\":\"cuexis.gameplay-entry\",\"version\":2,\"path\":\"";
+    project += std::string{entryPath};
+    project += "\",\"playback\":true,\"entryKind\":\"chart\",\"encoding\":\"source-json\",";
+    project += "\"compilerProfile\":\"gameplay.author.beat-us.v1\",\"artifactIdentity\":\"";
+    project += identity;
+    project += "\"}]}}}";
+    const auto emptyIndex = std::string{"{\"format\":\"cuexis.asset-index\",\"version\":1,"
+                                        "\"assets\":[],\"extensions\":{}}"};
+    CxcWriteRequest request;
+    request.entries = {
+        CxcWriteEntry{std::string{entryPath}, sourceBytes},
+        CxcWriteEntry{"assets/cuexis.asset-index.json", entryBytes(emptyIndex)},
+        CxcWriteEntry{"cuexis.project.json", entryBytes(project)},
+    };
+    request.requiredExtensions.push_back({"cuexis.gameplay-entry.v2", 2});
+    auto written = cuexis::cxc::writeGameplayPackage(std::move(request));
+    if (!written.hasValue()) {
+        for (const auto& diagnostic : written.diagnostics.items()) {
+            UNSCOPED_INFO(diagnostic.code()
+                          << " " << diagnostic.message() << " " << diagnostic.fieldPath());
+        }
+    }
+    REQUIRE(written.hasValue());
+    writeBinaryText(target, std::string{reinterpret_cast<const char*>(written.bytes->data()),
+                                        written.bytes->size()});
+}
+
+struct CarrierSwap final {
+    std::filesystem::path replacement;
+    std::filesystem::path target;
+    bool swapped{};
+};
+
+void swapCarrierAfterSelectionRead(void* context) noexcept {
+    auto* swap = static_cast<CarrierSwap*>(context);
+    std::error_code error;
+    std::filesystem::remove(swap->target, error);
+    error.clear();
+    std::filesystem::rename(swap->replacement, swap->target, error);
+    swap->swapped = !error;
 }
 
 } // namespace
@@ -1056,5 +1121,30 @@ TEST_CASE("rr_f506_candidate_selection_result_is_not_reused_by_the_source_read",
     CHECK(counts.carrierReads == 2);
     CHECK(counts.gameplayPackageLoads == 1);
     CHECK(counts.sourceFactoryCalls == 1);
+}
+
+TEST_CASE("rr_f506_candidate_selection_result_is_discarded_when_a_valid_carrier_swaps_encoding",
+          "[player][control][source][rr][f506][candidate][gameplay][residual]") {
+    TemporaryCompiledCarrier carrier;
+    const auto options = carrier.options();
+    const auto alternate = carrier.directory() / "alternate-source-json.cxc";
+    writeSourceOnlyGameplayCarrier(alternate, realtimeCarrierEntry);
+
+    CarrierSwap swap{alternate, carrier.package()};
+    cuexis::player::resetPlayerSourceReadCounts();
+    cuexis::player::setPlayerSourceReadObserver(&swapCarrierAfterSelectionRead, &swap);
+    auto swapped = openConfiguredPlaybackSource(options);
+    cuexis::player::setPlayerSourceReadObserver(nullptr, nullptr);
+
+    REQUIRE(swap.swapped);
+    const auto counts = cuexis::player::playerSourceReadCounts();
+    CHECK(counts.carrierReads == 2);
+    CHECK(counts.gameplayPackageLoads == 1);
+    CHECK(counts.sourceFactoryCalls == 1);
+    // The first read selected the compiled capsule entry; the second read sees a valid carrier
+    // whose same entry path is source-json. Resolution follows the second read and fails the
+    // configuration relation instead of decoding the capsule selected by the first read.
+    REQUIRE_FALSE(swapped.has_value());
+    CHECK(swapped.error().code() == "judgement.execution.relation_invalid");
 }
 #endif
