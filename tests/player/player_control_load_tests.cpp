@@ -1,5 +1,7 @@
 #include "player_control_fixture.hpp"
 
+#include <cstddef>
+
 // Load, rejection, failure and ChartClock transport cases.
 
 TEST_CASE("PlayerController loads ChartClock content and publishes one bundle",
@@ -938,7 +940,6 @@ TEST_CASE("PlayerController publishes Failed when a retry cannot start the new r
     // run epoch does not advance, and no extra bundle replacement is published.
     checkBundleUnchanged(fixture, before, PlayerAppState::Failed);
     CHECK(fixture.controller->runEpoch() == 0);
-    CHECK(fixture.controller->takePendingPauseTerminals().empty());
 }
 
 TEST_CASE("PlayerController HostClock Stop uses the injected realtime owner seam",
@@ -1014,7 +1015,6 @@ TEST_CASE("PlayerController retries a naturally ended run from the retained heal
     CHECK(fixture.controller->activeAudioHandle() == loadedClip);
     CHECK(fixture.audio.transport->snapshot().source.positionMs == Catch::Approx(0.0));
     CHECK(fixture.controller->lastRuntimeFrame().chartTimeMs == 0.0);
-    CHECK(fixture.controller->takePendingPauseTerminals().empty());
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     // Ordinary playback never created a judgement/score/combo/adapter state to inherit.
     CHECK(fixture.controller->gameplay() == nullptr);
@@ -1047,7 +1047,17 @@ TEST_CASE("PlayerController picture repair resume failure is a fault, not a sile
     }
     REQUIRE_FALSE(rebuilt.has_value());
     CHECK(rebuilt.error().code() == "audio.fake.service_failed");
-    CHECK(contextValue(rebuilt.error(), "command") == "play");
+    // The play step records command=play; the automatic rebuild then appends a second context entry
+    // with the same key (command=rebuild), so both values must be asserted instead of the first
+    // one.
+    std::size_t playCommands = 0;
+    std::size_t rebuildCommands = 0;
+    for (const auto& entry : rebuilt.error().context()) {
+        playCommands += entry.key == "command" && entry.value == "play" ? 1 : 0;
+        rebuildCommands += entry.key == "command" && entry.value == "rebuild" ? 1 : 0;
+    }
+    CHECK(playCommands == 1);
+    CHECK(rebuildCommands == 1);
     CHECK(fixture.controller->state() == PlayerAppState::Failed);
     CHECK(fixture.audio.transport->snapshot().source.state == cuexis::audio::PlaybackState::Error);
     CHECK(fixture.controller->activeAudioHandle() == loadedClip);

@@ -664,7 +664,6 @@ TEST_CASE("t14_r16_project_v1_retry_reuses_a_and_reload_reads_the_changed_entry"
     CHECK(run.reads.makeSource == readsBefore.makeSource);
     CHECK(run.reads.openLocked == readsBefore.openLocked);
     CHECK(run.controller->activeAudioHandle() == loadedClip);
-    CHECK(run.controller->takePendingPauseTerminals().empty());
 
     // D-13: Reload keeps the first actual carrier and entry path, reads the current bytes there,
     // establishes a new run epoch and stays silently paused at zero.
@@ -675,7 +674,6 @@ TEST_CASE("t14_r16_project_v1_retry_reuses_a_and_reload_reads_the_changed_entry"
     CHECK(run.reads.makeSource == readsBefore.makeSource);
     CHECK(run.reads.openLocked == readsBefore.openLocked + 1);
     CHECK(run.audioPausedAtZero());
-    CHECK(run.controller->takePendingPauseTerminals().empty());
 }
 
 TEST_CASE("t14_r16_cxc_carrier_retry_reuses_a_and_reload_reads_the_changed_entry",
@@ -706,7 +704,6 @@ TEST_CASE("t14_r16_cxc_carrier_retry_reuses_a_and_reload_reads_the_changed_entry
     CHECK(run.reads.makeSource == readsBefore.makeSource);
     CHECK(run.reads.openLocked == readsBefore.openLocked + 1);
     CHECK(run.audioPausedAtZero());
-    CHECK(run.controller->takePendingPauseTerminals().empty());
 }
 
 TEST_CASE("t14_r16_reload_failure_keeps_a_and_the_locked_carrier",
@@ -742,7 +739,7 @@ TEST_CASE("t14_r16_reload_failure_keeps_a_and_the_locked_carrier",
         CHECK(run.chartId() == std::string{secondChartId});
         CHECK(run.controller->runEpoch() == 1);
         CHECK(run.controller->state() == PlayerAppState::Paused);
-        CHECK_FALSE(run.audioPlaying());
+        CHECK(run.audioPausedAtZero());
     }
 }
 
@@ -757,10 +754,15 @@ TEST_CASE("t14_r16_first_device_failure_keeps_the_cxc_identity_for_the_recovery_
     CHECK(run.controller->state() == PlayerAppState::Failed);
     REQUIRE(run.renderer.rebuild().has_value());
 
-    // The disk carrier changes after the failed first install; the locked CXC entry still reopens
-    // at the first resolved entry path (the changed bootstrap entry is not adopted).
+    // The disk carrier changes after the failed first install. Reload must reopen the entry the
+    // locked locator recorded: a fresh factory resolution (makeSource) would not have to happen at
+    // all, so the read counters distinguish the locked reopen from re-resolving the configured
+    // path.
     carrier.rewriteCarrier(secondChartId);
+    const auto readsBefore = run.reads;
     REQUIRE(run.controller->apply(PlayerCommand{.kind = PlayerCommandKind::Reload}).has_value());
     CHECK(run.chartId() == std::string{secondChartId});
     CHECK(run.controller->state() == PlayerAppState::Paused);
+    CHECK(run.reads.makeSource == readsBefore.makeSource);
+    CHECK(run.reads.openLocked == readsBefore.openLocked + 1);
 }

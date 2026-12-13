@@ -220,11 +220,13 @@ TEST_CASE("t14_d12_frozen_position_holds_while_the_device_confirmation_is_missin
                 ++waits;
                 // The resume starts its device confirmation phase; it must not be an ordinary
                 // running advance while the frozen tick is not crossed.
+                // The resume starts its device confirmation phase; it must stay in the
+                // resumeStarting stage while the frozen tick is not crossed.
                 waitFactsHeld = waitFactsHeld && host->pausedCut() == frozen.cut &&
                                 host->context().clockSegment == frozen.context.clockSegment &&
                                 !host->completedRun().has_value() &&
                                 events.load() == eventsAfterPause &&
-                                host->state() != detail::HostState::running;
+                                host->state() == detail::HostState::resumeStarting;
                 return waitClock;
             }
             return resumeClock;
@@ -297,6 +299,8 @@ TEST_CASE("t14_d14_resume_wait_deadline_is_a_fault_not_a_silent_pause",
             return resumeClockAfter(frozen);
         }});
     REQUIRE_FALSE(repeated);
+    CHECK(repeated.error().code() == "host.rpa.control_pending");
+    CHECK(host->state() == detail::HostState::suspended);
     CHECK(events.load() == eventsAfterPause);
     CHECK_FALSE(host->completedRun().has_value());
     CHECK(player::HostSettlementTestAccess::owns(*host));
