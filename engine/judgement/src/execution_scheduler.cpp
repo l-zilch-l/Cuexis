@@ -7,6 +7,18 @@ namespace {
 auto hostError(std::string_view suffix, std::string_view message) -> core::Error {
     return core::Error{"host.rpa." + std::string{suffix}, std::string{message}};
 }
+auto runtimeReceipts(std::span<const CanonicalInput> inputs,
+                     std::span<const runtime::IngressReceipt> receipts)
+    -> std::vector<InputReceiptPending> {
+    std::vector<InputReceiptPending> result;
+    result.reserve(receipts.size());
+    for (std::size_t index = 0; index < receipts.size(); ++index) {
+        result.push_back(InputReceiptPending{inputs[index].key, receipts[index].dispatchTick,
+                                             receipts[index].forwarded, std::nullopt,
+                                             std::nullopt});
+    }
+    return result;
+}
 } // namespace
 ExecutionScheduler::ExecutionScheduler(JudgementSession& s, RpaContext c, TickSpan threshold,
                                        std::size_t cap) noexcept
@@ -170,12 +182,29 @@ auto ExecutionScheduler::deliverImpl(const CaptureMessage& message,
                     }
                     last = k;
                 }
+                // Capture positions are continuity evidence above. The runtime v3 owner consumes
+                // pure tick records, so project them only after the complete occurrence set has
+                // passed the legacy-compatible validation. Legacy sessions keep the positions.
+                if (detail::SessionAccess::runtimeMode(session_)) {
+                    for (auto& member : members)
+                        member.key.sourceLocalPosition.reset();
+                }
                 if (batch->epochTerminated)
                     batchTermination_ = EndRunEpoch{batch->observedTick, batch->pauseEpoch};
-                auto receipt = session_.submitCanonical(members);
-                admissions_.push_back({batch->originalTick, members,
-                                       receipt ? *receipt : std::vector<InputReceiptPending>{},
-                                       receipt ? std::optional<core::Error>{} : receipt.error()});
+                if (detail::SessionAccess::runtimeMode(session_)) {
+                    auto receipts = detail::SessionAccess::receiveCanonicalBatch(session_, members);
+                    admissions_.push_back(
+                        {batch->originalTick, members,
+                         receipts ? runtimeReceipts(members, *receipts)
+                                  : std::vector<InputReceiptPending>{},
+                         receipts ? std::optional<core::Error>{} : receipts.error()});
+                } else {
+                    auto receipt = session_.submitCanonical(members);
+                    admissions_.push_back(
+                        {batch->originalTick, members,
+                         receipt ? *receipt : std::vector<InputReceiptPending>{},
+                         receipt ? std::optional<core::Error>{} : receipt.error()});
+                }
                 maxCaptured_ = maxCaptured_ ? std::max(*maxCaptured_, batch->originalTick)
                                             : batch->originalTick;
                 fragments_.erase(batch->batchId);

@@ -4,6 +4,7 @@
 #include <cuexis/judgement/advance.hpp>
 #include <cuexis/judgement/advance_kernel.hpp>
 #include <cuexis/judgement/canonical_ingress.hpp>
+#include <cuexis/judgement/execution_scheduler.hpp>
 #include <cuexis/judgement/judgement_session.hpp>
 #include <cuexis/judgement/normalized_score.hpp>
 #include <cuexis/judgement/prepared_gameplay.hpp>
@@ -94,11 +95,13 @@ auto requirement() -> runtime::PreparedRequirement {
     return value;
 }
 
-auto prepared(std::string_view preparedIdentity = "prepared.session.test", bool scored = true)
-    -> runtime::PreparedGameplay {
+auto prepared(std::string_view preparedIdentity = "prepared.session.test", bool scored = true,
+              bool rpa = false) -> runtime::PreparedGameplay {
     const runtime::PreparedTimebase timebase{"engine.tick.us.v1", 1, 1, Tick{0}};
     auto policy = runtimePolicy();
     auto declarations = identities();
+    if (rpa)
+        declarations.engine.executionProfileToken = "gameplay.execution.t4-k4.rpa.v1";
     auto scoreValue = score();
     auto requirements = std::vector<runtime::PreparedRequirement>{requirement()};
     const runtime::CompiledGameplayView view{
@@ -107,7 +110,7 @@ auto prepared(std::string_view preparedIdentity = "prepared.session.test", bool 
         declarations,
         "content.session.test",
         preparedIdentity,
-        "execution.session.test",
+        rpa ? "gameplay.execution.t4-k4.rpa.v1" : "execution.session.test",
         nullptr,
         scored ? &scoreValue : nullptr,
         requirements,
@@ -484,6 +487,42 @@ TEST_CASE("canonical ingress producer backfills the kernel sequence and is idemp
     auto afterPartial = detail::SessionAccess::replay(session);
     REQUIRE(afterPartial);
     CHECK(sameReplayState(beforeState, *afterPartial));
+}
+
+TEST_CASE("runtime scheduler admissions preserve the kernel-assigned ingress sequence") {
+    auto preparedValue = prepared("prepared.session.test", true, true);
+    auto created = JudgementSession::create();
+    REQUIRE(created);
+    auto session = std::move(*created);
+    auto sessionConfiguration = configuration(preparedValue);
+    sessionConfiguration.executionProfileToken = "gameplay.execution.t4-k4.rpa.v1";
+    REQUIRE(session.configure(sessionConfiguration));
+    auto preparedResult = session.prepare(preparedValue, RunKey{31, 1});
+    if (!preparedResult) {
+        UNSCOPED_INFO(preparedResult.error().code() << ": " << preparedResult.error().message());
+        for (const auto& entry : preparedResult.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(preparedResult);
+    auto scheduler = ExecutionScheduler::create(session, RpaContext{31, 1, 1}, TickSpan{3}, 8);
+    if (!scheduler) {
+        UNSCOPED_INFO(scheduler.error().code() << ": " << scheduler.error().message());
+        for (const auto& entry : scheduler.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(scheduler);
+
+    auto input = canonicalInput(77, Tick{1000});
+    input.key.sourceLocalPosition = 0;
+    const ClosedCaptureBatch batch{Tick{1000}, Tick{1001}, 0, 0, 1, 1, {input}, false, 0};
+    REQUIRE(scheduler->deliver(CaptureMessage{RpaContext{31, 1, 1}, 0, batch}));
+
+    REQUIRE(scheduler->admissions().size() == 1);
+    const auto& admission = scheduler->admissions().front();
+    REQUIRE(admission.members.size() == 1);
+    CHECK(admission.members[0].sequence.value() == 0);
+    REQUIRE(admission.receipts.size() == 1);
+    CHECK(admission.receipts[0].observationKey == admission.members[0].key);
 }
 
 TEST_CASE(
