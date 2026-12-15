@@ -552,6 +552,35 @@ TEST_CASE("Kind 4 shader source with CR is rejected without a compiler",
     CHECK(prepared.error().code() == "playback.presentation.shader.source_encoding_invalid");
 }
 
+TEST_CASE("Shader profiles require declared portable host extension identifiers",
+          "[playback][presentation][profile]") {
+    for (const auto profile :
+         {"notListed", "host.ext", "CuExIsReserved", "a12345678901234567890123456789012"}) {
+        CAPTURE(profile);
+        auto session = optInSession();
+        auto source = makeSource(kVertex, kFragment, {}, profile, "hostExt");
+        REQUIRE(source);
+        const auto prepared =
+            session.prepareLoad(std::move(*source), cuexis::playback::PlaybackMode::ChartClock);
+        REQUIRE_FALSE(prepared);
+        CHECK(prepared.error().code() == "playback.presentation.shader.profile_unsupported");
+    }
+}
+
+TEST_CASE("Shader preflight rejects an invalid version and includes without a compiler",
+          "[playback][presentation][subset]") {
+    for (const auto vertex :
+         {"#version 330\nvoid main() {}\n", "#version 450\n  #include <other>\nvoid main() {}\n"}) {
+        auto session = optInSession();
+        auto source = makeSource(vertex, kFragment);
+        REQUIRE(source);
+        const auto prepared =
+            session.prepareLoad(std::move(*source), cuexis::playback::PlaybackMode::ChartClock);
+        REQUIRE_FALSE(prepared);
+        CHECK(prepared.error().code() == "playback.presentation.shader.subset_invalid");
+    }
+}
+
 TEST_CASE("Frozen toolchain profile IDs match the Stage 5 contract",
           "[playback][presentation][s5-e][profile]") {
     CHECK(cuexis::playback::importerProfileShaderV1 == "cuexis.importer.shader.v1");
