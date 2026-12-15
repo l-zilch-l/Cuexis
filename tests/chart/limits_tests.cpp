@@ -356,8 +356,12 @@ TEST_CASE("F403 Chart checked write cannot relax the output parse ceiling",
     const auto loaded = cuexis::chart::ChartLoader::load(minimalV3Chart);
     REQUIRE(loaded.hasValue());
 
+    // The root object and its extensions object each consume one nesting level.
+    constexpr std::size_t enclosingObjects = 2;
+    const auto frozenDepth = cuexis::chart::ChartLimits{}.maxNestingDepth;
+    REQUIRE(frozenDepth == 64);
     auto overDocument = *loaded.document;
-    overDocument.extensions.canonicalText = nestedExtension(62);
+    overDocument.extensions.canonicalText = nestedExtension(frozenDepth + 1 - enclosingObjects);
     auto requested = cuexis::chart::ChartLimits{};
     requested.maxNestingDepth = 65;
     const auto rejected = cuexis::chart::ChartWriter::write(overDocument, 3, requested);
@@ -366,7 +370,7 @@ TEST_CASE("F403 Chart checked write cannot relax the output parse ceiling",
     CHECK(hasContextValue(rejected.error(), "reader_code", "json.parse.depth_limit"));
 
     auto exactDocument = *loaded.document;
-    exactDocument.extensions.canonicalText = nestedExtension(61);
+    exactDocument.extensions.canonicalText = nestedExtension(frozenDepth - enclosingObjects);
     const auto exact = cuexis::chart::ChartWriter::write(exactDocument, 3, {});
     REQUIRE(exact.has_value());
     CHECK(exact->losses.empty());
