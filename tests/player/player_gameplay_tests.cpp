@@ -6,6 +6,7 @@
 #include <cuexis/playback/content_provider.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 #include <fstream>
+#include <optional>
 namespace {
 using namespace cuexis;
 template <class T> auto take(core::Result<T> result) -> T {
@@ -50,10 +51,14 @@ TEST_CASE("Player focus loss and resume never admit earlier aggregate key input"
     take(controller.apply({.kind = player_support::PlayerCommandKind::Play}));
     class Surface final : public player::PlayerSurface {
       public:
+        std::optional<player::PlayerInputAction> seek;
         unsigned n{};
         auto pollInput() -> core::Result<player::PlayerInput> override {
             player::PlayerInput input;
-            if (n < 2) {
+            if (seek) {
+                if (n == 2)
+                    input.actions = {*seek};
+            } else if (n < 2) {
                 input.actions = {player::PlayerInputAction::PlayPause};
                 input.keys = {{4, true, 1}};
                 input.focusLost = n == 0;
@@ -67,11 +72,19 @@ TEST_CASE("Player focus loss and resume never admit earlier aggregate key input"
             return player::PlayerDrawableSize{320, 180};
         }
     } surface;
+    SECTION("focus loss and resume") {}
+    SECTION("ordinary forward seek is rejected during gameplay") {
+        surface.seek = player::PlayerInputAction::SeekForward;
+    }
+    SECTION("ordinary backward seek is rejected during gameplay") {
+        surface.seek = player::PlayerInputAction::SeekBackward;
+    }
     player::PlayerFrameLoop loop{
         .controller = controller, .renderer = renderer, .surface = surface, .logger = *logger};
     take(player::runPlayerFrameLoop(loop));
     const auto score = take(take(controller.session().queryGameplay()).score());
-    CHECK(controller.gameplay()->horizon().value == 20);
+    // Both rejected seeks leave exactly five ordinary steps. Focus loss pauses one frame.
+    CHECK(controller.gameplay()->horizon().value == (surface.seek ? 25 : 20));
     CHECK(score.hits == 0);
     CHECK(score.misses == 1);
     CHECK(score.score == -1);

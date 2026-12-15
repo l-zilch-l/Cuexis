@@ -16,7 +16,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <string>
 #include <thread>
 #include <utility>
@@ -278,26 +277,10 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
             if (gameplay && observedInput->focusLost)
                 continue;
+            // Seek must reach the same admission check as a controller request. The replay
+            // adapter's exact seek is not a window command.
             if (gameplay)
                 admitGameplayInput = false;
-            if (gameplay && (action == PlayerInputAction::SeekBackward ||
-                             action == PlayerInputAction::SeekForward)) {
-                const auto h = gameplay->horizon().value, distance = gameplay->profile().hStep;
-                if (action == PlayerInputAction::SeekForward &&
-                    h > std::numeric_limits<std::int64_t>::max() - distance)
-                    return core::unexpected(
-                        core::Error{"player.arguments.unknown", "Gameplay seek Tick overflow"});
-                const auto target = action == PlayerInputAction::SeekBackward
-                                        ? std::max<std::int64_t>(0, h - distance)
-                                        : h + distance;
-                auto sought =
-                    gameplay->seek(controller.session(), {target}, controller.lastRuntimeFrame());
-                if (sought && controller.state() != player_support::PlayerAppState::Playing)
-                    sought = controller.session().controlGameplay(playback::GameplayControl::Pause);
-                if (!sought)
-                    input.logger.warn("player.command", std::string{sought.error().code()});
-                continue;
-            }
 #endif
             auto command = playerCommandForInput(action, controller.state(),
                                                  controller.lastRuntimeFrame().chartTimeMs);
