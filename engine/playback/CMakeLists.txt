@@ -50,10 +50,35 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
                 cuexis::json_support)
 endif()
 
+# The two frame helpers have private linkage at the DLL boundary. Compile them once, then
+# share the same objects with tests that need the private entry points in shared builds.
+add_library(cuexis_playback_frame_helpers_object OBJECT
+    src/frame_digest_version.cpp
+    src/presentation_extraction.cpp
+)
+target_compile_features(cuexis_playback_frame_helpers_object PRIVATE cxx_std_20)
+set_target_properties(cuexis_playback_frame_helpers_object PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(cuexis_playback_frame_helpers_object PRIVATE
+    "${PROJECT_BINARY_DIR}/generated"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/experimental_include"
+)
+target_link_libraries(cuexis_playback_frame_helpers_object PRIVATE
+    cuexis::audio cuexis::content cuexis::core)
+if(CUEXIS_LIBRARY_TYPE STREQUAL "STATIC")
+    target_compile_definitions(cuexis_playback_frame_helpers_object PRIVATE CUEXIS_PLAYBACK_STATIC_DEFINE)
+else()
+    target_compile_definitions(cuexis_playback_frame_helpers_object PRIVATE CUEXIS_PLAYBACK_EXPORTS)
+endif()
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_compile_definitions(cuexis_playback_frame_helpers_object PRIVATE
+        CUEXIS_ENABLE_CHART_V5_CANDIDATE=1 CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE=1)
+endif()
+
 add_library(cuexis_playback ${CUEXIS_LIBRARY_TYPE}
+    $<TARGET_OBJECTS:cuexis_playback_frame_helpers_object>
     src/frame_digest.cpp
     src/frame_digest_internal.hpp
-    src/frame_digest_version.cpp
     src/frame_layout.cpp
     src/frame_layout_bridge.cpp
     $<TARGET_OBJECTS:cuexis_playback_frame_layout_attach_object>
@@ -63,7 +88,6 @@ add_library(cuexis_playback ${CUEXIS_LIBRARY_TYPE}
     src/presentation_parse.cpp
     src/presentation_reader.cpp
     src/presentation_units_internal.hpp
-    src/presentation_extraction.cpp
     src/presentation_extraction.hpp
     src/presentation_internal.hpp
     src/playback_candidate_internal.hpp

@@ -258,6 +258,7 @@ set(CUEXIS_ACTIVE_TARGETS
     cuexis_runtime
     cuexis_playback
     cuexis_playback_frame_layout_attach_object
+    cuexis_playback_frame_helpers_object
     cuexis_presentation_renderer
 )
 
@@ -1423,6 +1424,9 @@ cuexis_verify_target_dependencies(cuexis_playback
         cuexis::cxc_candidate
         cuexis::chart_codec
         cuexis::chart_tools
+)
+cuexis_verify_target_dependencies(cuexis_playback_frame_helpers_object
+    ALLOWED cuexis::audio cuexis::content cuexis::core
 )
 cuexis_verify_target_dependencies(cuexis_playback_frame_layout_attach_object
     ALLOWED

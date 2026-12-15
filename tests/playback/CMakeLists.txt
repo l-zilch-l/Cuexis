@@ -25,8 +25,6 @@ add_executable(cuexis_playback_tests
     ../presentation/validation_sink_digest.hpp
     ../presentation/validation_sink_frame.cpp
     ../presentation/validation_sink_model.hpp
-    ${PROJECT_SOURCE_DIR}/engine/playback/src/frame_digest_version.cpp
-    ${PROJECT_SOURCE_DIR}/engine/playback/src/presentation_extraction.cpp
 )
 
 # The ordinary prepare-hook rejection lives only in this test executable: the ordinary Playback
@@ -159,7 +157,6 @@ add_executable(cuexis_playback_allocation_tests
     ../presentation/validation_sink_frame.cpp
     ../presentation/validation_sink_model.hpp
     playback_allocation_tests.cpp
-    ${PROJECT_SOURCE_DIR}/engine/playback/src/presentation_extraction.cpp
 )
 
 target_compile_definitions(cuexis_playback_allocation_tests
@@ -168,6 +165,9 @@ target_compile_definitions(cuexis_playback_allocation_tests
 )
 
 if(CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
+    # Static tests resolve these helpers from Playback itself.
+    target_sources(cuexis_playback_tests PRIVATE $<TARGET_OBJECTS:cuexis_playback_frame_helpers_object>)
+    target_sources(cuexis_playback_allocation_tests PRIVATE $<TARGET_OBJECTS:cuexis_playback_frame_helpers_object>)
     target_compile_definitions(cuexis_playback_tests
         PRIVATE
             CUEXIS_PLAYBACK_PARSE_COUNT_PROBE_UNAVAILABLE=1

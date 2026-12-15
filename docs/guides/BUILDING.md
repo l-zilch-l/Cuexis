@@ -43,6 +43,7 @@ cuexis_debug
 cuexis_runtime
 cuexis_playback
 cuexis_playback_frame_layout_attach_object
+cuexis_playback_frame_helpers_object
 cuexis_presentation_renderer
 cuexis_player_support
 cuexis_judgement_compile
