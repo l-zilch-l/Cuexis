@@ -121,8 +121,10 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         ../player/compiled_clock_mapping_tests.cpp
         rr_t17_session_tests.cpp
         rr_session_unload_lifecycle_tests.cpp
-        ../judgement/execution_reference.cpp
-        "${PROJECT_SOURCE_DIR}/engine/playback/src/gameplay_entry.cpp")
+        ../judgement/execution_reference.cpp)
+    if(CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
+        target_sources(cuexis_playback_tests PRIVATE $<TARGET_OBJECTS:cuexis_playback_entry_object>)
+    endif()
     target_link_libraries(cuexis_playback_tests PRIVATE
         cuexis::presentation_renderer cuexis::gameplay_packed cuexis::gameplay_packed_read
         cuexis::gameplay_packed_source cuexis::project cuexis::judgement

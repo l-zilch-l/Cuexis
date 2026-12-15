@@ -138,6 +138,29 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     )
     target_include_directories(cuexis_playback PUBLIC
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/experimental_include>")
+    # The author CLI and the tests also need this private metadata codec. Share the
+    # compiled object across the DLL boundary without making it an installed API.
+    add_library(cuexis_playback_entry_object OBJECT src/gameplay_entry.cpp)
+    target_compile_features(cuexis_playback_entry_object PRIVATE cxx_std_20)
+    set_target_properties(cuexis_playback_entry_object PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_include_directories(cuexis_playback_entry_object PRIVATE
+        "${PROJECT_BINARY_DIR}/generated"
+        "${CMAKE_CURRENT_SOURCE_DIR}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/experimental_include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/internal"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../core/internal"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../judgement/internal")
+    target_link_libraries(cuexis_playback_entry_object PRIVATE
+        cuexis::audio cuexis::content cuexis::core cuexis::gameplay_packed
+        cuexis::judgement cuexis::json_support)
+    target_compile_definitions(cuexis_playback_entry_object PRIVATE
+        CUEXIS_ENABLE_CHART_V5_CANDIDATE=1 CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE=1)
+    if(CUEXIS_LIBRARY_TYPE STREQUAL "STATIC")
+        target_compile_definitions(cuexis_playback_entry_object PRIVATE CUEXIS_PLAYBACK_STATIC_DEFINE)
+    else()
+        target_compile_definitions(cuexis_playback_entry_object PRIVATE CUEXIS_PLAYBACK_EXPORTS)
+    endif()
+
     # Candidate-only implementation units. The ordinary source table above never compiles them;
     # each hook therefore has exactly one definition in either closure, never both. The codec and
     # tools include roots arrive only through this candidate-only link edge.
@@ -145,7 +168,7 @@ if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
         src/compiled_presentation.cpp
         src/gameplay_candidate.cpp
         src/gameplay_configuration.cpp
-        src/gameplay_entry.cpp
+        $<TARGET_OBJECTS:cuexis_playback_entry_object>
         src/playback_session_execution.cpp
         src/playback_session_execution_host_access.cpp
         src/playback_session_gameplay.cpp

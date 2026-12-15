@@ -360,6 +360,36 @@ set(candidate_target_names
     cuexis_chart_tools
 )
 
+# The author CLI and tests are outside the Playback and Player closures. Check the
+# actual translation unit across all targets, not just the two production closures.
+set(entry_owners "")
+foreach(entry_target IN LISTS target_names)
+    cuexis_target_json("${entry_target}" entry_json_file)
+    file(READ "${entry_json_file}" entry_json)
+    string(FIND "${entry_json}" "gameplay_entry.cpp" entry_position)
+    if(entry_position EQUAL -1)
+        continue()
+    endif()
+    string(JSON entry_count LENGTH "${entry_json}" sources)
+    set(entry_index 0)
+    while(entry_index LESS entry_count)
+        string(JSON entry_path GET "${entry_json}" sources ${entry_index} path)
+        if(entry_path MATCHES "(^|/)engine/playback/src/gameplay_entry[.]cpp$")
+            list(APPEND entry_owners "${entry_target}")
+        endif()
+        math(EXPR entry_index "${entry_index} + 1")
+    endwhile()
+endforeach()
+set(expected_entry_owner "")
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    set(expected_entry_owner cuexis_playback_entry_object)
+endif()
+if(NOT "${entry_owners}" STREQUAL "${expected_entry_owner}")
+    message(FATAL_ERROR
+        "VerifyPlaybackCandidateIsolation: gameplay_entry.cpp owners '${entry_owners}', "
+        "expected '${expected_entry_owner}'")
+endif()
+
 list(FIND target_names cuexis_playback playback_position)
 if(playback_position EQUAL -1)
     message(FATAL_ERROR

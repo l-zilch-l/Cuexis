@@ -326,6 +326,9 @@ if(CUEXIS_BUILD_DEVELOPER_TOOLS)
         cuexis_chart_candidate
     )
 endif()
+if(TARGET cuexis_playback_entry_object)
+    list(APPEND CUEXIS_ACTIVE_TARGETS cuexis_playback_entry_object)
+endif()
 if(TARGET cuexis_gameplay_author_cli)
     list(APPEND CUEXIS_ACTIVE_TARGETS cuexis_gameplay_author_cli)
 endif()
@@ -1425,6 +1428,12 @@ cuexis_verify_target_dependencies(cuexis_playback
         cuexis::chart_codec
         cuexis::chart_tools
 )
+if(TARGET cuexis_playback_entry_object)
+    cuexis_verify_target_dependencies(cuexis_playback_entry_object
+        ALLOWED cuexis::audio cuexis::content cuexis::core cuexis::gameplay_packed
+                cuexis::judgement cuexis::json_support
+    )
+endif()
 cuexis_verify_target_dependencies(cuexis_playback_frame_helpers_object
     ALLOWED cuexis::audio cuexis::content cuexis::core
 )

@@ -11,8 +11,10 @@ target_link_libraries(cuexis_gameplay_author PUBLIC
     cuexis::judgement cuexis::gameplay_packed)
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-    add_library(cuexis_gameplay_author_cli STATIC src/assembler_cli.cpp src/beat_us_publish.cpp src/compiled_directory.cpp
-        "${PROJECT_SOURCE_DIR}/engine/playback/src/gameplay_entry.cpp")
+    add_library(cuexis_gameplay_author_cli STATIC src/assembler_cli.cpp src/beat_us_publish.cpp src/compiled_directory.cpp)
+    if(CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
+        target_sources(cuexis_gameplay_author_cli PRIVATE $<TARGET_OBJECTS:cuexis_playback_entry_object>)
+    endif()
     add_library(cuexis::gameplay_author_cli ALIAS cuexis_gameplay_author_cli)
     target_include_directories(cuexis_gameplay_author_cli PUBLIC
         "${CMAKE_CURRENT_SOURCE_DIR}/include")
