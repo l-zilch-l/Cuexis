@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <thread>
 #include <utility>
 
 namespace cuexis::player {
@@ -107,15 +108,64 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
         return true;
     };
 
+    const auto windowQuitRequested = [&]() noexcept {
+        return input.inputPump != nullptr && input.inputPump->quitRequested();
+    };
+    const auto requestQuitIfObserved = [&]() noexcept -> bool {
+        if (!windowQuitRequested()) {
+            return false;
+        }
+        quitRequested = true;
+        return true;
+    };
+    const auto noteRetryRejection = [&]() {
+        if (input.inputPump != nullptr && input.inputPump->takeRetryRejection()) {
+            input.logger.warn("player.command",
+                              "Input action rejected: player.command.transaction_in_progress");
+        }
+    };
+    // A Retry observed while an audio wait was running becomes an ordinary command only after the
+    // waiting transaction has returned and released its guard. Repeated R presses from that wait
+    // are already collapsed by the pump into one call here; a Retry observed while this call waits
+    // is rejected instead of starting a second transaction.
+    const auto applyPendingWindowRetry = [&](bool& frameSuperseded) {
+        if (input.inputPump == nullptr || windowQuitRequested() ||
+            !input.inputPump->beginPendingRetry()) {
+            return;
+        }
+        frameSuperseded = true;
+        auto retried =
+            controller.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Retry});
+        input.inputPump->endRetryHandling();
+        noteRetryRejection();
+        if (requestQuitIfObserved()) {
+            return;
+        }
+        if (!retried) {
+            input.logger.warn("player.command", std::string{"Input action rejected: "} +
+                                                    std::string{retried.error().code()});
+        } else {
+            input.logger.info("player.input", "Applied user action: retry");
+        }
+    };
+
     // Samples the active clock and advances the timeline. Called once per frame, and again when a
     // command inside a hook replaced the active bundle.
     const auto advanceFrame = [&](playback::RuntimeFrame& frame,
                                   audio::AudioClockSnapshot& audioClock) -> core::Result<void> {
         if (auto* audio = controller.audio(); audio != nullptr) {
-            if (auto serviced = audio->transport().service(); !serviced) {
+            auto serviced = audio->transport().service();
+            if (requestQuitIfObserved()) {
+                return {};
+            }
+            if (!serviced) {
                 return core::unexpected(std::move(serviced.error()));
             }
-            if (auto rebound = audio->recheckBoundDevice(); !rebound) {
+            auto rebound = audio->recheckBoundDevice();
+            if (requestQuitIfObserved()) {
+                return {};
+            }
+            if (!rebound) {
                 return core::unexpected(std::move(rebound.error()));
             }
             audioClock = audio->transport().snapshot();
@@ -158,15 +208,34 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
     };
 
     while (!quitRequested) {
+        if (requestQuitIfObserved()) {
+            // Quit observed while the previous transaction waited owns the process. The old
+            // transaction has already cleaned up; never start another run or draw a frame.
+            break;
+        }
+        bool frameSuperseded = false;
+        applyPendingWindowRetry(frameSuperseded);
+        if (requestQuitIfObserved()) {
+            break;
+        }
+        if (frameSuperseded) {
+            // A coalesced Retry opened a new run. Poll the window again before advancing/rendering
+            // so deferred normal events are processed against the new run.
+            continue;
+        }
         // The discontinuity the session last received. A command below may replace the bundle, and
         // the frame this iteration delivers is then the first frame of a new discontinuity.
         const auto deliveredDiscontinuityId = controller.lastRuntimeFrame().timeDiscontinuityId;
-        auto observedInput = input.surface.pollInput();
+        auto observedInput =
+            input.inputPump != nullptr ? input.inputPump->pollInput() : input.surface.pollInput();
         if (!observedInput) {
             return core::unexpected(std::move(observedInput.error()));
         }
-        quitRequested = observedInput->quitRequested;
-        if (quitRequested) {
+        // Check the whole SDL batch before dispatching anything that can open a device.
+        if (observedInput->quitRequested ||
+            std::find(observedInput->actions.begin(), observedInput->actions.end(),
+                      PlayerInputAction::Quit) != observedInput->actions.end()) {
+            quitRequested = true;
             break;
         }
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -177,16 +246,37 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
             controller.state() == player_support::PlayerAppState::Playing) {
             auto paused =
                 controller.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Pause});
+            if (requestQuitIfObserved()) {
+                break;
+            }
             if (!paused)
                 return core::unexpected(std::move(paused.error()));
+            applyPendingWindowRetry(frameSuperseded);
+            if (requestQuitIfObserved()) {
+                break;
+            }
+            if (frameSuperseded) {
+                continue;
+            }
         }
 #endif
         // Every user action enters through the same command entry as the smoke scripts. A rejected
         // action is a warning, not a failure: pressing Pause before content exists must not stop
         // the player.
+        bool retryConsumedThisRound = false;
         for (const auto action : observedInput->actions) {
+            if (retryConsumedThisRound) {
+                if (action == PlayerInputAction::Retry) {
+                    input.logger.warn(
+                        "player.command",
+                        "Input action rejected: player.command.transaction_in_progress");
+                }
+                // The remaining actions belong to the round superseded by Retry; do not carry
+                // them into the run this Retry opens.
+                continue;
+            }
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-            if (gameplay && observedInput->focusLost && action != PlayerInputAction::Quit)
+            if (gameplay && observedInput->focusLost)
                 continue;
             if (gameplay)
                 admitGameplayInput = false;
@@ -209,12 +299,15 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
                 continue;
             }
 #endif
-            if (action == PlayerInputAction::Quit) {
-                quitRequested = true;
-                break;
-            }
             auto command = playerCommandForInput(action, controller.state(),
                                                  controller.lastRuntimeFrame().chartTimeMs);
+            const bool retryCommand = command.kind == player_support::PlayerCommandKind::Retry;
+            if (retryCommand) {
+                retryConsumedThisRound = true;
+                if (input.inputPump != nullptr) {
+                    input.inputPump->beginRetryHandling();
+                }
+            }
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
             const bool measuredPlay = command.kind == player_support::PlayerCommandKind::Play;
             if (input.measurementTrace &&
@@ -227,9 +320,23 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
                                                        player_support::PlayerAppState::Paused);
             }
 #endif
-            if (auto applied = controller.apply(std::move(command)); !applied) {
+            auto applied = controller.apply(std::move(command));
+            if (retryCommand && input.inputPump != nullptr) {
+                input.inputPump->endRetryHandling();
+                noteRetryRejection();
+            }
+            if (requestQuitIfObserved()) {
+                break;
+            }
+            // The old transaction has returned and cleared transactionInProgress here, so a Retry
+            // collected during its wait can enter the ordinary command admission path.
+            applyPendingWindowRetry(frameSuperseded);
+            if (requestQuitIfObserved()) {
+                break;
+            }
+            if (!applied) {
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
-                if (input.measurementTrace && input.measurementTrace->active())
+                if (input.measurementTrace && input.measurementTrace->active() && !frameSuperseded)
                     return core::unexpected(std::move(applied.error()));
 #endif
                 input.logger.warn("player.command", std::string{"Input action rejected: "} +
@@ -246,13 +353,35 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
                 input.logger.info("player.input", std::string{"Applied user action: "} +
                                                       std::string{playerInputActionName(action)});
             }
+            if (frameSuperseded) {
+                // Do not apply the rest of this old-run batch after a pending Retry replaced it.
+                break;
+            }
         }
-        if (quitRequested) {
+        if (requestQuitIfObserved()) {
             break;
+        }
+        if (frameSuperseded) {
+            // Do not advance or submit a frame from the run that the pending Retry replaced.
+            continue;
+        }
+        // A natural no-audio end is a run terminal, not a process terminal. Keep the window and
+        // its event loop alive for Quit/recovery, but do not keep advancing or presenting the
+        // completed run. The fixed-frame smoke harnesses intentionally remain a visual probe and
+        // keep their established frame cadence.
+        if (!input.smokeTest && !input.audioSmokeTest &&
+            controller.state() == player_support::PlayerAppState::Stopped &&
+            controller.runEndReason() == PlayerRunEndReason::NaturalEnd) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{8});
+            continue;
         }
 
         if (input.hooks.beforeAudioService) {
-            if (auto stepped = input.hooks.beforeAudioService(renderedFrames); !stepped) {
+            auto stepped = input.hooks.beforeAudioService(renderedFrames);
+            if (requestQuitIfObserved()) {
+                break;
+            }
+            if (!stepped) {
                 return core::unexpected(std::move(stepped.error()));
             }
         }
@@ -261,15 +390,18 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
         playback::RuntimeFrame advancedFrame{};
         if (traceReloadFrame)
             input.logger.info("player.reload.frame", "Begin audio service and timeline advance");
+        // Load and commands already applied before this sample are reflected in it. Only a
+        // replacement during the advance or its hook can invalidate the sample below.
+        static_cast<void>(controller.consumeBundleReplaced());
         auto advanceResult = advanceFrame(advancedFrame, audioClockSnapshot);
+        if (requestQuitIfObserved()) {
+            break;
+        }
         if (traceReloadFrame)
             input.logger.info("player.reload.frame", "Audio service and timeline advance returned");
         core::Result<playback::RuntimeFrame> runtimeFrameResult =
             advanceResult ? core::Result<playback::RuntimeFrame>{advancedFrame}
                           : core::unexpected(std::move(advanceResult.error()));
-        if (runtimeFrameResult) {
-            controller.noteRuntimeFrame(*runtimeFrameResult);
-        }
         if (input.hooks.afterTimelineAdvance) {
             PlayerClockContext clockContext{.renderedFrames = renderedFrames,
                                             .controller = controller,
@@ -277,7 +409,11 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
                                             .runtimeFrame = runtimeFrameResult,
                                             .audioClock = audioClockSnapshot,
                                             .logger = input.logger};
-            if (auto stepped = input.hooks.afterTimelineAdvance(clockContext); !stepped) {
+            auto stepped = input.hooks.afterTimelineAdvance(clockContext);
+            if (requestQuitIfObserved()) {
+                break;
+            }
+            if (!stepped) {
                 return core::unexpected(std::move(stepped.error()));
             }
         }
@@ -288,6 +424,9 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
         // the new content rather than to the bundle that was active when the frame started.
         if (controller.consumeBundleReplaced()) {
             auto refreshed = advanceFrame(advancedFrame, audioClockSnapshot);
+            if (requestQuitIfObserved()) {
+                break;
+            }
             if (!refreshed) {
                 return core::unexpected(std::move(refreshed.error()));
             }
@@ -302,7 +441,6 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
             runtimeFrameResult = advancedFrame;
         }
         const auto runtimeFrame = *runtimeFrameResult;
-        controller.noteRuntimeFrame(runtimeFrame);
         judgeSystem.update(runtimeFrame.chartTimeMs);
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
         if (auto* adapter = controller.gameplay(); adapter) {
@@ -323,6 +461,12 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
 #endif
             if (auto result = controller.session().update(runtimeFrame); !result)
             return core::unexpected(std::move(result.error()));
+        // Only the frame accepted by Playback can complete the run. A hook can replace the
+        // sample or install a new bundle, and a failed update cannot confirm the endpoint.
+        controller.noteRuntimeFrame(runtimeFrame);
+        if (requestQuitIfObserved()) {
+            break;
+        }
 
         auto frameTarget = readTarget();
         if (traceReloadFrame)
@@ -377,9 +521,16 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
         }
 
         if (input.hooks.beforeSubmit) {
-            if (auto stepped = input.hooks.beforeSubmit(frameSnapshot, renderedFrames); !stepped) {
+            auto stepped = input.hooks.beforeSubmit(frameSnapshot, renderedFrames);
+            if (requestQuitIfObserved()) {
+                break;
+            }
+            if (!stepped) {
                 return core::unexpected(std::move(stepped.error()));
             }
+        }
+        if (requestQuitIfObserved()) {
+            break;
         }
 
         const auto renderStarted = std::chrono::steady_clock::now();
@@ -396,9 +547,12 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
                 continue;
             }
             if (input.hooks.beforeLaidOutSubmit) {
-                if (auto probed = input.hooks.beforeLaidOutSubmit(*laidOutFrame, *currentTarget,
-                                                                  renderedFrames);
-                    !probed) {
+                auto probed =
+                    input.hooks.beforeLaidOutSubmit(*laidOutFrame, *currentTarget, renderedFrames);
+                if (requestQuitIfObserved()) {
+                    break;
+                }
+                if (!probed) {
                     return core::unexpected(std::move(probed.error()));
                 }
                 // The smoke hook may run GL or other owner code. Re-read after it so the final
@@ -414,6 +568,9 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
             }
             frameTarget = std::move(currentTarget);
         }
+        if (requestQuitIfObserved()) {
+            break;
+        }
         auto submitted = layoutPath
                              ? input.layoutBinding->submit(input.layoutBinding->object,
                                                            *laidOutFrame, *frameTarget, &scene)
@@ -427,6 +584,9 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
             controller.markFailed("present_submit");
             return core::unexpected(
                 std::move(submitted.error()).withContext("frame", std::to_string(renderedFrames)));
+        }
+        if (requestQuitIfObserved()) {
+            break;
         }
         if (auto presented = input.renderer.present(); !presented) {
             controller.markFailed("present");

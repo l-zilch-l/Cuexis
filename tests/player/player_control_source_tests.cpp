@@ -4,10 +4,12 @@
 
 #include "fake_audio_transport.hpp"
 
+#include "../support/subprocess_probe.hpp"
+
 #include <cuexis/audio/audio_clip.hpp>
-#include <cuexis/cxc/cxc_gameplay_package.hpp>
 #include <cuexis/cxc/cxc_writer.hpp>
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/cxc/cxc_gameplay_package.hpp>
 #include <cuexis_internal/sha256.hpp>
 #endif
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
@@ -26,6 +28,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -51,6 +54,11 @@ using cuexis::presentation_renderer::TestPresentationRenderer;
     return std::filesystem::path{CUEXIS_SOURCE_DIR} / "assets" / "charts" / name;
 }
 
+[[nodiscard]] auto chartFixturePath(std::string_view name) -> std::filesystem::path {
+    return std::filesystem::path{CUEXIS_SOURCE_DIR} / "tests" / "fixtures" / "chart_format_update" /
+           "valid" / name;
+}
+
 [[nodiscard]] auto makeBundle(const PlayerOptions& options, std::string locator)
     -> PlayerLoadBundle {
     auto source = openConfiguredPlaybackSourceAt(options, locator);
@@ -65,6 +73,65 @@ using cuexis::presentation_renderer::TestPresentationRenderer;
     REQUIRE(bundle.prepared.contentInfo() != nullptr);
     return bundle.prepared.contentInfo()->chartId;
 }
+
+[[nodiscard]] auto uniqueTemporaryPath(std::string_view label, std::string_view extension = {})
+    -> std::filesystem::path {
+    auto path = cuexis::test_support::uniqueMarkerPath(label);
+    if (!extension.empty()) {
+        path.replace_extension(extension);
+    }
+    return path;
+}
+
+// Claim a fresh directory atomically. A path observed before the successful create is never
+// adopted or removed, and the destructor only reclaims the directory this object created.
+class ExclusiveTemporaryDirectory final {
+  public:
+    explicit ExclusiveTemporaryDirectory(std::string_view label) {
+        for (unsigned attempt = 0; attempt < 4096; ++attempt) {
+            auto candidate = uniqueTemporaryPath(label);
+            candidate.replace_extension();
+            std::error_code error;
+            if (std::filesystem::create_directory(candidate, error)) {
+                path_ = std::move(candidate);
+                return;
+            }
+            if (error && error != std::make_error_code(std::errc::file_exists)) {
+                break;
+            }
+        }
+        FAIL("Cannot reserve an isolated temporary directory");
+    }
+
+    ~ExclusiveTemporaryDirectory() {
+        if (path_.empty()) {
+            return;
+        }
+        std::error_code error;
+        std::filesystem::remove_all(path_, error);
+    }
+
+    ExclusiveTemporaryDirectory(const ExclusiveTemporaryDirectory&) = delete;
+    auto operator=(const ExclusiveTemporaryDirectory&) -> ExclusiveTemporaryDirectory& = delete;
+
+    [[nodiscard]] auto path() const noexcept -> const std::filesystem::path& {
+        return path_;
+    }
+
+  private:
+    std::filesystem::path path_;
+};
+
+struct ScopedFileCleanup final {
+    std::filesystem::path path;
+    ~ScopedFileCleanup() {
+        if (path.empty()) {
+            return;
+        }
+        std::error_code error;
+        std::filesystem::remove(path, error);
+    }
+};
 
 } // namespace
 
@@ -87,9 +154,9 @@ TEST_CASE("Production source locator opens the locked carrier after options chan
 
 TEST_CASE("Production source locator rejects a deleted locked source",
           "[player][control][source][locator]") {
-    const auto temporary = std::filesystem::temp_directory_path() / "cuexis-t23-locked-chart.json";
-    std::filesystem::copy_file(chartPath("stage1a_example.cuexis.chart.json"), temporary,
-                               std::filesystem::copy_options::overwrite_existing);
+    const auto temporary = uniqueTemporaryPath("t23-locked-chart", ".json");
+    std::filesystem::copy_file(chartPath("stage1a_example.cuexis.chart.json"), temporary);
+    ScopedFileCleanup cleanup{temporary};
     PlayerOptions options;
     options.chartPath = temporary;
     const auto locator = configuredPlaybackSourceLocator(options);
@@ -160,29 +227,24 @@ namespace {
 // parsed chart, so a bootstrap rewrite can point at a different entry.
 class TemporaryProject final {
   public:
-    explicit TemporaryProject(std::string_view name) {
-        static unsigned int counter = 0;
-        root_ = std::filesystem::temp_directory_path() /
-                ("cuexis-player-" + std::string{name} + "-" + std::to_string(++counter));
-        std::filesystem::remove_all(root_);
+    explicit TemporaryProject(std::string_view name)
+        : root_(std::string{"player-"} + std::string{name}), project_(root_.path() / "project") {
         std::filesystem::copy(std::filesystem::path{CUEXIS_SOURCE_DIR} / "assets" / "projects" /
                                   "stage3_project",
-                              root_, std::filesystem::copy_options::recursive);
+                              project_, std::filesystem::copy_options::recursive);
         std::filesystem::copy_file(chartPath("stage1a_example.cuexis.chart.json"),
-                                   root_ / "assets" / "charts" / "other.cuexis.chart.json",
+                                   project_ / "assets" / "charts" / "other.cuexis.chart.json",
                                    std::filesystem::copy_options::overwrite_existing);
-    }
-    ~TemporaryProject() {
-        std::filesystem::remove_all(root_);
     }
     TemporaryProject(const TemporaryProject&) = delete;
     auto operator=(const TemporaryProject&) -> TemporaryProject& = delete;
     [[nodiscard]] auto path() const -> const std::filesystem::path& {
-        return root_;
+        return project_;
     }
 
   private:
-    std::filesystem::path root_;
+    ExclusiveTemporaryDirectory root_;
+    std::filesystem::path project_;
 };
 
 void pointBootstrapAtOtherChart(const std::filesystem::path& project) {
@@ -324,15 +386,7 @@ class ReopenCarrier final {
   public:
     enum class Kind { Project, Cxc };
 
-    explicit ReopenCarrier(Kind kind) : kind_(kind) {
-        static unsigned int counter = 0;
-        root_ = std::filesystem::temp_directory_path() /
-                ("cuexis-t14-r16-" +
-                 std::to_string(static_cast<unsigned long long>(
-                     std::chrono::steady_clock::now().time_since_epoch().count())) +
-                 "-" + std::to_string(++counter));
-        std::filesystem::remove_all(root_);
-        std::filesystem::create_directories(root_);
+    explicit ReopenCarrier(Kind kind) : kind_(kind), root_("t14-r16") {
         if (kind_ == Kind::Project) {
             std::filesystem::copy(stage1dProject(), projectRoot(),
                                   std::filesystem::copy_options::recursive);
@@ -341,10 +395,6 @@ class ReopenCarrier final {
             writeCxc(projectEntries(stage1dProject(), firstChartId));
             options_.cxcPath = cxcPath();
         }
-    }
-    ~ReopenCarrier() {
-        std::error_code error;
-        std::filesystem::remove_all(root_, error);
     }
     ReopenCarrier(const ReopenCarrier&) = delete;
     auto operator=(const ReopenCarrier&) -> ReopenCarrier& = delete;
@@ -416,17 +466,17 @@ class ReopenCarrier final {
         writeBinaryText(file, text);
     }
     [[nodiscard]] auto projectRoot() const -> std::filesystem::path {
-        return root_ / "project";
+        return root_.path() / "project";
     }
     [[nodiscard]] auto cxcPath() const -> std::filesystem::path {
-        return root_ / "content.cxc";
+        return root_.path() / "content.cxc";
     }
     void writeCxc(std::vector<CxcWriteEntry> entries) {
         writeCxcPackage(cxcPath(), std::move(entries));
     }
 
     Kind kind_;
-    std::filesystem::path root_;
+    ExclusiveTemporaryDirectory root_;
     PlayerOptions options_;
 };
 
@@ -878,17 +928,9 @@ TEST_CASE("rr_f506_ordinary_project_startup_resolves_once_and_uses_the_first_rea
 
 TEST_CASE("rr_f506_plain_chart_startup_resolves_once_and_uses_the_first_read",
           "[player][control][source][rr][f506][startup][chart]") {
-    const auto temporary =
-        std::filesystem::temp_directory_path() / "cuexis-rr-f506-plain-chart.json";
-    std::filesystem::copy_file(chartPath("stage1a_example.cuexis.chart.json"), temporary,
-                               std::filesystem::copy_options::overwrite_existing);
-    struct Cleanup final {
-        std::filesystem::path path;
-        ~Cleanup() {
-            std::error_code error;
-            std::filesystem::remove(path, error);
-        }
-    } cleanup{temporary};
+    const auto temporary = uniqueTemporaryPath("rr-f506-plain-chart", ".json");
+    std::filesystem::copy_file(chartPath("stage1a_example.cuexis.chart.json"), temporary);
+    ScopedFileCleanup cleanup{temporary};
 
     PlayerOptions options;
     options.chartPath = temporary;
@@ -910,6 +952,97 @@ TEST_CASE("rr_f506_plain_chart_startup_resolves_once_and_uses_the_first_read",
     CHECK(bundle->prepared.contentInfo()->chartId ==
           std::string{"019b0000-0000-7abc-8def-000000000001"});
     CHECK(cuexis::player::playerSourceReadCounts().carrierReads == 1);
+}
+
+TEST_CASE("t15_explicit_entry_reuses_the_old_project_bootstrap",
+          "[player][control][source][entry][t15]") {
+    TemporaryProject project{"t15-explicit-bootstrap"};
+    PlayerOptions options;
+    options.projectPath = project.path();
+    options.entryPath = std::string{ordinaryEntryFile};
+
+    auto source = openConfiguredPlaybackSource(options);
+    REQUIRE(source.has_value());
+    auto bundle = cuexis::player::preparePlayerLoadBundle(
+        std::move(*source), cuexis::playback::PlaybackMode::ChartClock, 0);
+    REQUIRE(bundle.has_value());
+    REQUIRE(bundle->prepared.contentInfo() != nullptr);
+    CHECK(bundle->prepared.contentInfo()->chartId == std::string{ordinaryFirstChartId});
+}
+
+TEST_CASE("t15_explicit_entry_undeclared_project_path_is_reported",
+          "[player][control][source][entry][t15]") {
+    TemporaryProject project{"t15-explicit-missing"};
+    PlayerOptions options;
+    options.projectPath = project.path();
+    options.entryPath = "assets/charts/not-declared.cuexis.chart.json";
+
+    const auto source = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(source.has_value());
+    CHECK(source.error().code() == "player.source.entry_not_found");
+}
+
+TEST_CASE("t15_configured_entry_reopens_only_the_requested_project_or_cxc_chart",
+          "[player][control][source][entry][t15][locator]") {
+    for (const auto kind : {ReopenCarrier::Kind::Project, ReopenCarrier::Kind::Cxc}) {
+        ReopenCarrier carrier{kind};
+        auto& options = carrier.options();
+        options.entryPath = std::string{lockedChartRel};
+        const auto valid = configuredPlaybackSourceLocator(options);
+        options.entryPath = "assets/charts/not-declared.cuexis.chart.json";
+        const auto missing = configuredPlaybackSourceLocator(options);
+        REQUIRE(openConfiguredPlaybackSourceAt(options, valid));
+        options.entryPath.reset();
+        const auto rejected = openConfiguredPlaybackSourceAt(options, missing);
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "player.source.entry_not_found");
+    }
+}
+
+TEST_CASE("t15_explicit_entry_reload_stays_on_the_original_bootstrap",
+          "[player][control][source][entry][t15][reload]") {
+    for (const auto kind : {ReopenCarrier::Kind::Project, ReopenCarrier::Kind::Cxc}) {
+        ReopenCarrier carrier{kind};
+        carrier.options().entryPath = std::string{lockedChartRel};
+        ReopenRun run{carrier.options()};
+        REQUIRE(run.loadAudio());
+        REQUIRE(run.chartId() == firstChartId);
+        carrier.rewriteCarrier(secondChartId);
+        REQUIRE(run.controller->apply(PlayerCommand{.kind = PlayerCommandKind::Reload}));
+        CHECK(run.chartId() == secondChartId);
+        CHECK(run.controller->state() == PlayerAppState::Paused);
+        carrier.removeLockedEntry();
+        CHECK_FALSE(run.controller->apply(PlayerCommand{.kind = PlayerCommandKind::Reload}));
+        CHECK(run.controller->state() == PlayerAppState::Failed);
+    }
+}
+
+TEST_CASE("t15_explicit_entry_keeps_the_old_cxc_bootstrap",
+          "[player][control][source][entry][t15][cxc]") {
+    ReopenCarrier carrier{ReopenCarrier::Kind::Cxc};
+    carrier.options().entryPath = std::string{lockedChartRel};
+
+    auto source = openConfiguredPlaybackSource(carrier.options());
+    if (!source)
+        UNSCOPED_INFO(source.error().code() << " " << source.error().message());
+    REQUIRE(source.has_value());
+    auto bundle = cuexis::player::preparePlayerLoadBundle(
+        std::move(*source), cuexis::playback::PlaybackMode::CuexisAudio, 0);
+    if (!bundle) {
+        std::size_t depth = 0;
+        for (const auto* error = &bundle.error(); error != nullptr; error = error->cause()) {
+            UNSCOPED_INFO("bundle.error[" << depth << "]: " << error->code() << " "
+                                          << error->message());
+            for (const auto& item : error->context()) {
+                UNSCOPED_INFO("bundle.error[" << depth << "].context: " << item.key << "="
+                                              << item.value);
+            }
+            ++depth;
+        }
+    }
+    REQUIRE(bundle.has_value());
+    REQUIRE(bundle->prepared.contentInfo() != nullptr);
+    CHECK(bundle->prepared.contentInfo()->chartId == std::string{firstChartId});
 }
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -935,6 +1068,17 @@ constexpr std::string_view realtimeCarrierEntry =
     return options;
 }
 
+[[nodiscard]] auto formalCarrierOptions(const PlayerOptions& sourceOptions) -> PlayerOptions {
+    auto options = sourceOptions;
+    options.candidateEntry.reset();
+    options.entryPath.reset();
+    options.gameplayConfiguration.reset();
+    options.gameplayBudget.reset();
+    options.gameplayPacked.reset();
+    options.executionTestOnly = false;
+    return options;
+}
+
 // The compiled carrier is prepared by the execution host, whose candidate session advertises the
 // v5/gameplay capabilities. The ordinary bundle helper uses the stable capability set, so the probe
 // cases prepare the gameplay source with the same candidate set.
@@ -957,44 +1101,66 @@ constexpr std::string_view realtimeCarrierEntry =
     return prepared->contentInfo()->chartId;
 }
 
-// A copy of the compiled carrier in a directory the test may rewrite. RW-F506's candidate branch
-// reads the package once to choose the branch and once more to build the source; the observer below
-// proves the second read is the one whose result is used.
+struct PreparedCandidateSnapshot final {
+    std::string chartId;
+    cuexis::playback::PreparedSemanticIdentity semanticIdentity;
+};
+
+[[nodiscard]] auto inspectPreparedCandidate(cuexis::playback::PlaybackSource source)
+    -> PreparedCandidateSnapshot {
+    cuexis::playback::PlaybackSession session{candidateGameplayCapabilities()};
+    auto prepared = session.prepareLoad(std::move(source), PlaybackMode::ChartClock);
+    if (!prepared) {
+        UNSCOPED_INFO(prepared.error().code() << " " << prepared.error().message());
+    }
+    REQUIRE(prepared.has_value());
+    REQUIRE(prepared->contentInfo() != nullptr);
+    const auto identity = prepared->semanticIdentity();
+    REQUIRE(identity.has_value());
+    return {prepared->contentInfo()->chartId, *identity};
+}
+
+[[nodiscard]] auto fixtureCandidateSnapshot(const std::filesystem::path& fixturePackage)
+    -> PreparedCandidateSnapshot {
+    auto options = compiledCarrierOptions(realtimeCarrierRoot());
+    options.cxcPath = fixturePackage;
+    auto opened = cuexis::player::openConfiguredPlaybackSourceForLoad(options);
+    if (!opened) {
+        UNSCOPED_INFO(opened.error().code() << " " << opened.error().message());
+    }
+    REQUIRE(opened.has_value());
+    CHECK(opened->compiledGameplayEntry);
+    return inspectPreparedCandidate(std::move(opened->source));
+}
+
+// A copy of the compiled carrier in a directory the test may rewrite. The observer runs after the
+// one candidate package read and after the source has been constructed from that snapshot.
 class TemporaryCompiledCarrier final {
   public:
-    TemporaryCompiledCarrier() {
-        static unsigned int counter = 0;
-        root_ = std::filesystem::temp_directory_path() /
-                ("cuexis-rr-f506-carrier-" + std::to_string(++counter));
-        std::filesystem::remove_all(root_);
-        std::filesystem::create_directories(root_);
+    TemporaryCompiledCarrier() : root_("rr-f506-carrier") {
         std::filesystem::copy_file(realtimeCarrierRoot() / "candidate.cxc", package(),
                                    std::filesystem::copy_options::overwrite_existing);
         std::filesystem::copy_file(realtimeCarrierRoot() / "gameplay-configuration.json",
                                    configuration(),
                                    std::filesystem::copy_options::overwrite_existing);
     }
-    ~TemporaryCompiledCarrier() {
-        std::error_code error;
-        std::filesystem::remove_all(root_, error);
-    }
     TemporaryCompiledCarrier(const TemporaryCompiledCarrier&) = delete;
     auto operator=(const TemporaryCompiledCarrier&) -> TemporaryCompiledCarrier& = delete;
 
     [[nodiscard]] auto options() const -> PlayerOptions {
-        return compiledCarrierOptions(root_);
+        return compiledCarrierOptions(root_.path());
     }
     [[nodiscard]] auto package() const -> std::filesystem::path {
-        return root_ / "candidate.cxc";
+        return root_.path() / "candidate.cxc";
     }
     [[nodiscard]] auto directory() const -> const std::filesystem::path& {
-        return root_;
+        return root_.path();
     }
     [[nodiscard]] auto hiddenPackage() const -> std::filesystem::path {
-        return root_ / "candidate.hidden.cxc";
+        return root_.path() / "candidate.hidden.cxc";
     }
     [[nodiscard]] auto configuration() const -> std::filesystem::path {
-        return root_ / "gameplay-configuration.json";
+        return root_.path() / "gameplay-configuration.json";
     }
 
     void hidePackage() noexcept {
@@ -1007,11 +1173,11 @@ class TemporaryCompiledCarrier final {
     }
 
   private:
-    std::filesystem::path root_;
+    ExclusiveTemporaryDirectory root_;
     bool renamed_{};
 };
 
-void hidePackageAfterSelectionRead(void* context) noexcept {
+void hidePackageAfterResolutionRead(void* context) noexcept {
     static_cast<TemporaryCompiledCarrier*>(context)->hidePackage();
 }
 
@@ -1064,7 +1230,7 @@ struct CarrierSwap final {
     bool swapped{};
 };
 
-void swapCarrierAfterSelectionRead(void* context) noexcept {
+void swapCarrierAfterResolutionRead(void* context) noexcept {
     auto* swap = static_cast<CarrierSwap*>(context);
     std::error_code error;
     std::filesystem::remove(swap->target, error);
@@ -1075,55 +1241,65 @@ void swapCarrierAfterSelectionRead(void* context) noexcept {
 
 } // namespace
 
-TEST_CASE("rr_f506_candidate_compiled_gameplay_entry_reads_the_package_twice",
+TEST_CASE("rr_f506_candidate_compiled_gameplay_entry_reads_the_package_once",
           "[player][control][source][rr][f506][candidate][gameplay]") {
     const auto options = compiledCarrierOptions(realtimeCarrierRoot());
     cuexis::player::resetPlayerSourceReadCounts();
-    auto first = openConfiguredPlaybackSource(options);
+    auto first = cuexis::player::openConfiguredPlaybackSourceForLoad(options);
     REQUIRE(first.has_value());
+    CHECK(first->compiledGameplayEntry);
     const auto counts = cuexis::player::playerSourceReadCounts();
-    // The selection read plus the source-construction read. The second read is the only one whose
-    // package content reaches the returned source.
-    CHECK(counts.carrierReads == 2);
+    // Selection and source construction consume the same loaded package snapshot.
+    CHECK(counts.carrierReads == 1);
     CHECK(counts.gameplayPackageLoads == 1);
-    CHECK(counts.sourceFactoryCalls == 1);
+    CHECK(counts.sourceFactoryCalls == 0);
     CHECK(counts.lockedReopens == 0);
 
-    const auto firstId = preparedChartId(std::move(*first));
+    const auto firstId = preparedChartId(std::move(first->source));
 
-    // The unchanged carrier resolves to the same content identity: the redundant second read does
-    // not change the result when the bytes do not change.
+    // Each independent startup operation reads the unchanged carrier once.
     cuexis::player::resetPlayerSourceReadCounts();
-    auto second = openConfiguredPlaybackSource(options);
+    auto second = cuexis::player::openConfiguredPlaybackSourceForLoad(options);
     REQUIRE(second.has_value());
-    CHECK(cuexis::player::playerSourceReadCounts().carrierReads == 2);
-    CHECK(preparedChartId(std::move(*second)) == firstId);
+    CHECK(second->compiledGameplayEntry);
+    CHECK(cuexis::player::playerSourceReadCounts().carrierReads == 1);
+    CHECK(cuexis::player::playerSourceReadCounts().gameplayPackageLoads == 1);
+    CHECK(preparedChartId(std::move(second->source)) == firstId);
 }
 
-TEST_CASE("rr_f506_candidate_selection_result_is_not_reused_by_the_source_read",
+TEST_CASE("rr_f506_candidate_source_keeps_the_first_snapshot_after_the_carrier_moves",
           "[player][control][source][rr][f506][candidate][gameplay][residual]") {
     TemporaryCompiledCarrier carrier;
     const auto options = carrier.options();
     cuexis::player::resetPlayerSourceReadCounts();
-    cuexis::player::setPlayerSourceReadObserver(&hidePackageAfterSelectionRead, &carrier);
-    const auto source = openConfiguredPlaybackSource(options);
+    cuexis::player::setPlayerSourceReadObserver(&hidePackageAfterResolutionRead, &carrier);
+    auto opened = cuexis::player::openConfiguredPlaybackSourceForLoad(options);
     cuexis::player::setPlayerSourceReadObserver(nullptr, nullptr);
 
-    // The first package read completed and selected a compiled entry, then the carrier disappeared.
-    // A resolver that reused the first result would still return a source; this one fails because
-    // the source-construction read is authoritative. This documents the RR-F506 residual (the
-    // selection result's package payload is discarded) until a playback factory can consume an
-    // already-loaded GameplayPackage.
+    // Source construction completed from the one package read before the mutation probe moved the
+    // carrier away. No lazy second open may be required to prepare the returned source.
     REQUIRE(carrier.renamed());
-    REQUIRE_FALSE(source.has_value());
-    CHECK(source.error().code() == "playback.source.cxc_invalid");
+    REQUIRE(opened.has_value());
+    CHECK(opened->compiledGameplayEntry);
     const auto counts = cuexis::player::playerSourceReadCounts();
-    CHECK(counts.carrierReads == 2);
+    CHECK(counts.carrierReads == 1);
     CHECK(counts.gameplayPackageLoads == 1);
-    CHECK(counts.sourceFactoryCalls == 1);
+    CHECK(counts.sourceFactoryCalls == 0);
+    const auto locator = lockedPlaybackSourceLocator(options, opened->source);
+    CHECK_FALSE(preparedChartId(std::move(opened->source)).empty());
+
+    // Reload is a separate operation: it reopens the locked configured carrier and observes the
+    // current disk state, which is missing after the move.
+    const auto beforeReload = cuexis::player::playerSourceReadCounts();
+    const auto reloaded = openConfiguredPlaybackSourceAt(options, locator);
+    REQUIRE_FALSE(reloaded.has_value());
+    CHECK(reloaded.error().code() == "playback.source.cxc_invalid");
+    const auto afterReload = cuexis::player::playerSourceReadCounts();
+    CHECK(afterReload.carrierReads == beforeReload.carrierReads + 1);
+    CHECK(afterReload.gameplayPackageLoads == beforeReload.gameplayPackageLoads + 1);
 }
 
-TEST_CASE("rr_f506_candidate_selection_result_is_discarded_when_a_valid_carrier_swaps_encoding",
+TEST_CASE("rr_f506_candidate_source_uses_the_first_snapshot_when_the_carrier_swaps",
           "[player][control][source][rr][f506][candidate][gameplay][residual]") {
     TemporaryCompiledCarrier carrier;
     const auto options = carrier.options();
@@ -1132,19 +1308,383 @@ TEST_CASE("rr_f506_candidate_selection_result_is_discarded_when_a_valid_carrier_
 
     CarrierSwap swap{alternate, carrier.package()};
     cuexis::player::resetPlayerSourceReadCounts();
-    cuexis::player::setPlayerSourceReadObserver(&swapCarrierAfterSelectionRead, &swap);
-    auto swapped = openConfiguredPlaybackSource(options);
+    cuexis::player::setPlayerSourceReadObserver(&swapCarrierAfterResolutionRead, &swap);
+    auto swapped = cuexis::player::openConfiguredPlaybackSourceForLoad(options);
     cuexis::player::setPlayerSourceReadObserver(nullptr, nullptr);
 
     REQUIRE(swap.swapped);
     const auto counts = cuexis::player::playerSourceReadCounts();
-    CHECK(counts.carrierReads == 2);
+    CHECK(counts.carrierReads == 1);
     CHECK(counts.gameplayPackageLoads == 1);
-    CHECK(counts.sourceFactoryCalls == 1);
-    // The first read selected the compiled capsule entry; the second read sees a valid carrier
-    // whose same entry path is source-json. Resolution follows the second read and fails the
-    // configuration relation instead of decoding the capsule selected by the first read.
-    REQUIRE_FALSE(swapped.has_value());
-    CHECK(swapped.error().code() == "judgement.execution.relation_invalid");
+    CHECK(counts.sourceFactoryCalls == 0);
+    // Resolution stays bound to the compiled capsule selected by the first snapshot even though the
+    // same path now names a valid source-json carrier.
+    REQUIRE(swapped.has_value());
+    CHECK(swapped->compiledGameplayEntry);
+    const auto locator = lockedPlaybackSourceLocator(options, swapped->source);
+    CHECK_FALSE(preparedChartId(std::move(swapped->source)).empty());
+
+    // A later Reload reads the replacement from disk and applies the unchanged source-only
+    // rejection policy.
+    const auto beforeReload = cuexis::player::playerSourceReadCounts();
+    const auto reloaded = openConfiguredPlaybackSourceAt(options, locator);
+    REQUIRE_FALSE(reloaded.has_value());
+    CHECK(reloaded.error().code() == "player.source.encoding_unsupported");
+    const auto afterReload = cuexis::player::playerSourceReadCounts();
+    CHECK(afterReload.carrierReads == beforeReload.carrierReads + 1);
+    CHECK(afterReload.gameplayPackageLoads == beforeReload.gameplayPackageLoads + 1);
+}
+
+TEST_CASE("rr_f506_candidate_source_reopens_the_valid_compiled_replacement",
+          "[player][control][source][rr][f506][candidate][gameplay][replacement]") {
+    const auto fixtureA = realtimeCarrierRoot() / "candidate.cxc";
+    const auto fixtureB = realtimeCarrierRoot() / "candidate-b.cxc";
+    REQUIRE(std::filesystem::is_regular_file(fixtureB));
+    const auto expectedA = fixtureCandidateSnapshot(fixtureA);
+    const auto expectedB = fixtureCandidateSnapshot(fixtureB);
+    CHECK(expectedA.chartId == expectedB.chartId);
+    CHECK_FALSE(expectedA.semanticIdentity == expectedB.semanticIdentity);
+
+    TemporaryCompiledCarrier carrier;
+    const auto options = carrier.options();
+    const auto replacement = carrier.directory() / "candidate-b.cxc";
+    std::filesystem::copy_file(fixtureB, replacement,
+                               std::filesystem::copy_options::overwrite_existing);
+    CarrierSwap swap{replacement, carrier.package()};
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    cuexis::player::setPlayerSourceReadObserver(&swapCarrierAfterResolutionRead, &swap);
+    auto first = cuexis::player::openConfiguredPlaybackSourceForLoad(options);
+    cuexis::player::setPlayerSourceReadObserver(nullptr, nullptr);
+
+    REQUIRE(swap.swapped);
+    REQUIRE(first.has_value());
+    CHECK(first->compiledGameplayEntry);
+    const auto afterFirstRead = cuexis::player::playerSourceReadCounts();
+    CHECK(afterFirstRead.carrierReads == 1);
+    CHECK(afterFirstRead.gameplayPackageLoads == 1);
+    CHECK(afterFirstRead.sourceFactoryCalls == 0);
+    CHECK(afterFirstRead.lockedReopens == 0);
+
+    const auto locator = lockedPlaybackSourceLocator(options, first->source);
+    const auto preparedA = inspectPreparedCandidate(std::move(first->source));
+    CHECK(preparedA.chartId == expectedA.chartId);
+    CHECK(preparedA.semanticIdentity == expectedA.semanticIdentity);
+    CHECK_FALSE(preparedA.semanticIdentity == expectedB.semanticIdentity);
+    const auto afterPrepareA = cuexis::player::playerSourceReadCounts();
+    CHECK(afterPrepareA.carrierReads == afterFirstRead.carrierReads);
+    CHECK(afterPrepareA.gameplayPackageLoads == afterFirstRead.gameplayPackageLoads);
+    CHECK(afterPrepareA.sourceFactoryCalls == afterFirstRead.sourceFactoryCalls);
+    CHECK(afterPrepareA.lockedReopens == afterFirstRead.lockedReopens);
+
+    const auto beforeReload = cuexis::player::playerSourceReadCounts();
+    auto reloaded = openConfiguredPlaybackSourceAt(options, locator);
+    const auto afterReload = cuexis::player::playerSourceReadCounts();
+    REQUIRE(reloaded.has_value());
+    CHECK(afterReload.carrierReads == beforeReload.carrierReads + 1);
+    CHECK(afterReload.gameplayPackageLoads == beforeReload.gameplayPackageLoads + 1);
+    CHECK(afterReload.sourceFactoryCalls == beforeReload.sourceFactoryCalls);
+    CHECK(afterReload.lockedReopens == beforeReload.lockedReopens);
+
+    const auto preparedB = inspectPreparedCandidate(std::move(*reloaded));
+    CHECK(preparedB.chartId == expectedB.chartId);
+    CHECK(preparedB.semanticIdentity == expectedB.semanticIdentity);
+    CHECK_FALSE(preparedB.semanticIdentity == preparedA.semanticIdentity);
+    const auto afterPrepareB = cuexis::player::playerSourceReadCounts();
+    CHECK(afterPrepareB.carrierReads == afterReload.carrierReads);
+    CHECK(afterPrepareB.gameplayPackageLoads == afterReload.gameplayPackageLoads);
+    CHECK(afterPrepareB.sourceFactoryCalls == afterReload.sourceFactoryCalls);
+    CHECK(afterPrepareB.lockedReopens == afterReload.lockedReopens);
+}
+
+TEST_CASE("rr_f506_source_only_candidate_is_rejected_after_one_read",
+          "[player][control][source][rr][f506][candidate][gameplay][rejection]") {
+    TemporaryCompiledCarrier carrier;
+    writeSourceOnlyGameplayCarrier(carrier.package(), realtimeCarrierEntry);
+    const auto options = carrier.options();
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto source = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(source.has_value());
+    CHECK(source.error().code() == "player.source.encoding_unsupported");
+    CHECK(errorContext(source.error(), "entryPath") == std::string{realtimeCarrierEntry});
+    CHECK(errorContext(source.error(), "encoding") == "source-json");
+    CHECK(errorContext(source.error(), "releaseId") == "reference-player");
+    const auto counts = cuexis::player::playerSourceReadCounts();
+    // The stable rejection uses the selected entry from the one package snapshot.
+    CHECK(counts.carrierReads == 1);
+    CHECK(counts.gameplayPackageLoads == 1);
+    CHECK(counts.sourceFactoryCalls == 0);
+}
+
+TEST_CASE("t15_formal_v2_cxc_requires_an_explicit_entry",
+          "[player][control][source][entry][t15][candidate][v2]") {
+    TemporaryCompiledCarrier carrier;
+    const auto options = formalCarrierOptions(carrier.options());
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto source = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(source.has_value());
+    CHECK(source.error().code() == "player.source.entry_required");
+    const auto counts = cuexis::player::playerSourceReadCounts();
+    CHECK(counts.carrierReads == 1);
+    CHECK(counts.gameplayPackageLoads == 1);
+    CHECK(counts.sourceFactoryCalls == 0);
+}
+
+TEST_CASE("t15_formal_v2_cxc_rejects_an_undeclared_entry",
+          "[player][control][source][entry][t15][candidate][v2]") {
+    TemporaryCompiledCarrier carrier;
+    auto options = formalCarrierOptions(carrier.options());
+    options.entryPath = "assets/charts/not-declared.cuexis.chart.json";
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto source = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(source.has_value());
+    CHECK(source.error().code() == "player.source.entry_not_found");
+    CHECK(errorContext(source.error(), "entryPath") == *options.entryPath);
+    const auto counts = cuexis::player::playerSourceReadCounts();
+    CHECK(counts.carrierReads == 1);
+    CHECK(counts.gameplayPackageLoads == 1);
+    CHECK(counts.sourceFactoryCalls == 0);
+}
+
+TEST_CASE("t15_formal_v2_source_json_is_rejected_without_dev_configuration",
+          "[player][control][source][entry][t15][candidate][v2][rejection]") {
+    TemporaryCompiledCarrier carrier;
+    const auto sourceOnlyPackage = carrier.directory() / "source-only.cxc";
+    writeSourceOnlyGameplayCarrier(sourceOnlyPackage, realtimeCarrierEntry);
+    auto options = formalCarrierOptions(carrier.options());
+    options.cxcPath = sourceOnlyPackage;
+    options.entryPath = std::string{realtimeCarrierEntry};
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto source = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(source.has_value());
+    CHECK(source.error().code() == "player.source.encoding_unsupported");
+    CHECK(errorContext(source.error(), "entryPath") == std::string{realtimeCarrierEntry});
+    CHECK(errorContext(source.error(), "encoding") == "source-json");
+    CHECK(errorContext(source.error(), "releaseId") == "reference-player");
+    const auto counts = cuexis::player::playerSourceReadCounts();
+    CHECK(counts.carrierReads == 1);
+    CHECK(counts.gameplayPackageLoads == 1);
+    CHECK(counts.sourceFactoryCalls == 0);
+}
+
+TEST_CASE("rr_f506_gameplay_packed_source_only_is_rejected_after_one_read",
+          "[player][control][source][rr][f506][candidate][gameplay][packed][rejection]") {
+    TemporaryCompiledCarrier carrier;
+    writeSourceOnlyGameplayCarrier(carrier.package(), realtimeCarrierEntry);
+    auto options = carrier.options();
+    options.gameplayPacked = carrier.directory() / "separate-gameplay.packed";
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto source = openConfiguredPlaybackSource(options);
+    // --gameplay-packed does not turn a selected source-json successor into an ordinary candidate
+    // fallback. The stable rejection still comes from the one selected package snapshot.
+    REQUIRE_FALSE(source.has_value());
+    CHECK(source.error().code() == "player.source.encoding_unsupported");
+    CHECK(errorContext(source.error(), "entryPath") == std::string{realtimeCarrierEntry});
+    CHECK(errorContext(source.error(), "encoding") == "source-json");
+    CHECK(errorContext(source.error(), "releaseId") == "reference-player");
+    const auto counts = cuexis::player::playerSourceReadCounts();
+    CHECK(counts.carrierReads == 1);
+    CHECK(counts.gameplayPackageLoads == 1);
+    CHECK(counts.sourceFactoryCalls == 0);
+}
+
+TEST_CASE("rr_f506_gameplay_packed_compiled_candidate_resolves_once",
+          "[player][control][source][rr][f506][candidate][gameplay][packed][execution]") {
+    TemporaryCompiledCarrier carrier;
+    auto options = carrier.options();
+    // The execution line supplies this path only for a non-compiled fallback source. Opening the
+    // compiled candidate must resolve from the one CXC snapshot without touching this file here.
+    options.gameplayPacked = carrier.directory() / "not-read-for-compiled-entry.packed";
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    auto opened = cuexis::player::openConfiguredPlaybackSourceForLoad(options);
+    REQUIRE(opened.has_value());
+    CHECK(opened->compiledGameplayEntry);
+    const auto counts = cuexis::player::playerSourceReadCounts();
+    CHECK(counts.carrierReads == 1);
+    CHECK(counts.gameplayPackageLoads == 1);
+    CHECK(counts.sourceFactoryCalls == 0);
+    CHECK_FALSE(preparedChartId(std::move(opened->source)).empty());
+}
+
+TEST_CASE("t15_judge_without_a_release_row_rejects_instead_of_loading",
+          "[player][control][source][judge][t15]") {
+    const auto options = [] {
+        auto value = compiledCarrierOptions(realtimeCarrierRoot());
+        value.judge = true;
+        return value;
+    }();
+    const auto opened = openConfiguredPlaybackSourceForLoad(options);
+    REQUIRE_FALSE(opened.has_value());
+    CHECK(opened.error().code() == "player.judge.profile_unsupported");
+}
+
+TEST_CASE("t15_judge_keymap_read_error_is_not_silently_dropped",
+          "[player][control][source][judge][t15]") {
+    auto options = compiledCarrierOptions(realtimeCarrierRoot());
+    options.judge = true;
+    options.keymapPath = uniqueTemporaryPath("t15-missing-keymap", ".json");
+    REQUIRE_FALSE(std::filesystem::exists(*options.keymapPath));
+    const auto opened = openConfiguredPlaybackSourceForLoad(options);
+    REQUIRE_FALSE(opened.has_value());
+    CHECK(opened.error().code() == "player.judge.keymap_unreadable");
+}
+
+TEST_CASE("t15_judge_validates_opened_chart_before_formal_admission",
+          "[player][control][source][judge][t15]") {
+    PlayerOptions validOptions;
+    validOptions.chartPath = chartPath("stage1a_example.cuexis.chart.json");
+    validOptions.judge = true;
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto valid = openConfiguredPlaybackSource(validOptions);
+    REQUIRE_FALSE(valid.has_value());
+    CHECK(valid.error().code() == "player.judge.profile_unsupported");
+    const auto validReads = cuexis::player::playerSourceReadCounts();
+    CHECK(validReads.chartTextReads == 1);
+    CHECK(validReads.carrierReads == 1);
+    CHECK(validReads.gameplayPackageLoads == 0);
+    CHECK(validReads.sourceFactoryCalls == 0);
+    CHECK(validReads.lockedReopens == 0);
+
+    const auto malformedPath = uniqueTemporaryPath("t15-judge-malformed-chart", ".json");
+    {
+        std::ofstream output{malformedPath, std::ios::binary | std::ios::trunc};
+        REQUIRE(output);
+        output << R"({"format":)";
+        REQUIRE(output.good());
+    }
+    ScopedFileCleanup cleanup{malformedPath};
+    PlayerOptions malformedOptions;
+    malformedOptions.chartPath = malformedPath;
+    malformedOptions.judge = true;
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto malformed = openConfiguredPlaybackSource(malformedOptions);
+    REQUIRE_FALSE(malformed.has_value());
+    CHECK(malformed.error().code() == "playback.chart.load_failed");
+    CHECK(errorContext(malformed.error(), "diagnostic_code") == "json.parse.syntax_error");
+    const auto malformedReads = cuexis::player::playerSourceReadCounts();
+    CHECK(malformedReads.chartTextReads == 1);
+    CHECK(malformedReads.carrierReads == 1);
+    CHECK(malformedReads.gameplayPackageLoads == 0);
+    CHECK(malformedReads.sourceFactoryCalls == 0);
+    CHECK(malformedReads.lockedReopens == 0);
+}
+
+TEST_CASE("t15_judge_main_music_project_uses_auto_mode_and_empty_support_table",
+          "[player][control][source][judge][t15][music]") {
+    PlayerOptions audioProject;
+    audioProject.projectPath = stage1dProject();
+    audioProject.judge = true;
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto positive = openConfiguredPlaybackSource(audioProject);
+    REQUIRE_FALSE(positive.has_value());
+    CHECK(positive.error().code() == "player.judge.profile_unsupported");
+    CHECK(errorContext(positive.error(), "source_kind") == "project");
+    CHECK(errorContext(positive.error(), "clock") == "audio");
+    const auto projectReads = cuexis::player::playerSourceReadCounts();
+    CHECK(projectReads.carrierReads == 1);
+    CHECK(projectReads.sourceFactoryCalls == 1);
+    CHECK(projectReads.chartTextReads == 0);
+    CHECK(projectReads.gameplayPackageLoads == 0);
+    CHECK(projectReads.lockedReopens == 0);
+
+    // An explicit ChartClock request is a real mode mismatch; automatic mode detection must not
+    // collapse every content_mismatch into the empty formal support table's unsupported result.
+    auto explicitChart = audioProject;
+    explicitChart.clock = cuexis::player::PlayerClockOption::Chart;
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto mismatch = openConfiguredPlaybackSource(explicitChart);
+    REQUIRE_FALSE(mismatch.has_value());
+    CHECK(mismatch.error().code() == "playback.mode.content_mismatch");
+    CHECK(cuexis::player::playerSourceReadCounts().carrierReads == 1);
+
+    // A real main-music project with a broken Reader input keeps the Reader diagnostic.
+    ReopenCarrier carrier{ReopenCarrier::Kind::Project};
+    const auto brokenChart = carrier.options().projectPath.value() / lockedChartRel;
+    {
+        std::ofstream output{brokenChart, std::ios::binary | std::ios::trunc};
+        REQUIRE(output);
+        output << R"({"format":)";
+        REQUIRE(output.good());
+    }
+    auto brokenOptions = carrier.options();
+    brokenOptions.judge = true;
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto broken = openConfiguredPlaybackSource(brokenOptions);
+    REQUIRE_FALSE(broken.has_value());
+    CHECK(broken.error().code() == "playback.chart.load_failed");
+    CHECK(errorContext(broken.error(), "diagnostic_code") == "json.parse.syntax_error");
+    const auto brokenReads = cuexis::player::playerSourceReadCounts();
+    CHECK(brokenReads.carrierReads == 1);
+    CHECK(brokenReads.sourceFactoryCalls == 1);
+    CHECK(brokenReads.chartTextReads == 0);
+    CHECK(brokenReads.gameplayPackageLoads == 0);
+    CHECK(brokenReads.lockedReopens == 0);
+}
+
+TEST_CASE("t15_judge_auto_mode_validates_required_main_music_assets",
+          "[player][control][source][judge][t15][music]") {
+    // The same valid Chart has main music when opened on its own, but has no project asset index.
+    PlayerOptions options;
+    options.chartPath = stage1dProject() / lockedChartRel;
+    options.judge = true;
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto result = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(result.has_value());
+    CHECK(result.error().code() == "playback.content.asset_database_missing");
+    const auto reads = cuexis::player::playerSourceReadCounts();
+    CHECK(reads.chartTextReads == 1);
+    CHECK(reads.carrierReads == 1);
+    CHECK(reads.gameplayPackageLoads == 0);
+    CHECK(reads.sourceFactoryCalls == 0);
+    CHECK(reads.lockedReopens == 0);
+}
+
+TEST_CASE("t15_judge_auto_mode_keeps_v3_capabilities_before_admission",
+          "[player][control][source][judge][t15][v3]") {
+    PlayerOptions options;
+    options.chartPath = chartPath("stage2_example.cuexis.chart.json");
+    options.judge = true;
+
+    const auto result = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(result.has_value());
+    CHECK(result.error().code() == "player.judge.profile_unsupported");
+}
+
+TEST_CASE("t15_judge_auto_mode_keeps_v4_capabilities_before_admission",
+          "[player][control][source][judge][t15][v4]") {
+    PlayerOptions options;
+    options.chartPath = chartFixturePath("chart_v4_static_migration.json");
+    options.judge = true;
+
+    const auto result = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(result.has_value());
+    CHECK(result.error().code() == "player.judge.profile_unsupported");
+}
+
+TEST_CASE("t15_judge_candidate_v5_uses_candidate_capabilities",
+          "[player][control][source][judge][t15][candidate][v5]") {
+    TemporaryCompiledCarrier carrier;
+    auto options = carrier.options();
+    options.judge = true;
+
+    cuexis::player::resetPlayerSourceReadCounts();
+    const auto result = openConfiguredPlaybackSource(options);
+    REQUIRE_FALSE(result.has_value());
+    CHECK(result.error().code() == "player.judge.profile_unsupported");
+    const auto reads = cuexis::player::playerSourceReadCounts();
+    CHECK(reads.carrierReads == 1);
+    CHECK(reads.gameplayPackageLoads == 1);
+    CHECK(reads.sourceFactoryCalls == 0);
+    CHECK(reads.lockedReopens == 0);
 }
 #endif

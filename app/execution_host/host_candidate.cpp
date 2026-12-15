@@ -357,7 +357,8 @@ auto HostCoordinationAccess::applyPause(PlaybackSession& session, OwnerStepLedge
 auto HostCoordinationAccess::applyPauseSettlement(PlaybackSession& session, OwnerStepLedger& ledger,
                                                   const StepRequest& request, std::int64_t now,
                                                   GameplaySettlementBuffer& buffer,
-                                                  std::optional<GameplayStepSettlement>& settlement)
+                                                  std::optional<GameplayStepSettlement>& settlement,
+                                                  std::optional<core::Error>& error)
     -> core::Result<StepReceipt> try {
     if (request.key.participant != Participant::software ||
         request.key.phase != StepPhase::softwareCommit)
@@ -390,11 +391,12 @@ auto HostCoordinationAccess::applyPauseSettlement(PlaybackSession& session, Owne
     if (request.target.tailPauseAt && *request.target.tailPauseAt > now)
         return core::unexpected(
             core::Error{"host.rpa.clock_invalid", "Tail pause action is in the future"});
-    auto paused = experimental::pauseRealtimeGameplaySettlement(
-        session, request.target.tailPauseAt.value_or(now), buffer);
-    if (!paused)
-        return softwareReceipt(session, ledger, request, core::unexpected(paused.error()));
-    settlement = std::move(paused->settlement);
+    auto paused = ExecutionHostAccess::pauseSettlement(
+        session, request.target.tailPauseAt.value_or(now), buffer, settlement);
+    if (!paused) {
+        error = std::move(paused.error());
+        return softwareReceipt(session, ledger, request, core::unexpected(*error));
+    }
     return softwareReceipt(session, ledger, request, {});
 } catch (...) {
     ledger.reportAllocationFailure(request.key);
@@ -491,7 +493,8 @@ auto HostCoordinationAccess::applyResumeSettlement(
     const GameplayReconciliation& reconciliation, GameplayExecutionContext context,
     const ClockObservation& clock, std::int64_t now, const StepReceipt* routeReceipt,
     std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer,
-    std::optional<GameplayStepSettlement>& settlement) -> core::Result<StepReceipt> try {
+    std::optional<GameplayStepSettlement>& settlement, std::optional<core::Error>& error)
+    -> core::Result<StepReceipt> try {
     if (!request.target.nextContext ||
         request.target.nextContext->sessionScope != context.sessionScope ||
         request.target.nextContext->clockSegment != context.clockSegment ||
@@ -559,18 +562,70 @@ auto HostCoordinationAccess::applyResumeSettlement(
         return core::unexpected(started.error());
     if (!*started)
         return ledger.query(request.key);
-    auto result = experimental::resumeRealtimeGameplaySettlement(
-        session, reconciliation, context, clock, now, true, tailResumeAt, buffer);
-    if (!result && result.error().code() == "host.rpa.control_pending")
+    auto result = ExecutionHostAccess::resumeSettlement(
+        session, reconciliation, context, clock, now, true, tailResumeAt, buffer, settlement);
+    if (!result && !settlement && result.error().code() == "host.rpa.control_pending")
         return ledger.query(request.key);
-    if (!result)
-        return softwareReceipt(session, ledger, request, core::unexpected(result.error()));
-    settlement = std::move(result->settlement);
+    if (!result) {
+        error = std::move(result.error());
+        return softwareReceipt(session, ledger, request, core::unexpected(*error));
+    }
     return softwareReceipt(session, ledger, request, {});
 } catch (...) {
     ledger.reportAllocationFailure(request.key);
     return core::unexpected(
         core::Error{"host.rpa.capacity_exceeded", "Software Resume publication failed"});
+}
+auto HostCoordinationAccess::applyRetry(PlaybackSession& session, OwnerStepLedger& ledger,
+                                        const StepRequest& request, const ControlReceipt& proof,
+                                        const SchedulingProfile& profile, const std::string& domain)
+    -> core::Result<StepReceipt> try {
+    auto previous = ledger.query(request.key);
+    if (previous && previous->status != StepStatus::pending)
+        return ledger.apply(request);
+    if (auto valid = validateControlProof(session, request, proof); !valid)
+        return core::unexpected(std::move(valid.error()));
+    auto started = ledger.start(request);
+    if (!started)
+        return core::unexpected(std::move(started.error()));
+    if (!*started)
+        return ledger.query(request.key);
+    return softwareReceipt(
+        session, ledger, request,
+        ExecutionHostAccess::resetPreparedRealtimeRun(session, request, proof, profile, domain));
+} catch (...) {
+    ledger.reportAllocationFailure(request.key);
+    return core::unexpected(core::Error{"host.rpa.capacity_exceeded", "Retry publication failed"});
+}
+auto HostCoordinationAccess::requestAdvanceSettlement(
+    PlaybackSession& session, GameplayAdvanceRequest request, const ClockObservation& clock,
+    std::int64_t now, GameplaySettlementBuffer& buffer,
+    std::optional<GameplaySealedSettlement>& prefix)
+    -> core::Result<GameplayAdvanceSettlementReply> {
+    return ExecutionHostAccess::requestAdvanceSettlement(session, request, clock, now, buffer,
+                                                         prefix);
+}
+auto HostCoordinationAccess::captureSettlement(PlaybackSession& session,
+                                               const GameplayCaptureDelivery& delivery,
+                                               const ClockObservation& clock, std::int64_t now,
+                                               GameplaySettlementBuffer& buffer,
+                                               std::optional<GameplaySealedSettlement>& prefix)
+    -> core::Result<GameplayCaptureSettlementReply> {
+    return ExecutionHostAccess::captureSettlement(session, delivery, clock, now, buffer, prefix);
+}
+auto HostCoordinationAccess::applyStopSettlement(PlaybackSession& session,
+                                                 const GameplayStopCut& cut,
+                                                 GameplaySettlementBuffer& buffer,
+                                                 std::optional<GameplayAdvanceOutcome>& prefix)
+    -> core::Result<void> {
+    auto outcome = experimental::advanceGameplayStopCut(session, cut, buffer);
+    if (!outcome)
+        return core::unexpected(std::move(outcome.error()));
+    prefix = std::move(*outcome);
+    if (prefix->status == GameplayAdvanceStatus::Faulted)
+        return core::unexpected(
+            core::Error{"host.rpa.settlement_faulted", "Gameplay Stop settlement seal faulted"});
+    return {};
 }
 auto HostCoordinationAccess::applySeek(PlaybackSession& session, OwnerStepLedger& ledger,
                                        const StepRequest& request, const ControlReceipt& proof,

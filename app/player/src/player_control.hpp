@@ -13,12 +13,14 @@
 
 #include <cuexis/audio/audio_clip.hpp>
 #include <cuexis/audio/audio_transport.hpp>
+#include <cuexis/core/error.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/runtime_timeline.hpp>
 #include <cuexis/player_support/player_command.hpp>
 #include <cuexis/player_support/resolved_config.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -31,6 +33,7 @@ namespace cuexis::player {
 
 class FrameDiagnostics;
 class PlayerLogger;
+class PlayerController;
 
 // One application command. Every control surface, including the smoke scripts, produces this
 // value and hands it to PlayerController::apply. Every member carries a default initializer so a
@@ -53,6 +56,72 @@ struct PlayerCommand final {
 
 // The window player's pause source. Other participants allocate their own non-zero values.
 inline constexpr std::uint64_t windowPauseSource = 1;
+
+// Stable error code for an audio open that a Quit request observed on the main thread cancelled.
+// The controller settles that transaction without publishing a playing or failed state.
+inline constexpr std::string_view playerQuitCancellationCode = "player.command.cancelled_by_quit";
+
+[[nodiscard]] inline auto isPlayerQuitCancellation(const core::Error& error) noexcept -> bool {
+    return error.code() == playerQuitCancellationCode;
+}
+
+// Collects real window events while a worker-backed audio operation waits on the main thread.
+// Quit is sticky and wins over every other event in a batch. Retry is coalesced into one pending
+// intent; another Retry observed while that intent is being handled is rejected instead of queued.
+// While a controller transaction owns the application, non-Retry commands are submitted to the
+// ordinary command table and raw gameplay edges are dropped, so old-run wait input is never
+// replayed into the run that the transaction opens. Focus stays queued for the existing focus
+// policy. Outside a transaction, ordinary events may stay queued for the next frame-loop poll.
+class PlayerWindowEventPump final {
+  public:
+    explicit PlayerWindowEventPump(PlayerSurface& surface) noexcept;
+
+    PlayerWindowEventPump(const PlayerWindowEventPump&) = delete;
+    auto operator=(const PlayerWindowEventPump&) -> PlayerWindowEventPump& = delete;
+    PlayerWindowEventPump(PlayerWindowEventPump&&) = delete;
+    auto operator=(PlayerWindowEventPump&&) -> PlayerWindowEventPump& = delete;
+
+    // Binds the controller whose command table decides wait-observed control actions. The
+    // controller must outlive this pump. The pump never binds implicitly.
+    void bindController(PlayerController& controller) noexcept;
+
+    // Worker facade callback. Drains one real window poll.
+    void pumpWhileWaiting() noexcept;
+
+    // Frame loop input source. Returns events collected while waiting before polling the surface.
+    [[nodiscard]] auto pollInput() -> core::Result<PlayerInput>;
+
+    [[nodiscard]] auto quitRequested() const noexcept -> bool;
+    // Starts handling the coalesced Retry intent and returns true once. A pending Quit cancels it,
+    // and a Retry already being handled prevents another one from starting. Old wait edges are
+    // discarded; focus remains queued. Call endRetryHandling() when controller.apply() returns.
+    [[nodiscard]] auto beginPendingRetry() noexcept -> bool;
+    // Marks an ordinary Retry action from the frame loop as being handled until
+    // endRetryHandling(). A Retry observed during this interval is rejected rather than queued.
+    void beginRetryHandling() noexcept;
+    void endRetryHandling() noexcept;
+    // Returns and clears whether a Retry was rejected while another was being handled.
+    [[nodiscard]] auto takeRetryRejection() noexcept -> bool;
+    // Returns and clears a window poll failure observed while waiting.
+    [[nodiscard]] auto takeObservationError() -> std::optional<core::Error>;
+
+  private:
+    PlayerSurface& surface_;
+    PlayerController* controller_{};
+    PlayerInput deferred_{};
+    bool hasDeferred_{};
+    bool quitRequested_{};
+    bool retryPending_{};
+    bool retryHandling_{};
+    bool retryRejected_{};
+    bool pumping_{};
+    bool observationFailed_{};
+};
+
+// Wraps a main-thread audio opener. If Quit was observed while it waited, any seat returned by the
+// old operation is unloaded and the open becomes a quit cancellation instead of an activation.
+[[nodiscard]] auto makeWindowWaitingAudioOpener(PlayerAudioOpener opener,
+                                                PlayerWindowEventPump& pump) -> PlayerAudioOpener;
 
 // How the current (or most recently installed) run reached its end, as observed by the controller.
 // The shell and the process evidence read this explicit marker instead of inferring the end from
@@ -172,6 +241,10 @@ class PlayerController final {
     void markFailed(std::string_view reason);
 
     [[nodiscard]] auto state() const noexcept -> player_support::PlayerAppState;
+    // True while a command transaction owns the application. Wait-time input uses this only to
+    // decide whether it may submit a command to the ordinary table without re-entering an audio
+    // operation; the command table remains the admission owner.
+    [[nodiscard]] auto commandTransactionInProgress() const noexcept -> bool;
     // Explicit end marker of the active run, recorded once when the run actually ends. A duplicate
     // Stop or a repeated end-of-stream observation keeps the first recorded reason.
     [[nodiscard]] auto runEndReason() const noexcept -> PlayerRunEndReason;
@@ -251,6 +324,11 @@ class PlayerController final {
     void stopPlaybackAfterFailure() noexcept;
     [[nodiscard]] auto seekChartClock(double targetMs) -> core::Result<void>;
     [[nodiscard]] auto seekAudio(double targetMs) -> core::Result<void>;
+    // Reads the committed no-audio presentation tail through the internal Playback access shim.
+    // The access shim lives in player_control.cpp so the ordinary Player keeps its existing link
+    // boundary and does not expose this internal header through the control header.
+    [[nodiscard]] auto queryPresentationEnd(const playback::PlaybackSession& session) const
+        -> core::Result<std::optional<double>>;
 
     presentation_renderer::IPresentationRenderer& renderer_;
     audio::AudioClipStore& audioStore_;
@@ -305,6 +383,9 @@ class PlayerController final {
     std::optional<audio::AudioClipHandle> activeClip_;
     playback::RuntimeFrame lastFrame_{};
     double lastSourcePositionMs_{};
+    // The finite tail of a committed no-audio scene. Empty means either an audio-backed session or
+    // an explicitly unbounded binding; a finite zero represents an empty/static scene.
+    std::optional<double> presentationEndMs_{};
     // Chart time a later Play resumes from. Pause freezes it, Stop rewinds it to zero, and Seek
     // sets it to the requested target.
     double chartResumeMs_{};
@@ -374,14 +455,23 @@ struct PlayerFrameLoop final {
     ScriptedPlaybackTrace* measurementTrace{};
 #endif
     PlayerLogger& logger;
+    // Optional worker-wait input source. When absent the loop polls the surface directly.
+    PlayerWindowEventPump* inputPump{};
 };
+
+struct PlayerOpenedSource final {
+    playback::PlaybackSource source;
+    // A compiled gameplay-entry.v2 record is already the prepared source. The execution line uses
+    // this result from the same resolution instead of reading the candidate CXC again to decide
+    // whether --gameplay-packed may be attached.
+    bool compiledGameplayEntry{};
+};
+
+[[nodiscard]] auto openConfiguredPlaybackSourceForLoad(const PlayerOptions& options)
+    -> core::Result<PlayerOpenedSource>;
 
 [[nodiscard]] auto openConfiguredPlaybackSource(const PlayerOptions& options)
     -> core::Result<playback::PlaybackSource>;
-
-// True when --candidate-entry selects a compiled gameplay-entry.v2 record (capsule.5 or graph.2).
-// Such a record is its own compiled source: --gameplay-packed must not be read or attached.
-[[nodiscard]] auto candidateSelectsCompiledGameplayEntry(const PlayerOptions& options) -> bool;
 
 //  Stable reference-Player projection for a validated pure-source successor CXC entry. The
 //  Playback SDK still compiles the source in a candidate build; the reference Player has no

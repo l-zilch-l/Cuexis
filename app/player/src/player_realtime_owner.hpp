@@ -29,13 +29,25 @@ class PlayerRealtimeOwner final {
     // Creates the ExecutionHost and loads the already-prepared source. The caller keeps ownership
     // of the source and any prepared gameplay content until this returns.
     [[nodiscard]] auto start(playback::PlaybackSource source,
-                             std::optional<playback::GameplayContent> gameplay = {})
-        -> core::Result<void>;
+                             std::optional<playback::GameplayContent> gameplay = {},
+                             bool startSilent = false) -> core::Result<void>;
 
     // One host advance. Frame sampling/presentation and application trace handling remain in the
     // caller's existing loop.
     [[nodiscard]] auto tick(const playback::ClockObservation& clock)
         -> core::Result<playback::GameplayAdvanceDecision>;
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    [[nodiscard]] auto retry() -> core::Result<void>;
+#endif
+
+    // The tail belongs to the active run. A paused frame or a decision from an old segment
+    // cannot terminate playback, even if its horizon reaches the current deadline.
+    [[nodiscard]] auto
+    tailExecuted(const playback::GameplayAdvanceDecision& decision) const noexcept -> bool;
+
+    // Called after the outer loop has validated EOF. A sealed score alone is not an end.
+    [[nodiscard]] auto finishNatural() -> core::Result<void>;
 
     // Samples the caller's clock, derives the Stop cutoff from the host ingress ticks, and runs the
     // host Stop path (capture cut/flush, P slot, StopCut, one CompletedRun). A successful Stop
@@ -44,8 +56,10 @@ class PlayerRealtimeOwner final {
     [[nodiscard]] auto stop(playback::GameplayTick cutoff, const ExecutionHost::ClockSource& source)
         -> core::Result<void>;
 
-    // Bounded close retry. The first failure is latched; a later successful close does not erase
-    // the failed-run exit predicate. Close must run before the caller closes its backend/renderer.
+    // Bounded close retry shared across this owner's lifetime. The first failure is latched; once
+    // exhausted, later close and destructor paths do not start another attempt round. A later
+    // successful close does not erase the failed-run exit predicate. Close must run before the
+    // caller closes its backend/renderer.
     [[nodiscard]] auto close() -> core::Result<void>;
 
     [[nodiscard]] auto stopped() const noexcept -> bool {
@@ -86,6 +100,7 @@ class PlayerRealtimeOwner final {
     ExecutionHostPorts ports_;
     std::unique_ptr<ExecutionHost> host_;
     bool stopped_{};
+    bool naturallyFinished_{};
     bool closed_{};
     bool unrecoveredFailure_{};
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)

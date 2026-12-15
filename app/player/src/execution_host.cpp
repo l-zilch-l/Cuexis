@@ -150,8 +150,10 @@ auto ExecutionHost::awaitSession() -> SessionReply {
             // The sealed Pause/Resume/Stop prefix belongs to the reply being taken. Deliver it
             // before the terminal ACK: a later cleanup/ACK failure cannot retract an already sealed
             // event.
-            if (*result)
+            if (*result && consumedSessionSettlementJob_ != sessionJob_) {
+                consumedSessionSettlementJob_ = sessionJob_;
                 consumeSessionReply(**result);
+            }
 #endif
             take(session_->acknowledge(*sessionJob_));
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
@@ -546,20 +548,24 @@ void ExecutionHost::consumeSettlementReply(
     if (!settlementReplyIsDeliverable(reply))
         return;
     deliverSettlementEvents(reply.outcome->run, *reply.outcome, *reply.buffer);
-    deliverSettlementRun(*reply.outcome);
+    retainSettlementRun(*reply.outcome);
 }
 void ExecutionHost::consumeSessionReply(const playback::detail::SessionReply& reply) noexcept {
     if (const auto* paused = std::get_if<playback::detail::SessionPauseResult>(&reply)) {
         if (paused->buffer && paused->settlement &&
             settlementStepMatchesControl(paused->receipt.request, playback::ControlKind::pause) &&
-            settlementRunIsActive(paused->settlement->run))
+            paused->settlement->run == paused->settlement->outcome.run &&
+            settlementRunIsActive(paused->settlement->run)) {
             deliverSettlementEvents(paused->settlement->run, paused->settlement->outcome,
                                     *paused->buffer);
+            retainSettlementRun(paused->settlement->outcome);
+        }
         return;
     }
     if (const auto* resumed = std::get_if<playback::detail::SessionResumeResult>(&reply)) {
         if (resumed->buffer && resumed->settlement &&
             settlementStepMatchesControl(resumed->receipt.request, playback::ControlKind::resume) &&
+            resumed->settlement->run == resumed->settlement->outcome.run &&
             settlementRunIsActive(resumed->settlement->run))
             deliverSettlementEvents(resumed->settlement->run, resumed->settlement->outcome,
                                     *resumed->buffer);
@@ -570,35 +576,63 @@ void ExecutionHost::consumeSessionReply(const playback::detail::SessionReply& re
             deliverSettlementEvents(stopped->outcome->run, *stopped->outcome, *stopped->buffer);
     }
 }
-void ExecutionHost::deliverSettlementRun(const playback::GameplayAdvanceOutcome& outcome) noexcept {
-    // Defense in depth: the settlement gate already refused a foreign run; the completed-run rail
-    // additionally never accepts a score for a run that is not the active one.
-    if (!settlementRunIsActive(outcome.run))
+void ExecutionHost::retainSettlementRun(const playback::GameplayAdvanceOutcome& outcome) noexcept {
+    if (!settlementRunIsActive(outcome.run) || naturalSettled() || resultDelivered_ ||
+        outcome.status != playback::GameplayAdvanceStatus::Completed)
         return;
-    const auto value = playback::detail::completedRunFromOutcome(outcome.run, outcome);
-    if (!value)
-        return;
+    // A missing payload is itself authoritative. Never fill it from a later terminal.
+    natural_ = NaturalSettlement{outcome.run, outcome.score};
+}
+void ExecutionHost::deliverNatural() {
+    if (!naturalSettled() || !ports_.onRunFinished || resultDelivered_)
+        throw Failure{error("control_pending")};
+    if (!natural_->score)
+        throw Failure{core::Error{"player.session.result_unavailable",
+                                  "Completed run is missing its normalized score"}
+                          .withContext("reason", "missing_score")
+                          .withContext("sessionScope", std::to_string(context_.sessionScope))
+                          .withContext("runEpoch", std::to_string(context_.runEpoch))};
+    auto& rail = resultRail();
+    resultDelivered_ = true;
+    if (!rail.deliver({natural_->run, *natural_->score})) {
+        resultDelivered_ = false;
+        throw Failure{error("control_pending")};
+    }
+}
+auto ExecutionHost::resultRail() -> playback::detail::CompletedRunRail& {
     if (!runRail_) {
-        if (!ports_.onRunFinished)
-            return;
         runRail_.emplace([this](playback::detail::CompletedRun&& run) {
             completedRun_ = run;
-            if (ports_.onRunFinished)
-                ports_.onRunFinished(std::move(run));
+            ports_.onRunFinished(std::move(run));
         });
     }
-    if (runRail_->delivered() || resultDelivered_)
-        return;
-    resultDelivered_ = true;
-    if (!runRail_->deliver(*value))
-        resultDelivered_ = false;
+    return *runRail_;
 }
 #endif
-auto ExecutionHost::audio(AudioWorkerCommand command) -> AudioWorkerReply {
+void ExecutionHost::postAudio(AudioWorkerCommand command) {
     if (!audio_ || audioJob_)
         throw Failure{error("control_pending")};
     audioJob_ = take(audio_->post(std::move(command), true));
     audioDeadline_ = replyDeadline();
+}
+void ExecutionHost::acknowledgeAudio() {
+    const auto id = *audioJob_;
+    take(audio_->acknowledge(id));
+    audioJob_.reset();
+#if !defined(NDEBUG)
+    if (ports_.audioAcknowledgedForTest)
+        ports_.audioAcknowledgedForTest(id);
+#endif
+}
+auto ExecutionHost::pollAudio() -> std::optional<AudioWorkerReply> {
+    auto result = take(audio_->poll(*audioJob_));
+    if (!result)
+        return std::nullopt;
+    acknowledgeAudio();
+    return take(std::move(*result));
+}
+auto ExecutionHost::audio(AudioWorkerCommand command) -> AudioWorkerReply {
+    postAudio(std::move(command));
     return awaitAudio();
 }
 auto ExecutionHost::awaitAudio() -> AudioWorkerReply {
@@ -606,12 +640,8 @@ auto ExecutionHost::awaitAudio() -> AudioWorkerReply {
                               ? audioDeadline_
                               : std::min(audioDeadline_, closeDeadline_);
     for (;;) {
-        auto result = take(audio_->poll(*audioJob_));
-        if (result) {
-            take(audio_->acknowledge(*audioJob_));
-            audioJob_.reset();
-            return take(std::move(*result));
-        }
+        if (auto result = pollAudio())
+            return std::move(*result);
         if (closeNow() >= deadline) {
             pump(deadline);
             throw Failure{error("control_pending")};
@@ -733,6 +763,8 @@ void ExecutionHost::finish() {
         ++projectionScope_;
         invalidateRetained();
     }
+    if (control_.kind != ControlKind::pause)
+        frozenRedrawFromRequest_.reset();
 }
 void ExecutionHost::registerRenderer() {
     if (consumer_)

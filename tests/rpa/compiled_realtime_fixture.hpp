@@ -95,16 +95,32 @@ struct CompiledRealtimeFixture final {
     std::vector<pb::PlaybackAssetDescriptor> descriptors;
     std::shared_ptr<content::IContentProvider> provider;
 
-    explicit CompiledRealtimeFixture() {
+    explicit CompiledRealtimeFixture(bool withMainMusic = false) {
         const auto tests = Path{CUEXIS_SOURCE_DIR} / "tests";
         const auto assetsRoot =
             tests / "fixtures/chart_format_update/cfu_f_reference_project/assets";
         const auto twins = tests / "gameplay_packed/fixtures";
         auto indexed = readAssets(assetsRoot, "main");
-        provider = ok(content::FilesystemContentProvider::create({{"main", assetsRoot}}));
+        const auto musicRoot =
+            Path{CUEXIS_SOURCE_DIR} / "assets/projects/stage1d_project/assets/audio";
+        if (withMainMusic) {
+            const auto music = readFixture(musicRoot / "main.wav");
+            indexed.push_back({"audio.main",
+                               gp::ResourceAssetType::audio,
+                               "music",
+                               "main.wav",
+                               {},
+                               music.size(),
+                               core::detail::sha256(std::as_bytes(std::span{music}))});
+        }
+        std::vector<content::FilesystemContentRoot> roots{{"main", assetsRoot}};
+        if (withMainMusic)
+            roots.push_back({"music", musicRoot});
+        provider = ok(content::FilesystemContentProvider::create(std::move(roots)));
         for (const auto& row : indexed) {
             const auto type =
-                row.type == gp::ResourceAssetType::texture    ? pb::PlaybackAssetType::Texture
+                row.type == gp::ResourceAssetType::audio      ? pb::PlaybackAssetType::Audio
+                : row.type == gp::ResourceAssetType::texture  ? pb::PlaybackAssetType::Texture
                 : row.type == gp::ResourceAssetType::material ? pb::PlaybackAssetType::Material
                                                               : pb::PlaybackAssetType::Mesh;
             descriptors.push_back({row.id, type, row.rootId, row.logicalSource, row.dependencies});
@@ -122,8 +138,17 @@ struct CompiledRealtimeFixture final {
         admission.identities.engine.lateAlgorithmToken = "late.window.batch.v1";
         admission.identities.engine.factSemanticRevision = "fact.semantic.rpa.v1";
         admission.expectedCompiledDigest.reset();
-        const auto realtimeText =
-            readFixture(tests / "playback/fixtures/compiled_hold_units.chart.json");
+        auto realtimeText = readFixture(tests / "playback/fixtures/compiled_hold_units.chart.json");
+        if (withMainMusic) {
+            auto chart = ok(json::parse(realtimeText, {1U << 22, 128, 1U << 20}));
+            chart.object()->emplace("audio",
+                                    json::Value{json::Value::Object{
+                                        {"version", json::Value{std::uint64_t{1}}},
+                                        {"mainMusic", json::Value{json::Value::Object{
+                                                          {"domain", json::Value{"asset"}},
+                                                          {"id", json::Value{"audio.main"}}}}}}});
+            realtimeText = ok(json::serialize(chart));
+        }
         auto artifact =
             ok(gp::compilePreparedArtifact(realtimeText, {admission, docs, indexed, {}}, limits));
         REQUIRE(artifact.gameplay.records().executionProfile == "gameplay.execution.t4-k4.rpa.v1");

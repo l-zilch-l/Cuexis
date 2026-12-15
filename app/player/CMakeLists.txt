@@ -38,6 +38,10 @@ find_package(spdlog CONFIG REQUIRED)
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     target_sources(cuexis_player PRIVATE ${CUEXIS_EXECUTION_HOST_SOURCES} src/player_realtime_owner.cpp src/player_execution.cpp)
     target_link_libraries(cuexis_player PRIVATE cuexis::execution_host_support cuexis::cxc_candidate)
+else()
+    # Ordinary Player builds have no candidate execution_host_support library. Compile the
+    # standalone, non-candidate AudioWorker for the ordinary window device lifecycle.
+    target_sources(cuexis_player PRIVATE "${PROJECT_SOURCE_DIR}/app/execution_host/audio_worker.cpp")
 endif()
 if(CUEXIS_PLAYBACK_TRACE_HARNESS)
     if(NOT WIN32 OR NOT CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_PD_METRICS_TEST_ONLY OR CUEXIS_ALLOCATION_LIFETIME_OBSERVER)

@@ -1,5 +1,7 @@
 #include "session_worker_internal.hpp"
 
+#include <cuexis/playback/frame_layout_access.hpp>
+
 // The session command dispatch table and its per-command receipts.
 
 namespace cuexis::playback::detail {
@@ -81,24 +83,38 @@ using namespace worker_detail;
                         workerError("profile_incomplete", "Coherent command capacity missing"));
                 std::vector<std::optional<CoherentAdvanceRecord>> reserved(
                     static_cast<std::size_t>(*job.profile.retainedMessageCapacity));
+                if (configuration.testOnly && configuration.beforeSettlementForTest)
+                    configuration.beforeSettlementForTest(session, command);
+                // A compiled v5 session binds the v3 runtime owner and hands its unique owning
+                // buffer to the controller. Preallocate everything before begin so a failed
+                // startup leaves the session and owner state untouched. A legacy session keeps
+                // the historical monostate reply so its realtime path does not regress.
+                std::shared_ptr<GameplaySettlementBuffer> settlement;
+                auto prepared = experimental::prepareGameplaySettlementBuffer(session);
+                if (prepared) {
+                    settlement = std::make_shared<GameplaySettlementBuffer>(std::move(*prepared));
+                } else if (prepared.error().code() != "session.mutation_rejected" &&
+                           prepared.error().code() != "judgement.session.operation_state_invalid") {
+                    return core::unexpected(std::move(prepared.error()));
+                }
+                std::optional<double> presentationEndMs;
+                if (settlement) {
+                    auto end = FrameLayoutAccess::presentationEndMs(session);
+                    if (!end)
+                        return core::unexpected(std::move(end.error()));
+                    presentationEndMs = *end;
+                }
+                std::optional<SessionRealtimeStart> nextRealtime{job};
                 auto started = session.beginRealtimeGameplay(job.profile, job.mapping, job.context,
                                                              job.monotonicDomain);
-                if (started) {
-                    realtime = job;
-                    coherent = std::move(reserved);
-                    // A compiled v5 session binds the v3 runtime owner and hands its unique
-                    // owning buffer to the controller. A legacy session keeps the historical
-                    // monostate reply so its realtime path does not regress.
-                    auto prepared = experimental::prepareGameplaySettlementBuffer(session);
-                    if (prepared) {
-                        return SessionReply{SessionRealtimeStarted{
-                            std::make_shared<GameplaySettlementBuffer>(std::move(*prepared))}};
-                    }
-                    if (prepared.error().code() != "session.mutation_rejected" &&
-                        prepared.error().code() != "judgement.session.operation_state_invalid")
-                        return core::unexpected(prepared.error());
-                }
-                return reply(std::move(started));
+                if (!started)
+                    return reply(std::move(started));
+                realtime.emplace(std::move(*nextRealtime));
+                coherent.swap(reserved);
+                if (settlement)
+                    return SessionReply{
+                        SessionRealtimeStarted{std::move(settlement), presentationEndMs}};
+                return SessionReply{std::monostate{}};
             } else if constexpr (std::is_same_v<T, SessionCaptureDelivery>) {
                 return reply(session.deliverGameplayCapture(job.delivery, job.clock, now()));
             } else if constexpr (std::is_same_v<T, std::shared_ptr<GameplaySettlementCommand>>) {
@@ -106,59 +122,58 @@ using namespace worker_detail;
                     return core::unexpected(
                         workerError("context_stale", "Settlement envelope is empty"));
                 const auto actualNow = now();
-                auto failedSettlement = [&](core::Error cause) -> core::Result<SessionReply> {
-                    auto settlement = std::make_shared<SessionSettlementReply>();
-                    settlement->buffer =
-                        std::make_shared<GameplaySettlementBuffer>(std::move(job->buffer));
-                    settlement->error = std::move(cause);
-                    return SessionReply{std::move(settlement)};
-                };
-                GameplaySealedSettlement sealed;
-                std::optional<GameplayAdvanceDecision> advance;
-                GameplayExecutionContext originContext;
-                if (auto* capture = std::get_if<SessionCaptureDelivery>(&job->operation)) {
-                    auto delivered = experimental::captureGameplayDelivery(
-                        session, capture->delivery, capture->clock, actualNow, job->buffer);
-                    if (!delivered)
-                        return failedSettlement(delivered.error());
-                    if (delivered->settlement) {
-                        sealed = *delivered->settlement;
-                        // The capture reply must carry the original waiting request's terminal
-                        // decision, not only the sealed outcome; the host consumes the decision
-                        // while the owning settlement value stays in this reply.
-                        auto decision = session.queryGameplayAdvance(sealed.requestId);
-                        if (!decision)
-                            return failedSettlement(decision.error());
-                        advance = *decision;
-                    }
-                    originContext = capture->delivery.context;
-                } else {
-                    auto& request = std::get<SessionCoherentAdvance>(job->operation);
-                    auto mapped =
-                        HostCoordinationAccess::mapRealtimeClock(session, request.clock, actualNow);
-                    if (!mapped)
-                        return failedSettlement(mapped.error());
-                    auto advanced = experimental::requestGameplayAdvanceSettlement(
-                        session,
-                        {request.context,
-                         request.requestId,
-                         request.commandOrdinal,
-                         {mapped->horizon}},
-                        request.clock, actualNow, job->buffer);
-                    if (!advanced)
-                        return failedSettlement(advanced.error());
-                    advance = advanced->decision;
-                    if (advanced->settlement)
-                        sealed = *advanced->settlement;
-                    originContext = request.context;
-                }
+                if (configuration.testOnly && configuration.beforeSettlementForTest)
+                    configuration.beforeSettlementForTest(session, command);
+                // Allocate reply storage before a call can seal. In every return path the same
+                // envelope carries the P slot, any seal and the independent operation error.
                 auto settlement = std::make_shared<SessionSettlementReply>();
                 settlement->buffer =
                     std::make_shared<GameplaySettlementBuffer>(std::move(job->buffer));
-                settlement->outcome = sealed.outcome;
-                settlement->origin = RealtimeAdvanceOrigin{
-                    originContext, sealed.requestId, sealed.commandOrdinal, sealed.decisionOrdinal};
-                settlement->advance = advance;
+                std::optional<GameplaySealedSettlement> sealed;
+                GameplayExecutionContext originContext;
+                if (auto* capture = std::get_if<SessionCaptureDelivery>(&job->operation)) {
+                    originContext = capture->delivery.context;
+                    auto delivered = HostCoordinationAccess::captureSettlement(
+                        session, capture->delivery, capture->clock, actualNow, *settlement->buffer,
+                        sealed);
+                    if (!delivered) {
+                        settlement->error = std::move(delivered.error());
+                    } else if (sealed) {
+                        // The capture job that unblocked Waiting owns the seal. Failure to query
+                        // the original decision must not discard that seal.
+                        auto decision = session.queryGameplayAdvance(sealed->requestId);
+                        if (decision)
+                            settlement->advance = std::move(*decision);
+                        else
+                            settlement->error = std::move(decision.error());
+                    }
+                } else {
+                    const auto& request = std::get<SessionCoherentAdvance>(job->operation);
+                    originContext = request.context;
+                    auto mapped =
+                        HostCoordinationAccess::mapRealtimeClock(session, request.clock, actualNow);
+                    if (!mapped) {
+                        settlement->error = std::move(mapped.error());
+                    } else {
+                        auto advanced = HostCoordinationAccess::requestAdvanceSettlement(
+                            session,
+                            {request.context,
+                             request.requestId,
+                             request.commandOrdinal,
+                             {mapped->horizon}},
+                            request.clock, actualNow, *settlement->buffer, sealed);
+                        if (advanced)
+                            settlement->advance = std::move(advanced->decision);
+                        else
+                            settlement->error = std::move(advanced.error());
+                    }
+                }
+                if (sealed) {
+                    settlement->outcome = std::move(sealed->outcome);
+                    settlement->origin =
+                        RealtimeAdvanceOrigin{originContext, sealed->requestId,
+                                              sealed->commandOrdinal, sealed->decisionOrdinal};
+                }
                 return SessionReply{std::move(settlement)};
             } else if constexpr (std::is_same_v<T, SessionAdvance>) {
                 return reply(session.requestGameplayAdvance(job.request, job.clock, now()));
@@ -611,15 +626,21 @@ using namespace worker_detail;
                     auto entered = fence(job.proof);
                     if (!entered)
                         return core::unexpected(entered.error());
-                    std::optional<GameplayStepSettlement> settlement;
-                    auto receipt = HostCoordinationAccess::applyPauseSettlement(
-                        session, *software, job.request, now(), *job.buffer, settlement);
-                    if (!receipt)
-                        return core::unexpected(receipt.error());
+                    if (!job.buffer)
+                        return core::unexpected(
+                            workerError("context_stale", "Settlement buffer is absent"));
+                    if (configuration.testOnly && configuration.beforeSettlementForTest)
+                        configuration.beforeSettlementForTest(session, command);
                     SessionPauseResult result;
-                    result.receipt = std::move(*receipt);
+                    result.receipt.request = job.request;
                     result.buffer = std::move(job.buffer);
-                    result.settlement = std::move(settlement);
+                    auto receipt = HostCoordinationAccess::applyPauseSettlement(
+                        session, *software, job.request, now(), *result.buffer, result.settlement,
+                        result.error);
+                    if (receipt)
+                        result.receipt = std::move(*receipt);
+                    else if (!result.error)
+                        result.error = std::move(receipt.error());
                     return SessionReply{std::move(result)};
                 } else if constexpr (std::is_same_v<T, SessionResume>) {
                     auto old = software->query(job.request.key);
@@ -644,16 +665,22 @@ using namespace worker_detail;
                     auto entered = fence(job.proof);
                     if (!entered)
                         return core::unexpected(entered.error());
-                    std::optional<GameplayStepSettlement> settlement;
+                    if (!job.buffer)
+                        return core::unexpected(
+                            workerError("context_stale", "Settlement buffer is absent"));
+                    if (configuration.testOnly && configuration.beforeSettlementForTest)
+                        configuration.beforeSettlementForTest(session, command);
+                    SessionResumeResult result;
+                    result.receipt.request = job.request;
+                    result.buffer = std::move(job.buffer);
                     auto receipt = HostCoordinationAccess::applyResumeSettlement(
                         session, *software, job.request, job.reconciliation, job.context, job.clock,
-                        now(), &job.routeReceipt, job.tailResumeAt, *job.buffer, settlement);
-                    if (!receipt)
-                        return core::unexpected(receipt.error());
-                    SessionResumeResult result;
-                    result.receipt = std::move(*receipt);
-                    result.buffer = std::move(job.buffer);
-                    result.settlement = std::move(settlement);
+                        now(), &job.routeReceipt, job.tailResumeAt, *result.buffer,
+                        result.settlement, result.error);
+                    if (receipt)
+                        result.receipt = std::move(*receipt);
+                    else if (!result.error)
+                        result.error = std::move(receipt.error());
                     return SessionReply{std::move(result)};
                 } else if constexpr (std::is_same_v<T, SessionStop>) {
                     auto buffer = job.buffer;
@@ -690,32 +717,46 @@ using namespace worker_detail;
                             return reject(
                                 workerError("clock_invalid",
                                             "StopCut capture upper bound changed before advance"));
-                        auto outcome = experimental::advanceGameplayStopCut(
+                        if (configuration.testOnly && configuration.beforeSettlementForTest)
+                            configuration.beforeSettlementForTest(session, command);
+                        SessionStopResult result;
+                        result.proof =
+                            HostStopProof{query->run, query->acceptedThrough, job.cutoff};
+                        auto stopped = HostCoordinationAccess::applyStopSettlement(
                             session,
                             GameplayStopCut{query->run, query->acceptedThrough, job.cutoff},
-                            *buffer);
-                        if (!outcome) {
-                            SessionStopResult rejected;
-                            rejected.proof =
-                                HostStopProof{query->run, query->acceptedThrough, job.cutoff};
-                            rejected.buffer = std::move(buffer);
-                            rejected.error = outcome.error();
-                            return SessionReply{std::move(rejected)};
-                        }
-                        auto receipt = hostStopReceipt(
-                            HostStopProof{query->run, query->acceptedThrough, job.cutoff},
-                            std::move(*outcome));
-                        if (!receipt)
-                            return reject(receipt.error());
-                        SessionStopResult result;
-                        result.proof = receipt->proof;
-                        result.outcome = std::move(receipt->outcome);
+                            *buffer, result.outcome);
+                        if (!stopped)
+                            result.error = std::move(stopped.error());
                         result.buffer = std::move(buffer);
                         return SessionReply{std::move(result)};
                     } catch (...) {
                         return reject(
                             core::Error{"host.rpa.stop_exception", "Session Stop dispatch failed"});
                     }
+                } else if constexpr (std::is_same_v<T, SessionRetry>) {
+                    if (!realtime)
+                        return core::unexpected(
+                            workerError("profile_incomplete", "Retry realtime profile absent"));
+                    auto applied = HostCoordinationAccess::applyRetry(
+                        session, *software, job.request, job.proof, realtime->profile,
+                        realtime->monotonicDomain);
+                    if (applied && applied->status == StepStatus::applied) {
+                        const auto& next = *job.request.target.nextContext;
+                        if (next.runEpoch > realtime->context.runEpoch) {
+                            realtime->context = {next.sessionScope, next.clockSegment,
+                                                 next.runEpoch};
+                            for (auto& record : coherent)
+                                record.reset();
+                        }
+                    }
+                    return reply(std::move(applied));
+                } else if constexpr (std::is_same_v<T, SessionRetryBuffer>) {
+                    auto buffer = experimental::prepareGameplaySettlementBuffer(session);
+                    if (!buffer)
+                        return core::unexpected(std::move(buffer.error()));
+                    return SessionReply{SessionRealtimeStarted{
+                        std::make_shared<GameplaySettlementBuffer>(std::move(*buffer))}};
                 } else if constexpr (std::is_same_v<T, SessionSeek>) {
                     // Seek re-materialises execution state; bill it to the execution
                     // domain instead of the command envelope.

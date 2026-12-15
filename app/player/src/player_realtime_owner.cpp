@@ -17,7 +17,7 @@ PlayerRealtimeOwner::~PlayerRealtimeOwner() {
 }
 
 auto PlayerRealtimeOwner::start(playback::PlaybackSource source,
-                                std::optional<playback::GameplayContent> gameplay)
+                                std::optional<playback::GameplayContent> gameplay, bool startSilent)
     -> core::Result<void> {
     if (host_)
         return core::unexpected(
@@ -28,7 +28,7 @@ auto PlayerRealtimeOwner::start(playback::PlaybackSource source,
         return core::unexpected(std::move(created.error()));
     }
     host_ = std::move(*created);
-    auto loaded = host_->load(std::move(source), std::move(gameplay));
+    auto loaded = host_->load(std::move(source), std::move(gameplay), startSilent);
     if (!loaded) {
         unrecoveredFailure_ = true;
         return core::unexpected(std::move(loaded.error()));
@@ -45,6 +45,49 @@ auto PlayerRealtimeOwner::tick(const playback::ClockObservation& clock)
     if (!advanced && host_->failedUnrecovered())
         unrecoveredFailure_ = true;
     return advanced;
+}
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto PlayerRealtimeOwner::retry() -> core::Result<void> {
+    if (stopped_ && !naturallyFinished_)
+        return {};
+    if (!host_ || closed_)
+        return core::unexpected(
+            core::Error{"player.realtime.not_running", "Realtime owner has no active host"});
+    auto retried = host_->retry();
+    if (retried) {
+        stopped_ = false;
+        naturallyFinished_ = false;
+    }
+    if (!retried && host_->failedUnrecovered())
+        unrecoveredFailure_ = true;
+    return retried;
+}
+#endif
+
+auto PlayerRealtimeOwner::tailExecuted(
+    const playback::GameplayAdvanceDecision& decision) const noexcept -> bool {
+    if (!host_ || stopped_ || closed_ || host_->state() != playback::detail::HostState::running ||
+        !host_->tail() || decision.disposition != playback::GameplayAdvanceDisposition::Executed)
+        return false;
+    const auto& current = host_->context();
+    const playback::GameplayExecutionContext execution{current.sessionScope, current.clockSegment,
+                                                       current.runEpoch};
+    return decision.request.context == execution &&
+           decision.request.horizon.value >= host_->tail()->terminalHorizon;
+}
+
+auto PlayerRealtimeOwner::finishNatural() -> core::Result<void> {
+    if (!host_ || stopped_ || closed_ || !host_->naturalSettled() ||
+        host_->state() != playback::detail::HostState::running)
+        return core::unexpected(
+            core::Error{"player.realtime.not_running", "No active settled run"});
+    stopped_ = true;
+    auto finished = host_->finishNatural();
+    naturallyFinished_ = finished.has_value();
+    if (!finished)
+        unrecoveredFailure_ = true;
+    return finished;
 }
 
 auto PlayerRealtimeOwner::stop(const ExecutionHost::ClockSource& source) -> core::Result<void> {
@@ -95,10 +138,11 @@ auto PlayerRealtimeOwner::stop(playback::GameplayTick cutoff,
 auto PlayerRealtimeOwner::close() -> core::Result<void> {
     if (!host_ || closed_)
         return {};
-    // Bounded retry: a host cleanup failure is not fatal until the budget is spent, but a later
-    // success must not hide a run that failed before the close attempt.
+    // Bounded retry: the budget belongs to this owner lifecycle, so repeated close calls and
+    // destruction cannot start another round. A host cleanup failure is not fatal until the budget
+    // is spent, but a later success must not hide a run that failed before the close attempt.
     constexpr std::uint32_t maxAttempts = 64;
-    for (std::uint32_t attempt = 0; attempt != maxAttempts; ++attempt) {
+    while (closeAttempts_ < maxAttempts) {
         ++closeAttempts_;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
         auto closed = closeAttemptForTest_ ? closeAttemptForTest_() : host_->close();

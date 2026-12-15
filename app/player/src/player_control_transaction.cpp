@@ -320,7 +320,8 @@ auto PlayerController::runLoad(PlayerCommand& command) -> core::Result<void> {
     auto* const loaded = bundle->session.get();
     auto result = commitBundle(*loaded, std::move(bundle->session), std::move(bundle->prepared),
                                bundle->mode, bundle->config, true, false);
-    if (!result && state_ != player_support::PlayerAppState::Failed) {
+    if (!result && state_ != player_support::PlayerAppState::Failed &&
+        !isPlayerQuitCancellation(result.error())) {
         // A prepare/precheck failure during the first installation stops the application as
         // Failed; F5 Reload is the recovery entry.
         publishFailure("load_commit", PlayerFailureKind::Run);
@@ -402,25 +403,16 @@ auto PlayerController::runReload(PlayerCommand& command) -> core::Result<void> {
                                   sessionConfig_, true, true);
     if (!committed) {
         auto error = std::move(committed.error());
-        if (state_ != player_support::PlayerAppState::Failed &&
-            !isPresentationPrepareFailure(error)) {
-            // The commit-stage failure also leaves A published. Stop its output and enter Failed;
-            // a presentation failure keeps the in-place replay path until retained-content
-            // presentation recovery exists.
+        if (!isPlayerQuitCancellation(error) && !isPresentationPrepareFailure(error)) {
+            // commitBundle cleans any replacement it activated before publishing Failed. This
+            // outer stop remains a final guard for failures that escaped before that cleanup;
+            // a presentation failure keeps the previous in-place replay path.
             stopPlaybackAfterFailure();
-            publishFailure("reload_commit", PlayerFailureKind::Run);
-        }
-        return core::unexpected(std::move(error).withContext("command", "reload"));
-    }
-    // The same-device replacement continues a playing stream; the application still commits
-    // silently paused, so freeze the replacement at its committed position.
-    if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_ != nullptr) {
-        const auto sample = audioSeat_->transport().snapshot();
-        if (sample.source.state == audio::PlaybackState::Playing) {
-            if (auto paused = audioSeat_->transport().pause(); !paused) {
-                return core::unexpected(std::move(paused.error()).withContext("command", "reload"));
+            if (state_ != player_support::PlayerAppState::Failed) {
+                publishFailure("reload_commit", PlayerFailureKind::Run);
             }
         }
+        return core::unexpected(std::move(error).withContext("command", "reload"));
     }
     return {};
 }
@@ -458,7 +450,7 @@ auto PlayerController::runRebuild(PlayerCommand& command) -> core::Result<void> 
         }
         auto result = commitBundle(*session_, nullptr, std::move(*prepared), activeMode_,
                                    sessionConfig_, false, false);
-        if (!result) {
+        if (!result && !isPlayerQuitCancellation(result.error())) {
             publishFailure("renderer_rebuild_commit", PlayerFailureKind::Run);
         }
         return result;
@@ -701,7 +693,9 @@ auto PlayerController::runRetry() -> core::Result<void> {
     // A retry that cannot restore its devices or start the new run publishes Failed; it never
     // leaves the application advertised as Playing/Paused after the old transport was stopped.
     const auto fail = [this](core::Error error, PlayerFailureKind kind) -> core::Result<void> {
-        publishFailure("retry", kind);
+        if (!isPlayerQuitCancellation(error)) {
+            publishFailure("retry", kind);
+        }
         return core::unexpected(std::move(error).withContext("command", "retry"));
     };
     if (auto reconnected = reconnectAudioForRetry(); !reconnected) {
@@ -756,8 +750,7 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
                                     playback::PreparedPlayback&& prepared,
                                     playback::PlaybackMode mode,
                                     player_support::ResolvedSessionConfig config,
-                                    bool restartTimeline, [[maybe_unused]] bool keepPaused)
-    -> core::Result<void> {
+                                    bool restartTimeline, bool keepPaused) -> core::Result<void> {
     // Step 1: validate the content metadata and freeze this operation's time and configuration.
     const auto* info = prepared.contentInfo();
     if (info == nullptr) {
@@ -793,11 +786,58 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
     }
 
     const bool needsAudio = mode == playback::PlaybackMode::CuexisAudio;
-    const bool deviceChanges =
-        needsAudio ? (audioSeat_ == nullptr || activeMode_ != mode) : (audioSeat_ != nullptr);
+    const bool seatMatchesMode = audioSeat_ != nullptr && activeMode_ == mode;
+    audio::PlaybackState seatState = audio::PlaybackState::Empty;
+    if (seatMatchesMode) {
+        seatState = audioSeat_->transport().snapshot().source.state;
+    }
+    const bool currentSeatReusable = seatMatchesMode && seatState != audio::PlaybackState::Empty &&
+                                     seatState != audio::PlaybackState::Error;
+    const bool deviceChanges = needsAudio ? !currentSeatReusable : (audioSeat_ != nullptr);
+    const bool sameDeviceReplacement = needsAudio && !deviceChanges && audioSeat_ != nullptr;
     // The source position the new stream must start at, whether it replaces the stream on the
     // current device or is the first stream of a freshly opened one.
     const double startPositionMs = restartTimeline ? 0.0 : lastSourcePositionMs_;
+
+    // Failure cleanup. A same-device failure keeps the seat object (now silent) so the published
+    // A handle remains valid for Retry/Reload; a newly opened seat is explicitly unloaded and
+    // destroyed before its clip is removed.
+    const auto retireCurrentSeat = [this]() noexcept {
+        if (audioSeat_ == nullptr) {
+            return;
+        }
+        try {
+            if (auto unloaded = audioSeat_->unload(); unloaded) {
+                return;
+            }
+        } catch (...) {
+        }
+        logger_.warn("player.audio", "The failed replacement audio seat could not be unloaded");
+        audioSeat_.reset();
+    };
+    const auto cancelStagedReplacement = [&]() noexcept {
+        if (!sameDeviceReplacement || audioSeat_ == nullptr) {
+            return;
+        }
+        if (auto cancelled = audioSeat_->cancelReplacement(); !cancelled) {
+            logger_.warn("player.audio", "A staged audio replacement could not be cancelled");
+            retireCurrentSeat();
+        }
+    };
+    const auto releaseStagedSeat = [this](std::unique_ptr<PlayerAudioSeat>& seat) noexcept {
+        if (seat == nullptr) {
+            return;
+        }
+        try {
+            if (auto unloaded = seat->unload(); !unloaded) {
+                logger_.warn("player.audio", "An uncommitted audio device could not be unloaded");
+            }
+        } catch (...) {
+            logger_.warn("player.audio", "Uncommitted audio device cleanup threw an exception");
+        }
+        seat.reset();
+    };
+
     std::optional<audio::AudioClipHandle> replacementClip;
     if (needsAudio) {
         auto clip = ports_.prepareClip(prepared, audioStore_);
@@ -808,9 +848,10 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
         replacementClip = *clip;
         // A same-device replacement completes its stream preparation here, so no allocation is
         // deferred until after the previous stream is closed.
-        if (!deviceChanges && audioSeat_ != nullptr) {
+        if (sameDeviceReplacement) {
             if (auto staged = audioSeat_->prepareReplacement(*replacementClip, startPositionMs);
                 !staged) {
+                cancelStagedReplacement();
                 discardClip(replacementClip);
                 renderer_.discard(std::move(*candidate));
                 return core::unexpected(
@@ -822,9 +863,29 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
     // Step 3: precheck every owner, generation, and token. Nothing after this point may fail
     // because a candidate went stale.
     if (auto accepted = renderer_.accepts(*candidate); !accepted) {
+        cancelStagedReplacement();
         discardClip(replacementClip);
         renderer_.discard(std::move(*candidate));
         return core::unexpected(std::move(accepted.error()).withContext("stage", "precheck"));
+    }
+
+    // Reload commits silently paused. Make the outgoing stream silent before any switch: the
+    // transport's replacement activation preserves Playing, and a worker operation may have
+    // pumped a Quit while waiting. Nothing after a wait may restart playback.
+    if (keepPaused && audioSeat_ != nullptr) {
+        const auto before = audioSeat_->transport().snapshot().source.state;
+        if (before == audio::PlaybackState::Playing) {
+            if (auto paused = audioSeat_->transport().pause(); !paused) {
+                auto error = std::move(paused.error());
+                retireCurrentSeat();
+                discardClip(replacementClip);
+                renderer_.discard(std::move(*candidate));
+                if (!isPlayerQuitCancellation(error)) {
+                    publishFailure("audio_pause", PlayerFailureKind::Audio);
+                }
+                return core::unexpected(std::move(error).withContext("stage", "audio_pause"));
+            }
+        }
     }
 
     // Step 4: activate audio. This is the last step allowed to fail on a physical device.
@@ -832,29 +893,70 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
     if (needsAudio && deviceChanges) {
         auto opened = ports_.openAudio(replacementClip, gain_, startPositionMs);
         if (!opened) {
+            auto error = std::move(opened.error());
             discardClip(replacementClip);
             renderer_.discard(std::move(*candidate));
-            publishFailure("audio_activation", PlayerFailureKind::Audio);
-            return core::unexpected(
-                std::move(opened.error()).withContext("stage", "audio_activate"));
+            if (!isPlayerQuitCancellation(error)) {
+                publishFailure("audio_activation", PlayerFailureKind::Audio);
+            }
+            return core::unexpected(std::move(error).withContext("stage", "audio_activate"));
         }
         stagedSeat = std::move(*opened);
-    } else if (needsAudio && audioSeat_ != nullptr) {
+    } else if (sameDeviceReplacement) {
         if (auto activated = audioSeat_->activateReplacement(); !activated) {
+            auto error = std::move(activated.error());
+            if (auto cancelled = audioSeat_->cancelReplacement(); !cancelled) {
+                logger_.warn("player.audio", "A failed audio replacement could not be cancelled");
+                retireCurrentSeat();
+            } else {
+                const auto after = audioSeat_->transport().snapshot().source.state;
+                if (after == audio::PlaybackState::Playing ||
+                    after == audio::PlaybackState::Error) {
+                    retireCurrentSeat();
+                }
+            }
             discardClip(replacementClip);
             renderer_.discard(std::move(*candidate));
-            publishFailure("audio_activation", PlayerFailureKind::Audio);
-            return core::unexpected(
-                std::move(activated.error()).withContext("stage", "audio_activate"));
+            if (!isPlayerQuitCancellation(error)) {
+                publishFailure("audio_activation", PlayerFailureKind::Audio);
+            }
+            return core::unexpected(std::move(error).withContext("stage", "audio_activate"));
         }
     }
 
     // Step 5: the no-failure content exchange.
     if (auto committed = session.commit(std::move(prepared)); !committed) {
+        auto error = std::move(committed.error());
+        if (stagedSeat != nullptr) {
+            releaseStagedSeat(stagedSeat);
+        } else if (needsAudio && audioSeat_ != nullptr) {
+            retireCurrentSeat();
+        }
         discardClip(replacementClip);
         renderer_.discard(std::move(*candidate));
         publishFailure("commit", PlayerFailureKind::Run);
-        return core::unexpected(std::move(committed.error()).withContext("stage", "commit"));
+        return core::unexpected(std::move(error).withContext("stage", "commit"));
+    }
+    // A no-audio ChartClock scene publishes its finite tail with the committed descriptor. Query it
+    // before activating the new presentation so an invalid boundary never exposes a candidate or a
+    // replacement audio seat as the active run. `nullopt` is the contracted explicit-unbounded
+    // case; a finite zero is a valid empty/static tail.
+    auto presentationEnd = mode == playback::PlaybackMode::ChartClock
+                               ? queryPresentationEnd(session)
+                               : core::Result<std::optional<double>>{std::nullopt};
+    if (!presentationEnd) {
+        auto error = std::move(presentationEnd.error());
+        if (sameDeviceReplacement) {
+            cancelStagedReplacement();
+        } else if (stagedSeat != nullptr) {
+            releaseStagedSeat(stagedSeat);
+        } else if (needsAudio && audioSeat_ != nullptr) {
+            retireCurrentSeat();
+        }
+        discardClip(replacementClip);
+        renderer_.discard(std::move(*candidate));
+        publishFailure("presentation_end", PlayerFailureKind::Run);
+        return core::unexpected(std::move(error).withContext("stage", "presentation_end"));
     }
     renderer_.activate(std::move(*candidate));
 
@@ -880,6 +982,7 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
     activeMode_ = mode;
     sessionConfig_ = config;
     timingOffsetMs_ = timingOffsetMs;
+    presentationEndMs_ = *presentationEnd;
     // A ChartClock bundle has no transport to reposition, so the frame loop rebases the chart
     // clock on its next sample: to zero for a restart, or to the pre-transaction time for a keep.
     if (mode == playback::PlaybackMode::ChartClock) {
@@ -965,6 +1068,7 @@ auto PlayerController::shutdown() -> core::Result<void> {
     failureKind_ = PlayerFailureKind::None;
     wasPlayingBeforePresentationFault_ = false;
     rebuildSuccessState_.reset();
+    presentationEndMs_.reset();
     state_ = player_support::PlayerAppState::Empty;
     return first;
 }

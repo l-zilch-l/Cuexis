@@ -1,5 +1,11 @@
 #include "player_control_fixture.hpp"
 
+#include <cuexis/playback/frame_layout_access.hpp>
+
+#include <catch2/generators/catch_generators.hpp>
+
+#include <cmath>
+
 // Seek, reload, device observation, input and shutdown cases.
 
 TEST_CASE("PlayerController reload reopens the first locked source",
@@ -219,6 +225,154 @@ TEST_CASE("PlayerController loads content with no audio track and no object",
     const auto snapshot = fixture.controller->session().extractFrame({.width = 64, .height = 64});
     REQUIRE(snapshot.has_value());
     CHECK(snapshot->objects.empty());
+}
+
+TEST_CASE("PlayerController finishes a finite no-audio tail only after a playing advance",
+          "[player][control][command][natural-end][no-audio]") {
+    Fixture fixture;
+    REQUIRE(fixture.load(chartClockProject).has_value());
+    const auto end = cuexis::playback::detail::FrameLayoutAccess::presentationEndMs(
+        fixture.controller->session());
+    REQUIRE(end.has_value());
+    REQUIRE(end->has_value());
+    const double tailMs = end->value();
+    REQUIRE(std::isfinite(tailMs));
+    REQUIRE(tailMs > 0.0);
+
+    // A frame observed while Loaded is not an advance. The zero-delta first Playing sample is a
+    // baseline; the first positive advance that reaches the tail confirms it.
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = tailMs + 1.0, .simulationDeltaTimeMs = 16.0});
+    CHECK(fixture.controller->state() == PlayerAppState::Loaded);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
+
+    REQUIRE(fixture.play().has_value());
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = tailMs - 1.0, .simulationDeltaTimeMs = 0.0});
+    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
+
+    // Pause freezes the run and prevents a crossing frame from ending it. Resume starts a new
+    // observation segment; only its later advance may reach the tail.
+    REQUIRE(fixture.pause().has_value());
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = tailMs + 1.0, .simulationDeltaTimeMs = 16.0});
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
+    REQUIRE(fixture.play().has_value());
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = tailMs - 1.0, .simulationDeltaTimeMs = 0.0});
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = tailMs, .simulationDeltaTimeMs = 16.0});
+    CHECK(fixture.controller->state() == PlayerAppState::Stopped);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::NaturalEnd);
+
+    // Reload and Retry install new runs with a fresh marker and a freshly observed tail. Neither
+    // inherits the previous run's completed state.
+    REQUIRE(fixture.reload().has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Paused);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
+    const auto reloadedEnd = cuexis::playback::detail::FrameLayoutAccess::presentationEndMs(
+        fixture.controller->session());
+    REQUIRE(reloadedEnd.has_value());
+    REQUIRE(reloadedEnd->has_value());
+    CHECK(reloadedEnd->value() == Catch::Approx(tailMs));
+    REQUIRE(fixture.play().has_value());
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = tailMs - 1.0, .simulationDeltaTimeMs = 0.0});
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = tailMs, .simulationDeltaTimeMs = 16.0});
+    REQUIRE(fixture.controller->state() == PlayerAppState::Stopped);
+    REQUIRE(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::NaturalEnd);
+
+    REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Retry}).has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
+    fixture.controller->noteRuntimeFrame(cuexis::playback::RuntimeFrame{.chartTimeMs = 0.0});
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = tailMs, .simulationDeltaTimeMs = 16.0});
+    CHECK(fixture.controller->state() == PlayerAppState::Stopped);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::NaturalEnd);
+}
+
+TEST_CASE("PlayerController accepts a no-audio seek beyond the tail without ending",
+          "[player][control][command][seek][natural-end]") {
+    Fixture fixture;
+    REQUIRE(fixture.load(chartClockProject).has_value());
+    const auto end = cuexis::playback::detail::FrameLayoutAccess::presentationEndMs(
+        fixture.controller->session());
+    REQUIRE(end.has_value());
+    REQUIRE(end->has_value());
+    const double tailMs = end->value();
+    REQUIRE(fixture.play().has_value());
+
+    const double targetMs = tailMs + 5000.0;
+    REQUIRE(fixture.seek(targetMs).has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
+
+    // Seek itself does not complete the run. The discontinuity's first sample is a baseline, and
+    // the following advancing sample confirms the tail at the accepted seek target.
+    fixture.controller->noteRuntimeFrame(
+        cuexis::playback::RuntimeFrame{.chartTimeMs = targetMs, .simulationDeltaTimeMs = 0.0});
+    CHECK(fixture.controller->state() == PlayerAppState::Playing);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::None);
+    fixture.controller->noteRuntimeFrame(cuexis::playback::RuntimeFrame{
+        .chartTimeMs = targetMs + 16.0, .simulationDeltaTimeMs = 16.0});
+    CHECK(fixture.controller->state() == PlayerAppState::Stopped);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::NaturalEnd);
+}
+
+TEST_CASE("PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "[player][control][command][natural-end][window]") {
+    Fixture fixture;
+    const bool empty = GENERATE(false, true);
+    if (empty) {
+        fixture.sourceProject.clear();
+        fixture.explicitChart = std::string{objectlessChart};
+        REQUIRE(fixture.apply(PlayerCommand{.kind = PlayerCommandKind::Load}).has_value());
+    } else {
+        REQUIRE(fixture.load(chartClockProject).has_value());
+    }
+    const auto end = cuexis::playback::detail::FrameLayoutAccess::presentationEndMs(
+        fixture.controller->session());
+    REQUIRE(end.has_value());
+    REQUIRE(end->has_value());
+    REQUIRE(end->value() == Catch::Approx(empty ? 0.0 : 1750.0));
+    REQUIRE(fixture.play().has_value());
+
+    ScriptedSurface surface{std::vector<std::vector<PlayerInputAction>>(5)};
+    std::uint32_t timelineCalls = 0;
+    std::uint32_t submitCalls = 0;
+    cuexis::player::PlayerFrameLoop loop{.controller = *fixture.controller,
+                                         .renderer = fixture.renderer,
+                                         .surface = surface,
+                                         .smokeTest = false,
+                                         .audioSmokeTest = false,
+                                         .diagnostics = nullptr,
+                                         .hooks = {},
+                                         .logger = *fixture.logger};
+    loop.hooks.afterTimelineAdvance =
+        [&](cuexis::player::PlayerClockContext& context) -> Result<void> {
+        REQUIRE(context.runtimeFrame.has_value());
+        context.runtimeFrame->chartTimeMs = timelineCalls == 0 ? 0.0 : end->value();
+        context.runtimeFrame->simulationDeltaTimeMs = context.runtimeFrame->chartTimeMs;
+        ++timelineCalls;
+        return {};
+    };
+    loop.hooks.beforeSubmit = [&](const cuexis::playback::FrameSnapshot&,
+                                  std::uint32_t) -> Result<void> {
+        ++submitCalls;
+        return {};
+    };
+
+    // The scripted surface still gets polled after the natural end. The loop exits only when that
+    // surface asks to quit; it does not render another frame for the already completed run.
+    REQUIRE(runPlayerFrameLoop(loop).has_value());
+    CHECK(fixture.controller->state() == PlayerAppState::Stopped);
+    CHECK(fixture.controller->runEndReason() == cuexis::player::PlayerRunEndReason::NaturalEnd);
+    CHECK(timelineCalls == (empty ? 1U : 2U));
+    CHECK(submitCalls == (empty ? 1U : 2U));
 }
 
 TEST_CASE("PlayerController translates user input into the shared command layer",

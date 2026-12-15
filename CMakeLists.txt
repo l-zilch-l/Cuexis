@@ -1792,6 +1792,10 @@ if(CUEXIS_BUILD_TESTS)
                 # build-tree test-only device edges (PRIVATE, not installed, not distributed).
                 cuexis::audio_sdl
                 cuexis::core
+                cuexis::cxc
+                # Candidate control tests reuse the candidate-macro AudioWorker from the existing
+                # application support archive; ordinary builds compile that unit directly.
+                cuexis::execution_host_support
                 # The Player control tests compile the production source projection unit.
                 cuexis::cxc_candidate
                 cuexis::filesystem

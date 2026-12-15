@@ -26,6 +26,7 @@
 #include <set>
 #include <stdexcept>
 
+#include "../../app/execution_host/session_worker_internal.hpp"
 #include "playback_settlement_internal.hpp"
 #if defined(CUEXIS_SETTLEMENT_BUFFER_ALLOCATION_PROBE)
 #include "../support/f135_allocation_probe.hpp"
@@ -2461,7 +2462,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
 
         auto realtimeCaps = caps;
         realtimeCaps.ids.push_back("cuexis.gameplay.rpa.v1");
-        pb::PlaybackSession session{std::move(realtimeCaps)};
+        pb::PlaybackSession session{realtimeCaps};
         auto entry = ok(pb::PlaybackSource::fromGameplayPacked(
             "compiled.realtime", "gameplay/realtime", std::vector<std::byte>{realtimeBytes},
             configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
@@ -2498,8 +2499,6 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
             UNSCOPED_INFO(started.error().code() << ": " << started.error().message());
         REQUIRE(started);
         auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
-        const auto stopCut = ok(pb::experimental::queryGameplayStopCut(session));
-        CHECK(stopCut.run.sessionScope != 0);
         auto lag = session.gameplayExecutionLag(pb::GameplayTick{3000000});
         REQUIRE(lag);
         CHECK(lag->clockHorizon == pb::GameplayTick{3000000});
@@ -2551,6 +2550,12 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         CHECK(advanced->settlement->outcome.status == pb::GameplayAdvanceStatus::Completed);
         CHECK(advanced->settlement->outcome.score.has_value());
         CHECK(buffer.at(0).has_value());
+        // Stop must use a cursor read after the accepted input has been consumed; the empty
+        // pre-ingress query is not a StopCut for this run state.
+        const auto stopCut = ok(pb::experimental::queryGameplayStopCut(session));
+        CHECK(stopCut.run.sessionScope != 0);
+        REQUIRE(stopCut.acceptedThrough.has_value());
+        CHECK(*stopCut.acceptedThrough == 0);
 
         auto stopped = pb::experimental::advanceGameplayStopCut(
             session, {stopCut.run, stopCut.acceptedThrough, pb::GameplayTick{3050000}}, buffer);
@@ -2666,5 +2671,52 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         REQUIRE(waitingPrefix);
         REQUIRE(waitingPrefix->settlement);
         CHECK(waitingPrefix->settlement->outcome.status == pb::GameplayAdvanceStatus::Completed);
+
+        // T-14: a failed owning-buffer preallocation must not begin or commit the realtime run.
+        // The injected failure sits at the preallocation seam before owner state can change.
+        pb::detail::SessionWorkerConfiguration ownerConfig{};
+        ownerConfig.capacity = 2;
+        ownerConfig.controlReserve = 1;
+        ownerConfig.stepCapacity = 2;
+        ownerConfig.stepReserve = 1;
+        ownerConfig.frameCapacity = 1;
+        ownerConfig.feedbackCapacity = 1;
+        ownerConfig.receiptCapacity = 1;
+        ownerConfig.testOnly = true;
+        ownerConfig.capabilities = realtimeCaps;
+        bool failStartup = true;
+        ownerConfig.beforeSettlementForTest = [&](pb::PlaybackSession&,
+                                                  const pb::detail::SessionCommand& command) {
+            if (failStartup && std::holds_alternative<pb::detail::SessionRealtimeStart>(command)) {
+                failStartup = false;
+                throw std::runtime_error{"injected settlement preallocation failure"};
+            }
+        };
+        auto ownerDelivery = ok(pb::detail::FrameDelivery::create(ownerConfig.delivery));
+        pb::detail::SessionOwner owner{ownerConfig, std::move(ownerDelivery)};
+        auto rollbackEntry = ok(pb::PlaybackSource::fromGameplayPacked(
+            "compiled.start.rollback", "gameplay/realtime", std::vector<std::byte>{realtimeBytes},
+            configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
+        auto rollbackPending =
+            owner.session.prepareLoad(std::move(rollbackEntry), pb::PlaybackMode::ChartClock);
+        if (!rollbackPending) {
+            UNSCOPED_INFO(rollbackPending.error().code()
+                          << ": " << rollbackPending.error().message());
+        }
+        REQUIRE(rollbackPending);
+        REQUIRE(owner.session.commit(std::move(*rollbackPending)));
+        const pb::detail::SessionRealtimeStart start{
+            {1000, 100, 64, "", true}, mapping, execution, "test.clock"};
+        REQUIRE_THROWS_AS(owner.dispatch(pb::detail::SessionCommand{start}), std::runtime_error);
+        CHECK_FALSE(owner.realtime.has_value());
+        CHECK(owner.coherent.empty());
+        auto restarted = owner.dispatch(pb::detail::SessionCommand{start});
+        REQUIRE(restarted);
+        auto* payload = std::get_if<pb::detail::SessionRealtimeStarted>(&*restarted);
+        REQUIRE(payload != nullptr);
+        REQUIRE(payload->buffer != nullptr);
+        CHECK(pb::detail::GameplaySettlementAccess::stateForTest(*payload->buffer).capacity > 0);
+        REQUIRE(owner.realtime.has_value());
+        CHECK_FALSE(owner.coherent.empty());
     }
 }

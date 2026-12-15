@@ -488,15 +488,15 @@ TEST_CASE("PlayerController ChartClock transport commands publish one discontinu
     CHECK(*target == Catch::Approx(0.0));
     CHECK_FALSE(fixture.controller->consumeChartSeekTarget().has_value());
 
-    // Pause freezes the last presented chart time; Play resumes from it.
+    // Pause before the 1750 ms presentation end, then resume at the last presented time.
     fixture.controller->noteRuntimeFrame(
-        cuexis::playback::RuntimeFrame{.chartTimeMs = 1750.0, .simulationDeltaTimeMs = 16.0});
+        cuexis::playback::RuntimeFrame{.chartTimeMs = 1500.0, .simulationDeltaTimeMs = 16.0});
     REQUIRE(fixture.pause().has_value());
     CHECK_FALSE(fixture.controller->consumeChartSeekTarget().has_value());
     REQUIRE(fixture.play().has_value());
     target = fixture.controller->consumeChartSeekTarget();
     REQUIRE(target.has_value());
-    CHECK(*target == Catch::Approx(1750.0));
+    CHECK(*target == Catch::Approx(1500.0));
 
     // Stop rewinds a ChartClock session to chart time zero and records the Stop boundary
     // explicitly; before that marker the process evidence could not distinguish Stop from a
@@ -746,8 +746,9 @@ TEST_CASE("PlayerController rebuild repairs a picture fault and applies D-14 to 
     Fixture playing;
     REQUIRE(playing.load(chartClockProject).has_value());
     REQUIRE(playing.play().has_value());
+    // Exercise recovery while the run is still active, before its 1750 ms presentation end.
     playing.controller->noteRuntimeFrame(
-        cuexis::playback::RuntimeFrame{.chartTimeMs = 1750.0, .simulationDeltaTimeMs = 16.0});
+        cuexis::playback::RuntimeFrame{.chartTimeMs = 1500.0, .simulationDeltaTimeMs = 16.0});
     playing.onMakeSource = [&sourceReads]() { ++sourceReads; };
     playing.controller->markFailed("present");
     CHECK(playing.controller->state() == PlayerAppState::Failed);
@@ -755,7 +756,7 @@ TEST_CASE("PlayerController rebuild repairs a picture fault and applies D-14 to 
     CHECK(playing.controller->state() == PlayerAppState::Playing);
     const auto target = playing.controller->consumeChartSeekTarget();
     REQUIRE(target.has_value());
-    CHECK(*target == Catch::Approx(1750.0));
+    CHECK(*target == Catch::Approx(1500.0));
     CHECK(sourceReads == 0);
 }
 

@@ -64,6 +64,9 @@ struct HostCoordinationAccess final {
         -> core::Result<std::vector<FeedbackObservation>>;
     [[nodiscard]] static auto samplePresentation(PlaybackSession&, GameplayPresentationTick,
                                                  const RuntimeFrame&) -> core::Result<void>;
+    [[nodiscard]] static auto applyRetry(PlaybackSession&, OwnerStepLedger&, const StepRequest&,
+                                         const ControlReceipt&, const SchedulingProfile&,
+                                         const std::string&) -> core::Result<StepReceipt>;
     [[nodiscard]] static auto
     applySeek(PlaybackSession&, OwnerStepLedger&, const StepRequest&, const ControlReceipt&,
               const GameplayReplay&, GameplayTick, const GameplayReplayCut&,
@@ -76,8 +79,8 @@ struct HostCoordinationAccess final {
                                          std::int64_t now = 0) -> core::Result<StepReceipt>;
     [[nodiscard]] static auto
     applyPauseSettlement(PlaybackSession&, OwnerStepLedger&, const StepRequest&, std::int64_t now,
-                         GameplaySettlementBuffer&, std::optional<GameplayStepSettlement>&)
-        -> core::Result<StepReceipt>;
+                         GameplaySettlementBuffer&, std::optional<GameplayStepSettlement>&,
+                         std::optional<core::Error>&) -> core::Result<StepReceipt>;
     [[nodiscard]] static auto applyResume(PlaybackSession&, OwnerStepLedger&, const StepRequest&,
                                           const GameplayReconciliation&, GameplayExecutionContext,
                                           const ClockObservation&, std::int64_t now,
@@ -88,8 +91,22 @@ struct HostCoordinationAccess final {
                           const GameplayReconciliation&, GameplayExecutionContext,
                           const ClockObservation&, std::int64_t now,
                           const StepReceipt* routeReceipt, std::optional<std::int64_t> tailResumeAt,
-                          GameplaySettlementBuffer&, std::optional<GameplayStepSettlement>&)
-        -> core::Result<StepReceipt>;
+                          GameplaySettlementBuffer&, std::optional<GameplayStepSettlement>&,
+                          std::optional<core::Error>&) -> core::Result<StepReceipt>;
+    [[nodiscard]] static auto requestAdvanceSettlement(PlaybackSession&, GameplayAdvanceRequest,
+                                                       const ClockObservation&, std::int64_t,
+                                                       GameplaySettlementBuffer&,
+                                                       std::optional<GameplaySealedSettlement>&)
+        -> core::Result<GameplayAdvanceSettlementReply>;
+    [[nodiscard]] static auto captureSettlement(PlaybackSession&, const GameplayCaptureDelivery&,
+                                                const ClockObservation&, std::int64_t,
+                                                GameplaySettlementBuffer&,
+                                                std::optional<GameplaySealedSettlement>&)
+        -> core::Result<GameplayCaptureSettlementReply>;
+    [[nodiscard]] static auto applyStopSettlement(PlaybackSession&, const GameplayStopCut&,
+                                                  GameplaySettlementBuffer&,
+                                                  std::optional<GameplayAdvanceOutcome>&)
+        -> core::Result<void>;
 #endif
 };
 } // namespace cuexis::playback::detail

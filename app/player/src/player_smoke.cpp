@@ -20,6 +20,9 @@ namespace {
 constexpr std::uint64_t presentationSmokeDigest = 18316288860163381829ULL;
 constexpr std::string_view legacySmokeTestProjectDirectory = "stage1b_project";
 constexpr auto audioSmokePauseDuration = std::chrono::seconds{2};
+// Audio position is sampled asynchronously. A paused reload may therefore expose a small startup
+// offset, so the smoke test checks a bounded position instead of comparing whole snapshots.
+constexpr double audioSmokeStartPositionToleranceMs = 50.0;
 
 } // namespace
 
@@ -129,72 +132,117 @@ auto PlayerSmokeBinding::afterTimelineAdvance(PlayerClockContext& context) -> co
         if (!contentBeforeFailure) {
             return core::unexpected(std::move(contentBeforeFailure.error()));
         }
-        const auto clockBeforeFailure = audio->transport().snapshot();
-        // The invalid replacement enters through the same command entry as a valid one.
-        if (auto parsed = playback::PlaybackSource::fromChartText(
-                R"json({"format":"cuexis.chart","version":2})json");
-            parsed) {
-            PlayerCommand command{.kind = player_support::PlayerCommandKind::Reload};
-            command.source = std::move(*parsed);
-            if (controller_.apply(std::move(command))) {
-                return core::unexpected(
-                    core::Error{"player.audio_smoke_test.failed_reload_accepted",
-                                "Invalid replacement chart unexpectedly prepared successfully"});
-            }
+        const auto epochBeforeFailure = controller_.runEpoch();
+        // The invalid replacement enters through the same command entry as a valid one. A
+        // construction failure must be reported rather than silently skipping the contract check.
+        auto invalidSource = playback::PlaybackSource::fromChartText(
+            R"json({"format":"cuexis.chart","version":2})json");
+        if (!invalidSource) {
+            return core::unexpected(std::move(invalidSource.error())
+                                        .withContext("operation", "build_invalid_reload_source"));
+        }
+        PlayerCommand command{.kind = player_support::PlayerCommandKind::Reload};
+        command.source = std::move(*invalidSource);
+        if (controller_.apply(std::move(command))) {
+            return core::unexpected(
+                core::Error{"player.audio_smoke_test.failed_reload_accepted",
+                            "Invalid replacement chart unexpectedly prepared successfully"});
         }
         const auto contentAfterFailure = controller_.session().contentInfo();
         if (!contentAfterFailure) {
             return core::unexpected(std::move(contentAfterFailure.error()));
         }
         const auto clockAfterFailure = audio->transport().snapshot();
-        if (contentAfterFailure->chartId != contentBeforeFailure->chartId ||
+        if (controller_.state() != player_support::PlayerAppState::Failed ||
+            controller_.runEpoch() != epochBeforeFailure || controller_.audio() != audio ||
+            contentAfterFailure->chartId != contentBeforeFailure->chartId ||
             contentAfterFailure->chartFormatVersion != contentBeforeFailure->chartFormatVersion ||
             contentAfterFailure->timingOffsetMs != contentBeforeFailure->timingOffsetMs ||
             contentAfterFailure->mode != contentBeforeFailure->mode ||
             contentAfterFailure->mainMusicAssetId != contentBeforeFailure->mainMusicAssetId ||
-            clockAfterFailure.presentedFrame != clockBeforeFailure.presentedFrame ||
-            clockAfterFailure.source.state != clockBeforeFailure.source.state ||
-            clockAfterFailure.source.discontinuityId != clockBeforeFailure.source.discontinuityId) {
+            clockAfterFailure.source.state != audio::PlaybackState::Paused) {
             return core::unexpected(
                 core::Error{"player.audio_smoke_test.failed_reload_mutated_state",
-                            "Failed reload changed active playback or audio state"});
+                            "Failed reload did not keep A, stop output, and enter Failed"});
         }
         context.logger.info("player.audio_smoke_test",
-                            "Failed reload preserved active playback and audio state");
+                            "Failed reload kept A, stopped output, and entered Failed");
     }
 
     if (audioSmokeTest_ && context.renderedFrames == 60) {
         if (!context.runtimeFrame) {
             return core::unexpected(std::move(context.runtimeFrame.error()));
         }
-        if (controller_.audio() == nullptr) {
+        auto* audio = controller_.audio();
+        if (audio == nullptr) {
             return core::unexpected(
                 core::Error{"player.audio.unopened", "Audio transport was not created"});
+        }
+        if (controller_.state() != player_support::PlayerAppState::Failed) {
+            return core::unexpected(core::Error{"player.audio_smoke_test.recovery_not_from_failed",
+                                                "F5 recovery did not start from Failed"});
         }
         const auto contentBeforeReload = controller_.session().contentInfo();
         if (!contentBeforeReload) {
             return core::unexpected(std::move(contentBeforeReload.error()));
         }
+        const auto epochBeforeReload = controller_.runEpoch();
+        const auto clockBeforeReload = audio->transport().snapshot();
         // The formal entry performs the whole transaction: renderer candidate, audio replacement,
         // token precheck, audio activation, Playback commit, renderer activation, discontinuity.
-        if (auto reloaded = controller_.apply(
-                PlayerCommand{.kind = player_support::PlayerCommandKind::Reload,
-                              .reloadPolicy = player_support::PlayerReloadPolicy::KeepChartTime});
-            !reloaded) {
+        auto reloadCommand = playerCommandForInput(PlayerInputAction::Reload, controller_.state(),
+                                                   controller_.lastRuntimeFrame().chartTimeMs);
+        if (auto reloaded = controller_.apply(std::move(reloadCommand)); !reloaded) {
             return core::unexpected(std::move(reloaded.error()));
         }
         const auto contentAfterReload = controller_.session().contentInfo();
         if (!contentAfterReload) {
             return core::unexpected(std::move(contentAfterReload.error()));
         }
-        if (contentAfterReload->chartId != contentBeforeReload->chartId ||
+        const auto clockAfterReload = audio->transport().snapshot();
+        if (controller_.state() != player_support::PlayerAppState::Paused ||
+            controller_.runEpoch() != epochBeforeReload + 1 || controller_.audio() != audio ||
+            contentAfterReload->chartId != contentBeforeReload->chartId ||
+            contentAfterReload->chartFormatVersion != contentBeforeReload->chartFormatVersion ||
             contentAfterReload->mode != contentBeforeReload->mode ||
-            contentAfterReload->timingOffsetMs != contentBeforeReload->timingOffsetMs) {
+            contentAfterReload->timingOffsetMs != contentBeforeReload->timingOffsetMs ||
+            contentAfterReload->mainMusicAssetId != contentBeforeReload->mainMusicAssetId ||
+            clockAfterReload.source.state != audio::PlaybackState::Paused ||
+            !std::isfinite(clockAfterReload.source.positionMs) ||
+            clockAfterReload.source.positionMs < 0.0 ||
+            clockAfterReload.source.positionMs > audioSmokeStartPositionToleranceMs ||
+            clockAfterReload.source.discontinuityId <= clockBeforeReload.source.discontinuityId) {
             return core::unexpected(
                 core::Error{"player.audio_smoke_test.reload_changed_identity",
-                            "Reload changed the chart identity, mode, or timing offset"});
+                            "F5 did not recover A as a silent Paused@0 restart"});
         }
-        context.logger.info("player.audio_smoke_test", "Reload transaction completed");
+        context.logger.info("player.audio_smoke_test",
+                            "F5 recovered A as a silent Paused@0 restart");
+    }
+
+    if (audioSmokeTest_ && context.renderedFrames == 61) {
+        if (controller_.state() != player_support::PlayerAppState::Paused) {
+            return core::unexpected(
+                core::Error{"player.audio_smoke_test.recovery_not_paused",
+                            "Recovered content was not paused before the resume check"});
+        }
+        auto* audio = controller_.audio();
+        if (audio == nullptr) {
+            return core::unexpected(
+                core::Error{"player.audio.unopened", "Audio transport was not created"});
+        }
+        if (auto resumed =
+                controller_.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Play});
+            !resumed) {
+            return core::unexpected(std::move(resumed.error())
+                                        .withContext("operation", "resume_after_reload_recovery"));
+        }
+        if (controller_.state() != player_support::PlayerAppState::Playing ||
+            audio->transport().snapshot().source.state != audio::PlaybackState::Playing) {
+            return core::unexpected(core::Error{"player.audio_smoke_test.recovery_not_playable",
+                                                "Recovered content did not accept Play"});
+        }
+        context.logger.info("player.audio_smoke_test", "Recovered content accepted Play after F5");
     }
 
     if (smokeTest_ && context.renderedFrames == 3) {

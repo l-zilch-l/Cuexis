@@ -3,12 +3,10 @@
 // fake audio device and an injected clock source provide the device-side facts. No window, GL
 // context or real audio device is created.
 //
-// The conflicted settled-input-boundary vector (a paused capture the bound configuration cannot
-// canonicalize) is deliberately absent: the compiled realtime Resume settlement path dereferences
-// the absent legacy gameplay content while projecting the paused trace, so the production crash is
-// reported as a T-14 stop point instead of being encoded as a passing vector. The accepted
-// negatives here are the frozen-position hold during the device-confirmation wait and the
-// bounded-wait fault classification.
+// The conflicted settled-input-boundary vector exercises the compiled configuration used by Resume
+// settlement. The accepted negatives here are the frozen-position hold during the
+// device-confirmation wait, the bounded-wait fault classification, and the source-class conflict;
+// the positive path resumes with a non-empty, canonicalizable trace.
 
 #include "../rpa/compiled_realtime_fixture.hpp"
 #include "../rpa/rpa_b5_host_fixture.hpp"
@@ -18,9 +16,12 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace {
 using namespace cuexis;
@@ -185,6 +186,65 @@ auto frozenWaitClock(const PausedRun& frozen) -> ClockObservation {
     wait.presented = wait.source;
     return wait;
 }
+
+void installZeroRequirementCompiledFixture(CompiledRealtimeFixture& fixture) {
+    const auto tests = Path{CUEXIS_SOURCE_DIR} / "tests";
+    const auto assetsRoot = tests / "fixtures/chart_format_update/cfu_f_reference_project/assets";
+    const auto twins = tests / "gameplay_packed/fixtures";
+    auto indexed = readAssets(assetsRoot, "main");
+
+    auto chart = ok(json::parse(readFixture(twins / "presentation_source_twin.chart.json"),
+                                json::ParseLimits{1U << 22, 128, 1U << 20}));
+    auto* imports = chart.find("cxtImports");
+    auto* instances = chart.find("cxtInstances");
+    REQUIRE(imports != nullptr);
+    REQUIRE(instances != nullptr);
+    imports->array()->clear();
+    instances->array()->clear();
+    auto* gameplay = chart.find("gameplay");
+    REQUIRE(gameplay != nullptr);
+    auto* common = gameplay->find("common");
+    REQUIRE(common != nullptr);
+    auto* executionProfile = common->find("executionProfile");
+    REQUIRE(executionProfile != nullptr);
+    *executionProfile = json::Value{"gameplay.execution.t4-k4.rpa.v1"};
+
+    auto module = ok(json::parse(readFixture(twins / "core_twin_module.cxt.json"),
+                                 json::ParseLimits{1U << 22, 128, 1U << 20}));
+    auto* extensions = module.find("extensions");
+    REQUIRE(extensions != nullptr);
+    auto* gameplayExtension = extensions->find("cuexis.gameplay.v3");
+    REQUIRE(gameplayExtension != nullptr);
+    auto* moduleCommon = gameplayExtension->find("common");
+    REQUIRE(moduleCommon != nullptr);
+    auto* moduleExecutionProfile = moduleCommon->find("executionProfile");
+    REQUIRE(moduleExecutionProfile != nullptr);
+    *moduleExecutionProfile = json::Value{"gameplay.execution.t4-k4.rpa.v1"};
+
+    const std::vector<chart::ProjectDocument> docs{
+        {"templates/core.cxt", ok(json::serialize(module))},
+        {"templates/move-y.cxt", readFixture(twins / "presentation_twin.cxt.json")}};
+
+    gp::CompiledDecodeContext decoded{};
+    decoded.identities.session.normalizationProfileToken = "normalization.one";
+    gp::CompiledArtifactLimits limits{};
+    limits.resources = {1 << 20, 16 << 20, 16, 1000, 1000, 256, 1024};
+    limits.maxPropertyWritesPerFrame = 10000;
+    auto admission = decoded;
+    admission.identities.engine.executionProfileToken = "gameplay.execution.t4-k4.rpa.v1";
+    admission.identities.engine.lateAlgorithmToken = "late.window.batch.v1";
+    admission.identities.engine.factSemanticRevision = "fact.semantic.rpa.v1";
+    admission.expectedCompiledDigest.reset();
+    auto artifact = ok(gp::compilePreparedArtifact(ok(json::serialize(chart)),
+                                                   {admission, docs, indexed, {}}, limits));
+    REQUIRE(artifact.gameplay.requirements().empty());
+    REQUIRE(artifact.gameplay.records().executionProfile == "gameplay.execution.t4-k4.rpa.v1");
+    fixture.realtimeBytes = ok(gp::encodeCompiledCapsule(artifact, limits));
+    fixture.configuration = CompiledRealtimeFixture::makeConfiguration(admission.identities);
+    fixture.configuration.calibration =
+        ok(pb::RealtimeClock::calibrationIdentity(CompiledRealtimeFixture::mapping()));
+}
+
 } // namespace
 
 TEST_CASE("t14_d12_frozen_position_holds_while_the_device_confirmation_is_missing",
@@ -307,4 +367,210 @@ TEST_CASE("t14_d14_resume_wait_deadline_is_a_fault_not_a_silent_pause",
     // The host is already in its failed/unrecovered state, so the cleanup outcome is not the
     // subject of this classification vector.
     static_cast<void>(host->close());
+}
+
+TEST_CASE("t14_r14_compiled_frozen_source_class_conflict_aborts_resume",
+          "[player][realtime][safe-resume][d12][r14][compiled][conflict]") {
+    CompiledRealtimeFixture fixture;
+    ResumeRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    std::atomic<unsigned> events{};
+    std::atomic<std::size_t> resumeTraceSize{};
+    auto settings = compiledOptions(fixture);
+    settings.session.beforeDispatch = [&](std::uint64_t, const detail::SessionCommand& command) {
+        if (const auto* resume = std::get_if<detail::SessionResumeSettlement>(&command))
+            resumeTraceSize = resume->reconciliation.trace.size();
+    };
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onSettlement = [&](GameplayRunKey, GameplaySettlementEvent,
+                             const GameplaySettlementDictionary&) { ++events; };
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    REQUIRE(host->load(ok(compiledSource(fixture, "host.r14.conflict"))));
+    REQUIRE(player::HostSettlementTestAccess::owns(*host));
+
+    const auto frozen = pauseCompiledRun(*host, fixture);
+    const auto eventsAfterPause = events.load();
+    auto conflict = input();
+    conflict.action = GameplayInputAction::Release;
+    conflict.sourceClass = "gamepad";
+    conflict.observationTick = {*frozen.cut};
+    conflict.sequence = 2;
+    // Capture records the raw paused transition. Resume settlement must normalize it against the
+    // compiled configuration and reject this mismatch; it must not fall back to legacy content or
+    // discard the non-empty trace.
+    REQUIRE(host->capture(conflict));
+    auto resumed = host->resume(player::ExecutionHost::ClockSource{
+        [&](const HostContext&) -> core::Result<ClockObservation> {
+            return resumeClockAfter(frozen);
+        }});
+    if (!resumed) {
+        UNSCOPED_INFO(resumed.error().code() << ": " << resumed.error().message());
+        for (const auto& entry : resumed.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE_FALSE(resumed);
+    CHECK(resumeTraceSize.load() == 1);
+    CHECK(resumed.error().code() == "host.rpa.resume_aborted");
+    CHECK(host->failedUnrecovered());
+    CHECK(host->state() == detail::HostState::suspended);
+    CHECK(host->pausedCut() == frozen.cut);
+    CHECK(host->context().clockSegment == frozen.context.clockSegment);
+    CHECK(events.load() == eventsAfterPause);
+    CHECK_FALSE(host->completedRun().has_value());
+    CHECK(player::HostSettlementTestAccess::owns(*host));
+
+    auto repeated = host->resume(player::ExecutionHost::ClockSource{
+        [&](const HostContext&) -> core::Result<ClockObservation> {
+            return resumeClockAfter(frozen);
+        }});
+    REQUIRE_FALSE(repeated);
+    CHECK(repeated.error().code() == "host.rpa.control_pending");
+    CHECK(host->state() == detail::HostState::suspended);
+    CHECK(events.load() == eventsAfterPause);
+    CHECK_FALSE(host->completedRun().has_value());
+    static_cast<void>(host->close());
+}
+
+TEST_CASE("t14_r14_compiled_frozen_trace_normalizes_and_resumes",
+          "[player][realtime][safe-resume][d12][r14][compiled][positive]") {
+    CompiledRealtimeFixture fixture;
+    ResumeRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    std::mutex resumeTraceMutex;
+    std::optional<GameplayReconciliation> resumeTrace;
+    auto settings = compiledOptions(fixture);
+    settings.session.beforeDispatch = [&](std::uint64_t, const detail::SessionCommand& command) {
+        if (const auto* resume = std::get_if<detail::SessionResumeSettlement>(&command)) {
+            std::scoped_lock lock{resumeTraceMutex};
+            resumeTrace = resume->reconciliation;
+        }
+    };
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    REQUIRE(host->load(ok(compiledSource(fixture, "host.r14.positive"))));
+    REQUIRE(player::HostSettlementTestAccess::owns(*host));
+
+    const auto frozen = pauseCompiledRun(*host, fixture);
+    auto release = input();
+    release.action = GameplayInputAction::Release;
+    release.observationTick = {*frozen.cut};
+    release.sequence = 2;
+    REQUIRE(host->capture(release));
+    auto resumed = host->resume(player::ExecutionHost::ClockSource{
+        [&](const HostContext&) -> core::Result<ClockObservation> {
+            return resumeClockAfter(frozen);
+        }});
+    if (!resumed) {
+        UNSCOPED_INFO(resumed.error().code() << ": " << resumed.error().message());
+        for (const auto& entry : resumed.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(resumed);
+    {
+        std::scoped_lock lock{resumeTraceMutex};
+        REQUIRE(resumeTrace.has_value());
+        REQUIRE(resumeTrace->trace.size() == 1);
+        const auto& normalizedPress = resumeTrace->trace[0];
+        CHECK(normalizedPress.sequence == 0);
+        CHECK(normalizedPress.occurrence.input.action == GameplayInputAction::Release);
+        CHECK(normalizedPress.occurrence.input.sequence == 2);
+        CHECK(normalizedPress.occurrence.input.observationTick.value == *frozen.cut);
+        CHECK(normalizedPress.occurrence.input.domain == "domain.binding.one");
+        CHECK(normalizedPress.occurrence.input.channel == "lane.one");
+        CHECK(normalizedPress.occurrence.input.sourceClass == "keyboard");
+        CHECK_FALSE(normalizedPress.occurrence.input.amount.has_value());
+        CHECK(normalizedPress.occurrence.sourceLocalPosition == 0);
+        CHECK(resumeTrace->cutTick.value == *frozen.cut);
+        CHECK(resumeTrace->pauseEpoch != 0);
+        CHECK(resumeTrace->finalTraceCut == 1);
+    }
+    CHECK_FALSE(host->failedUnrecovered());
+    CHECK(host->state() == detail::HostState::running);
+    CHECK(host->context().sessionScope == frozen.context.sessionScope);
+    CHECK(host->context().runEpoch == frozen.context.runEpoch);
+    CHECK(host->context().clockSegment == frozen.context.clockSegment + 1);
+    CHECK_FALSE(host->completedRun().has_value());
+    CHECK(player::HostSettlementTestAccess::owns(*host));
+    REQUIRE(host->close());
+}
+
+TEST_CASE("t14_p0_compiled_pause_resume_keeps_run",
+          "[player][realtime][safe-resume][r14][compiled][p0][positive]") {
+    CompiledRealtimeFixture fixture;
+    installZeroRequirementCompiledFixture(fixture);
+    ResumeRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    std::atomic<unsigned> events{};
+    std::atomic<unsigned> finished{};
+    auto settings = compiledOptions(fixture);
+    auto wired = ports(pumps);
+    wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onSettlement = [&](GameplayRunKey, GameplaySettlementEvent,
+                             const GameplaySettlementDictionary&) { ++events; };
+    wired.onRunFinished = [&](playback::detail::CompletedRun&&) { ++finished; };
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    REQUIRE(host->load(ok(compiledSource(fixture, "host.r14.p0"))));
+    REQUIRE(player::HostSettlementTestAccess::owns(*host));
+    const auto initial = host->context();
+
+    // No ordinary advance has run. A P=0 compiled v3 run still owns a valid zero-slot settlement
+    // buffer, so Pause must reach advanceToFrontier instead of falling back to the legacy path.
+    auto pauseClock = fixture.clock();
+    pauseClock.segment = initial.clockSegment;
+    pauseClock.sampleMonotonicUs = nowUs();
+    pauseClock.validUntilMonotonicUs = pauseClock.sampleMonotonicUs + 1000000;
+    pauseClock.source = ClockFramePosition{5000000, 1000000};
+    pauseClock.presented = pauseClock.source;
+    auto paused = host->pause(pauseClock);
+    if (!paused) {
+        UNSCOPED_INFO(paused.error().code() << ": " << paused.error().message());
+        for (const auto& entry : paused.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(paused);
+    CHECK(host->state() == detail::HostState::paused);
+    CHECK(host->pausedCut().has_value());
+    const auto pausedContext = host->context();
+    CHECK(pausedContext.sessionScope == initial.sessionScope);
+    CHECK(pausedContext.runEpoch == initial.runEpoch);
+    CHECK(pausedContext.clockSegment == initial.clockSegment);
+    CHECK(events.load() == 0);
+    CHECK(finished.load() == 0);
+    CHECK_FALSE(host->completedRun().has_value());
+    CHECK(player::HostSettlementTestAccess::owns(*host));
+
+    auto resumeClock = pauseClock;
+    resumeClock.segment = pauseClock.segment + 1;
+    resumeClock.publicationSequence = pauseClock.publicationSequence + 1;
+    resumeClock.sampleMonotonicUs = nowUs();
+    resumeClock.validUntilMonotonicUs = resumeClock.sampleMonotonicUs + 1000000;
+    resumeClock.source = ClockFramePosition{6000000, 1000000};
+    resumeClock.presented = resumeClock.source;
+    auto resumed = host->resume(player::ExecutionHost::ClockSource{
+        [&](const HostContext&) -> core::Result<ClockObservation> { return resumeClock; }});
+    if (!resumed) {
+        UNSCOPED_INFO(resumed.error().code() << ": " << resumed.error().message());
+        for (const auto& entry : resumed.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(resumed);
+    CHECK_FALSE(host->failedUnrecovered());
+    CHECK(host->state() == detail::HostState::running);
+    const auto resumedContext = host->context();
+    CHECK(resumedContext.sessionScope == initial.sessionScope);
+    CHECK(resumedContext.runEpoch == initial.runEpoch);
+    CHECK(resumedContext.clockSegment == pausedContext.clockSegment + 1);
+    CHECK(events.load() == 0);
+    CHECK(finished.load() == 0);
+    CHECK_FALSE(host->completedRun().has_value());
+    CHECK(player::HostSettlementTestAccess::owns(*host));
+    REQUIRE(host->close());
 }

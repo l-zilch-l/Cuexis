@@ -47,6 +47,7 @@ add_executable(cuexis_player_control_tests
     player_control_fixture.hpp
     frame_diagnostics_loop_tests.cpp
     player_control_load_tests.cpp
+    player_control_reload_tests.cpp
     player_control_session_tests.cpp
     player_control_source_tests.cpp
     player_candidate_options_tests.cpp
@@ -88,6 +89,15 @@ target_include_directories(cuexis_player_control_tests
         "${PROJECT_SOURCE_DIR}/engine/playback/internal"
         "${PROJECT_SOURCE_DIR}/tests/audio"
 )
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    # Candidate control tests reuse the candidate-macro AudioWorker already compiled into
+    # execution_host_support rather than compiling a second copy with different definitions.
+    target_link_libraries(cuexis_player_control_tests PRIVATE cuexis::execution_host_support)
+else()
+    # Ordinary control tests compile the standalone, non-candidate AudioWorker directly.
+    target_sources(cuexis_player_control_tests PRIVATE
+        "${PROJECT_SOURCE_DIR}/app/execution_host/audio_worker.cpp")
+endif()
 target_link_libraries(cuexis_player_control_tests
     PRIVATE
         cuexis::audio
@@ -96,6 +106,7 @@ target_link_libraries(cuexis_player_control_tests
         # PRIVATE and build-tree only; no SDK install or distribution changes.
         cuexis::audio_sdl
         cuexis::core
+        cuexis::cxc
         cuexis::filesystem
         cuexis::json_support
         cuexis::playback
@@ -108,6 +119,14 @@ target_link_libraries(cuexis_player_control_tests
         spdlog::spdlog
         Catch2::Catch2WithMain
 )
+
+# The shared Playback library intentionally does not export the private Prepared framing attach
+# seam. Reuse the production object compiled for both Playback flavors, as the render tests do,
+# instead of duplicating its validator in this test executable.
+if(CUEXIS_LIBRARY_TYPE STREQUAL "SHARED")
+    target_sources(cuexis_player_control_tests PRIVATE
+        $<TARGET_OBJECTS:cuexis_playback_frame_layout_attach_object>)
+endif()
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     # The policy header consumes candidate-only GameplayAdvanceDecision/GameplayResult, which the
@@ -163,6 +182,9 @@ if(TARGET cuexis_player)
         release_error_window
         no_source_release_probe
     )
+    if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+        list(APPEND cuexis_player_startup_cases judge_unsupported judge_keymap_unreadable)
+    endif()
     if(NOT (CMAKE_BUILD_TYPE STREQUAL "Debug" OR CUEXIS_ENABLE_CHART_V5_CANDIDATE))
         # A Release production build has the D-16 windows but no automation hooks. Only the probes
         # that do not require closing the window through a hook are registered.
@@ -254,17 +276,33 @@ if(TARGET cuexis_player AND CUEXIS_ENABLE_CHART_V5_CANDIDATE)
 endif()
 
 # S2 positive process evidence over the real candidate Player: the compiled RPA carrier exercises
-# the production window/owner/host route and the Debug/candidate-only key hooks. The close-failure
-# case proves the D-16 exit predicate reaches the process exit code.
+# the production window/owner/host route and the Debug/candidate-only key hooks. The closing
+# cases exercise real host cleanup, with persistent failure under Debug only.
 if(WIN32 AND TARGET cuexis_player AND CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-    foreach(positive_case IN ITEMS stop_quit quit_only stop_retry_ignored close_failure)
+    get_property(player_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    foreach(positive_case IN ITEMS
+            stop_quit quit_only stop_retry_ignored retry_stop retry_reload retry_cxc_entry
+            f506_retry_reload_source_swap
+            close_failure close_budget_exhausted frozen_resume silent_natural
+            audio_wait_unbounded_retry audio_wait_unbounded_quit
+            audio_wait_short_retry audio_wait_short_quit
+            audio_wait_long_retry audio_wait_long_quit)
+        set(positive_configurations)
+        if(positive_case MATCHES "^(close_budget_exhausted|f506_retry_reload_source_swap|frozen_resume|audio_wait_.+)$")
+            if(player_multi_config)
+                set(positive_configurations CONFIGURATIONS Debug)
+            elseif(NOT CMAKE_BUILD_TYPE MATCHES "^[Dd][Ee][Bb][Uu][Gg]$")
+                continue()
+            endif()
+        endif()
         add_test(
             NAME rr_player_realtime_positive_${positive_case}
             COMMAND pwsh -NoProfile -File "${CMAKE_CURRENT_SOURCE_DIR}/run_player_positive_realtime.ps1"
                 -Player "$<TARGET_FILE:cuexis_player>"
                 -Fixture "${PROJECT_SOURCE_DIR}/tests/player/fixtures/realtime-carrier"
                 -Case "${positive_case}"
-                -LogPath "${CMAKE_CURRENT_BINARY_DIR}/realtime-positive-${positive_case}.log")
+                -LogPath "${CMAKE_CURRENT_BINARY_DIR}/realtime-positive-${positive_case}.log"
+            ${positive_configurations})
         set_tests_properties(rr_player_realtime_positive_${positive_case} PROPERTIES
             LABELS "player;realtime;process;positive"
             TIMEOUT 240

@@ -84,11 +84,10 @@ TEST_CASE("P4-06 P4-08 Player startup rejects a source-only successor CXC entry"
     const auto source = cuexis::player::openConfiguredPlaybackSource(options);
     REQUIRE_FALSE(source.has_value());
     CHECK(source.error().code() == "player.source.encoding_unsupported");
-    // The successor encoding is decided from a preliminary package read and the projection path
-    // reads the same package a second time: two carrier reads for one rejected resolution.
+    // The successor encoding and rejection projection use one loaded package snapshot.
     const auto reads = cuexis::player::playerSourceReadCounts();
-    CHECK(reads.carrierReads == 2);
-    CHECK(reads.gameplayPackageLoads == 2);
+    CHECK(reads.carrierReads == 1);
+    CHECK(reads.gameplayPackageLoads == 1);
     CHECK(reads.sourceFactoryCalls == 0);
     const auto context = [&source](std::string_view key) -> std::string_view {
         for (const auto& item : source.error().context())

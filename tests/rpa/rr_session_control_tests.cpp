@@ -8,6 +8,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -509,17 +510,41 @@ TEST_CASE("rr_session_control P4-11 real host waiting advance seals from capture
             .count();
     };
     auto settings = options();
-    settings.session.monotonicNow = [nowUs] { return nowUs(); };
+    // The carrier fixture's windowCloseThreshold is 3 ticks. A fixed 1000us lead on the
+    // injectable worker clock keeps the waiting horizon past the capture frontier even when
+    // host and worker sample the same real instant; no timing depends on thread scheduling.
+    constexpr std::int64_t workerClockLeadUs = 1000;
+    settings.session.monotonicNow = [nowUs, workerClockLeadUs] {
+        return nowUs() + workerClockLeadUs;
+    };
     settings.session.capabilities = fixture.caps();
+    std::atomic<unsigned> stopDispatches{};
+    settings.session.beforeDispatch = [&](std::uint64_t, const detail::SessionCommand& command) {
+        if (std::holds_alternative<detail::SessionStop>(command))
+            ++stopDispatches;
+    };
     settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
                                                      fixture.mapping(),
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     std::optional<playback::detail::CompletedRun> completed;
+    std::vector<pb::GameplaySettlementEvent> events;
+    std::vector<pb::GameplayRunKey> eventRuns;
+    events.reserve(8);
+    eventRuns.reserve(8);
+    unsigned finished{};
+    std::size_t eventsAtFinish{};
     auto wired = ports(pumps);
     wired.now = [] { return std::chrono::steady_clock::now(); };
+    wired.onSettlement = [&](pb::GameplayRunKey run, pb::GameplaySettlementEvent event,
+                             const pb::GameplaySettlementDictionary&) {
+        events.push_back(std::move(event));
+        eventRuns.push_back(run);
+    };
     wired.onRunFinished = [&](playback::detail::CompletedRun&& run) {
         REQUIRE_FALSE(completed.has_value());
+        eventsAtFinish = events.size();
+        ++finished;
         completed = std::move(run);
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
@@ -539,10 +564,21 @@ TEST_CASE("rr_session_control P4-11 real host waiting advance seals from capture
     auto waiting = (*host)->advance(clock);
     REQUIRE(waiting);
     CHECK(waiting->disposition == pb::GameplayAdvanceDisposition::Waiting);
+    REQUIRE(waiting->verifiedExclusive);
+    const auto inputTick = waiting->verifiedExclusive->value;
+    REQUIRE(waiting->request.horizon.value >= inputTick);
+    CHECK(waiting->request.horizon.value - inputTick >= workerClockLeadUs);
+    // Derive the capture ticks from the verified frontier instead of a fixed offset near the
+    // initial clock: even with zero host/worker sampling gap both remain inside the horizon.
     auto event = input();
-    event.observationTick = {4000000};
+    event.observationTick = {inputTick};
     event.sequence = 1;
     REQUIRE((*host)->capture(event));
+    auto release = input();
+    release.action = pb::GameplayInputAction::Release;
+    release.observationTick = {inputTick + 1};
+    release.sequence = 2;
+    REQUIRE((*host)->capture(release));
     auto sealedClock = clock;
     sealedClock.publicationSequence = clock.publicationSequence + 1;
     sealedClock.sampleMonotonicUs = nowUs();
@@ -552,10 +588,33 @@ TEST_CASE("rr_session_control P4-11 real host waiting advance seals from capture
     auto executed = (*host)->advance(sealedClock);
     REQUIRE(executed);
     CHECK(executed->disposition == pb::GameplayAdvanceDisposition::Executed);
+    // Capture settlement publishes the sealed event prefix immediately, while the natural score
+    // is retained for the outer owner to confirm.
+    REQUIRE_FALSE(events.empty());
+    REQUIRE(eventRuns.size() == events.size());
+    for (const auto& run : eventRuns) {
+        CHECK(run.sessionScope == (*host)->context().sessionScope);
+        CHECK(run.runEpoch == (*host)->context().runEpoch);
+    }
+    REQUIRE((*host)->naturalSettled());
+    CHECK(finished == 0);
+    CHECK_FALSE(completed.has_value());
+    CHECK_FALSE((*host)->completedRun());
+    CHECK(stopDispatches.load() == 0);
+
+    // The outer confirmation hands the retained score over exactly once and does not post a
+    // duplicate StopCut for the already naturally settled run.
+    REQUIRE((*host)->stop(pb::GameplayTick{5000000}));
     REQUIRE(completed.has_value());
+    CHECK(finished == 1);
+    CHECK(eventsAtFinish == events.size());
+    CHECK(eventsAtFinish > 0);
     CHECK(completed->run.sessionScope == (*host)->context().sessionScope);
     CHECK(completed->run.runEpoch == (*host)->context().runEpoch);
     CHECK(std::holds_alternative<pb::GameplayNormalizedScoreResult>(completed->result));
+    REQUIRE((*host)->completedRun().has_value());
+    CHECK((*host)->completedRun()->run == completed->run);
+    CHECK(stopDispatches.load() == 0);
     REQUIRE(player::HostSettlementTestAccess::owns(**host));
     auto later = sealedClock;
     later.publicationSequence = sealedClock.publicationSequence + 1;
@@ -563,7 +622,11 @@ TEST_CASE("rr_session_control P4-11 real host waiting advance seals from capture
     later.presented = later.source;
     static_cast<void>((*host)->advance(later));
     CHECK(player::HostSettlementTestAccess::owns(**host));
+    CHECK(finished == 1);
+    CHECK(stopDispatches.load() == 0);
     REQUIRE((*host)->close());
+    CHECK(finished == 1);
+    CHECK(stopDispatches.load() == 0);
 }
 
 TEST_CASE("rr_session_control P4-13 keepRun pause resume keeps the run and owner P slot",
@@ -678,12 +741,38 @@ TEST_CASE("rr_session_control P4-05 real owner StopCut uses the reported ingress
                                           "test.clock"));
     auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
     const auto clock = fixture.clock();
-    const auto closedBatch = [] {
-        return pb::GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{input(), 0}}, false, 0};
+    const auto empty = ok(pb::experimental::queryGameplayStopCut(session));
+    REQUIRE(empty.run.sessionScope != 0);
+    CHECK_FALSE(empty.acceptedThrough.has_value());
+    const auto closedBatch = [](std::uint64_t sequence) {
+        auto occurrence = input();
+        // CLK-02 layering: six unmatched releases at 10..60, then release@89 and the
+        // matching press@90. Their observed ticks are +1 and all remain <= Stop C=100.
+        occurrence.observationTick = {static_cast<std::int64_t>(sequence < 6    ? 10 + sequence * 10
+                                                                : sequence == 6 ? 89
+                                                                                : 90)};
+        occurrence.sequence = sequence + 1;
+        occurrence.action =
+            sequence == 7 ? pb::GameplayInputAction::Press : pb::GameplayInputAction::Release;
+        const auto originalTick = pb::GameplayTick{occurrence.observationTick.value};
+        return pb::GameplayClosedBatch{originalTick,
+                                       pb::GameplayTick{originalTick.value + 1},
+                                       sequence,
+                                       0,
+                                       1,
+                                       1,
+                                       {{occurrence, 0}},
+                                       false,
+                                       0};
     };
-    for (std::uint64_t sequence = 0; sequence != 8; ++sequence) {
+    REQUIRE(pb::experimental::deliverGameplayCapture(session, {execution, 0, closedBatch(0)}, clock,
+                                                     0));
+    const auto first = ok(pb::experimental::queryGameplayStopCut(session));
+    REQUIRE(first.acceptedThrough.has_value());
+    CHECK(*first.acceptedThrough == 0);
+    for (std::uint64_t sequence = 1; sequence != 8; ++sequence) {
         REQUIRE(pb::experimental::deliverGameplayCapture(
-            session, {execution, sequence, closedBatch()}, clock, 0));
+            session, {execution, sequence, closedBatch(sequence)}, clock, 0));
     }
     const pb::GameplayCaptureDelivery prefix{execution, 8, pb::GameplayCapturePrefix{{3000000}}};
     REQUIRE(pb::experimental::captureGameplayDelivery(session, prefix, clock, 0, buffer));
@@ -694,13 +783,10 @@ TEST_CASE("rr_session_control P4-05 real owner StopCut uses the reported ingress
     REQUIRE(settled);
     const auto query = ok(pb::experimental::queryGameplayStopCut(session));
     REQUIRE(query.run.sessionScope != 0);
-    // The production query, not the test, supplies the inclusive ingress bound. This legacy check
-    // only runs when the production cursor is present; it expects 8 while the CLK-02 contract says
-    // the inclusive upper bound for eight closed batches is 7. The mismatch and the empty cursor
-    // are registered as the R01 pending check; this batch deliberately does not change the
-    // assertion.
-    if (query.acceptedThrough)
-        CHECK(*query.acceptedThrough == 8);
+    // Eight accepted records use inclusive ingress sequences 0..7; delivery sequence 8 is a
+    // prefix and must not move the input cursor.
+    REQUIRE(query.acceptedThrough.has_value());
+    CHECK(*query.acceptedThrough == 7);
     auto stopped = pb::experimental::advanceGameplayStopCut(
         session, {query.run, query.acceptedThrough, pb::GameplayTick{3000050}}, buffer);
     REQUIRE(stopped);
@@ -974,13 +1060,15 @@ TEST_CASE("rr_session_control audio pending drains through the budget after rele
     CHECK(drained.error().code() == "host.rpa.control_pending");
     CHECK_FALSE(host->testHasPendingAudioJob());
     CHECK(host->audioPublication());
-    // Registered residual (T-14 card, 2026-12-14): a control aborted at the audio fence leaves the
-    // coordinator's confirmed owner identity incomplete, so Close reports context_stale instead of
-    // completing cleanup. The audio wait itself returned normally and the owner is still alive.
-    // When cleanup is fixed this becomes REQUIRE(closed).
+    // The audio wait returned normally and the owner is still alive. Close must retire the
+    // abandoned Pause without publishing the cleanup-only renderer generation as a new identity.
     const auto closed = host->close();
-    REQUIRE_FALSE(closed);
-    CHECK(closed.error().code() == "host.rpa.context_stale");
+    if (!closed) {
+        UNSCOPED_INFO(closed.error().code() << ": " << closed.error().message());
+        for (const auto& context : closed.error().context())
+            UNSCOPED_INFO(context.key << "=" << context.value);
+    }
+    REQUIRE(closed);
 }
 
 TEST_CASE("rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
@@ -1062,11 +1150,15 @@ TEST_CASE("rr_session_control audio pending reaches the 1,024 drain cap within t
     CHECK(drained.error().code() == "host.rpa.control_pending");
     CHECK_FALSE(host->testHasPendingAudioJob());
     CHECK(host->audioPublication());
-    // Same registered Close residual as the release case above; the drain itself completed. When
-    // cleanup is fixed this becomes REQUIRE(closed).
+    // The drain completed and Close must retire the abandoned Pause with the same preserved
+    // confirmed identity as the release case above.
     const auto closed = host->close();
-    REQUIRE_FALSE(closed);
-    CHECK(closed.error().code() == "host.rpa.context_stale");
+    if (!closed) {
+        UNSCOPED_INFO(closed.error().code() << ": " << closed.error().message());
+        for (const auto& context : closed.error().context())
+            UNSCOPED_INFO(context.key << "=" << context.value);
+    }
+    REQUIRE(closed);
 }
 
 TEST_CASE("rr_session_control pending session job drains without touching the audio owner",
@@ -1130,4 +1222,170 @@ TEST_CASE("rr_session_control pending session job drains without touching the au
     REQUIRE(progressed);
     CHECK_FALSE(host->failedUnrecovered());
     static_cast<void>(host->close());
+}
+
+TEST_CASE("rr_session_control timed out Stop cleanup delivers the sealed prefix before ACK",
+          "[rpa][rr-session-control][cleanup][stop][timeout][ack]") {
+    CarrierFixture fixture;
+    SessionControlRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    const auto nowUs = [] {
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch())
+            .count();
+    };
+    std::mutex gateMutex;
+    std::condition_variable gateSignal;
+    bool gateEntered = false;
+    bool gateOpen = false;
+    std::atomic<unsigned> stopDispatches{};
+    std::vector<pb::GameplaySettlementEvent> delivered;
+    delivered.reserve(8);
+    std::size_t eventsAtStopAck{};
+    unsigned stopAcks{};
+    std::atomic<std::uint64_t> dispatchedStopJob{};
+    const auto logicalStartNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                    std::chrono::steady_clock::now().time_since_epoch())
+                                    .count();
+    std::atomic<std::int64_t> logicalNs{logicalStartNs};
+    std::atomic<bool> timedOutOnce{};
+
+    auto settings = options();
+    settings.replyDeadline = std::chrono::milliseconds{50};
+    constexpr std::int64_t workerClockLeadUs = 1000;
+    settings.session.monotonicNow = [nowUs, workerClockLeadUs] {
+        return nowUs() + workerClockLeadUs;
+    };
+    settings.session.capabilities = fixture.caps();
+    settings.resumePolicy = detail::ResumeEpochPolicy::keepRun;
+    settings.session.beforeDispatch = [&](std::uint64_t id, const detail::SessionCommand& command) {
+        if (!std::holds_alternative<detail::SessionStop>(command))
+            return;
+        dispatchedStopJob.store(id, std::memory_order_release);
+        ++stopDispatches;
+        std::unique_lock lock{gateMutex};
+        gateEntered = true;
+        gateSignal.notify_all();
+        gateSignal.wait_for(lock, std::chrono::seconds{10}, [&] { return gateOpen; });
+    };
+    settings.session.replyAcknowledged = [&](std::uint64_t id) {
+        if (id == dispatchedStopJob.load(std::memory_order_acquire)) {
+            eventsAtStopAck = delivered.size();
+            ++stopAcks;
+        }
+    };
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.clock"};
+    auto wired = ports(pumps);
+    wired.now = [&] {
+        return std::chrono::steady_clock::time_point{
+            std::chrono::nanoseconds{logicalNs.load(std::memory_order_acquire)}};
+    };
+    wired.pumpMain = [&]() -> core::Result<void> {
+        ++pumps;
+        bool entered = false;
+        {
+            std::lock_guard lock{gateMutex};
+            entered = gateEntered;
+        }
+        // Once the real Stop command is blocked on the worker, one logical jump past the 50 ms
+        // Player deadline makes awaitSession time out without racing worker dispatch.
+        if (entered && !timedOutOnce.exchange(true, std::memory_order_acq_rel))
+            logicalNs.fetch_add(100'000'000, std::memory_order_acq_rel);
+        return {};
+    };
+    wired.onSettlement = [&](pb::GameplayRunKey, pb::GameplaySettlementEvent event,
+                             const pb::GameplaySettlementDictionary&) {
+        delivered.push_back(event);
+    };
+
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(created);
+    auto host = std::move(*created);
+    auto source = ok(fixture.source());
+    if (const auto loaded = host->load(std::move(source)); !loaded) {
+        UNSCOPED_INFO(loaded.error().code() << ": " << loaded.error().message());
+        for (const auto& entry : loaded.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+        REQUIRE(loaded);
+    }
+    REQUIRE(player::HostSettlementTestAccess::owns(*host));
+
+    auto clock = fixture.clock();
+    clock.segment = host->context().clockSegment;
+    clock.sampleMonotonicUs = nowUs();
+    clock.validUntilMonotonicUs = clock.sampleMonotonicUs + 1000000;
+    auto waiting = host->advance(clock);
+    REQUIRE(waiting);
+    REQUIRE(waiting->disposition == pb::GameplayAdvanceDisposition::Waiting);
+    REQUIRE(waiting->verifiedExclusive.has_value());
+    const auto inputTick = waiting->verifiedExclusive->value;
+    REQUIRE(waiting->request.horizon.value >= inputTick);
+    CHECK(waiting->request.horizon.value - inputTick >= workerClockLeadUs);
+    auto press = input();
+    press.observationTick = {inputTick};
+    press.sequence = 1;
+    REQUIRE(host->capture(press));
+    auto release = input();
+    release.action = pb::GameplayInputAction::Release;
+    release.observationTick = {inputTick + 1};
+    release.sequence = 2;
+    REQUIRE(host->capture(release));
+
+    auto stopClock = clock;
+    stopClock.publicationSequence = clock.publicationSequence + 1;
+    stopClock.sampleMonotonicUs = nowUs();
+    stopClock.validUntilMonotonicUs = stopClock.sampleMonotonicUs + 1000000;
+    stopClock.source = pb::ClockFramePosition{5000000, 1000000};
+    stopClock.presented = stopClock.source;
+
+    // The real public Stop runs its capture cut/flush, transfers the owning P slot to the worker
+    // and times out through awaitSession while the worker gate holds the reply.
+    const auto cutoff = pb::GameplayTick{waiting->request.horizon.value + 1};
+    const auto stopped =
+        host->stop(cutoff, [&](const playback::HostContext&) -> core::Result<pb::ClockObservation> {
+            return stopClock;
+        });
+    REQUIRE_FALSE(stopped);
+    CHECK(stopped.error().code() == "host.rpa.control_pending");
+    CHECK(stopDispatches.load() == 1);
+    REQUIRE(host->testHasPendingSessionJob());
+    CHECK_FALSE(host->testHasPendingAudioJob());
+    CHECK(delivered.empty());
+    REQUIRE(dispatchedStopJob.load() != 0);
+
+    {
+        std::unique_lock lock{gateMutex};
+        CHECK(gateEntered);
+        gateOpen = true;
+    }
+    gateSignal.notify_all();
+    // The real worker still owns the timed-out Stop; let it reach its terminal reply, but do not
+    // poll or acknowledge it here. cleanup() must perform both in delivery-before-ACK order.
+    host->waitFor(std::chrono::milliseconds{5000});
+    REQUIRE(host->testHasPendingSessionJob());
+    CHECK(delivered.empty());
+
+    const auto closed = host->close();
+    if (!closed) {
+        UNSCOPED_INFO(closed.error().code() << ": " << closed.error().message());
+        for (const auto& entry : closed.error().context())
+            UNSCOPED_INFO(entry.key << "=" << entry.value);
+    }
+    REQUIRE(closed);
+    CHECK(stopDispatches.load() == 1);
+    CHECK(stopAcks == 1);
+    REQUIRE_FALSE(delivered.empty());
+    // replyAcknowledged runs inside cleanup's terminal ACK. It must observe the whole sealed prefix
+    // already delivered, and a second close must neither resend the Stop nor duplicate the prefix.
+    CHECK(eventsAtStopAck > 0);
+    CHECK(eventsAtStopAck == delivered.size());
+    const auto deliveredAfterFirstClose = delivered.size();
+
+    REQUIRE(host->close());
+    CHECK(stopDispatches.load() == 1);
+    CHECK(stopAcks == 1);
+    CHECK(delivered.size() == deliveredAfterFirstClose);
 }

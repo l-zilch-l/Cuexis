@@ -816,6 +816,13 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
     // instance for the ordinary frame loop.
     const auto layoutBinding = makePlayerFrameLayoutBinding(backend);
     auto surface = std::move(surfaceHolder);
+    // The ordinary window waits through the worker-owned audio lifecycle and keeps draining real
+    // window events on this thread. Smoke scripts retain the synchronous opener below.
+    const bool synchronousAudio = options.smokeTest || options.audioSmokeTest;
+    std::unique_ptr<PlayerWindowEventPump> waitingInput;
+    if (!synchronousAudio) {
+        waitingInput = std::make_unique<PlayerWindowEventPump>(*surface);
+    }
 
     // The control layer owns the active bundle and drives every transaction. The assembly layer
     // only supplies the source, clip decoding, and the audio device opener.
@@ -833,53 +840,93 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
     ports.prepareClip = [](playback::PreparedPlayback& prepared, audio::AudioClipStore& store) {
         return preparePlayerAudioClip(prepared, store);
     };
-    ports.openAudio = makePlayerAudioOpener(appConfig->profile, audioStore, logger);
+    if (waitingInput) {
+        ports.openAudio = makeWindowWaitingAudioOpener(
+            makeWorkerAudioOpener(appConfig->profile, audioStore, logger,
+                                  [&pump = *waitingInput] { pump.pumpWhileWaiting(); }),
+            *waitingInput);
+    } else {
+        ports.openAudio = makePlayerAudioOpener(appConfig->profile, audioStore, logger);
+    }
     PlayerController controller{backend,
                                 audioStore,
                                 appConfig->app.requested.gain,
                                 appConfig->profile.outputCorrectionUs,
                                 std::move(ports),
                                 logger};
+    if (waitingInput) {
+        waitingInput->bindController(controller);
+    }
 
     // The bundle prepared before the device existed becomes the active bundle. Only the part of the
     // Load transaction that needs a renderer, an audio device, and a published state runs here.
-    if (auto adopted = controller.adoptStartupLoad(std::move(*startupLoad)); !adopted) {
-        return core::unexpected(std::move(adopted.error()));
-    }
-    startup.mark("content_committed");
-    if (auto recorded = logEffectiveWindow(
-            window, appConfig->app.requested, appConfig->app.requested.vsync, controller.gain(),
-            controller.audio() != nullptr, appConfig->profile.id, logger);
-        !recorded) {
-        return core::unexpected(std::move(recorded.error()));
-    }
-    if (auto played =
-            controller.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Play});
-        !played) {
-        return core::unexpected(std::move(played.error()));
-    }
-    startup.mark("transport_playing");
-    if (recoveredAtStartup) {
-        // A recovered source starts paused at zero and silent, waiting for an explicit Play.
-        if (auto paused =
-                controller.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Pause});
-            !paused) {
-            return core::unexpected(std::move(paused.error()));
+    bool quitBeforeFrameLoop = false;
+    auto adopted = controller.adoptStartupLoad(std::move(*startupLoad));
+    if (!adopted) {
+        if (waitingInput && waitingInput->quitRequested()) {
+            quitBeforeFrameLoop = true;
+            logger.info("player.startup.quit_during_wait",
+                        "Quit observed while opening the startup audio device");
+        } else {
+            return core::unexpected(std::move(adopted.error()));
         }
-        logger.info("player.startup.recovered_paused",
-                    std::string{"State id: "} +
-                        std::to_string(static_cast<std::uint32_t>(controller.state())) +
-                        ", chart time: 0");
-        if (testHooks.quitAfterRecovery) {
-            if (auto closed = backend.close(); !closed) {
-                return core::unexpected(std::move(closed.error()));
+    } else if (waitingInput && waitingInput->quitRequested()) {
+        quitBeforeFrameLoop = true;
+    }
+    if (!quitBeforeFrameLoop) {
+        startup.mark("content_committed");
+        if (auto recorded = logEffectiveWindow(
+                window, appConfig->app.requested, appConfig->app.requested.vsync, controller.gain(),
+                controller.audio() != nullptr, appConfig->profile.id, logger);
+            !recorded) {
+            return core::unexpected(std::move(recorded.error()));
+        }
+        // A Retry observed while the startup device waited becomes one ordinary Retry after the
+        // adoption transaction has settled; it replaces the initial Play instead of
+        // double-starting.
+        const bool pendingRetry = waitingInput && waitingInput->beginPendingRetry();
+        auto started = controller.apply(
+            PlayerCommand{.kind = pendingRetry ? player_support::PlayerCommandKind::Retry
+                                               : player_support::PlayerCommandKind::Play});
+        if (waitingInput && pendingRetry) {
+            waitingInput->endRetryHandling();
+            if (waitingInput->takeRetryRejection()) {
+                logger.warn("player.command",
+                            "Input action rejected: player.command.transaction_in_progress");
             }
-            if (auto shut = controller.shutdown(); !shut) {
-                return core::unexpected(std::move(shut.error()));
+        }
+        if (waitingInput && waitingInput->quitRequested()) {
+            quitBeforeFrameLoop = true;
+        } else if (!started) {
+            return core::unexpected(std::move(started.error()));
+        } else {
+            startup.mark("transport_playing");
+        }
+    }
+    if (!quitBeforeFrameLoop && recoveredAtStartup) {
+        // A recovered source starts paused at zero and silent, waiting for an explicit Play.
+        auto paused =
+            controller.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Pause});
+        if (waitingInput && waitingInput->quitRequested()) {
+            quitBeforeFrameLoop = true;
+        } else if (!paused) {
+            return core::unexpected(std::move(paused.error()));
+        } else {
+            logger.info("player.startup.recovered_paused",
+                        std::string{"State id: "} +
+                            std::to_string(static_cast<std::uint32_t>(controller.state())) +
+                            ", chart time: 0");
+            if (testHooks.quitAfterRecovery) {
+                if (auto closed = backend.close(); !closed) {
+                    return core::unexpected(std::move(closed.error()));
+                }
+                if (auto shut = controller.shutdown(); !shut) {
+                    return core::unexpected(std::move(shut.error()));
+                }
+                logger.info("player.startup.recovered_closed",
+                            "Test automation closed the recovered window");
+                return {};
             }
-            logger.info("player.startup.recovered_closed",
-                        "Test automation closed the recovered window");
-            return {};
         }
     }
 
@@ -1033,14 +1080,18 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
                          .measurementTrace = &measurementTrace,
 #endif
                          .logger = logger};
-    if (auto ran = runPlayerFrameLoop(loop); !ran) {
-        return core::unexpected(std::move(ran.error()));
-    }
-    if (reloadFailureScenarioActive &&
-        controller.state() == player_support::PlayerAppState::Failed) {
-        return core::unexpected(core::Error{"player.session.failure_unresolved",
-                                            "Closing after a successful load with an unresolved "
-                                            "reload failure"});
+    loop.inputPump = waitingInput.get();
+    if (!quitBeforeFrameLoop) {
+        if (auto ran = runPlayerFrameLoop(loop); !ran) {
+            return core::unexpected(std::move(ran.error()));
+        }
+        if (reloadFailureScenarioActive &&
+            controller.state() == player_support::PlayerAppState::Failed) {
+            return core::unexpected(
+                core::Error{"player.session.failure_unresolved",
+                            "Closing after a successful load with an unresolved "
+                            "reload failure"});
+        }
     }
 
     if (auto* audio = controller.audio(); audio != nullptr) {

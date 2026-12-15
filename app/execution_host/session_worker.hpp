@@ -93,6 +93,7 @@ struct SessionPauseResult final {
     StepReceipt receipt;
     std::shared_ptr<GameplaySettlementBuffer> buffer;
     std::optional<GameplayStepSettlement> settlement;
+    std::optional<core::Error> error;
 };
 struct SessionResumeSettlement final {
     StepRequest request;
@@ -108,6 +109,7 @@ struct SessionResumeResult final {
     StepReceipt receipt;
     std::shared_ptr<GameplaySettlementBuffer> buffer;
     std::optional<GameplayStepSettlement> settlement;
+    std::optional<core::Error> error;
 };
 #endif
 struct SessionResume final {
@@ -244,8 +246,14 @@ struct GameplaySettlementCommand;
 struct SessionSettlementReply;
 // The controller-owned P slot delivered by the realtime start terminal. Legacy realtime keeps the
 // historical monostate reply because it has no v3 runtime owner to bind.
+struct SessionRetry final {
+    StepRequest request;
+    ControlReceipt proof;
+};
+struct SessionRetryBuffer final {};
 struct SessionRealtimeStarted final {
     std::shared_ptr<GameplaySettlementBuffer> buffer;
+    std::optional<double> presentationEndMs{};
 };
 #endif
 using SessionCommand = std::variant<
@@ -261,7 +269,7 @@ using SessionCommand = std::variant<
     SessionPreparedFramings
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     ,
-    SessionStop, SessionPauseSettlement, SessionResumeSettlement,
+    SessionStop, SessionPauseSettlement, SessionResumeSettlement, SessionRetry, SessionRetryBuffer,
     std::shared_ptr<GameplaySettlementCommand>
 #endif
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
@@ -309,7 +317,7 @@ struct SessionSettlementReply final {
     std::variant<std::monostate, RealtimeAdvanceOrigin, StepKey> origin;
     std::optional<GameplayAdvanceDecision> advance;
     std::optional<StepReceipt> step;
-    // Original dispatch failure, when the worker could not seal/reject through the normal reply.
+    // Independent dispatch failure. An outcome may have been sealed before it occurred.
     // The owning buffer is still returned so the controller can retain/reuse its P slot.
     std::optional<core::Error> error;
 };
@@ -337,6 +345,10 @@ struct SessionWorkerConfiguration final {
     std::function<void(std::optional<std::uint64_t>&)> stopRecheckAcceptedThrough;
     // Optional test-only command gate; called on the session owner before dispatch.
     std::function<void(std::uint64_t, const SessionCommand&)> beforeDispatch;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // Test-only access on the session owner immediately before a settlement mutation.
+    std::function<void(PlaybackSession&, const SessionCommand&)> beforeSettlementForTest;
+#endif
     std::function<void(std::uint64_t)> replyAcknowledged;
     // Explicit Playback capability set for the session owned by this worker. When absent the
     // historical default PlaybackSession construction (stable release capability set) is kept.

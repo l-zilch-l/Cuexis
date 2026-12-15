@@ -16,6 +16,7 @@
 #include <cuexis/render_opengl/open_gl_backend.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -35,6 +36,15 @@ namespace cuexis::player {
 // returned closure owns device creation; the seat it returns owns the SDL subsystem and transport.
 [[nodiscard]] auto makePlayerAudioOpener(const player_support::AudioDeviceProfile& profile,
                                          audio::AudioClipStore& store, PlayerLogger& logger)
+    -> PlayerAudioOpener;
+
+// Builds an opener whose seats run device creation, transport operations, and release on a
+// dedicated AudioWorker. The clip is leased from `store` on the caller thread and copied into the
+// worker's own store. pumpWhileWaiting is called on the caller thread roughly every 1-5 ms while a
+// worker command is pending; it must not re-enter the controller.
+[[nodiscard]] auto makeWorkerAudioOpener(const player_support::AudioDeviceProfile& profile,
+                                         audio::AudioClipStore& store, PlayerLogger& logger,
+                                         std::function<void()> pumpWhileWaiting)
     -> PlayerAudioOpener;
 
 [[nodiscard]] auto createPlayerRuntime(PlayerLogger& logger)

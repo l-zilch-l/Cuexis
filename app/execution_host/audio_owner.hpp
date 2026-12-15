@@ -20,6 +20,8 @@ class AudioOwner final {
     [[nodiscard]] auto prepareActive(const StepRequest&) -> core::Result<StepReceipt>;
     // target.audioPositionMs is a physical source position, independent of judgement Tick.
     [[nodiscard]] auto activate(const StepRequest&) -> core::Result<StepReceipt>;
+    // Loads and seeks the active binding to zero without starting transport playback.
+    [[nodiscard]] auto activateSilent(const StepRequest&) -> core::Result<StepReceipt>;
     [[nodiscard]] auto pause(const StepRequest&) -> core::Result<StepReceipt>;
     [[nodiscard]] auto stop(const StepRequest&) -> core::Result<StepReceipt>;
     [[nodiscard]] auto isolate(const StepRequest&) -> core::Result<StepReceipt>;
@@ -34,7 +36,8 @@ class AudioOwner final {
   private:
     AudioOwner(audio::IAudioTransport&, IsolationProof, OwnerStepLedger);
     [[nodiscard]] auto execute(const StepRequest&, StepPhase, audio::AudioClipLease = {},
-                               bool activeReadiness = false) -> core::Result<StepReceipt>;
+                               bool activeReadiness = false, bool silentActivation = false)
+        -> core::Result<StepReceipt>;
     core::ThreadChecker owner_;
     audio::IAudioTransport* transport_;
     IsolationProof isolationProof_;

@@ -92,8 +92,9 @@ struct ExecutionHostPorts final {
     // Called on main while awaiting owner replies. It must keep polling events and may capture,
     // but must not recursively issue control or advance commands.
     std::function<core::Result<void>()> pumpMain;
-    // One owning completed-run port. The host delivers exactly once, after the Stop terminal reply
-    // has been acknowledged and before executor cleanup; a cleanup failure cannot retract it.
+    // One owning completed-run port. The host delivers exactly once, at natural completion or after
+    // the Stop terminal acknowledgement and before executor cleanup; a cleanup failure cannot
+    // retract it.
     playback::detail::RunFinishedCallback onRunFinished;
     // Optional deterministic interruption gate for this explicitly test-only application assembly.
     std::function<core::Result<void>(ExecutionClosePhase)> beforeClosePhase;
@@ -116,6 +117,11 @@ struct ExecutionHostPorts final {
     std::function<void(playback::GameplayRunKey, playback::GameplaySettlementEvent,
                        const playback::GameplaySettlementDictionary&)>
         onSettlement;
+#if !defined(NDEBUG)
+    // Debug window fixture for a silent carrier. The worker still decodes and owns the clip.
+    std::vector<std::byte> testAudioTrack{};
+    std::function<void(std::uint64_t)> audioAcknowledgedForTest{};
+#endif
 };
 struct HostSettlementTestAccess;
 
@@ -129,8 +135,8 @@ class ExecutionHost final {
     ~ExecutionHost();
     ExecutionHost(const ExecutionHost&) = delete;
     auto operator=(const ExecutionHost&) -> ExecutionHost& = delete;
-    [[nodiscard]] auto load(playback::PlaybackSource, std::optional<playback::GameplayContent> = {})
-        -> core::Result<void>;
+    [[nodiscard]] auto load(playback::PlaybackSource, std::optional<playback::GameplayContent> = {},
+                            bool startSilent = false) -> core::Result<void>;
     [[nodiscard]] auto capture(playback::GameplayInput, bool clockValid = true)
         -> core::Result<void>;
     [[nodiscard]] auto advance(const playback::ClockObservation&)
@@ -143,14 +149,33 @@ class ExecutionHost final {
         -> const std::optional<playback::TailClockTransition>& {
         return tail_;
     }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    [[nodiscard]] auto retry() -> core::Result<void>;
+#endif
     [[nodiscard]] auto pause(const playback::ClockObservation&) -> core::Result<void>;
     [[nodiscard]] auto pause(const ClockSource&) -> core::Result<void>;
+    // The window returns to the SDL loop while the Pause fence is outstanding. Only a
+    // successful poll completes the same control operation and releases its deferred input.
+    [[nodiscard]] auto beginWindowPause(const ClockSource&) -> core::Result<void>;
+    [[nodiscard]] auto pollWindowPause() -> core::Result<bool>;
+    [[nodiscard]] auto windowPauseJob() const noexcept -> std::optional<std::uint64_t> {
+        return windowPausePending_ ? audioJob_ : std::nullopt;
+    }
     [[nodiscard]] auto resume(const ClockSource&) -> core::Result<void>;
     // The one owning completed-run value delivered for the active run, retained for the Player
     // status surface. It is a snapshot copy; the callback still receives the owning value.
     [[nodiscard]] auto completedRun() const noexcept
         -> const std::optional<playback::detail::CompletedRun>& {
         return completedRun_;
+    }
+    // The outer owner confirms EOF or the bound presentation end, never Pause alone.
+    [[nodiscard]] auto finishNatural() -> core::Result<void>;
+    [[nodiscard]] auto naturalSettled() const noexcept -> bool {
+        return natural_ && settlementRunIsActive(natural_->run);
+    }
+    [[nodiscard]] auto silentEndReached(std::int64_t presentationTick) const noexcept -> bool {
+        return !audio_ && presentationEndMs_ &&
+               static_cast<double>(presentationTick) / 1000.0 >= *presentationEndMs_;
     }
     // Serial Stop: query the kernel cursor, build HostStopReceipt from the scheduler StopCut
     // result, deliver the one CompletedRun through the rail, then let executor cleanup/Close
@@ -213,6 +238,11 @@ class ExecutionHost final {
     // Applies the complete current target an embedding owner supplies to present. A target change
     // between sampling and present ends the consumed attempt as a non-fault stale drop.
     [[nodiscard]] auto setFrameTarget(playback::experimental::FrameTarget) -> core::Result<void>;
+    // The window owner calls this when the drawable is unavailable. Resume requires a new
+    // retained redraw that has actually presented after the interruption.
+    void requireFrozenRedraw() noexcept;
+    [[nodiscard]] auto
+    frozenRedrawPending(const playback::experimental::FrameTarget&) const noexcept -> bool;
     [[nodiscard]] auto frameTarget() const noexcept -> const playback::experimental::FrameTarget& {
         return frameTarget_;
     }
@@ -302,17 +332,16 @@ class ExecutionHost final {
     void recoverSettlementJob() noexcept;
     void drainSettlementRecovery() noexcept;
     // App-internal settlement rail. One reply is consumed exactly once: the sealed prefix is
-    // delivered event by event in `[0,written)` order, then the one completed score is handed to
-    // the existing completed-run rail. The identity check keeps a reply for another run from
+    // delivered event by event in `[0,written)` order, then the first completed score is retained
+    // until outer completion. The identity check keeps a reply for another run from
     // leaking into the active one; such a reply is only reclaimed with its buffer, never delivered.
     void deliverSettlementEvents(playback::GameplayRunKey, const playback::GameplayAdvanceOutcome&,
                                  const playback::GameplaySettlementBuffer&) noexcept;
     // Consumes a first-read settlement reply before its terminal ACK is issued.
     void consumeSettlementReply(const playback::detail::SessionSettlementReply&) noexcept;
     // Consumes the settlement carried by a Pause/Resume/Stop alternative of an ordinary session
-    // reply before its terminal ACK is issued. Pause/Resume seal events only; they never consume
-    // the normal completion score, which the later same-run completion or Stop confirms exactly
-    // once.
+    // reply before its terminal ACK is issued. Pause may seal the first score but cannot publish
+    // it.
     void consumeSessionReply(const playback::detail::SessionReply&) noexcept;
     [[nodiscard]] auto settlementRunIsActive(playback::GameplayRunKey) const noexcept -> bool;
     [[nodiscard]] auto settlementStepMatchesControl(const playback::StepRequest&,
@@ -331,12 +360,20 @@ class ExecutionHost final {
     // active ones before its prefix is delivered.
     [[nodiscard]] auto
     stopSettlementIsDeliverable(const playback::detail::SessionStopResult&) const noexcept -> bool;
-    void deliverSettlementRun(const playback::GameplayAdvanceOutcome&) noexcept;
+    auto resultRail() -> playback::detail::CompletedRunRail&;
+    void deliverNatural();
+    void stopRunOutput();
+    void retainSettlementRun(const playback::GameplayAdvanceOutcome&) noexcept;
 #endif
     template <class Command>
     [[nodiscard]] auto closeSession(Command&& command) -> playback::detail::SessionReply {
         return sessionJob_ ? awaitSession() : session(std::forward<Command>(command));
     }
+    [[nodiscard]] auto pauseImpl(const ClockSource&, bool deferAudio) -> core::Result<void>;
+    void finishPause();
+    void postAudio(playback::detail::AudioWorkerCommand);
+    void acknowledgeAudio();
+    [[nodiscard]] auto pollAudio() -> std::optional<playback::detail::AudioWorkerReply>;
     [[nodiscard]] auto awaitAudio() -> playback::detail::AudioWorkerReply;
     // Player-chosen deadline for one ordinary session/audio wait. A device-wait-unbounded owner
     // gets the maximum time point, which the wait loops treat as "no expiry".
@@ -409,11 +446,14 @@ class ExecutionHost final {
     playback::HostContext context_;
     playback::ControlRequest control_;
     std::optional<std::uint64_t> sessionJob_, audioJob_;
+    bool windowPausePending_{};
     std::uint32_t advanceControlPendingRun_{}, sampleControlPendingRun_{};
     std::optional<std::chrono::steady_clock::time_point> advanceControlPendingSince_,
         sampleControlPendingSince_;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    bool retrying_{};
     bool settlementJobPending_{};
+    std::optional<std::uint64_t> consumedSessionSettlementJob_;
     bool testFailDrainReplyAfterAck_{};
 #endif
     std::chrono::steady_clock::time_point sessionDeadline_{}, audioDeadline_{}, closeDeadline_{};
@@ -430,6 +470,13 @@ class ExecutionHost final {
     std::vector<playback::GameplayCaptureDelivery> retained_;
     std::optional<playback::detail::CaptureCloseEvidence> closeEvidence_;
     std::optional<core::Error> closeDeliveryError_;
+    struct NaturalSettlement {
+        playback::GameplayRunKey run;
+        std::optional<playback::GameplayNormalizedScoreResult> score;
+    };
+    std::optional<NaturalSettlement> natural_;
+    // Retry reuses the same prepared scene. A reload installs a new host and endpoint.
+    std::optional<double> presentationEndMs_;
     std::optional<playback::detail::CompletedRunRail> runRail_;
     std::optional<playback::detail::CompletedRun> completedRun_;
     std::optional<playback::GameplayReplay> retainedArchive_;
@@ -437,6 +484,7 @@ class ExecutionHost final {
     std::optional<playback::TailClockTransition> tail_;
     std::optional<playback::TailProfile> pendingTailProfile_;
     playback::detail::RetainedPresentation retainedPresentation_;
+    std::optional<std::uint64_t> frozenRedrawFromRequest_;
     playback::detail::RendererConsumerGate rendererGate_;
     std::optional<playback::detail::ConsumerRegistration> consumer_;
     playback::detail::DeliveryStatus deliveryStatus_{playback::detail::DeliveryStatus::pending};

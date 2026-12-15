@@ -238,6 +238,132 @@ elseif(CUEXIS_CASE STREQUAL "bad_chart")
     require_drawn_pixels()
     require_case_output("playback.chart.load_failed")
     require_case_absent_output("player.startup.empty_closed")
+elseif(CUEXIS_CASE STREQUAL "judge_unsupported")
+    if(NOT DEFINED CUEXIS_SOURCE_DIR)
+        message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
+    endif()
+    set(chart "${CUEXIS_SOURCE_DIR}/assets/charts/stage1a_example.cuexis.chart.json")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart "${chart}" --judge
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("player.judge.profile_unsupported")
+    require_case_absent_output("player.startup_phase\] transport_playing")
+
+    set(v3_chart "${CUEXIS_SOURCE_DIR}/assets/charts/stage2_example.cuexis.chart.json")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart "${v3_chart}" --judge
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("player.judge.profile_unsupported")
+    require_case_absent_output("playback.capability.preflight_failed")
+    require_case_absent_output("player.startup_phase\] transport_playing")
+
+    set(v4_chart "${CUEXIS_SOURCE_DIR}/tests/fixtures/chart_format_update/valid/chart_v4_static_migration.json")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart "${v4_chart}" --judge
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("player.judge.profile_unsupported")
+    require_case_absent_output("playback.capability.preflight_failed")
+    require_case_absent_output("player.startup_phase\] transport_playing")
+
+    # A malformed opened chart must keep the ordinary Reader error instead of being reported as
+    # an unsupported judgement profile. The same single read supplies the validation.
+    set(bad_chart "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_judge_bad_chart.json")
+    file(WRITE "${bad_chart}" "{\"format\":\n")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart "${bad_chart}" --judge
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("playback.chart.load_failed")
+    require_case_output("diagnostic_code=json.parse.syntax_error")
+    require_case_absent_output("player.judge.profile_unsupported")
+    require_case_absent_output("player.startup_phase\] transport_playing")
+
+    # Automatic mode prepares the main-music Project before formal admission. Explicit mode
+    # conflicts and Reader failures keep their own diagnostics.
+    set(audio_project "${CUEXIS_SOURCE_DIR}/assets/projects/stage1d_project")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --project "${audio_project}" --judge
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("player.judge.profile_unsupported")
+    require_case_absent_output("playback.mode.content_mismatch")
+    require_case_absent_output("player.startup_phase\] transport_playing")
+
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --project "${audio_project}" --mode chart --judge
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("playback.mode.content_mismatch")
+    require_case_absent_output("player.judge.profile_unsupported")
+    require_case_absent_output("player.startup_phase\] transport_playing")
+
+    # Opening the same music Chart directly supplies no asset database. Automatic mode must
+    # reach audio resource acquisition and surface its error before formal admission.
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart
+            "${audio_project}/assets/charts/stage1d_example.cuexis.chart.json" --judge
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("playback.content.asset_database_missing")
+    require_case_absent_output("player.judge.profile_unsupported")
+    require_case_absent_output("playback.mode.content_mismatch")
+    require_case_absent_output("player.startup_phase\] transport_playing")
+
+    set(bad_audio_parent "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_judge_audio_bad")
+    file(COPY "${CUEXIS_SOURCE_DIR}/assets/projects/stage1d_project" DESTINATION "${bad_audio_parent}")
+    set(bad_audio_project "${bad_audio_parent}/stage1d_project")
+    file(WRITE "${bad_audio_project}/assets/charts/stage1d_example.cuexis.chart.json" "{\"format\":\n")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --project "${bad_audio_project}" --judge
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("playback.chart.load_failed")
+    require_case_output("diagnostic_code=json.parse.syntax_error")
+    require_case_absent_output("player.judge.profile_unsupported")
+    require_case_absent_output("playback.mode.content_mismatch")
+    require_case_absent_output("player.startup_phase\] transport_playing")
+elseif(CUEXIS_CASE STREQUAL "judge_keymap_unreadable")
+    if(NOT DEFINED CUEXIS_SOURCE_DIR)
+        message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
+    endif()
+    set(chart "${CUEXIS_SOURCE_DIR}/assets/charts/stage1a_example.cuexis.chart.json")
+    run_player_case(1
+        SDL_VIDEODRIVER=dummy
+        CUEXIS_PLAYER_TEST_AUTOCLOSE_FRAMES=6
+        "${CUEXIS_PLAYER}" --chart "${chart}" --judge
+            --keymap "${CMAKE_CURRENT_BINARY_DIR}/missing-player-keymap.json"
+    )
+    require_case_output("player.startup.failure_window")
+    require_drawn_pixels()
+    require_case_output("player.judge.keymap_unreadable")
+    require_case_absent_output("player.startup_phase\] transport_playing")
 elseif(CUEXIS_CASE STREQUAL "missing_chart")
     run_player_case(1
         SDL_VIDEODRIVER=dummy

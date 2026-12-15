@@ -456,10 +456,10 @@ auto HostCoordinator::completeCleanup() -> core::Result<void> try {
         if (route && route->status == StepStatus::applied)
             context_ = *r.request.target.nextContext;
     }
-    const auto& retiredRenderer = r.steps[index(Participant::renderer)][index(StepPhase::retire)];
-    if (retiredRenderer && retiredRenderer->status == StepStatus::applied &&
-        retiredRenderer->effects.generation)
-        context_.rendererGeneration = retiredRenderer->effects.generation;
+    // Cleanup is not a fenced control. A renderer retire may rebuild device resources, but
+    // publishing that new generation here would invent an identity the playback owner has not
+    // confirmed. Keep the accepted identity for the terminal Close; its participant generation
+    // still names the live renderer owner.
     r.finalizedContext = context_;
     active_.reset();
     return {};

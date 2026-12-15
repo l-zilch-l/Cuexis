@@ -8,6 +8,7 @@
 #include <cuexis_internal/execution_diagnostics.hpp>
 #include <cuexis_internal/presentation_metrics.hpp>
 #include <limits>
+#include <string>
 #include <thread>
 
 namespace cuexis::player {
@@ -19,12 +20,34 @@ using namespace playback::detail;
 namespace rpa = cuexis::internal::execution_diagnostics::rpa;
 #endif
 
-auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> gameplay)
-    -> core::Result<void> try {
+auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> gameplay,
+                         bool startSilent) -> core::Result<void> try {
+    // AudioWorker::start launches a worker that owns the opened device. If this initial Load
+    // fails after that point, retire it through the normal Close state machine; the catch below
+    // still returns this Load's original error rather than a cleanup error.
+    struct OpenedAudioRollback final {
+        ExecutionHost& host;
+        bool armed{};
+        ~OpenedAudioRollback() noexcept {
+            if (!armed)
+                return;
+            host.failed();
+            try {
+                auto closed = host.close();
+                // Keep the rollback error observable through closeFirstError(); the catch below
+                // still returns this Load's original failure and D-16 stays failed.
+                if (!closed && !host.closeFirstError_)
+                    host.closeFirstError_ = closed.error();
+            } catch (...) {
+            }
+        }
+    };
+    OpenedAudioRollback openedAudio{*this};
     checkOwner();
     Busy operation{busy_};
     if (host_)
         throw Failure{error("control_pending")};
+    natural_.reset();
     runRail_.reset();
     completedRun_.reset();
     resultDelivered_ = false;
@@ -63,14 +86,20 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
     rendererOwner_.emplace(take(RendererOwner<presentation_renderer::IPresentationRenderer>::create(
         context_.sessionScope, renderer_, options_.session.stepCapacity,
         options_.session.stepReserve)));
-    if (candidate_->audio) {
+    const auto* track = candidate_->audio ? &candidate_->audio->encoded : nullptr;
+#if !defined(NDEBUG)
+    if (!track && options_.audio.testOnly && !ports_.testAudioTrack.empty())
+        track = &ports_.testAudioTrack;
+#endif
+    if (track) {
         auto audioOptions = options_.audio;
         audioOptions.sessionScope = context_.sessionScope;
         audio_ = take(AudioWorker::start(audioOptions, ports_.audioDevice, ports_.decode));
+        openedAudio.armed = true;
         AudioWorkerCommand decode;
         decode.kind = AudioWorkerCommandKind::decode;
         decode.candidateId = candidate_->candidateId;
-        decode.encoded = candidate_->audio->encoded;
+        decode.encoded = *track;
         clip_ = audio(std::move(decode)).clip;
         if (!clip_)
             throw Failure{error("device_failed")};
@@ -97,7 +126,9 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
         SessionSoftwareCommit{step(Participant::software, StepPhase::softwareCommit), proof()})));
     take(host_->markSoftwareApplied());
     observed(take(rendererOwner_->activate(step(Participant::renderer, StepPhase::activate))));
-    audioStep(AudioWorkerCommandKind::activate, StepPhase::activate);
+    audioStep(startSilent ? AudioWorkerCommandKind::activateSilent
+                          : AudioWorkerCommandKind::activate,
+              StepPhase::activate);
     finish();
     if (options_.realtime) {
         auto start = *options_.realtime;
@@ -107,6 +138,7 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
         if (auto* payload = std::get_if<playback::detail::SessionRealtimeStarted>(&started)) {
             if (!payload->buffer)
                 throw Failure{error("capacity_exceeded")};
+            presentationEndMs_ = payload->presentationEndMs;
             settlementBuffer_.emplace(std::move(*payload->buffer));
         }
 #endif
@@ -116,6 +148,7 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
             start.context, options_.captureCapacity, options_.captureReserve, 2, resumePolicy_)));
     }
     registerRenderer();
+    openedAudio.armed = false;
     return {};
 } catch (const Failure& failure) {
     failed();
@@ -126,6 +159,10 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
 }
 auto ExecutionHost::capture(GameplayInput input, bool clockValid) -> core::Result<void> try {
     checkOwner();
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    if (retrying_)
+        return core::unexpected(error("control_pending"));
+#endif
     if (!capture_ || suspended_ || state() == HostState::closing)
         return core::unexpected(error("control_pending"));
     if (tail_ && input.observationTick.value > tail_->inputDeadline)
@@ -229,7 +266,8 @@ auto ExecutionHost::inputTicks(const ClockObservation& observation) -> core::Res
         return core::unexpected(error("owner_mismatch"));
     if (tail_)
         return tailFrozen_ ? clock_->pausedTailTicks() : clock_->sampleTail(nowUs());
-    if (tailPreparing_ && observation.playback == ClockPlaybackState::EndOfStream)
+    if ((tailPreparing_ || naturalSettled()) &&
+        observation.playback == ClockPlaybackState::EndOfStream)
         return clock_->observeEof(observation, nowUs());
     return observation.playback == ClockPlaybackState::Paused
                ? clock_->observePaused(observation, nowUs())
@@ -404,7 +442,7 @@ auto ExecutionHost::advance(const ClockObservation& observation)
             if (settled->error)
                 throw Failure{*settled->error};
             // The reply was consumed before its terminal ACK: sealed events and the one completed
-            // score are already handed over, so only the advance decision is left to return.
+            // score are already consumed, so only the advance decision is left to return.
             if (!settled->advance)
                 throw Failure{error("capacity_exceeded")};
             return *settled->advance;
@@ -448,7 +486,12 @@ auto ExecutionHost::pause(const ClockObservation& observation) -> core::Result<v
         [&](const HostContext&) -> core::Result<ClockObservation> { return observation; }});
 }
 auto ExecutionHost::pause(const ClockSource& source) -> core::Result<void> {
-    std::shared_ptr<playback::GameplaySettlementBuffer> pauseFallback;
+    return pauseImpl(source, false);
+}
+auto ExecutionHost::beginWindowPause(const ClockSource& source) -> core::Result<void> {
+    return pauseImpl(source, true);
+}
+auto ExecutionHost::pauseImpl(const ClockSource& source, bool deferAudio) -> core::Result<void> {
     try {
         checkOwner();
         Busy operation{busy_};
@@ -486,7 +529,55 @@ auto ExecutionHost::pause(const ClockSource& source) -> core::Result<void> {
         }
         confirmControl(value<std::uint64_t>(awaitSession()));
         flush(observation, false);
+        if (deferAudio && control_.participants[2]) {
+            AudioWorkerCommand command;
+            command.kind = AudioWorkerCommandKind::fence;
+            command.step = step(Participant::audio, StepPhase::fence);
+            postAudio(std::move(command));
+            windowPausePending_ = true;
+            return {};
+        }
         audioStep(AudioWorkerCommandKind::fence, StepPhase::fence);
+        finishPause();
+        return {};
+    } catch (const Failure& failure) {
+        failed();
+        return core::unexpected(failure.error);
+    } catch (...) {
+        failed();
+        return core::unexpected(error("capacity_exceeded"));
+    }
+}
+auto ExecutionHost::pollWindowPause() -> core::Result<bool> {
+    try {
+        checkOwner();
+        Busy operation{busy_};
+        if (!windowPausePending_ || !audioJob_ || closePhase_ != ExecutionClosePhase::idle ||
+            control_.kind != ControlKind::pause || suspended_)
+            return core::unexpected(error("control_pending"));
+        auto reply = pollAudio();
+        if (!reply) {
+            if (closeNow() >= audioDeadline_ || audio_->exited())
+                throw Failure{error("control_pending")};
+            return false;
+        }
+        if (!reply->step)
+            throw Failure{error("message_conflict")};
+        observed(*reply->step);
+        finishPause();
+        windowPausePending_ = false;
+        return true;
+    } catch (const Failure& failure) {
+        failed();
+        return core::unexpected(failure.error);
+    } catch (...) {
+        failed();
+        return core::unexpected(error("capacity_exceeded"));
+    }
+}
+void ExecutionHost::finishPause() {
+    std::shared_ptr<playback::GameplaySettlementBuffer> pauseFallback;
+    try {
         observed(take(rendererOwner_->fence(step(Participant::renderer, StepPhase::fence))));
         if (resumePolicy_ == ResumeEpochPolicy::keepRun) {
             if (!settlementBuffer_)
@@ -504,23 +595,21 @@ auto ExecutionHost::pause(const ClockSource& source) -> core::Result<void> {
             }
             // The drained Pause prefix was consumed from the reply before its terminal ACK, so the
             // settlement value itself carries nothing left to retain here.
+            if (paused.error) {
+                if (paused.receipt.cause)
+                    observed(paused.receipt);
+                throw Failure{*paused.error};
+            }
             observed(paused.receipt);
         } else {
             observed(value<StepReceipt>(session(
                 SessionPause{step(Participant::software, StepPhase::softwareCommit), proof()})));
         }
         finish();
-        return {};
-    } catch (const Failure& failure) {
-        if (pauseFallback)
-            returnSettlementBuffer(std::move(pauseFallback));
-        failed();
-        return core::unexpected(failure.error);
     } catch (...) {
-        if (pauseFallback)
+        if (pauseFallback && !sessionJob_)
             returnSettlementBuffer(std::move(pauseFallback));
-        failed();
-        return core::unexpected(error("capacity_exceeded"));
+        throw;
     }
 }
 auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
@@ -530,6 +619,13 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
         Busy operation{busy_};
         if (suspended_ || state() != HostState::paused || !cut_ || !capture_ || !source)
             throw Failure{error("control_pending")};
+        if (frozenRedrawFromRequest_) {
+            const auto target =
+                ports_.readFrameTarget ? take(ports_.readFrameTarget()) : frameTarget_;
+            if (frozenRedrawPending(target))
+                return core::unexpected(core::Error{"host.rpa.frozen_redraw_pending",
+                                                    "Resume requires a current frozen present"});
+        }
         if (context_.clockSegment == UINT64_MAX || context_.runEpoch == UINT64_MAX)
             throw Failure{error("capacity_exceeded")};
         StepTarget target;
@@ -616,6 +712,11 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
             // A Resume seal (for example the real release interruption at the cut) is delivered
             // from the reply before its terminal ACK; a plain Resume without new facts stays
             // zero-write.
+            if (resumed.error) {
+                if (resumed.receipt.cause)
+                    observed(resumed.receipt);
+                throw Failure{*resumed.error};
+            }
             observed(resumed.receipt);
         } else {
             observed(value<StepReceipt>(session(
@@ -630,7 +731,7 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
         ++reconciliationOrdinal_;
         return {};
     } catch (const Failure& failure) {
-        if (resumeFallback)
+        if (resumeFallback && !sessionJob_)
             returnSettlementBuffer(std::move(resumeFallback));
         if (capture_ && host_ && control_.kind == ControlKind::resume) {
             auto result = host_->abortResume();
@@ -640,12 +741,45 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
         failed();
         return core::unexpected(failure.error);
     } catch (...) {
-        if (resumeFallback)
+        if (resumeFallback && !sessionJob_)
             returnSettlementBuffer(std::move(resumeFallback));
         failed();
         return core::unexpected(error("capacity_exceeded"));
     }
 }
+auto ExecutionHost::finishNatural() -> core::Result<void> try {
+    checkOwner();
+    Busy operation{busy_};
+    if (state() != HostState::running || !naturalSettled() || resultDelivered_)
+        return core::unexpected(error("control_pending"));
+    // EOF has already stopped the transport. The trace can still redraw the retained frame;
+    // suspending the host here would reject those frozen redraws.
+    deliverNatural();
+    return {};
+} catch (const Failure& failure) {
+    failed();
+    return core::unexpected(failure.error);
+} catch (...) {
+    failed();
+    return core::unexpected(error("capacity_exceeded"));
+}
+
+void ExecutionHost::stopRunOutput() {
+    suspended_ = true;
+    if (!audio_ || tail_)
+        return;
+    // Stop is not a new control transaction. Use the active audio binding and wait for the
+    // transport acknowledgement before making the score observable.
+    AudioWorkerCommand command;
+    command.kind = AudioWorkerCommandKind::stop;
+    command.step = step(Participant::audio, StepPhase::stop);
+    const auto reply = audio(std::move(command));
+    if (!reply.step || reply.step->status != StepStatus::applied)
+        throw Failure{reply.step ? reply.step->cause.value_or(error("device_pending"))
+                                 : error("message_conflict")};
+    audioGeneration_ = reply.step->effects.generation;
+}
+
 auto ExecutionHost::stop(playback::GameplayTick cutoff) -> core::Result<void> {
     return stop(cutoff, ClockSource{});
 }
@@ -659,10 +793,11 @@ auto ExecutionHost::stop(playback::GameplayTick cutoff, const ClockSource& sourc
             throw Failure{error("result_port_missing")};
         if (closed_ || suspended_ || !session_ || !candidate_)
             throw Failure{error("control_pending")};
+        const bool routeWasFrozen = routePaused_;
         // Close the ordinary capture route before the kernel StopCut: seal the last closed batch
         // and the epoch end through the owning P slot so the query below sees the real ingress
         // cursor.
-        if (capture_ && !routePaused_ && source) {
+        if (!naturalSettled() && capture_ && !routePaused_ && source) {
             const auto observation = tail_ ? tail_->eof : take(source(context_));
             const auto ticks = take(inputTicks(observation));
             lastObservation_ = observation;
@@ -678,6 +813,16 @@ auto ExecutionHost::stop(playback::GameplayTick cutoff, const ClockSource& sourc
             routePaused_ = true;
             cut_ = cutoff.value;
             flush(observation, false);
+        }
+        // The final capture flush may itself have completed judgement. Never send StopCut
+        // for an already sealed run, including one sealed by a previous Pause drain.
+        if (naturalSettled()) {
+            if (!routeWasFrozen)
+                cut_ = cutoff.value;
+            stopRunOutput();
+            if (!resultDelivered_)
+                deliverNatural();
+            return {};
         }
         std::shared_ptr<playback::GameplaySettlementBuffer> stopBuffer;
         if (settlementBuffer_) {
@@ -708,40 +853,27 @@ auto ExecutionHost::stop(playback::GameplayTick cutoff, const ClockSource& sourc
         auto receipt = playback::detail::hostStopReceipt(result.proof, std::move(*result.outcome));
         if (!receipt)
             throw Failure{receipt.error()};
-        if (receipt->outcome.status == playback::GameplayAdvanceStatus::Faulted)
-            suspended_ = true;
+        stopRunOutput();
         if (completedRunFromStop(*receipt)) {
-            if (!runRail_) {
-                runRail_.emplace([this](playback::detail::CompletedRun&& run) {
-                    completedRun_ = run;
-                    if (ports_.onRunFinished)
-                        ports_.onRunFinished(std::move(run));
-                });
-            }
-            if (!runRail_->delivered()) {
-                // Close the host latch before the rail callback; the rail/receipt helper closes its
-                // own latches before invoking the same callback. A rejected delivery rolls the host
-                // latch back. A run already delivered by an advance/capture terminal is not
-                // delivered twice.
-                if (resultDelivered_)
-                    throw Failure{error("control_pending")};
-                resultDelivered_ = true;
-                if (!playback::detail::deliverCompletedRunFromStop(*runRail_, *receipt)) {
-                    resultDelivered_ = false;
-                    throw Failure{error("control_pending")};
-                }
+            auto& rail = resultRail();
+            if (resultDelivered_ || rail.delivered())
+                throw Failure{error("control_pending")};
+            resultDelivered_ = true;
+            if (!playback::detail::deliverCompletedRunFromStop(rail, *receipt)) {
+                resultDelivered_ = false;
+                throw Failure{error("control_pending")};
             }
         }
-        cut_ = cutoff.value;
-        suspended_ = true;
+        if (!routeWasFrozen)
+            cut_ = cutoff.value;
         return {};
     } catch (const Failure& failure) {
-        if (stopBufferFallback)
+        if (stopBufferFallback && !sessionJob_)
             returnSettlementBuffer(std::move(stopBufferFallback));
         failed();
         return core::unexpected(failure.error);
     } catch (...) {
-        if (stopBufferFallback)
+        if (stopBufferFallback && !sessionJob_)
             returnSettlementBuffer(std::move(stopBufferFallback));
         failed();
         return core::unexpected(error("capacity_exceeded"));
@@ -757,6 +889,23 @@ auto ExecutionHost::sample(std::int64_t tick, RuntimeFrame runtime, bool frozen,
         return core::unexpected(error("context_stale"));
     return std::move(**result);
 }
+void ExecutionHost::requireFrozenRedraw() noexcept {
+    frozenRedrawFromRequest_ = frameId_;
+}
+
+auto ExecutionHost::frozenRedrawPending(const experimental::FrameTarget& target) const noexcept
+    -> bool {
+    if (!frozenRedrawFromRequest_)
+        return false;
+    const auto& frame = retainedPresentation_.frame();
+    if (target.extent.width == 0 || target.extent.height == 0 || !frame ||
+        frame->requestId < *frozenRedrawFromRequest_ || frame->retainedSerial == 0 ||
+        frame->context != context_ || frame->projectionScope != projectionScope_)
+        return true;
+    const auto* layout = frame->layoutView();
+    return !layout || !sameFrameTarget(layout->target, target);
+}
+
 auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool frozen,
                               FrameSampleShape shape)
     -> core::Result<std::optional<FrameEnvelope>> try {
@@ -785,6 +934,10 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
         // The reliable update may pump window events. Read the current target after it returns
         // and apply any new extent before locking the complete target into this request.
         auto current = take(ports_.readFrameTarget());
+        if (current.extent.width == 0 || current.extent.height == 0) {
+            deliveryStatus_ = DeliveryStatus::skippedEmptyLayout;
+            return std::optional<FrameEnvelope>{};
+        }
         if (current.extent.width != frameTarget_.extent.width ||
             current.extent.height != frameTarget_.extent.height) {
             take(renderer_.resize(current.extent.width, current.extent.height));
@@ -804,7 +957,13 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
         request.target = frameTarget_;
     request.framing = shape.framing;
     request.frozen = frozen;
-    request.retained = retainedPresentation_;
+    const auto& retainedFrame = retainedPresentation_.frame();
+    // Retained redraw normally permits an older control context. During visual recovery its
+    // source still has to belong to this run, even though Pause advanced the control sequence.
+    if (!frozenRedrawFromRequest_ || !frozen ||
+        (retainedFrame && retainedFrame->context.sessionScope == context_.sessionScope &&
+         retainedFrame->context.runEpoch == context_.runEpoch))
+        request.retained = retainedPresentation_;
     const auto now = options_.session.monotonicNow ? options_.session.monotonicNow() : nowUs();
     if (options_.deviceWaitUnbounded) {
         request.deadlineMonotonicUs = std::numeric_limits<std::int64_t>::max();
@@ -847,7 +1006,7 @@ auto ExecutionHost::establishInitialPresentation(
     std::int64_t tick, RuntimeFrame runtime,
     const std::function<core::Result<bool>()>& waitForRetry) -> core::Result<bool> try {
     for (;;) {
-        auto frame = take(trySample(tick, runtime, false));
+        auto frame = take(trySample(tick, runtime, state() == HostState::paused));
         if (frame) {
             auto receipt = take(present(*frame));
             if (receipt.status == PresentStatus::succeeded) {
