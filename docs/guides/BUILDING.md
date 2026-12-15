@@ -108,9 +108,9 @@ cuexis_gameplay_author_tests
 cuexis_format_check
 cuexis_player_dist
 ```
+<!-- CUEXIS_ACTIVE_TARGETS_END -->
 
 候选开关 `CUEXIS_ENABLE_CHART_V5_CANDIDATE` 启用时，内部对象目标 `cuexis_playback_entry_object` 统一编译 `gameplay_entry.cpp`。Playback、作者 CLI 和测试复用该实现；默认配置不编译它。该目标不安装。
-<!-- CUEXIS_ACTIVE_TARGETS_END -->
 
 `cuexis_debug` 只被 `cuexis_debug_tests` 链接，是测试专用库，不是生产依赖。
 `cuexis_gameplay_assemble` 只在 candidate 构建中存在（`if(TARGET ...)`），因此不出现在默认 active 列表。

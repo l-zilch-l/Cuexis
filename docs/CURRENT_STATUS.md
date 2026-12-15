@@ -19,6 +19,10 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
+2026-12-16，受验源码 `e98ea2b9355d99e5e55c0411957d137eb40b35a1`。F305、F312、F314、F403、F504 已按新源码核对。登记册保留 10 项开放，涉及原有保护边界的决定沿用原范围。F506 已补关闭诊断并隔离换包准备时间，旧版关闭失败的首因未证实。阶段仍 active，待 owner 最终裁定。 [A-01 至 A-10](stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md#结论)、[新矩阵](stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json)。
+
+### 修复前的验收记录（`9f8fffd0`）
+
 2026-12-16，Stage 7-RR 保持 active。A-01 仅接受基线与派单。T-09 阶段退出不成立，T-13、T-14、T-15 部分成立。详见[逐项验收与交接](stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md#结论)。
 
 Windows MSVC Debug 冻结源码 `9f8fffd0`。候选 Static 1841/1842（跳过 1）、候选 Shared 1818/1824（跳过 6）、候选 Headless 112/112、默认 Shared 156/157（跳过 1）、默认 Static 156/156。五套均无失败。两个候选桌面配置执行全量，其他三套执行定向检查。分母包含跳过项。 [矩阵和产物摘要](stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json)。设备打开后回滚、无音轨自然结束和结清已完成本轮验证。两个原窗口用例各 50/50，按 owner 裁定作为环境波动接受。

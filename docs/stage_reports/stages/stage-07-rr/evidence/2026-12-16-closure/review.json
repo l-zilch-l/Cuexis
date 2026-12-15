@@ -1,0 +1,4565 @@
+{
+  "source": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+  "register": "docs/stage_plans/active/stage-07-rr/findings.md",
+  "note": "Only the five entries with closure have been reclassified. Ten retained entries add scoped evidence without changing their open status. Earlier review data and limits are preserved. Identifiers, severity and ownership are preserved.",
+  "severity_inventory": "2026-12-14-exit/rr-dispositions-20261215.json",
+  "distribution": {
+    "已修": 68,
+    "已处置": 75,
+    "开放": 10
+  },
+  "priority_ids": [
+    "RR-F001",
+    "RR-F002",
+    "RR-F101",
+    "RR-F102",
+    "RR-F103",
+    "RR-F105",
+    "RR-F111",
+    "RR-F112",
+    "RR-F113",
+    "RR-F114",
+    "RR-F115",
+    "RR-F116",
+    "RR-F121",
+    "RR-F122",
+    "RR-F123",
+    "RR-F124",
+    "RR-F125",
+    "RR-F126",
+    "RR-F131",
+    "RR-F132",
+    "RR-F133",
+    "RR-F134",
+    "RR-F135",
+    "RR-F136",
+    "RR-F141",
+    "RR-F142",
+    "RR-F143",
+    "RR-F401",
+    "RR-F417",
+    "RR-F427",
+    "RR-F428",
+    "RR-F429",
+    "RR-F430",
+    "RR-F431",
+    "RR-F432",
+    "RR-F433",
+    "RR-F434",
+    "RR-F435",
+    "RR-F436",
+    "RR-F437",
+    "RR-F438",
+    "RR-F501",
+    "RR-F506",
+    "RR-F507",
+    "RR-F508",
+    "RR-F509",
+    "RR-F523",
+    "RR-F524",
+    "RR-F525",
+    "RR-F526",
+    "RR-F530",
+    "RR-F531",
+    "RR-F548"
+  ],
+  "prior_open_priority_ids": [
+    "RR-F111",
+    "RR-F114",
+    "RR-F122",
+    "RR-F123",
+    "RR-F124",
+    "RR-F125",
+    "RR-F131",
+    "RR-F132",
+    "RR-F134",
+    "RR-F135",
+    "RR-F136",
+    "RR-F142",
+    "RR-F143",
+    "RR-F401",
+    "RR-F417",
+    "RR-F428",
+    "RR-F430",
+    "RR-F433",
+    "RR-F434",
+    "RR-F435",
+    "RR-F436",
+    "RR-F501",
+    "RR-F507",
+    "RR-F508",
+    "RR-F509",
+    "RR-F523",
+    "RR-F524",
+    "RR-F525",
+    "RR-F526",
+    "RR-F530",
+    "RR-F531"
+  ],
+  "items": [
+    {
+      "id": "RR-F001",
+      "line": 62,
+      "severity": "P0",
+      "responsible": "T-02",
+      "disposition": "已修",
+      "definition_id": "RR-F001",
+      "row_sha256_utf8": "692484b9a2d6e86aab002ab31c0d6b059551e5d943f7b7a71a08739982650b52"
+    },
+    {
+      "id": "RR-F002",
+      "line": 63,
+      "severity": "P0",
+      "responsible": "T-02",
+      "disposition": "已修",
+      "definition_id": "RR-F002",
+      "row_sha256_utf8": "3dca3cab97383d63d5c99e77e04c30903be41232d16b8baf7841cf3ead556f4b"
+    },
+    {
+      "id": "RR-F101",
+      "line": 74,
+      "severity": "P1",
+      "responsible": "T-02",
+      "disposition": "已修",
+      "definition_id": "RR-F101",
+      "row_sha256_utf8": "9076754020028b00a4254d2f45374228bec488ca8ae1a5816b7dbba951bb50ad"
+    },
+    {
+      "id": "RR-F102",
+      "line": 75,
+      "severity": "P1",
+      "responsible": "T-02",
+      "disposition": "已修",
+      "definition_id": "RR-F102",
+      "row_sha256_utf8": "5982f4f9ae87d810654880b49903b0645f53f74aaf7f828cd42cb4ecac9ffb47"
+    },
+    {
+      "id": "RR-F103",
+      "line": 76,
+      "severity": "P1",
+      "responsible": "T-02",
+      "disposition": "已修",
+      "definition_id": "RR-F103",
+      "row_sha256_utf8": "fbc2cf8702380b697c71983cde0823033f70ab72961e163dc0acc4ce6ced008d"
+    },
+    {
+      "id": "RR-F104",
+      "line": 77,
+      "severity": null,
+      "responsible": "T-02",
+      "disposition": "已修",
+      "definition_id": "RR-F104",
+      "row_sha256_utf8": "fb0735b060d4136337173a9d7ddbb18e170155820070081c8dc7237116ab9fce"
+    },
+    {
+      "id": "RR-F105",
+      "line": 78,
+      "severity": "P1",
+      "responsible": "T-02",
+      "disposition": "已修",
+      "definition_id": "RR-F105",
+      "row_sha256_utf8": "599e6b2cd38b2d09adbda6db091b36cf8ff734b8e2256ff3a41511c0e9ad2c8d"
+    },
+    {
+      "id": "RR-F111",
+      "line": 85,
+      "severity": "P1",
+      "responsible": "T-03",
+      "disposition": "已处置",
+      "definition_id": "RR-F111",
+      "row_sha256_utf8": "edc678149a41d31641464c9f2b7636fcc3764fdaaf41d90b1e0ed9e34f311d7e",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-02",
+        "disposition": "Packed 头长 96 字节，CRC 取前 92 字节，旧零填充算法值被拒绝。",
+        "checks": [
+          "rr2_contract_packed"
+        ],
+        "limit": "保留现役 Reader 与 Writer。一致性证据限仓内样本。",
+        "severity": "P1",
+        "task": "T-03",
+        "verified_cases": {
+          "rr2_contract_packed": {
+            "example": "rr2_contract_packed",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F112",
+      "line": 86,
+      "severity": "P1",
+      "responsible": "T-03",
+      "disposition": "已处置",
+      "definition_id": "RR-F112",
+      "row_sha256_utf8": "cee81ceeab4ee33fd882f10281877916d5ed20ec7c0bd41995bdacfee430cf5d"
+    },
+    {
+      "id": "RR-F113",
+      "line": 87,
+      "severity": "P1",
+      "responsible": "T-03",
+      "disposition": "已修",
+      "definition_id": "RR-F113",
+      "row_sha256_utf8": "0a358374d536026eedf89c996cd7140e552a5406550da25257ebae2f212aecdd"
+    },
+    {
+      "id": "RR-F114",
+      "line": 88,
+      "severity": "P1",
+      "responsible": "T-03",
+      "disposition": "已处置",
+      "definition_id": "RR-F114",
+      "row_sha256_utf8": "065342862d114e0e8c3c95450f940f09ec99800243405d5ca7e268e7dc6d6dc8",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-02",
+        "disposition": "静态条目用 packed-chart，Behavior 用 source-json。交换编码的拒绝与当前成品准入分开验证。",
+        "checks": [
+          "rr2_contract_entry",
+          "rr_cxc_gameplay_normal_entry"
+        ],
+        "limit": "不推断第三方旧包互操作。",
+        "severity": "P1",
+        "task": "T-03",
+        "verified_cases": {
+          "rr2_contract_entry": {
+            "example": "rr2_contract_entry",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "rr_cxc_gameplay_normal_entry": {
+            "example": "rr_cxc_gameplay_normal_entry_metadata",
+            "matched": {
+              "candidate-debug": 8,
+              "candidate-shared-debug": 8
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F115",
+      "line": 89,
+      "severity": "P1",
+      "responsible": "T-07（文档状态）；T-11/T-13（后继能力按原卡另验）",
+      "disposition": "已处置",
+      "definition_id": "RR-F115",
+      "row_sha256_utf8": "f1fb5c94562deacd00fdef317b451f24e02b24dc34b7c97d927f3ba62b0df276"
+    },
+    {
+      "id": "RR-F116",
+      "line": 90,
+      "severity": "P1",
+      "responsible": "T-03（诊断合同）；T-09（核旧处置）",
+      "disposition": "已修",
+      "definition_id": "RR-F116",
+      "row_sha256_utf8": "e13d96228f87c52065814a281d3a38071b649e6f6d75133798bf909a9d8da667"
+    },
+    {
+      "id": "RR-F121",
+      "line": 97,
+      "severity": "P1",
+      "responsible": "T-04/T-07",
+      "disposition": "已修",
+      "definition_id": "RR-F121",
+      "row_sha256_utf8": "9d694043585a294175d4eadf272b63664381ba341cba1603bc714db9d8e9f097",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "公开摘要由算法版本标识结果，定版本入口限非安装头。两个辅助源各编译一次，见构建回执。",
+        "checks": [
+          "FrameDigest fixed-version entry",
+          "FrameDigest preserves v1"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-04/T-07",
+        "verified_cases": {
+          "FrameDigest fixed-version entry": {
+            "example": "FrameDigest fixed-version entry rejects unsupported algorithm versions",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "FrameDigest preserves v1": {
+            "example": "FrameDigest preserves v1 and v2 historical definitions",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F122",
+      "line": 98,
+      "severity": "P1",
+      "responsible": "T-08",
+      "disposition": "开放",
+      "definition_id": "RR-F122",
+      "row_sha256_utf8": "446d3c2af60fa08f081323f459e7084e07f0571845bf6ee60ee65d73e1025636",
+      "current_review": {
+        "state": "开放",
+        "gate": "A-04",
+        "disposition": "默认安装面保留 materializePresentation 和既有 host.rpa 诊断。",
+        "checks": [
+          "cuexis_external_consumer_find_package_playback"
+        ],
+        "limit": "由 T-08 所属接口维护者按 D-19 取得过渡发布、稳定替代、消费者和布局证据及批准后申请退役。",
+        "severity": "P1",
+        "task": "T-08",
+        "verified_cases": {
+          "cuexis_external_consumer_find_package_playback": {
+            "example": "cuexis_external_consumer_find_package_playback",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      },
+      "retained": {
+        "gate": "A-04",
+        "basis": "T-08 接口维护者保留默认安装头的 materializePresentation 和 host.rpa 诊断。P1 限制继续生效。稳定替代、过渡发布、独立采用、布局/符号验证和 owner 批准缺一不可。",
+        "paths_sha256": {
+          "engine/playback/include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+          "tests/external/playback_abi_consumer.cpp": "58c1680a420c7f0bc8f87e00c280a2f4ad77a53b2e52dda1601e77e1320bf02e"
+        },
+        "passed": {
+          "candidate-debug": [
+            "cuexis_external_consumer_find_package_playback",
+            "cuexis_rr_sdk_facade_compat"
+          ],
+          "candidate-shared-debug": [
+            "cuexis_external_consumer_find_package_playback",
+            "cuexis_rr_sdk_facade_compat"
+          ],
+          "candidate-headless-debug": [
+            "cuexis_external_consumer_find_package_playback",
+            "cuexis_rr_sdk_facade_compat"
+          ],
+          "shared-debug": [
+            "cuexis_external_consumer_find_package_playback"
+          ],
+          "debug": [
+            "cuexis_external_consumer_find_package_playback"
+          ]
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F123",
+      "line": 99,
+      "severity": "P1",
+      "responsible": "T-09（核 profile 合同与实际读取，再确定实现责任）",
+      "disposition": "已处置",
+      "definition_id": "RR-F123",
+      "row_sha256_utf8": "5de40149aa8ef129888811c341ef9282648b365405a7aa131729db65c75496ed",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-02",
+        "disposition": "内置 ID 由解析器识别。F408 的版本字段仍受保护，headless 值 0 不拒绝，host 扩展缺失会拒绝。",
+        "checks": [
+          "Parameterized preflight order",
+          "Host extension IDs must be advertised"
+        ],
+        "limit": "以运行合同 F310 与 MATERIAL_SHADER §9 为准。今后激活或移除需单独裁定。",
+        "severity": "P1",
+        "task": "T-09（核 profile 合同与实际读取，再确定实现责任）",
+        "verified_cases": {
+          "Parameterized preflight order": {
+            "example": "Parameterized preflight order is parse, playback capability, then presentation",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "Host extension IDs must be advertised": {
+            "example": "Host extension IDs must be advertised by presentation capabilities",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F124",
+      "line": 100,
+      "severity": "P1",
+      "responsible": "T-09（核 shader profile 接受集与既有裁定）",
+      "disposition": "已修",
+      "definition_id": "RR-F124",
+      "row_sha256_utf8": "2a347ee087ebaa380b82e4e0f9d916dcae2f4ee602165fdf18d665e2604594b2",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-02",
+        "disposition": "MATERIAL_SHADER §5 区分编码上限、内置字面量和用户 ID，非内置 ID 必须同时声明为 host extension。",
+        "checks": [
+          "Shader profiles require declared",
+          "Host extension IDs must be advertised"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-09（核 shader profile 接受集与既有裁定）",
+        "verified_cases": {
+          "Shader profiles require declared": {
+            "example": "Shader profiles require declared portable host extension identifiers",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "Host extension IDs must be advertised": {
+            "example": "Host extension IDs must be advertised by presentation capabilities",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F125",
+      "line": 101,
+      "severity": "P1",
+      "responsible": "T-09（核文档订正后的实现残余及具名处置）",
+      "disposition": "已处置",
+      "definition_id": "RR-F125",
+      "row_sha256_utf8": "56ff27e52744c8204f77726bae1567d64e2b5d92412ffc61da7ddc11e857cbd8",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-02",
+        "disposition": "版本首行和 include 直接返回 subset_invalid。后端工具链检出的语法错误仍保留编译诊断。",
+        "checks": [
+          "Shader preflight rejects",
+          "Kind 4 shader source with CR"
+        ],
+        "limit": "不宣称穷举 GLSL 语法或可选工具链实测。",
+        "severity": "P1",
+        "task": "T-09（核文档订正后的实现残余及具名处置）",
+        "verified_cases": {
+          "Shader preflight rejects": {
+            "example": "Shader preflight rejects an invalid version and includes without a compiler",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "Kind 4 shader source with CR": {
+            "example": "Kind 4 shader source with CR is rejected without a compiler",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F126",
+      "line": 102,
+      "severity": "P1",
+      "responsible": "T-07（文档边界）；T-09（确认未承诺热重载实现）",
+      "disposition": "已处置",
+      "definition_id": "RR-F126",
+      "row_sha256_utf8": "3960de3633dff737b86323c06bbf49e736aef033fb41806a231f7b505a1cb9b3"
+    },
+    {
+      "id": "RR-F131",
+      "line": 109,
+      "severity": "P1",
+      "responsible": "T-03",
+      "disposition": "已处置",
+      "definition_id": "RR-F131",
+      "row_sha256_utf8": "166744a60994d5232af7e2d30992fc7c8776e99eadddb46784ab6f337444fa3f",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-02",
+        "disposition": "普通规范化与旧执行 profile 分别按顺序、同 Tick 冲突与整批原子性对照。RPA 检查 occurrence 冲突及转发顺序。",
+        "checks": [
+          "rr2_contract_input",
+          "B3 different original Ticks",
+          "B3 occurrence duplicate"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-03",
+        "verified_cases": {
+          "rr2_contract_input": {
+            "example": "rr2_contract_input",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "B3 different original Ticks": {
+            "example": "B3 different original Ticks forwarded to one dispatch retain canonical occurrence order",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "B3 occurrence duplicate": {
+            "example": "B3 occurrence duplicate and slot conflict are atomic and distinguish content",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F132",
+      "line": 110,
+      "severity": "P1",
+      "responsible": "T-03",
+      "disposition": "已处置",
+      "definition_id": "RR-F132",
+      "row_sha256_utf8": "9d412b2c8dd2173de2b0e824764a5a3ba60de947a3f6d5bbdbbd98082f10e070",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-02",
+        "disposition": "按 T-03 的 5dc55387 基线逐字节复算 graded 两种输入，见 supplement.json。",
+        "checks": [
+          "rr_f132_identity_baseline"
+        ],
+        "limit": "不推断历史发行身份。ADR 0048 保留现役回归，不新增旧 Replay 跨代等价承诺。",
+        "severity": "P1",
+        "task": "T-03",
+        "verified_cases": {
+          "rr_f132_identity_baseline": {
+            "example": "rr_f132_identity_baseline",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F133",
+      "line": 111,
+      "severity": "P1",
+      "responsible": "T-07/T-12（旧采样限制说明与完整 sample 仓内迁移）",
+      "disposition": "已处置",
+      "definition_id": "RR-F133",
+      "row_sha256_utf8": "0922b6a174a1433e91f7a574785ad05f5f81acb91bf1497cf81ef93ecf763e89"
+    },
+    {
+      "id": "RR-F134",
+      "line": 112,
+      "severity": "P1",
+      "responsible": "T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F134",
+      "row_sha256_utf8": "d0bb0bde8e0fba87392ab9ab8ba4cc00b2affa888e002953e1ffe6431e919dbc",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-08",
+        "disposition": "openLease 已推进 discontinuity。激活替换时清空前一段的锚点、已呈现样本和误差，等新回调后再发布。",
+        "checks": [
+          "SDL playing replacement waits",
+          "SDL replacement activation"
+        ],
+        "limit": "见 supplement.json 旧段样本反例。",
+        "severity": "P1",
+        "task": "T-14",
+        "verified_cases": {
+          "SDL playing replacement waits": {
+            "example": "SDL playing replacement waits for a fresh clock sample from the new stream",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "SDL replacement activation": {
+            "example": "SDL replacement activation publishes the prepared paused clip atomically",
+            "matched": {
+              "candidate-debug": 2,
+              "candidate-shared-debug": 2,
+              "shared-debug": 2,
+              "debug": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F135",
+      "line": 113,
+      "severity": "P1",
+      "responsible": "T-06",
+      "disposition": "已修",
+      "definition_id": "RR-F135",
+      "row_sha256_utf8": "55680a339ad08d3281c3163d127b6141c392d336986364ff4c69df4c0ef17b09",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "区分容量、分配失败与观测故障。核对持续 OOM、值复制、通道 poll 及 T-06 的注入路径。",
+        "checks": [
+          "F135 interned Error move",
+          "F135 OwnerChannel poll"
+        ],
+        "limit": "跨 DLL 注入范围按 Static 实测。",
+        "severity": "P1",
+        "task": "T-06",
+        "verified_cases": {
+          "F135 interned Error move": {
+            "example": "F135 interned Error move and copy stay usable under sustained OOM",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "F135 OwnerChannel poll": {
+            "example": "F135 OwnerChannel poll copies interned errors with zero allocations",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F136",
+      "line": 114,
+      "severity": "P1",
+      "responsible": "T-15",
+      "disposition": "已处置",
+      "definition_id": "RR-F136",
+      "row_sha256_utf8": "061a0fefbea6309283aec713a9b885dbea5550e4149df941f3d6962c0049cef8",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "移除普通窗口方向键直调 gameplay seek。动作经 PlayerCommand 和 controller.apply，由实时游玩准入拒绝，五帧保持 H=25。",
+        "checks": [
+          "Player focus loss and resume",
+          "rr_player_commands",
+          "rr_player_realtime_positive_stop_quit"
+        ],
+        "limit": "显式 --execution-test-only 的回放与控制由候选 owner 承接，仍与普通入口分流。未批准为正式入口或永久例外。",
+        "severity": "P1",
+        "task": "T-15",
+        "verified_cases": {
+          "Player focus loss and resume": {
+            "example": "Player focus loss and resume never admit earlier aggregate key input",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_player_commands": {
+            "example": "rr_player_commands",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_player_realtime_positive_stop_quit": {
+            "example": "rr_player_realtime_positive_stop_quit",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F141",
+      "line": 121,
+      "severity": "P1",
+      "responsible": "T-07",
+      "disposition": "已修",
+      "definition_id": "RR-F141",
+      "row_sha256_utf8": "0d52f8acf4b7036afa54b78ada1cdeb5dda274b0a822e19b0aaab29d431bfcde"
+    },
+    {
+      "id": "RR-F142",
+      "line": 122,
+      "severity": "P1",
+      "responsible": "T-15",
+      "disposition": "已处置",
+      "definition_id": "RR-F142",
+      "row_sha256_utf8": "8452b614001379ef0e0ab44f08fa8dba2399bbab1c2249b4a631af82cc30ac5d",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "player_app 仅在 executionTestOnly 分支调用 runRealtimePlayer，后者再次核验。普通启动与正式拒绝有独立诊断。",
+        "checks": [
+          "rr_player_startup_judge_unsupported",
+          "rr_player_startup_execution_frame_stats_rejected",
+          "rr_player_realtime_profile_rejected"
+        ],
+        "limit": "player.execution.test_only 仍限显式实验线。若晋升生产，按 D-04 重新核验逐类错误。",
+        "severity": "P1",
+        "task": "T-15",
+        "verified_cases": {
+          "rr_player_startup_judge_unsupported": {
+            "example": "rr_player_startup_judge_unsupported",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_player_startup_execution_frame_stats_rejected": {
+            "example": "rr_player_startup_execution_frame_stats_rejected",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_player_realtime_profile_rejected": {
+            "example": "rr_player_realtime_profile_rejected",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F143",
+      "line": 123,
+      "severity": "P1",
+      "responsible": "T-16",
+      "disposition": "已修",
+      "definition_id": "RR-F143",
+      "row_sha256_utf8": "2b34d68a648f8226349de72714df9cb65df9a7623129032a849e88d71e9acae7",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-09",
+        "disposition": "Windows worker 真实子进程覆盖中文、空格、引号、尾反斜线和无效 UTF-8，见 supplement.json。",
+        "checks": [],
+        "limit": "c35fe336 到受验提交的 worker 与原始测试无差异。未跑整套可选媒体工具。",
+        "severity": "P1",
+        "task": "T-16",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F201",
+      "line": 130,
+      "severity": "P2",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F201",
+      "row_sha256_utf8": "040e5d97d343a3b9edf8444ffdd2d354e612638e2d91673ac1913eb484a6d933"
+    },
+    {
+      "id": "RR-F202",
+      "line": 131,
+      "severity": "P2",
+      "responsible": "T-07",
+      "disposition": "已修",
+      "definition_id": "RR-F202",
+      "row_sha256_utf8": "9c3a911b39c67c9f83c54d71f00614ac2f652b94eeefc40b5e3cc3df03fcd122"
+    },
+    {
+      "id": "RR-F203",
+      "line": 132,
+      "severity": "P2",
+      "responsible": "T-17",
+      "disposition": "已修",
+      "definition_id": "RR-F203",
+      "row_sha256_utf8": "e173683865a47b20ed6c18d480ad478f575e21d3a183d73d48960a685e11ea9f",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-06",
+        "disposition": "登记覆盖前验证整批值域，非法混合输入不能生成 token 或污染原覆盖。",
+        "checks": [
+          "rr_override_registration_validation"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-17",
+        "verified_cases": {
+          "rr_override_registration_validation": {
+            "example": "rr_override_registration_validation",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F204",
+      "line": 133,
+      "severity": "P2",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F204",
+      "row_sha256_utf8": "5c2c49834e5061a0bcc8a1ba395a3cf88acb65221ff286c88f4833c821542490"
+    },
+    {
+      "id": "RR-F205",
+      "line": 134,
+      "severity": "P2",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F205",
+      "row_sha256_utf8": "55042cb1905f2dc2caa90d5b914d7a3bf6683b0d28c0e55e673e0a84506bedb0"
+    },
+    {
+      "id": "RR-F206",
+      "line": 135,
+      "severity": "P2",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F206",
+      "row_sha256_utf8": "8d3f70418388de01afbec9f9273b9d2b4dc1d8a764f959eedda1080d1fd2fd9c"
+    },
+    {
+      "id": "RR-F207",
+      "line": 136,
+      "severity": "P2",
+      "responsible": "T-06",
+      "disposition": "已修",
+      "definition_id": "RR-F207",
+      "row_sha256_utf8": "5c9eef52727f258a312c2ca8fdef6bcebe7fb85ff969c20d9bb97ac605691345"
+    },
+    {
+      "id": "RR-F208",
+      "line": 137,
+      "severity": "P2",
+      "responsible": "T-04",
+      "disposition": "已修",
+      "definition_id": "RR-F208",
+      "row_sha256_utf8": "259d5139292190eb9491cfc88af5d16ec704e102590272b5eedac00caf12fb33",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "将解析、能力、预算和表现二次检查分列，固定源表与行为顺序。",
+        "checks": [
+          "rr_r1_playback_sources",
+          "PB-03 capability",
+          "Parameterized preflight order"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-04",
+        "verified_cases": {
+          "rr_r1_playback_sources": {
+            "example": "rr_r1_playback_sources",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "PB-03 capability": {
+            "example": "PB-03 capability preflight and identity failures are deterministic",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "Parameterized preflight order": {
+            "example": "Parameterized preflight order is parse, playback capability, then presentation",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F209",
+      "line": 138,
+      "severity": "P2",
+      "responsible": "T-07/T-08",
+      "disposition": "开放",
+      "definition_id": "RR-F209",
+      "row_sha256_utf8": "b2d2a0bf167849d3c6c7634e51f8c04befb77213207ff5d27795943cd9ef6a7e",
+      "current_review": {
+        "state": "开放",
+        "gate": "A-04",
+        "disposition": "参考宿主已移除等待 Failed 的死分支，Playback 会话仍不会写入该枚举。",
+        "checks": [
+          "cuexis_reference_host_staging"
+        ],
+        "limit": "T-07/T-08 保留已安装枚举。激活或退役时依 D-19 重验消费者及兼容性。",
+        "severity": "P2",
+        "task": "T-07/T-08",
+        "verified_cases": {
+          "cuexis_reference_host_staging": {
+            "example": "cuexis_reference_host_staging",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      },
+      "retained": {
+        "gate": "A-04",
+        "basis": "T-07/T-08 保留 SessionState::Failed。参考宿主已不依赖该状态。激活或退役前须重验旧消费者、错误语义与 D-19。",
+        "paths_sha256": {
+          "engine/playback/include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+          "docs/api/playback-session.md": "7931407d2e2acf305899b51ae5c8e2ff85edf56f27ff540b4d8a9ebf38917713"
+        },
+        "passed": {
+          "candidate-debug": [
+            "cuexis_reference_host_staging"
+          ],
+          "candidate-shared-debug": [
+            "cuexis_reference_host_staging"
+          ],
+          "candidate-headless-debug": [
+            "cuexis_reference_host_staging"
+          ],
+          "shared-debug": [
+            "cuexis_reference_host_staging"
+          ],
+          "debug": [
+            "cuexis_reference_host_staging"
+          ]
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F210",
+      "line": 139,
+      "severity": "P2",
+      "responsible": "T-07/T-08",
+      "disposition": "开放",
+      "definition_id": "RR-F210",
+      "row_sha256_utf8": "e71349206054febcf1da6ac1e0786ee1ffa73db645a599debbf1d11b4a02b047",
+      "retained": {
+        "gate": "A-04",
+        "basis": "T-07/T-08 保留 ShaderStage 和已有能力字段。预检的拒绝用例不授予启用或删除休眠值的权限。变更须经独立消费者与 ABI 复核和批准。",
+        "paths_sha256": {
+          "engine/playback/include/cuexis/playback/presentation.hpp": "301f89908c995d749a1a15e03796304caa8c725a3cde6a7dbc31763935cc3b97",
+          "tests/playback/presentation_shader_tests.cpp": "dcfc709d8cfe91c6d8909ccdedbf7c345a3276e05ddd5d990f6dfaabad662073"
+        },
+        "passed": {
+          "candidate-debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ],
+          "candidate-shared-debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ],
+          "candidate-headless-debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ],
+          "shared-debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ],
+          "debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ]
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F211",
+      "line": 140,
+      "severity": "P2",
+      "responsible": "T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F211",
+      "row_sha256_utf8": "1534cb28c46b56203e33fb8a36d704c21a64ed06253fde46b7d40ef536cd8f27",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-08",
+        "disposition": "SDL 使用两个原子槽并在读取前后检查版本。写方停在备用槽时仍可读到上一次完整发布，竞争下读取至多八次。",
+        "checks": [
+          "SDL published state remains complete",
+          "SDL effective settings remain a coherent"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-14",
+        "verified_cases": {
+          "SDL published state remains complete": {
+            "example": "SDL published state remains complete when a publisher stalls odd",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "SDL effective settings remain a coherent": {
+            "example": "SDL effective settings remain a coherent published tuple across owner transitions",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F212",
+      "line": 141,
+      "severity": "P2",
+      "responsible": "T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F212",
+      "row_sha256_utf8": "48c614472fe65c0e6a1c060a89b32a271c8ed1505248f5a8707c33e473a36161",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-08",
+        "disposition": "明确卸载后 Empty 快照与有效播放校验的边界。HostClock 的回退按同一发布校验，地址复用不继承旧样本。",
+        "checks": [
+          "SDL empty-state errors",
+          "HostClock snapshot fallback",
+          "HostClock snapshot does not inherit"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-14",
+        "verified_cases": {
+          "SDL empty-state errors": {
+            "example": "SDL empty-state errors and unload are stable",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "HostClock snapshot fallback": {
+            "example": "HostClock snapshot fallback is bounded and scoped to one object lifetime",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "HostClock snapshot does not inherit": {
+            "example": "HostClock snapshot does not inherit a previous object at a reused address",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F213",
+      "line": 142,
+      "severity": "P2",
+      "responsible": "T-14",
+      "disposition": "已处置",
+      "definition_id": "RR-F213",
+      "row_sha256_utf8": "1b945be5a5aee8956893cafda6e7561f0b45d2bec9faf82c989b58402dbfb0d4",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "安装头已写明音频子系统和 transport 的移动、释放与 owner 线程约束。",
+        "checks": [
+          "SDL audio move construction",
+          "SDL dummy transport implements"
+        ],
+        "limit": "非 owner 析构仍终止进程。核对合同和正常路径，没有执行异常析构。",
+        "severity": "P2",
+        "task": "T-14",
+        "verified_cases": {
+          "SDL audio move construction": {
+            "example": "SDL audio move construction transfers the live transport",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "SDL dummy transport implements": {
+            "example": "SDL dummy transport implements the owner-thread state machine",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F214",
+      "line": 143,
+      "severity": "P2",
+      "responsible": "T-04",
+      "disposition": "已修",
+      "definition_id": "RR-F214",
+      "row_sha256_utf8": "374fa558d867cbc9d873950771c08c915fd11dc822c485ae79b3c6007fc55eff",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "frame_digest_version 与 presentation_extraction 共用一个 OBJECT 目标。逐配置检查编译命令和实际链接后的测试。",
+        "checks": [
+          "FrameDigest fixed-version entry",
+          "PD3a extraction"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-04",
+        "verified_cases": {
+          "FrameDigest fixed-version entry": {
+            "example": "FrameDigest fixed-version entry rejects unsupported algorithm versions",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "PD3a extraction": {
+            "example": "PD3a extraction failure after install preserves committed state and override lifetime",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-headless-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F215",
+      "line": 144,
+      "severity": "P2",
+      "responsible": "T-15",
+      "disposition": "已处置",
+      "definition_id": "RR-F215",
+      "row_sha256_utf8": "f335ae12856795a0d9a60d00efed637cdf9670cb225f3b452ce614f6ccb613ad",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "建窗及全屏是 SDL 适配器直接受验行为，算法单测限制不适用于此项。",
+        "checks": [
+          "A requested-fullscreen window reports"
+        ],
+        "limit": "T-15 在接入无显示环境时区分平台用例并验证驱动，当前不声称具备独立显示标签。",
+        "severity": "P2",
+        "task": "T-15",
+        "verified_cases": {
+          "A requested-fullscreen window reports": {
+            "example": "A requested-fullscreen window reports the granted state",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F216",
+      "line": 145,
+      "severity": "P2",
+      "responsible": "T-04",
+      "disposition": "已处置",
+      "definition_id": "RR-F216",
+      "row_sha256_utf8": "65eaaaab0e71b8937347fa73badfe4c4983a729fb041e1376c1cd20349fd9f9f",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "库类型先于 observer 条件初始化。Windows 新缓存的默认与显式库型结果见登记册 §34。",
+        "checks": [
+          "cuexis_architecture_tests"
+        ],
+        "limit": "T-04 在非 Windows 适用主机补验对应分支。当前 Debug 运行未启用 observer。",
+        "severity": "P2",
+        "task": "T-04",
+        "verified_cases": {
+          "cuexis_architecture_tests": {
+            "example": "cuexis_architecture_tests",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F217",
+      "line": 146,
+      "severity": "P2",
+      "responsible": "T-04",
+      "disposition": "已处置",
+      "definition_id": "RR-F217",
+      "row_sha256_utf8": "61921de8c5c9319c2d2fa8700931cfd37ed69997959170ab1c5227b40d2cb086",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "测试按 cache 目标存在性独立编译。§34 的六例与此次工具关闭配置相互印证。",
+        "checks": [
+          "S5-F cache key changes",
+          "A2 cache store rejects"
+        ],
+        "limit": "T-04 在启用 shader 工具时补 compiler 对照。",
+        "severity": "P2",
+        "task": "T-04",
+        "verified_cases": {
+          "S5-F cache key changes": {
+            "example": "S5-F cache key changes with identity, profile, keyword, entry, and tools",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "A2 cache store rejects": {
+            "example": "A2 cache store rejects an invalid record without creating its directory",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F218",
+      "line": 147,
+      "severity": "P2",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F218",
+      "row_sha256_utf8": "4a3ecdb7b56e1714d53f7f23d64dbc3b0fafb24bfc2975b59cf62d9391abbc43"
+    },
+    {
+      "id": "RR-F219",
+      "line": 148,
+      "severity": "P2",
+      "responsible": "T-10/T-12",
+      "disposition": "已处置",
+      "definition_id": "RR-F219",
+      "row_sha256_utf8": "ae84dcdfb42fd68c7e4b8920c971088a3a9d9a2fed0d10b8ec609774d6f674cd",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "现行 core 没有直接引入 windows.h。SHA 的 intrin 与 cpuid 是现有特定架构实现。通用 include 规则不区分这三类头。",
+        "checks": [
+          "cuexis_architecture_tests"
+        ],
+        "limit": "T-10/T-12 修改平台头白名单时补 Windows 头拒绝及 CPU intrinsic 正例。当前通用门禁不覆盖该阴性。",
+        "severity": "P2",
+        "task": "T-10/T-12",
+        "verified_cases": {
+          "cuexis_architecture_tests": {
+            "example": "cuexis_architecture_tests",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F220",
+      "line": 149,
+      "severity": "P2",
+      "responsible": "T-04",
+      "disposition": "已处置",
+      "definition_id": "RR-F220",
+      "row_sha256_utf8": "6b7a239f3170b1673831b1c0959138118721c43337a351df9962b9bef47ebffe",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "按 §24 保留传递闭包许可。两条规则范围宽于直接链接，未预置的新增边仍会被拒绝。",
+        "checks": [
+          "cuexis_rr_playback_isolation",
+          "rr_r1_playback_sources"
+        ],
+        "limit": "T-04 变更 shader 或 playback_tests 依赖时收窄对应许可，补目标单项阴性。",
+        "severity": "P2",
+        "task": "T-04",
+        "verified_cases": {
+          "cuexis_rr_playback_isolation": {
+            "example": "cuexis_rr_playback_isolation",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "rr_r1_playback_sources": {
+            "example": "rr_r1_playback_sources",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F301",
+      "line": 214,
+      "severity": null,
+      "responsible": "T-04",
+      "disposition": "已修",
+      "definition_id": "RR-F301",
+      "row_sha256_utf8": "3fe0d73822854b6393c8b1e0b59a4c54c53657e38f041d16725687181a1307be",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "默认 OFF 的普通 Playback/Player 闭包已不再编译或链接候选 Playback、Chart codec/tools 与 execution_host；候选支持仅随 candidate、开发工具或测试条件创建。",
+        "checks": [
+          "cuexis_rr_playback_isolation"
+        ],
+        "limit": "默认产品与有意启用的开发工具分开核对。未把 Windows Debug 结论外推到其他平台。",
+        "evidence": "engine/CMakeLists.txt:gameplay_packed/judgement_compile 创建条件；engine/playback/CMakeLists.txt:CUEXIS_ENABLE_CHART_V5_CANDIDATE 内 target_sources/target_link_libraries；CMakeLists.txt:cuexis_execution_host_support 条件；cmake/VerifyPlaybackCandidateIsolation.cmake",
+        "severity": null,
+        "task": "T-04",
+        "verified_cases": {
+          "cuexis_rr_playback_isolation": {
+            "example": "cuexis_rr_playback_isolation",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F302",
+      "line": 215,
+      "severity": null,
+      "responsible": "T-04",
+      "disposition": "已修",
+      "definition_id": "RR-F302",
+      "row_sha256_utf8": "ec37c83ef31f7a5093f4bdd29ddb2d390abc729dc74a5e3464fefd8d8fde6676",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "cuexis_chart 基础库只保留 Reader/CXT1/v4 Resolver，Packed codec 与 CXT2/candidate tools 已拆到条件创建的独立静态库。",
+        "checks": [
+          "rr_f302_chart_boundaries"
+        ],
+        "limit": "本轮核对五个 Debug 配置。独立 minimal 与 tools 的历史证据见 §34。",
+        "evidence": "engine/chart/CMakeLists.txt:cuexis_chart、cuexis_chart_codec、cuexis_chart_tools；cmake/VerifyPlaybackCandidateIsolation.cmake；cmake/VerifyTimingInstallIsolation.cmake",
+        "severity": null,
+        "task": "T-04",
+        "verified_cases": {
+          "rr_f302_chart_boundaries": {
+            "example": "rr_f302_chart_boundaries",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F303",
+      "line": 216,
+      "severity": null,
+      "responsible": "T-10/T-12/T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F303",
+      "row_sha256_utf8": "a4a896a40559d33987394a0f0fbd69e95cebe09866b68811e01ac683ef254ba5",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-07",
+        "disposition": "gameplay_packed 已按支持条件创建，默认产品目标无边，Playback 只在 candidate 块链接，作者工具只在开发工具存在时消费。",
+        "checks": [
+          "rr_r1_playback_sources"
+        ],
+        "limit": "开发工具或测试配置可构建旧支持库，默认 SDK 不安装该库。",
+        "evidence": "engine/CMakeLists.txt:gameplay_packed 创建条件；engine/gameplay_packed/CMakeLists.txt 条件目标；engine/playback/CMakeLists.txt:candidate-only target_link_libraries；tools/gameplay/gameplay_assembler/CMakeLists.txt:cuexis_gameplay_author",
+        "severity": null,
+        "task": "T-10/T-12/T-13",
+        "verified_cases": {
+          "rr_r1_playback_sources": {
+            "example": "rr_r1_playback_sources",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F304",
+      "line": 217,
+      "severity": null,
+      "responsible": "T-13",
+      "disposition": "已处置",
+      "definition_id": "RR-F304",
+      "row_sha256_utf8": "d1a582defcd143d5628a5933d4a64e086ad4f6507973e2d291bbd5b5c91c55d7",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "CXT v2 当前只提供 candidate Reader/有限展开器，Playback 不引用它；文档已明确 candidate、默认 Playback 未消费，不再暗示 active 或 v2 Writer。",
+        "checks": [
+          "rr_f302_chart_boundaries"
+        ],
+        "limit": "仍无 CXT v2 Writer；若后续要求 Writer，须另立责任和合同，不能从当前 candidate Reader 推断已实现。D-19 公共面不因该处置删除。",
+        "evidence": "engine/chart/tools_include/cuexis/chart/cxt_v2_loader.hpp:CxtV2Loader::expand；engine/playback 无 cxt_v2 引用；docs/formats/README.md:Packed Chart/Chart v5 candidate；docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md:Chart 源表与安装隔离",
+        "severity": null,
+        "task": "T-13",
+        "verified_cases": {
+          "rr_f302_chart_boundaries": {
+            "example": "rr_f302_chart_boundaries",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F305",
+      "line": 218,
+      "severity": null,
+      "responsible": "T-06/T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F305",
+      "row_sha256_utf8": "26bf512e34a4d81aba14bd7072e734d0b6ff701226397fc8b4830f94fe3bc8f8",
+      "closure": {
+        "change": "d2505761",
+        "gate": "A-03",
+        "basis": "共享步骤匹配和软件退役的采集、音频证据。保留世界、会话、设备的独立生命周期及失效检查。",
+        "boundaries": [
+          [
+            "prepared / commit",
+            "RuntimeSession::commit 检查自身、sessionToken_、managerToken_ 与资源域，负责运行世界。PlaybackSession 先检查候选与本次会话、活动控制的关系，再交给 Runtime 提交。宿主执行准备/停用的是设备和软件步骤，不得绕过任何一层准入。",
+            [
+              "engine/runtime/src/runtime_session.cpp",
+              "engine/playback/src/playback_session_prepare.cpp",
+              "engine/playback/src/playback_session_execution.cpp",
+              "app/execution_host/host_candidate.cpp"
+            ]
+          ],
+          [
+            "active / candidate",
+            "PreparedPlayback 的 ownerToken 与弱租约负责跨生存期核对；PlaybackSession 的已提交状态不等于宿主 renderer 的待启用资源。保留各自回滚和销毁边界。",
+            [
+              "engine/playback/src/playback_session_internal.hpp",
+              "engine/playback/src/playback_session_prepared.cpp",
+              "app/execution_host/renderer_owner.hpp"
+            ]
+          ],
+          [
+            "diagnostics / owner thread",
+            "Runtime 的线程和回调限制、Playback 的 owner 检查、宿主的 ledger 与设备所有权分别保护世界、会话和设备。宿主的许可观察记录不是第二份许可。",
+            [
+              "engine/runtime/src/presentation_read.cpp",
+              "engine/playback/src/playback_session_internal.hpp",
+              "app/execution_host/host_protocol.hpp",
+              "app/execution_host/host_candidate.cpp"
+            ]
+          ],
+          [
+            "generation / token",
+            "HostContext 的 sessionScope、clockSegment、runEpoch、controlSequence、resourceGeneration、rendererGeneration 约束不同作用域。StepTarget 为预期状态和参与者代次，ExecutionFence 为会话签发的控制证明，均不替代 Runtime 的资源管理器令牌。",
+            [
+              "engine/playback/include/cuexis/playback/execution_control.hpp",
+              "engine/playback/include/cuexis/playback/presentation_candidate.hpp",
+              "engine/runtime/src/runtime_session.cpp"
+            ]
+          ],
+          [
+            "matchingStep",
+            "同一内部函数比对 applied、目标、操作、参与者、阶段和会话。retirementEvidence 共享采集切断与音频 stop / isolate / callbackIsolated 证明。调用方分别核对活动请求和账本。",
+            [
+              "engine/playback/internal/cuexis/playback/control_proof.hpp",
+              "engine/playback/src/playback_session_execution.cpp",
+              "app/execution_host/host_candidate.cpp"
+            ]
+          ],
+          [
+            "presentation revision",
+            "Runtime 和 Playback 已共用 Mutation::reserve，分别对世界和表现提交记账。提交描述符仅标识版本，投影持有成员。rr_laid_out_frame 只证明同帧布局。",
+            [
+              "engine/runtime/src/runtime_session.cpp",
+              "engine/playback/src/playback_session.cpp",
+              "engine/playback/src/presentation_state.hpp"
+            ]
+          ]
+        ],
+        "paths_sha256": {
+          "engine/runtime/src/runtime_session.cpp": "69c89ffc12dc73065a33a9b22e8046565727198ddbb0cd064ea6926873b70fe3",
+          "engine/playback/src/playback_session_prepare.cpp": "11588d37b93099fbb979db1716018e6290cd51914ee9a7dada56ba7c4e934fa4",
+          "engine/playback/src/playback_session_execution.cpp": "3c454ac8b655a4fa02e6a4114f7ff7ee461cfc7a437c6d9de9f7d56badd52a67",
+          "app/execution_host/host_candidate.cpp": "59b4e3eb1f562f0c4c8eb0c081460516e84024b7b0cb05287729fb702cc108fa",
+          "engine/playback/src/playback_session_internal.hpp": "0b806c0ecd68f30453ca1b718b35c5ca85a521ce501ec6bfd88550d58d4b504e",
+          "engine/playback/src/playback_session_prepared.cpp": "8b8f88ac15e877c551d782a2610ae961b41de6588281053c64d24b81cf5a675c",
+          "app/execution_host/renderer_owner.hpp": "0a894f56f1a87d43346db1038e7b28273c2a2e45a20e6ae0706aa6cf9be84b6f",
+          "engine/runtime/src/presentation_read.cpp": "6d663dab7de289df6a352c99e0c090a7af41bf458989ca4fa863e450260c6b70",
+          "app/execution_host/host_protocol.hpp": "35b28787c4d566dd912b27a211b740b0c5afe0dcc2dd2614ac9f69d94cffc5b8",
+          "engine/playback/include/cuexis/playback/execution_control.hpp": "890368122450b49ce7a187e9b29549d1e3c4127ac8228d446d0ec1c0cb6af822",
+          "engine/playback/include/cuexis/playback/presentation_candidate.hpp": "5b0fcc53151aa67f4434bd6aae0cb89aacc5b7b5dc038c79820d3d553995cd84",
+          "engine/playback/internal/cuexis/playback/control_proof.hpp": "a54707cf8e2b11a3640edde1818d7a8e11e1656200cf2184868d9e0d9bd24164",
+          "engine/playback/src/playback_session.cpp": "dbf7cbe6ae96e9ecc2147343825e76290ba2f5297ab76404a34da2a2348aa207",
+          "engine/playback/src/presentation_state.hpp": "5529d62494033fa16a03d767621a59a4d6e7c59d87bc6f8cbb30334082567a35"
+        },
+        "passed": {
+          "candidate-debug": [
+            "B4 commit fence rechecks generation and blocks mutation through device completion",
+            "Prepared RuntimeSession rejects a same-address replacement owner",
+            "RuntimeSession preparation rejects a worker thread",
+            "Prepared RuntimeSession cannot be committed by another owner",
+            "rr_session_prepared_owner",
+            "rr_laid_out_frame",
+            "F305 software retirement requires current capture and isolated audio evidence"
+          ],
+          "candidate-shared-debug": [
+            "B4 commit fence rechecks generation and blocks mutation through device completion",
+            "RuntimeSession preparation rejects a worker thread",
+            "Prepared RuntimeSession rejects a same-address replacement owner",
+            "Prepared RuntimeSession cannot be committed by another owner",
+            "F305 software retirement requires current capture and isolated audio evidence",
+            "rr_session_prepared_owner"
+          ],
+          "candidate-headless-debug": [
+            "rr_session_prepared_owner",
+            "F305 software retirement requires current capture and isolated audio evidence"
+          ],
+          "shared-debug": [],
+          "debug": []
+        }
+      }
+    },
+    {
+      "id": "RR-F306",
+      "line": 219,
+      "severity": null,
+      "responsible": "T-08/T-09",
+      "disposition": "开放",
+      "definition_id": "RR-F306",
+      "row_sha256_utf8": "3130d7e2813cd7fbbb12558db688bbd65d31896bcf494fbfe07d5bd1e59c371c",
+      "current_review": {
+        "state": "开放",
+        "gate": "A-04",
+        "disposition": "兼容 facade 与 ExecutionHostAccess 已交付，但 PlaybackSession/PlaybackSource 安装头仍按 CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE 增删成员，公共类定义和布局仍随构建变化。",
+        "checks": [
+          "cuexis_rr_sdk_facade_compat"
+        ],
+        "limit": "旧宏成员和符号受 D-19 保护；必须至少经历一个实际过渡发布版本、替代入口稳定、宿主与独立安装消费者正反例、受影响类布局/类型身份及符号精确门禁并获 owner 退出批准，SDK API 0.10.0、构建 26.12.12-1 下不得删除或假定退役。",
+        "evidence": "engine/playback/include/cuexis/playback/playback_session.hpp:24-28,287-389,476-486；engine/playback/include/cuexis/playback/playback_source.hpp:CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE；docs/adr/0042-stage-6-productization-boundaries.md；docs/stage_plans/active/stage-07-rr/architecture-design.md:D-19",
+        "severity": null,
+        "task": "T-08/T-09",
+        "verified_cases": {
+          "cuexis_rr_sdk_facade_compat": {
+            "example": "cuexis_rr_sdk_facade_compat",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      },
+      "retained": {
+        "gate": "A-04",
+        "basis": "T-08/T-09 按现有候选宏分别验证两套消费者。兼容回归不证明宏两侧定义一致，D-19 的过渡发布、替代、类型和布局门禁仍独立。",
+        "paths_sha256": {
+          "engine/playback/include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+          "engine/playback/CMakeLists.txt": "e97c746c33e075ae944d03bb338b6bd0b914dd3e73efa2601cb5796a2afa40a4"
+        },
+        "passed": {
+          "candidate-debug": [
+            "cuexis_rr_sdk_facade_compat",
+            "cuexis_rr_playback_isolation"
+          ],
+          "candidate-shared-debug": [
+            "cuexis_rr_sdk_facade_compat",
+            "cuexis_rr_playback_isolation"
+          ],
+          "candidate-headless-debug": [
+            "cuexis_rr_sdk_facade_compat",
+            "cuexis_rr_playback_isolation"
+          ],
+          "shared-debug": [
+            "cuexis_rr_playback_isolation"
+          ],
+          "debug": [
+            "cuexis_rr_playback_isolation"
+          ]
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F307",
+      "line": 220,
+      "severity": null,
+      "responsible": "T-14",
+      "disposition": "已处置",
+      "definition_id": "RR-F307",
+      "row_sha256_utf8": "70babf6ccd59f8a950b69834cb61f4111b148a358086e409634907d42cceed56",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "运行合同时钟章节明确旧 Player 校正与 RealtimeClock 维持各自语义。新路径使用绑定的 PreparedClockMapping，按原始或已校正输入分别处理一次校正，再扣谱面 offset。",
+        "checks": [
+          "CLK-01 raw correction",
+          "CLK-01 an already corrected",
+          "cuexis_rr_compiled_clock_contract"
+        ],
+        "limit": "不据此宣称旧 RPA 与非 RPA 公式可互换。迁移旧时钟时由 T-14 增补两路径同输入对照。",
+        "evidence": "app/player/src/player_control_frame_loop.cpp:player_support::correctConsumedAudioPositionMs -> RuntimeTimeline::advance；engine/playback/src/runtime_timeline.cpp:RuntimeTimeline::advance；engine/playback/src/realtime_clock.cpp:RealtimeClock::Impl::ticks；app/player_support/include/cuexis/player_support/resolved_config.hpp:ResolvedSessionConfig",
+        "severity": null,
+        "task": "T-14",
+        "verified_cases": {
+          "CLK-01 raw correction": {
+            "example": "CLK-01 raw correction clamps at zero and chart offset moves the logical position",
+            "matched": {
+              "candidate-debug": 2,
+              "candidate-shared-debug": 2
+            }
+          },
+          "CLK-01 an already corrected": {
+            "example": "CLK-01 an already corrected position equals the raw uncorrected anchor",
+            "matched": {
+              "candidate-debug": 2,
+              "candidate-shared-debug": 2
+            }
+          },
+          "cuexis_rr_compiled_clock_contract": {
+            "example": "cuexis_rr_compiled_clock_contract",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F308",
+      "line": 221,
+      "severity": null,
+      "responsible": "T-10/T-12",
+      "disposition": "开放",
+      "definition_id": "RR-F308",
+      "row_sha256_utf8": "1c45b350f12f1e6766c2944356504981ebee5f6120f6812d1cf2821a171fa0d8",
+      "current_review": {
+        "state": "开放",
+        "gate": "A-07",
+        "disposition": "新编译路径使用共享 TimingMap 与 half-even。旧时钟、反向 Seek 和步进口径仍并存。",
+        "checks": [
+          "cuexis_rr_compiled_clock_contract"
+        ],
+        "limit": "T-10/T-12 按 R4 与 D-19 在迁移前补齐旧时钟、舍入和反向 Seek 的逐项对照。",
+        "evidence": "app/player/src/player_control_frame_loop.cpp:PlayerClock；engine/chart/include/cuexis/chart/timing_map.hpp:TimingMap；engine/timing/include/cuexis/timing/timing_map.hpp:TimingMap/roundMicroseconds；engine/playback/src/runtime_timeline.cpp:RuntimeTimeline/ChartClock；engine/playback/src/realtime_clock.cpp:RealtimeClock::Impl::rounded；engine/json_support/include/cuexis/json/gameplay_author.hpp:Timebase",
+        "severity": null,
+        "task": "T-10/T-12",
+        "verified_cases": {
+          "cuexis_rr_compiled_clock_contract": {
+            "example": "cuexis_rr_compiled_clock_contract",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      },
+      "retained": {
+        "gate": "A-07",
+        "basis": "T-10/T-12 保留时间域差异。普通音频 Seek 对目标和偏移分别 llround 至微秒，再检查相加和输出校正。实时映射以有理数反解源位置，拒绝负源，输入与显示投影以半偶舍入。共享 timing 和判定 Timebase 分别验半偶。RuntimeTimeline 计算连续播放差值，时间跳变后首帧增量必须为零。迁移前需对照旧接口、回放和舍入边界；本轮未消除时间域。",
+        "paths_sha256": {
+          "app/player/src/player_control_transaction.cpp": "e9ad548cbadbccdc2b13f9dc421aa293de1ae9386accc1aeb22c92644c5eaa9a",
+          "app/player_support/src/audio_device_profile.cpp": "3f939c78d82c2e5a6ee6d979f3dc149ab0d5022d8e451ed845143c456f1507d5",
+          "engine/playback/src/realtime_clock.cpp": "924ad50da5f2b017b677bbc65e8c7268ad89ac58edcb1acf57075a4eff66c285",
+          "engine/playback/src/runtime_timeline.cpp": "96cd18850dd174621ac49c089edc4d2e1e3054004e4bdd578de25d9a047c69ce",
+          "engine/runtime/src/runtime_session_evaluation.cpp": "4889f79717adfc0c7a6242cedd9c0f8bf13901c0224db4911af88ab436e51b4a",
+          "engine/timing/src/timing_map.cpp": "213b6a3ee0954290f7475259d7c15c27471e3ad96c2f01daad2c1f168489b13f",
+          "engine/chart/src/timing_map.cpp": "219226fb794cfc675cb46da1eb484edb4e551f4952c3cac615511e3baf8954e8"
+        },
+        "passed": {
+          "candidate-debug": [
+            "timing rounds half to even inside the signed range",
+            "Audio profiles match exactly one device and keep correction arithmetic",
+            "B5 inverse seek mapping preserves rational offsets and rejects unavailable source",
+            "RuntimeTimeline maps source discontinuities to session segments",
+            "RuntimeFrame requires zero delta on discontinuity and rejects undeclared seek",
+            "timebase: round half to even with negative symmetry",
+            "Legacy TimingMap preserves the historical positive BPM range"
+          ],
+          "candidate-shared-debug": [
+            "timing rounds half to even inside the signed range",
+            "Audio profiles match exactly one device and keep correction arithmetic",
+            "B5 inverse seek mapping preserves rational offsets and rejects unavailable source",
+            "RuntimeTimeline maps source discontinuities to session segments",
+            "RuntimeFrame requires zero delta on discontinuity and rejects undeclared seek",
+            "timebase: round half to even with negative symmetry",
+            "Legacy TimingMap preserves the historical positive BPM range"
+          ],
+          "candidate-headless-debug": [],
+          "shared-debug": [],
+          "debug": []
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F309",
+      "line": 222,
+      "severity": null,
+      "responsible": "T-06",
+      "disposition": "开放",
+      "definition_id": "RR-F309",
+      "row_sha256_utf8": "f96c0ee31f237d59dffd732972ee482c1041a4a3da96ff37e2f7b4add2f41287",
+      "current_review": {
+        "state": "开放",
+        "gate": "A-03",
+        "disposition": "普通 app 帧链已走 IPresentationRenderer/LaidOutFrame；剩余 legacy renderFrame 仅用于启动清屏，renderPresentationFrame 仍绕过帧校验且没有 CTest 覆盖。",
+        "checks": [
+          "rr_frame_layout_gl_bridge"
+        ],
+        "limit": "旧入口属 D-19 受保护 SDK（当前 SDK API 0.10.0、构建 26.12.12-1）；恢复需实际过渡发布、替代入口稳定、旧头安装消费者正反例及 owner 批准，期间不得删除或假定退役。",
+        "evidence": "app/player/src/player_app.cpp:backendHolder->renderFrame(still)；engine/render_opengl/src/open_gl_presentation_frame.cpp:OpenGlBackend::renderPresentationFrame；engine/presentation_renderer/include/cuexis/presentation_renderer/presentation_renderer.hpp:IPresentationRenderer；tests/playback/frame_bridge_tests.cpp",
+        "severity": null,
+        "task": "T-06",
+        "verified_cases": {
+          "rr_frame_layout_gl_bridge": {
+            "example": "rr_frame_layout_gl_bridge",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      },
+      "retained": {
+        "gate": "A-03",
+        "basis": "T-06 保留 OpenGL 兼容入口。renderPresentationFrame 仍转发到 renderPresentation；新帧桥测试只覆盖现役帧链。新链路不能替代旧接口的退役验证，实际退役仍需过渡发布、独立消费者与批准。",
+        "paths_sha256": {
+          "engine/render_opengl/src/open_gl_presentation_frame.cpp": "2f428b24a26e1f46856215fcf042ee5296d6074e74c1cb02fed61693029751dd",
+          "engine/render_opengl/include/cuexis/render_opengl/open_gl_backend.hpp": "132b2cb75a4457c1fef05b8ea57658f3ec68a1e1c68ef4c2ad43b20f5992c462",
+          "engine/render/include/cuexis/render/render_backend.hpp": "f3f2079b42f8d65cbdbd5386ce20e1f899bcf13304e2dab7d2e5069a2a4a320f"
+        },
+        "passed": {
+          "candidate-debug": [
+            "rr_frame_layout_gl_bridge",
+            "rr_laid_out_frame"
+          ],
+          "candidate-shared-debug": [
+            "rr_frame_layout_gl_bridge"
+          ],
+          "candidate-headless-debug": [],
+          "shared-debug": [],
+          "debug": []
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F310",
+      "line": 223,
+      "severity": null,
+      "responsible": "T-08",
+      "disposition": "已处置",
+      "definition_id": "RR-F310",
+      "row_sha256_utf8": "80b1413269e8a350fb6514a4259436b1f2f7144e3507b0ebdfbeb80e7ffe8506",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-04",
+        "disposition": "安装声明全集已按默认能力、候选能力、仓内协调、共享身份和休眠项分类；候选方法仍受宏控制，休眠类型保留，不再以零引用删除。",
+        "checks": [
+          "cuexis_gameplay_installed_consumer"
+        ],
+        "limit": "分类与兼容动作已处置不等于公共退役；D-19 仍要求过渡发布、独立消费者、布局/类型/枚举门禁和 owner 批准，SDK API 0.10.0、构建 26.12.12-1 下不得删除。",
+        "evidence": "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md:公共类型分类与兼容清理（F310）；engine/playback/include/cuexis/playback/presentation.hpp:ShaderStage/shaderGlslEs300/builtInRendererProfileVersion；docs/stage_plans/active/stage-07-rr/architecture-design.md:D-19",
+        "severity": null,
+        "task": "T-08",
+        "verified_cases": {
+          "cuexis_gameplay_installed_consumer": {
+            "example": "cuexis_gameplay_installed_consumer",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F311",
+      "line": 224,
+      "severity": null,
+      "responsible": "T-02/T-09",
+      "disposition": "已处置",
+      "definition_id": "RR-F311",
+      "row_sha256_utf8": "18353cf67115f473667327e1791181786ffe9ca118cf4ae6a40c25fedf9e8c62",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-10",
+        "disposition": "70.3% 与 5/22 只保留为 2026-11-17 历史基线；当前文档改为状态/生成事实路由，不再把该比例描述当前合同错误率。",
+        "checks": [],
+        "limit": "原 22 篇清单未留存，无法重建当时逐篇分母；后续引用必须保留历史限定，不能外推当前 43 篇合同。",
+        "evidence": "docs/stage_reports/stages/stage-07-rr/verification/2026-11-17-architecture-evidence.md；docs/stage_reports/stages/stage-07-rr/implementation/2026-11-17-documentation-refactor.md；docs/stage_plans/active/stage-07-rr/findings.md:RR-F311",
+        "severity": null,
+        "task": "T-02/T-09",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F312",
+      "line": 225,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已修",
+      "definition_id": "RR-F312",
+      "row_sha256_utf8": "e65f904f07b82e83e090daa68d59ab8d852d7bac8e47f2eb79351dbefd18b14e",
+      "closure": {
+        "change": "11254d88",
+        "gate": "A-03",
+        "basis": "World 仅限所属线程使用。修正实现文件头，原 12 项抽样无法重建，不外推比例。",
+        "boundaries": [
+          [
+            "owner thread",
+            "修正 World 实现文件头，按所属线程访问。原 12 条抽样缺少重建材料，不外推失真比例。",
+            [
+              "engine/world/src/world.cpp",
+              "engine/world/include/cuexis/world/world.hpp"
+            ]
+          ]
+        ],
+        "paths_sha256": {
+          "engine/world/src/world.cpp": "b2bcb19daf21daf16b2d3a443c0bda9b9360eb32656b9060c9db4ef725dd5a28",
+          "engine/world/include/cuexis/world/world.hpp": "a026f5d134aec9c56740476117f1a9d9eddedfeb37485126ef2db3ba1f711032"
+        },
+        "passed": {
+          "candidate-debug": [
+            "cuexis_architecture_tests",
+            "Runtime creation rejects a worker thread",
+            "RuntimeSession preparation rejects a worker thread"
+          ],
+          "candidate-shared-debug": [
+            "cuexis_architecture_tests",
+            "Runtime creation rejects a worker thread",
+            "RuntimeSession preparation rejects a worker thread"
+          ],
+          "candidate-headless-debug": [
+            "cuexis_architecture_tests"
+          ],
+          "shared-debug": [
+            "cuexis_architecture_tests"
+          ],
+          "debug": [
+            "cuexis_architecture_tests"
+          ]
+        }
+      }
+    },
+    {
+      "id": "RR-F313",
+      "line": 226,
+      "severity": null,
+      "responsible": "T-08/T-14",
+      "disposition": "已处置",
+      "definition_id": "RR-F313",
+      "row_sha256_utf8": "9635c413fc8e65f7aa83daf042bf5ccf73344b045e119cf3b446f71dd695d897",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "T-08/T-14 已覆盖 app 的 src 与 internal 边界、安装清单及 engine 反向边。check_docs 检查相对路径，仅对指定计划检查锚点。本次另查新增链接与章节。",
+        "checks": [
+          "cuexis_architecture_tests"
+        ],
+        "limit": "只验本轮应用分层和新增引用。全库任意活合同锚点没有通用门禁，T-18 扩展规则时补跨文档正反例。",
+        "evidence": "cmake/VerifyArchitecture.cmake:app_internal_entries/app_cuexis_internal_headers/application_targets/install(); tools/verification/check_docs_facts.py:generated_is_current/scan; tools/check_docs.py",
+        "severity": null,
+        "task": "T-08/T-14",
+        "verified_cases": {
+          "cuexis_architecture_tests": {
+            "example": "cuexis_architecture_tests",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F314",
+      "line": 227,
+      "severity": null,
+      "responsible": "T-10/T-12",
+      "disposition": "已修",
+      "definition_id": "RR-F314",
+      "row_sha256_utf8": "0089530e24c8b95df9c57dc0537a703d641465cfc8604180a80f3afef74f954d",
+      "closure": {
+        "change": "2c1ed2f1",
+        "gate": "A-03",
+        "basis": "候选私有入口只由对象目标编译一次。三套候选旧构建均被新检查拒绝，新构建分别一次，两套默认均为零。chart_candidate 实际创建 PlaybackSession，保留链接。",
+        "boundaries": [
+          [
+            "candidate compilation",
+            "原作者 CLI、Playback 和测试各编一次。检查五套编译命令与 File API 中的唯一归属。chart_candidate 仍实际使用 PlaybackSession。",
+            [
+              "engine/playback/CMakeLists.txt",
+              "tools/gameplay/gameplay_assembler/CMakeLists.txt",
+              "tools/chart/chart_candidate/CMakeLists.txt",
+              "tests/playback/CMakeLists.txt",
+              "cmake/VerifyPlaybackCandidateIsolation.cmake"
+            ]
+          ]
+        ],
+        "paths_sha256": {
+          "engine/playback/CMakeLists.txt": "e97c746c33e075ae944d03bb338b6bd0b914dd3e73efa2601cb5796a2afa40a4",
+          "tools/gameplay/gameplay_assembler/CMakeLists.txt": "9a4d2957d85d72a5b4cc8a052188d445b9aa08dbd843a8012993eba853f58eb3",
+          "tools/chart/chart_candidate/CMakeLists.txt": "e600fd3bea61b1d0645c9b962e59b80a7b82a46dff634f358c522e4a49847de4",
+          "tests/playback/CMakeLists.txt": "f9a5baa5a15041417381ab92c733927de43f62183f16416bb772e754b9d625c0",
+          "cmake/VerifyPlaybackCandidateIsolation.cmake": "f6780ec36e56a0ae634db7c5b31ac318a3eb1071551a388305723e30428bfe62"
+        },
+        "passed": {
+          "candidate-debug": [
+            "cuexis_rr_playback_isolation",
+            "cuexis_gameplay_installed_consumer"
+          ],
+          "candidate-shared-debug": [
+            "cuexis_rr_playback_isolation",
+            "cuexis_gameplay_installed_consumer",
+            "cuexis_shared_export_surface"
+          ],
+          "candidate-headless-debug": [
+            "cuexis_rr_playback_isolation",
+            "cuexis_gameplay_installed_consumer"
+          ],
+          "shared-debug": [
+            "cuexis_rr_playback_isolation",
+            "cuexis_shared_export_surface"
+          ],
+          "debug": [
+            "cuexis_rr_playback_isolation"
+          ]
+        }
+      }
+    },
+    {
+      "id": "RR-F315",
+      "line": 228,
+      "severity": null,
+      "responsible": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+      "disposition": "已处置",
+      "definition_id": "RR-F315",
+      "row_sha256_utf8": "30c0f4ec1186cb2082a518e0941cd1852278e3276895d24ab147a69cfbfd60c3",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "particles 已不存在，gameplay 收敛为只依赖 core 的 INTERFACE，player_support 已移至 app；debug 仅测试链接，Studio 仅未接入 custom target。",
+        "checks": [
+          "cuexis_architecture_tests"
+        ],
+        "limit": "debug 与 Studio stub 仍保留但不在生产/安装闭包；启用 Studio 属后续计划，不将保留误记为已实现。",
+        "evidence": "engine/CMakeLists.txt:engine/debug 与 gameplay_packed 条件；engine/gameplay/CMakeLists.txt:cuexis_gameplay INTERFACE -> cuexis::core；engine/debug/CMakeLists.txt:cuexis_debug 测试专用；app/player_support/CMakeLists.txt；app/studio/CMakeLists.txt:cuexis_studio",
+        "severity": null,
+        "task": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+        "verified_cases": {
+          "cuexis_architecture_tests": {
+            "example": "cuexis_architecture_tests",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F316",
+      "line": 229,
+      "severity": null,
+      "responsible": "T-08/T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F316",
+      "row_sha256_utf8": "6befd461090c52308144ce2081f18d6742d8a7beda0f2f8ad5a21bfb69ee3d03",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-08",
+        "disposition": "app 不再直引 engine/*/src，replay_identity 已迁 internal 根；player_support 归 app，架构门禁对全 app、安装清单和 engine 到 app 的反向边做封闭检查。",
+        "checks": [
+          "cuexis_architecture_tests"
+        ],
+        "limit": "仅许可具名内部入口。五配置验证依赖方向，受保护 SDK 仍按 D-19 处理。",
+        "evidence": "engine/playback/internal/cuexis/playback/replay_identity.hpp:ReplayIdentityAccess；app/player_support/CMakeLists.txt:cuexis_player_support；CMakeLists.txt:app/execution_host 条件；cmake/VerifyArchitecture.cmake:app_internal_entries/application_targets/install()",
+        "severity": null,
+        "task": "T-08/T-14",
+        "verified_cases": {
+          "cuexis_architecture_tests": {
+            "example": "cuexis_architecture_tests",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F401",
+      "line": 244,
+      "severity": "P0",
+      "responsible": "T-16",
+      "disposition": "已修",
+      "definition_id": "RR-F401",
+      "row_sha256_utf8": "c8930ea8c5cd22ae35f0e448f9b60abe0d1ab7a65b665d332a650480d9e984bd",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-09",
+        "disposition": "按输入版本核对模板、停顿、节奏与结构化损失。v3 非空必需扩展在读取阶段拒绝，不能成为已接受后静默丢弃的数据。",
+        "checks": [
+          "rr_chart_write",
+          "Canonical Writer orders timing stops",
+          "Canonical loader validates required extension",
+          "ChartMigrator reports a conversion data loss"
+        ],
+        "limit": "",
+        "severity": "P0",
+        "task": "T-16",
+        "verified_cases": {
+          "rr_chart_write": {
+            "example": "rr_chart_write",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "Canonical Writer orders timing stops": {
+            "example": "Canonical Writer orders timing stops deterministically and rejects duplicate beats",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "Canonical loader validates required extension": {
+            "example": "Canonical loader validates required extension entries before rejecting support",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "ChartMigrator reports a conversion data loss": {
+            "example": "ChartMigrator reports a conversion data loss instead of dropping template authoring data",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F402",
+      "line": 245,
+      "severity": null,
+      "responsible": "T-16",
+      "disposition": "已处置",
+      "definition_id": "RR-F402",
+      "row_sha256_utf8": "ed6807b47cb721c2cf86216a4a04c14a590b40a82d6043a23811b0627f781d50",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-09",
+        "disposition": "T-16 现役 v3/v4 保存重载对输出实施 maxInputBytes 限额。旧 JSON 正规化辅助函数仍忽略 limits，不属于 typed 保存入口。",
+        "checks": [
+          "rr_chart_write"
+        ],
+        "limit": "按呈现与写回合同保留正规化字节。未声称两个内部函数有独立输出预算。T-16 修改辅助接口前应核对所有身份与正规化调用。",
+        "evidence": "engine/chart/src/chart_writer.cpp:3595-3604:detail::writeV4Value/detail::writeCanonicalValue; engine/chart/src/chart_writer.cpp:3617-3626:ChartWriter::writeCanonicalJson; engine/chart/src/chart_v4_loader.cpp:269; engine/chart/src/chart_v4_resolver.cpp:347; docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md:475-477; tests/chart/chart_writer_tests.cpp:862-875",
+        "severity": null,
+        "task": "T-16",
+        "verified_cases": {
+          "rr_chart_write": {
+            "example": "rr_chart_write",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F403",
+      "line": 246,
+      "severity": null,
+      "responsible": "T-16",
+      "disposition": "已修",
+      "definition_id": "RR-F403",
+      "row_sha256_utf8": "197ee597b18de65c46421e28291f6120a391d9fde728935dc254f4f98f6a30e5",
+      "closure": {
+        "change": "87915bbb",
+        "gate": "A-09",
+        "basis": "普通 Chart 的 44 项限额按默认上限逐项钳制。回归覆盖深度、Beat、行为轨和受检写入，Packed 沿用原规则。",
+        "boundaries": [
+          [
+            "ChartLimits",
+            "按字段取调用值和冻结值的较小值，保留零和 Beat 负数。Packed 独立处理。",
+            [
+              "engine/chart/src/chart_limits_internal.hpp",
+              "engine/chart/include/cuexis/chart/limits.hpp",
+              "engine/chart/src/chart_loader.cpp",
+              "engine/chart/src/chart_runtime.cpp",
+              "engine/chart/src/chart_writer.cpp",
+              "tests/chart/limits_tests.cpp"
+            ]
+          ]
+        ],
+        "paths_sha256": {
+          "engine/chart/src/chart_limits_internal.hpp": "e20bb132a87f7ec67dd46ff988d7f52090312d597fc46104afe2f2131d2de61f",
+          "engine/chart/include/cuexis/chart/limits.hpp": "059ac650a2d03c93434a6cc5addb40c6436d3d969d9099f9a68e119d4baffebd",
+          "engine/chart/src/chart_loader.cpp": "ab420a40db57332b55247aa1fc151852ae649ccfbeab91a426318d1c2711316b",
+          "engine/chart/src/chart_runtime.cpp": "e3ed132f7bda8694a8888d7963c9e87f1edf502b45391d60327ead5456b423ba",
+          "engine/chart/src/chart_writer.cpp": "3efc31601c01eee37b6659ba213e44a2742ed82b78fbf694db44a4d239e8f05b",
+          "tests/chart/limits_tests.cpp": "21e3d56f9e6bd30cc7a96922d14a391401fa7373c46e04d2b081f708ac952a7f"
+        },
+        "passed": {
+          "candidate-debug": [
+            "F403 Chart checked write cannot relax the output parse ceiling",
+            "F403 ChartLoader applies frozen depth when a caller requests more",
+            "F403 ChartCompiler cannot relax the track ceiling",
+            "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+            "F403 ChartLoader preserves zero and rejected Beat ceilings"
+          ],
+          "candidate-shared-debug": [
+            "F403 ChartLoader preserves zero and rejected Beat ceilings",
+            "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+            "F403 Chart checked write cannot relax the output parse ceiling",
+            "F403 ChartLoader applies frozen depth when a caller requests more",
+            "F403 ChartCompiler cannot relax the track ceiling"
+          ],
+          "candidate-headless-debug": [
+            "F403 ChartLoader preserves zero and rejected Beat ceilings",
+            "F403 ChartLoader applies frozen depth when a caller requests more",
+            "F403 ChartCompiler cannot relax the track ceiling",
+            "F403 Chart checked write cannot relax the output parse ceiling",
+            "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings"
+          ],
+          "shared-debug": [
+            "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+            "F403 Chart checked write cannot relax the output parse ceiling",
+            "F403 ChartLoader preserves zero and rejected Beat ceilings",
+            "F403 ChartLoader applies frozen depth when a caller requests more",
+            "F403 ChartCompiler cannot relax the track ceiling"
+          ],
+          "debug": [
+            "F403 ChartCompiler cannot relax the track ceiling",
+            "F403 Chart checked write cannot relax the output parse ceiling",
+            "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+            "F403 ChartLoader preserves zero and rejected Beat ceilings",
+            "F403 ChartLoader applies frozen depth when a caller requests more"
+          ]
+        }
+      }
+    },
+    {
+      "id": "RR-F404",
+      "line": 247,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F404",
+      "row_sha256_utf8": "3ef94ab1c4a36a46b0e25a524e291f7f35b1153f37b53d084c86f660a55e972f"
+    },
+    {
+      "id": "RR-F405",
+      "line": 248,
+      "severity": null,
+      "responsible": "T-08/T-09",
+      "disposition": "开放",
+      "definition_id": "RR-F405",
+      "row_sha256_utf8": "085a4495e9721aa0613faa829cd3da0caa8f8f073da9e75b3d4e9862d7a1a129",
+      "retained": {
+        "gate": "A-04",
+        "basis": "T-08/T-09 单列 materializePresentation 与 host.rpa 暴露，按 D-19 单独取证。不能由 F306 的宏边界测试推定旧符号可移除。",
+        "paths_sha256": {
+          "engine/playback/include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+          "engine/playback/src/playback_session_prepared.cpp": "8b8f88ac15e877c551d782a2610ae961b41de6588281053c64d24b81cf5a675c"
+        },
+        "passed": {
+          "candidate-debug": [
+            "cuexis_external_consumer_find_package_playback",
+            "cuexis_rr_sdk_facade_compat"
+          ],
+          "candidate-shared-debug": [
+            "cuexis_external_consumer_find_package_playback",
+            "cuexis_rr_sdk_facade_compat"
+          ],
+          "candidate-headless-debug": [
+            "cuexis_external_consumer_find_package_playback",
+            "cuexis_rr_sdk_facade_compat"
+          ],
+          "shared-debug": [
+            "cuexis_external_consumer_find_package_playback"
+          ],
+          "debug": [
+            "cuexis_external_consumer_find_package_playback"
+          ]
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F406",
+      "line": 249,
+      "severity": null,
+      "responsible": "T-07/T-14",
+      "disposition": "已处置",
+      "definition_id": "RR-F406",
+      "row_sha256_utf8": "c5986aad9970639407afb6ba9d88b5ca9e5fc0e8c26407a2bef2fe4d095df8e9"
+    },
+    {
+      "id": "RR-F407",
+      "line": 250,
+      "severity": null,
+      "responsible": "T-07/T-14",
+      "disposition": "已处置",
+      "definition_id": "RR-F407",
+      "row_sha256_utf8": "86ae713d3cd2b648a2bdedd55598adcd0c6bb1b087b302cf4f15b910f3fac97a"
+    },
+    {
+      "id": "RR-F408",
+      "line": 251,
+      "severity": null,
+      "responsible": "T-07/T-08",
+      "disposition": "开放",
+      "definition_id": "RR-F408",
+      "row_sha256_utf8": "37652bfb00f1bb3c0e027bd468cc7b0f88bb5ed77ddee53d529f32c1cb2ed928",
+      "retained": {
+        "gate": "A-04",
+        "basis": "T-07/T-08 保持能力字段和布局。builtInRendererProfileVersion 有预检边界，shaderGlslEs300 保留休眠，未获正式支持。变更前补独立安装消费者和布局兼容批准。",
+        "paths_sha256": {
+          "engine/playback/include/cuexis/playback/presentation.hpp": "301f89908c995d749a1a15e03796304caa8c725a3cde6a7dbc31763935cc3b97",
+          "engine/playback/src/playback_session_prepared.cpp": "8b8f88ac15e877c551d782a2610ae961b41de6588281053c64d24b81cf5a675c",
+          "tests/playback/presentation_shader_tests.cpp": "dcfc709d8cfe91c6d8909ccdedbf7c345a3276e05ddd5d990f6dfaabad662073"
+        },
+        "passed": {
+          "candidate-debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ],
+          "candidate-shared-debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ],
+          "candidate-headless-debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ],
+          "shared-debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ],
+          "debug": [
+            "Shader profiles require declared portable host extension identifiers"
+          ]
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F409",
+      "line": 252,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F409",
+      "row_sha256_utf8": "d3735664be4224d0abc6a062cf109881f40579f7cbced43053b12e21ca9294f5"
+    },
+    {
+      "id": "RR-F410",
+      "line": 253,
+      "severity": null,
+      "responsible": "T-10/T-12",
+      "disposition": "开放",
+      "definition_id": "RR-F410",
+      "row_sha256_utf8": "156fd565eed7ccaa5966945758a5148a949656d76b7f770cb9e48220d66335f8",
+      "current_review": {
+        "state": "开放",
+        "gate": "A-07",
+        "disposition": "KernelSessionState 的 Created 和 Configured 保留，内核投影实际从 Prepared 起可查询，失败进入 Faulted。",
+        "checks": [],
+        "limit": "旧宿主的 configure 和 prepare 与内部投影分开。T-10/T-12 核对可观察状态和枚举兼容门槛，未据休眠值增加生命周期。",
+        "evidence": "engine/judgement/include/cuexis/judgement/kernel_types.hpp:178:KernelSessionState; docs/api/gameplay-v2-execution-types.md:100-114:KernelSessionState lifecycle; engine/judgement/src/execution_kernel_prepare.cpp:161-180:state=KernelSessionState::Prepared; engine/judgement/src/execution_kernel_impl_setup.cpp:110,160:projection.state=KernelSessionState::Faulted; engine/judgement/src/execution_kernel.hpp:50-73",
+        "severity": null,
+        "task": "T-10/T-12",
+        "verified_cases": {}
+      },
+      "retained": {
+        "gate": "A-07",
+        "basis": "T-10/T-12 核对两种状态表达。JudgementSession 以 configured/prepared 表达配置及准备成功，准备前 query 拒绝，reset 清两项。ExecutionKernel 准备成功后才建立投影，可观察 Prepared 和 Faulted。Created/Configured 枚举仍无投影写入，保留数值和 ABI。激活、删改前须重验宿主生命周期、存档和枚举兼容。",
+        "paths_sha256": {
+          "engine/judgement/src/session.cpp": "dab1a99522e0ac9cc366fc6bb7455aff1efb02d6c2faca6ce81763ad6c095f4c",
+          "engine/judgement/include/cuexis/judgement/kernel_types.hpp": "07ed32f9b354a004944ed4d9eb2d078d8922bb211205bc9c62cb48474f1f8eb4",
+          "engine/judgement/src/execution_kernel_prepare.cpp": "b566aa37f048a97c9893deaee14153f31f1b0f7041a172c7920db99b15c21b11",
+          "engine/judgement/src/execution_kernel_impl_setup.cpp": "757f8db522314b1ba53630813015152c517985b3ee97fe8a34f7271b0b5fa9a5",
+          "engine/judgement/src/execution_kernel_restore.cpp": "a0b93a7994d0f5275716b0a053f15dcb1915fa13d4676d3e4d1b8ab7e6af91fb",
+          "docs/api/gameplay-v2-execution-types.md": "9bb8a0507bb8df952cc9322ccfca9f4ae0b3b43cc97267c3ad6b27adaf09afed"
+        },
+        "passed": {
+          "candidate-debug": [
+            "query snapshot seek reject before prepare and reset returns Created",
+            "a refused prepare leaves no half-prepared session",
+            "Calibration and complete configuration mismatch preserve prepare publication",
+            "invalid Register deltas fault after seal without changing any old Fold member"
+          ],
+          "candidate-shared-debug": [
+            "query snapshot seek reject before prepare and reset returns Created",
+            "a refused prepare leaves no half-prepared session",
+            "Calibration and complete configuration mismatch preserve prepare publication",
+            "invalid Register deltas fault after seal without changing any old Fold member"
+          ],
+          "candidate-headless-debug": [],
+          "shared-debug": [],
+          "debug": []
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F411",
+      "line": 254,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F411",
+      "row_sha256_utf8": "f9941eb8dad28e777aef90a9d0e6958f8597d268c5c2919cdaf9ebf914802294"
+    },
+    {
+      "id": "RR-F412",
+      "line": 255,
+      "severity": null,
+      "responsible": "T-07/T-08",
+      "disposition": "已处置",
+      "definition_id": "RR-F412",
+      "row_sha256_utf8": "70391a5e95155cfab7de0eba54e0dbdda5d443f77f0d74e377e3e09fa48cac84",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-04",
+        "disposition": "SessionState::Failed 仍未写入；reference host 已改为在操作 Result 错误处停止，不再等待该状态，故按 T-08 记录为受保护枚举的已处置保留项。",
+        "checks": [
+          "cuexis_reference_host_staging"
+        ],
+        "limit": "Failed 仍是受保护 installed enum，不是生产失败通道；删除或改布局须等 D-19 实际过渡发布、稳定替代、宿主与独立消费者、ABI/枚举值门禁及 owner 批准。",
+        "evidence": "engine/playback/include/cuexis/playback/playback_session.hpp:177-182:SessionState; examples/reference_host/src/host_runner_command.cpp:147-159:SessionState::Failed stays in public enum; docs/api/playback-session.md:58-65; docs/architecture/RUNTIME_SESSION.md:90-92; docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md:168",
+        "severity": null,
+        "task": "T-07/T-08",
+        "verified_cases": {
+          "cuexis_reference_host_staging": {
+            "example": "cuexis_reference_host_staging",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F413",
+      "line": 256,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F413",
+      "row_sha256_utf8": "29a03c467d5c106ead870379f46e2454c12505555b4b9309e633e21e5ebc1f09"
+    },
+    {
+      "id": "RR-F414",
+      "line": 257,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F414",
+      "row_sha256_utf8": "23f4b0ea5b5dd151911d640058d192fc371e7595e994fab9b94ba22a050327e5"
+    },
+    {
+      "id": "RR-F415",
+      "line": 258,
+      "severity": null,
+      "responsible": "T-06",
+      "disposition": "已处置",
+      "definition_id": "RR-F415",
+      "row_sha256_utf8": "89844b2d91f5ac6035abdd6f5480d474579e88478f920120d1337c3e3d78e9e4",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "mutationEpoch 副本仍供 PD 寿命探针对照，未满足 T-06 仅清理无读者副本的条件。生产借用失效另行校验。",
+        "checks": [
+          "PD3b initial neutral read is const and scoped without advancing state"
+        ],
+        "limit": "T-06 修改探针或底层时钟时重查寿命和读取方，不能按零生产引用直接删除。",
+        "evidence": "engine/core/internal/cuexis_internal/presentation_revision.hpp:10-31:RevisionClock::epoch; engine/runtime/src/presentation_read.cpp:131-139:PresentationAccess::installedState; engine/runtime/internal/cuexis/runtime/presentation_read.hpp:21-25:PresentationState::mutationEpoch; tests/pd/presentation_read_tests.hpp:67-70; docs/stage_plans/active/stage-07-rr/tasks/T-06.md:48,78",
+        "severity": null,
+        "task": "T-06",
+        "verified_cases": {
+          "PD3b initial neutral read is const and scoped without advancing state": {
+            "example": "PD3b initial neutral read is const and scoped without advancing state",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F416",
+      "line": 259,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F416",
+      "row_sha256_utf8": "63f6dda5d9f1d7e88e6d0f57409c2c8d07ecf54072100ef0b0177bc2ba41e770"
+    },
+    {
+      "id": "RR-F417",
+      "line": 260,
+      "severity": "P0",
+      "responsible": "T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F417",
+      "row_sha256_utf8": "fdbad23b13aea20875a9343e319048cd58acac30c4c167c77bf39ed0082db5af",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-08",
+        "disposition": "ExecutionHostLifetime 限制重试 64 次，之后释放宿主，析构作最后一次尝试。故障注入核对总计 65 次及回调先后。",
+        "checks": [
+          "R1 lifetime bounds",
+          "R1 application lifetime",
+          "R1 C6 failed accepted Load"
+        ],
+        "limit": "上限约束尝试次数，不保证驱动调用的墙钟耗时。",
+        "severity": "P0",
+        "task": "T-14",
+        "verified_cases": {
+          "R1 lifetime bounds": {
+            "example": "R1 lifetime bounds repeated cleanup failures before releasing the host",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "R1 application lifetime": {
+            "example": "R1 application lifetime drains while callback captures survive exception unwinding",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "R1 C6 failed accepted Load": {
+            "example": "R1 C6 failed accepted Load cleans its own identity before independent Close",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F418",
+      "line": 261,
+      "severity": null,
+      "responsible": "T-15",
+      "disposition": "已修",
+      "definition_id": "RR-F418",
+      "row_sha256_utf8": "7feadb35f692dc9091814e5dccb8ca6b8e75539b01a51b5378048ab787c771cc",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-08",
+        "disposition": "--frame-stats 与 --execution-test-only 组合在参数解析阶段被 player.arguments.unknown 拒绝；普通播放仍保留该选项，静默忽略缺陷已消除。",
+        "checks": [
+          "rr_player_startup_execution_frame_stats_rejected"
+        ],
+        "limit": "本修复只关闭执行测试线静默忽略；正常播放仍走既有 FrameDiagnostics 导出路径，相关用例受 CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE 门控。责任 T-15。",
+        "evidence": "app/player/src/player_options.cpp:395-403:executionTestOnly/frameStatsPrefix; tests/player/rr_player_startup_tests.cpp:156-179; docs/guides/PLAYER_OPTIONS.md:43,67",
+        "severity": null,
+        "task": "T-15",
+        "verified_cases": {
+          "rr_player_startup_execution_frame_stats_rejected": {
+            "example": "rr_player_startup_execution_frame_stats_rejected",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F419",
+      "line": 262,
+      "severity": null,
+      "responsible": "T-06",
+      "disposition": "已修",
+      "definition_id": "RR-F419",
+      "row_sha256_utf8": "9155ee5dfbbeb3608da70c6f0d4aefa0444552c95765df31e1ec3036cd234458",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "renderMicroseconds 在构造 PlayerPresentedFrame 时用 steady_clock 计算，随后才调用 notePresented 与 validatePresented；首帧固定为 0 的时序缺陷已修复。",
+        "checks": [
+          "rr_frame_diagnostics"
+        ],
+        "limit": "0 仍表示低于微秒分辨率的真实测量，不是未赋值哨兵；确定性 2 ms renderer 只证明赋值顺序与正耗时，不替代生产性能回执。责任 T-06/T-15。",
+        "evidence": "app/player/src/player_control_frame_loop.cpp:584-610:PlayerPresentedFrame::renderMicroseconds -> notePresented -> validatePresented; tests/player/frame_diagnostics_loop_tests.cpp:190-226; docs/stage_plans/active/stage-07-rr/tasks/T-06.md:61",
+        "severity": null,
+        "task": "T-06",
+        "verified_cases": {
+          "rr_frame_diagnostics": {
+            "example": "rr_frame_diagnostics",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F420",
+      "line": 263,
+      "severity": null,
+      "responsible": "T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F420",
+      "row_sha256_utf8": "562dcb7301b11eb05f0e7dd7d13d2905adbbe0d96daecb766f3df69b7c1c5437"
+    },
+    {
+      "id": "RR-F421",
+      "line": 264,
+      "severity": null,
+      "responsible": "T-06",
+      "disposition": "已修",
+      "definition_id": "RR-F421",
+      "row_sha256_utf8": "f2f7075c1e8756a7280961e01e9b16913813ada16d46f9a45e0607ad6f8633fe",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "owner 首次查询在活 context 下初始化并发布 capabilities_；已初始化缓存可被任意线程直接读取，未初始化非 owner 查询返回未初始化集而非伪造零能力。",
+        "checks": [
+          "rr_frame_capabilities_initialization"
+        ],
+        "limit": "首次 owner 初始化前查询仍返回默认未初始化集且没有错误返回；调用方不得把它解释为设备无能力。责任 T-06，现有真实 GL 证据不覆盖所有宿主上下文。",
+        "evidence": "engine/render_opengl/src/open_gl_presentation_frame.cpp:226-248:OpenGlBackend::capabilities/capabilitiesReady_; tests/render/frame_bridge_tests.cpp:655-681:rr_frame_capabilities_initialization; docs/stage_plans/active/stage-07-rr/tasks/T-06.md:48,78",
+        "severity": null,
+        "task": "T-06",
+        "verified_cases": {
+          "rr_frame_capabilities_initialization": {
+            "example": "rr_frame_capabilities_initialization",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F422",
+      "line": 265,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F422",
+      "row_sha256_utf8": "8bac1b3d3aca65a911266c089ed853f3af9e356de503adf327e71ce7c3e6e739"
+    },
+    {
+      "id": "RR-F423",
+      "line": 266,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已修",
+      "definition_id": "RR-F423",
+      "row_sha256_utf8": "c0959920654820137b4d2f0330a2c6b9a502e0000b2f282a69fc69b1f96231ea"
+    },
+    {
+      "id": "RR-F424",
+      "line": 267,
+      "severity": null,
+      "responsible": "T-02",
+      "disposition": "已修",
+      "definition_id": "RR-F424",
+      "row_sha256_utf8": "82d63aaa6ad08c7d4fecf6e84489a8b6bd6a76e482191a158fcff17aec24d4ce"
+    },
+    {
+      "id": "RR-F425",
+      "line": 268,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已修",
+      "definition_id": "RR-F425",
+      "row_sha256_utf8": "563a0c58f945a463100e727396c2a6a98a467a11c30a408dac3cb65dce848ced"
+    },
+    {
+      "id": "RR-F426",
+      "line": 269,
+      "severity": null,
+      "responsible": "T-18",
+      "disposition": "已修",
+      "definition_id": "RR-F426",
+      "row_sha256_utf8": "c1000bd1e4abfc9886f8d0e03a20383375f677511fdca4b3059415a637b2074e",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-10",
+        "disposition": "gen_docs_limits.py 的 MEMBER 正则已包含 std::int64_t，生成文档同时列出 maxBeatNumeratorMagnitude 与 maxBeatDenominator，原漏生成缺陷已修复。",
+        "checks": [],
+        "limit": "仅核对两项 Beat 上限生成和现有产物新鲜度。",
+        "evidence": "tools/verification/gen_docs_limits.py:22-23:STRUCT/MEMBER; engine/chart/include/cuexis/chart/limits.hpp:58-59:maxBeatNumeratorMagnitude/maxBeatDenominator; docs/guides/LIMITS.md:62-63; tools/verification/check_docs_facts.py:142,239",
+        "manual": "gen_docs_limits.py --check",
+        "severity": null,
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F427",
+      "line": 276,
+      "severity": "P1",
+      "responsible": "T-06/T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F427",
+      "row_sha256_utf8": "0907bc7f0ed8ccb3df9adc67d707f61e250806f95891ebdb86a11145c74793d9"
+    },
+    {
+      "id": "RR-F428",
+      "line": 277,
+      "severity": "P1",
+      "responsible": "T-06/T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F428",
+      "row_sha256_utf8": "7222d0fdc95a098986fcd947d6e71f6c0065042d0390e994fccce825f7815159",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "测试渲染器及 GL 适配器关闭后拒绝 rebuild，拒绝路径不推进 generation。",
+        "checks": [
+          "rr_frame_lifecycle_after_close",
+          "Test renderer transactions reject failure",
+          "PlayerController rebuild repairs"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-06/T-14",
+        "verified_cases": {
+          "rr_frame_lifecycle_after_close": {
+            "example": "rr_frame_lifecycle_after_close",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "Test renderer transactions reject failure": {
+            "example": "Test renderer transactions reject failure and stale tokens",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "PlayerController rebuild repairs": {
+            "example": "PlayerController rebuild repairs a picture fault and applies D-14 to playback",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F429",
+      "line": 278,
+      "severity": "P1",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F429",
+      "row_sha256_utf8": "97adb6fffb52cf854d168480f5b7bf4e2488ab8ba34368ea928eee16b152910e"
+    },
+    {
+      "id": "RR-F430",
+      "line": 279,
+      "severity": "P1",
+      "responsible": "T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F430",
+      "row_sha256_utf8": "e97f8d0c175e29e946517ae7a7f87b2dce77e7971785400d7d6bc2575a1247b5",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-08",
+        "disposition": "8 次读取均失败时，只复用读取线程与入口时刻该时钟最后完整发布匹配的缓存。无匹配返回 Stopped、0 ms、段 0。",
+        "checks": [
+          "HostClock snapshot fallback",
+          "HostClock snapshot does not inherit",
+          "HostClock concurrent snapshots"
+        ],
+        "limit": "API 布局不变，完整样本不保证新鲜度。",
+        "severity": "P1",
+        "task": "T-14",
+        "verified_cases": {
+          "HostClock snapshot fallback": {
+            "example": "HostClock snapshot fallback is bounded and scoped to one object lifetime",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "HostClock snapshot does not inherit": {
+            "example": "HostClock snapshot does not inherit a previous object at a reused address",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "HostClock concurrent snapshots": {
+            "example": "HostClock concurrent snapshots are self-consistent",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F431",
+      "line": 280,
+      "severity": "P1",
+      "responsible": "T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F431",
+      "row_sha256_utf8": "5c4bf177515366be02e6e6ee54ac6ebebc6750dc199c020503dbc357d40e37da"
+    },
+    {
+      "id": "RR-F432",
+      "line": 281,
+      "severity": "P1",
+      "responsible": "T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F432",
+      "row_sha256_utf8": "96fd68b29002b05771546b3078fea1d2fbfe9d58f4f18e408f20ed5aef76dc54"
+    },
+    {
+      "id": "RR-F433",
+      "line": 282,
+      "severity": "P1",
+      "responsible": "T-16",
+      "disposition": "已修",
+      "definition_id": "RR-F433",
+      "row_sha256_utf8": "a1bd25744aa5313b92ce9f45e452b5b23d260a75161cbd6bc410e6b3fcfcb87d",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-09",
+        "disposition": "迁移器保留可表达字段，不可表达的模板信息进入转换损失报告并阻止无声丢失。",
+        "checks": [
+          "ChartMigrator reports a conversion data loss",
+          "ChartMigrator golden output",
+          "rr_chart_migrator_cli"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-16",
+        "verified_cases": {
+          "ChartMigrator reports a conversion data loss": {
+            "example": "ChartMigrator reports a conversion data loss instead of dropping template authoring data",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "ChartMigrator golden output": {
+            "example": "ChartMigrator golden output and report remain byte-stable",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_chart_migrator_cli": {
+            "example": "rr_chart_migrator_cli",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F434",
+      "line": 283,
+      "severity": "P1",
+      "responsible": "T-04/T-07",
+      "disposition": "已修",
+      "definition_id": "RR-F434",
+      "row_sha256_utf8": "c4ac5166656938f85da8258f2fbb880e9bd3170415afa92069ab60e41d5387a1",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "私有定版本入口拒绝不支持版本，保留 v1、v2 历史定义与 v3 公开默认值。",
+        "checks": [
+          "FrameDigest fixed-version entry",
+          "FrameDigest preserves v1"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-04/T-07",
+        "verified_cases": {
+          "FrameDigest fixed-version entry": {
+            "example": "FrameDigest fixed-version entry rejects unsupported algorithm versions",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "FrameDigest preserves v1": {
+            "example": "FrameDigest preserves v1 and v2 historical definitions",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F435",
+      "line": 284,
+      "severity": "P1",
+      "responsible": "T-17",
+      "disposition": "已处置",
+      "definition_id": "RR-F435",
+      "row_sha256_utf8": "d940d50e20c4af1f218b24311654f578f5990820b98dbfee73d4216eff40fb27",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-06",
+        "disposition": "GameplayOnly 允许 Ready 且没有 World。表现访问、update 和 extractFrame 拒绝，玩法推进仍有效。",
+        "checks": [
+          "rr_gameplay_only_accept",
+          "Explicit GameplayOnly uses identical kernel",
+          "PD3b GameplayOnly has no fabricated"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-17",
+        "verified_cases": {
+          "rr_gameplay_only_accept": {
+            "example": "rr_gameplay_only_accept",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "Explicit GameplayOnly uses identical kernel": {
+            "example": "Explicit GameplayOnly uses identical kernel without a World",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "PD3b GameplayOnly has no fabricated": {
+            "example": "PD3b GameplayOnly has no fabricated presentation state",
+            "matched": {
+              "candidate-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F436",
+      "line": 285,
+      "severity": "P1",
+      "responsible": "T-10/T-12",
+      "disposition": "已处置",
+      "definition_id": "RR-F436",
+      "row_sha256_utf8": "a5a009f866f88d31aa558d0d775cf2191a4d4bff8534f67c08c2d7e2c26da7f9",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-07",
+        "disposition": "非安装 PublicationRead 禁止临时对象借出，校验 mutation、epoch、owner 及 lifetime。消费方同步复制所需值。",
+        "checks": [
+          "Publication bridge invalidates reads",
+          "Publication bridge rejects scopes"
+        ],
+        "limit": "左值借用仍须在当前读操作内消费。未来新增消费者必须复核裸指针未逃逸，未承诺由类型系统全面阻止。",
+        "severity": "P1",
+        "task": "T-10/T-12",
+        "verified_cases": {
+          "Publication bridge invalidates reads": {
+            "example": "Publication bridge invalidates reads on all session mutation paths",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "Publication bridge rejects scopes": {
+            "example": "Publication bridge rejects scopes cursors owners and reentry",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F437",
+      "line": 286,
+      "severity": "P1",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F437",
+      "row_sha256_utf8": "e0a1d58d45a9ec386284a02130bcdd00ed04e6eeb4a82673ff215acc8378d464"
+    },
+    {
+      "id": "RR-F438",
+      "line": 287,
+      "severity": "P1",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F438",
+      "row_sha256_utf8": "842443fefcbbb3b770ae1f90af820f1ddf541190678875f2b67dfe07e68044ec"
+    },
+    {
+      "id": "RR-F501",
+      "line": 318,
+      "severity": "P0",
+      "responsible": "T-17",
+      "disposition": "已修",
+      "definition_id": "RR-F501",
+      "row_sha256_utf8": "ac9728db66969c2da1b3d73037c72f7579625c6c770d43a0889efbe5a856d273",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-06",
+        "disposition": "分别验证空、移后、错线程、内容和音频。所有者不符、过期和有效内容被 fence 拒绝各有对照，解除后原内容可提交。",
+        "checks": [
+          "rr_gameplay_only_accept",
+          "F501 active fence",
+          "rr_session_prepared_owner"
+        ],
+        "limit": "",
+        "severity": "P0",
+        "task": "T-17",
+        "verified_cases": {
+          "rr_gameplay_only_accept": {
+            "example": "rr_gameplay_only_accept",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "F501 active fence": {
+            "example": "F501 active fence preserves prepared gameplay and blocks independent commit",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "rr_session_prepared_owner": {
+            "example": "rr_session_prepared_owner",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F502",
+      "line": 319,
+      "severity": null,
+      "responsible": "T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F502",
+      "row_sha256_utf8": "d9c09e00b73538312f8ba58c1ba558b7870c30e8e82a214422fcc384dda4c319"
+    },
+    {
+      "id": "RR-F503",
+      "line": 320,
+      "severity": null,
+      "responsible": "T-06（既有合同范围内归一化；其余差异交 T-09 登记）",
+      "disposition": "已处置",
+      "definition_id": "RR-F503",
+      "row_sha256_utf8": "970429e64bcb7d43e2fab6721336e6df563becb6a5c4e58a3f2e58bb0cc92961",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "T-06 已在其现行合同边界内验证 normalizePresentationFrame 的 canonical opaque/transparent ordering 与失败清空；生产 renderer 仍保留独立 draw builder 和 depthQuantization=4096，登记为 T-09/Stage 8 残余。",
+        "checks": [
+          "Normalized presentation extraction produces canonical opaque and transparent order"
+        ],
+        "limit": "现行 active 合同只覆盖 snapshot/digest 范围内的归一化提取；生产 renderer 的独立 builder、depthQuantization=4096 与两份量化常量未获合同授权合并。责任 T-09/Stage 8；恢复需新合同或 owner 裁定并以实际 renderer pass/digest 对照证明，不扩大 T-06 延期。",
+        "evidence": "engine/playback/src/presentation_extraction.cpp:23-25,163-360:normalizePresentationFrame; engine/presentation_renderer/src/draw_command.cpp:23-25,480-493:maxNormalizedRecords/depthQuantization; tests/playback/presentation_extraction_tests.cpp:5; docs/stage_plans/active/stage-07-rr/tasks/T-06.md:75",
+        "severity": null,
+        "task": "T-06（既有合同范围内归一化；其余差异交 T-09 登记）",
+        "verified_cases": {
+          "Normalized presentation extraction produces canonical opaque and transparent order": {
+            "example": "Normalized presentation extraction produces canonical opaque and transparent order",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F504",
+      "line": 321,
+      "severity": null,
+      "responsible": "T-10/T-12",
+      "disposition": "已修",
+      "definition_id": "RR-F504",
+      "row_sha256_utf8": "78319d8cbaf7d3acc6ab7dd54dc0c5ffc85976ce923928581ffb945e7cede176",
+      "closure": {
+        "change": "f62ef582",
+        "gate": "A-07",
+        "basis": "DFA 构造测量跨节点累计预算。超限只报告测量缺口，执行构造保持原语义。",
+        "boundaries": [
+          [
+            "measurement",
+            "一次 DFA 测量内各节点累计消耗同一状态和工作量预算。测量缺口不是拒绝条件；执行构造仍按原模式处理。",
+            [
+              "engine/judgement/src/pattern_dfa.hpp",
+              "engine/judgement/src/pattern_dfa_node.hpp",
+              "tests/judgement/gameplay_pattern_budget_tests.cpp"
+            ]
+          ]
+        ],
+        "paths_sha256": {
+          "engine/judgement/src/pattern_dfa.hpp": "64952942363614becbd048d2e38efdde63cbc8ce7ff4eb4720fa33bbe24e20a2",
+          "engine/judgement/src/pattern_dfa_node.hpp": "0b6d7cfc747b91167e2694dd19a0b41affbe8ff36589b1c2d5d3cf96793d538d",
+          "tests/judgement/gameplay_pattern_budget_tests.cpp": "6b895d3ed1085d9e7c2ab4fd2fce0a36e9842174ee289c5ed472c4f92c86b993"
+        },
+        "passed": {
+          "candidate-debug": [
+            "F504 one DFA construction shares its budget across nodes"
+          ],
+          "candidate-shared-debug": [
+            "F504 one DFA construction shares its budget across nodes"
+          ],
+          "candidate-headless-debug": [
+            "F504 one DFA construction shares its budget across nodes"
+          ],
+          "shared-debug": [
+            "F504 one DFA construction shares its budget across nodes"
+          ],
+          "debug": [
+            "F504 one DFA construction shares its budget across nodes"
+          ]
+        }
+      }
+    },
+    {
+      "id": "RR-F505",
+      "line": 322,
+      "severity": null,
+      "responsible": "T-12",
+      "disposition": "已处置",
+      "definition_id": "RR-F505",
+      "row_sha256_utf8": "6a950104cc2214fda1bdc4449c6bdc2207c24ee464534a1223cd039ddcb57ec5",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-07",
+        "disposition": "生产调用普查仍为零，mapBeatToTick 仅出现在头文件、定义与测试；T-12 明确将该旧入口保留并移交 R4，故按受控保留处置。",
+        "checks": [],
+        "limit": "没有生产 consumer，去留属于 R4 的迁移与 ABI 条件；本轮不删除。恢复门槛是实际生产切换、消费者证据及 R4/owner 的退役批准，不能把零调用外推为可立即移除。",
+        "evidence": "engine/judgement/include/cuexis/judgement/timebase.hpp:97:mapBeatToTick; engine/judgement/src/timebase.cpp:715:mapBeatToTick; docs/stage_plans/active/stage-07-rr/tasks/T-12.md:55; tests/judgement/timebase_mapping_tests.cpp:316-359; tests/judgement/rr_timing_contract_tests.cpp:2059-2107",
+        "severity": null,
+        "task": "T-12",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F506",
+      "line": 323,
+      "severity": "P0",
+      "responsible": "T-15",
+      "disposition": "已修",
+      "definition_id": "RR-F506",
+      "row_sha256_utf8": "7c23df5eb079ee0e80d8ee5664ac649d458b767f2bf5c675b722cda712ec74e5"
+    },
+    {
+      "id": "RR-F507",
+      "line": 324,
+      "severity": "P0",
+      "responsible": "T-10",
+      "disposition": "已修",
+      "definition_id": "RR-F507",
+      "row_sha256_utf8": "ff51944d4527a513f13c02848631886d7191c6fd84eea5ce218d323b92d09155",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-07",
+        "disposition": "资源投影、声明、租约与 contact 在解引用前检查。恢复缺失资源或所有者的快照失败，原会话可继续推进。",
+        "checks": [
+          "Snapshot rejects a missing resource",
+          "Held leases cannot be preempted",
+          "T4 owner early release"
+        ],
+        "limit": "",
+        "severity": "P0",
+        "task": "T-10",
+        "verified_cases": {
+          "Snapshot rejects a missing resource": {
+            "example": "Snapshot rejects a missing resource or owner without changing the live lease",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "Held leases cannot be preempted": {
+            "example": "Held leases cannot be preempted by a higher priority later candidate",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "T4 owner early release": {
+            "example": "T4 owner early release consumes and propagates exactly once",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F508",
+      "line": 325,
+      "severity": "P0",
+      "responsible": "T-17",
+      "disposition": "已修",
+      "definition_id": "RR-F508",
+      "row_sha256_utf8": "900c3595952724e0c0af26b8ba46ba660e906df6dd72199af283f56e198fa353",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-06",
+        "disposition": "卸载清空内容状态，待完成的宿主控制身份保留至终态。Close 有无正常 fence 分别取证。",
+        "checks": [
+          "rr_session_unload_lifecycle",
+          "B5 suspended Close directs"
+        ],
+        "limit": "私有 framings 与 token 断言按 Static 范围记账。",
+        "severity": "P0",
+        "task": "T-17",
+        "verified_cases": {
+          "rr_session_unload_lifecycle": {
+            "example": "rr_session_unload_lifecycle",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "B5 suspended Close directs": {
+            "example": "B5 suspended Close directs its own cleanup without a normal fence",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F509",
+      "line": 326,
+      "severity": "P0",
+      "responsible": "T-17",
+      "disposition": "已修",
+      "definition_id": "RR-F509",
+      "row_sha256_utf8": "28e02dc9080ebe96ad8a282e2ce7f593ad6a5243750279762f9b27e0faca1e7c",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-06",
+        "disposition": "准备对象先查所有者租约与身份。覆盖会话先销毁、租约提前失效和反序释放。",
+        "checks": [
+          "rr_session_prepared_owner"
+        ],
+        "limit": "",
+        "severity": "P0",
+        "task": "T-17",
+        "verified_cases": {
+          "rr_session_prepared_owner": {
+            "example": "rr_session_prepared_owner",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F510",
+      "line": 327,
+      "severity": "P2",
+      "responsible": "T-08/T-09",
+      "disposition": "开放",
+      "definition_id": "RR-F510",
+      "row_sha256_utf8": "e6f4ac9603ccab4c94aeac1e4b49d5881a1710097d4a9f11dacbb1703fe63dd9",
+      "retained": {
+        "gate": "A-07",
+        "basis": "T-08/T-09 保留候选 Judgment Seek 与现行普通 Seek 的分别处置。候选反解和旧回放拒绝用例不证明新实时 Seek 已获准入，按原合同恢复条件复核。",
+        "paths_sha256": {
+          "engine/playback/src/realtime_clock.cpp": "924ad50da5f2b017b677bbc65e8c7268ad89ac58edcb1acf57075a4eff66c285",
+          "engine/playback/include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+          "app/player/src/player_control_frame_loop.cpp": "92a9f7bde6de07bc43892ce4dc7c41285dad114ee588f0da91e3800c55daa33f"
+        },
+        "passed": {
+          "candidate-debug": [
+            "B5 inverse seek mapping preserves rational offsets and rejects unavailable source",
+            "legacy codec and seek surfaces reject a v3 recovery marker"
+          ],
+          "candidate-shared-debug": [
+            "B5 inverse seek mapping preserves rational offsets and rejects unavailable source",
+            "legacy codec and seek surfaces reject a v3 recovery marker"
+          ],
+          "candidate-headless-debug": [],
+          "shared-debug": [],
+          "debug": []
+        },
+        "scope": "Supporting regressions only. No automatic retirement, activation, new waiver or stage approval."
+      }
+    },
+    {
+      "id": "RR-F511",
+      "line": 439,
+      "severity": null,
+      "responsible": "T-04",
+      "disposition": "已处置",
+      "definition_id": "RR-F511",
+      "row_sha256_utf8": "c05a9924991afdda3445e22049c0da7a5639f633266529d295c56529a76aca05",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-07",
+        "disposition": "已按 owner 决定移除 execution_acceptance 的零生效 CTest 注册，保留原位证据套件并改用 unittest discover 人工复现。",
+        "checks": [],
+        "limit": "旧注册退出，保留人工发现入口。未执行正式容量探针。",
+        "evidence": "tools/README.md:RR-F511,execution_acceptance; tests/pd/CMakeLists.txt:pd5_tool_suites; tools/verification/execution_acceptance/README.md:unittest discover; commit 06183435",
+        "manual": "R4 自测 124 项通过",
+        "severity": null,
+        "task": "T-04",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F512",
+      "line": 440,
+      "severity": null,
+      "responsible": "T-04",
+      "disposition": "已修",
+      "definition_id": "RR-F512",
+      "row_sha256_utf8": "d440dd86c3f1b3e9ede7066a8a6655432ecc56537910d75b86184d45fa6e3176",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-07",
+        "disposition": "三个 candidate 测试预设的过滤已补 assembler_cli 与 installed_consumer，两个游戏化候选用例可被选中。",
+        "checks": [
+          "cuexis_gameplay_assembler_cli"
+        ],
+        "limit": "本轮候选全量未加过滤。预设筛选单独核对。",
+        "evidence": "CMakePresets.json:candidate-debug/candidate-headless-debug/candidate-shared-debug; CMakeLists.txt:add_test(NAME cuexis_gameplay_assembler_cli); CMakeLists.txt:add_test(NAME cuexis_gameplay_installed_consumer); tools/README.md:check_gameplay_assembler_tests.py/check_gameplay_host_tests.py; commit 06183435",
+        "severity": null,
+        "task": "T-04",
+        "verified_cases": {
+          "cuexis_gameplay_assembler_cli": {
+            "example": "cuexis_gameplay_assembler_cli",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F513",
+      "line": 441,
+      "severity": null,
+      "responsible": "T-04",
+      "disposition": "已处置",
+      "definition_id": "RR-F513",
+      "row_sha256_utf8": "fe3e8fed3e544ea208d5a6f3de5c4c2544af66f8d91b647fc7e9749056a50bf5",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-07",
+        "disposition": "顶层和 tools 子目录已改为 SHADER_TOOLS 单独可达，shader-tools 配置会构建 importer 并注册其 CTest。",
+        "checks": [],
+        "limit": "历史工具审查已记录接线修订。本轮五配置均未开启 shader tools，T-04 在工具链启用车道复验 importer，不计为本轮实跑。",
+        "evidence": "CMakeLists.txt:add_subdirectory(tools); tools/CMakeLists.txt:CUEXIS_BUILD_SHADER_TOOLS AND TARGET cuexis_shader; tools/shader/asset_importer/CMakeLists.txt:add_test(NAME cuexis_asset_importer_tool_tests); docs/guides/BUILDING.md:debug-shader-tools; commit 06183435",
+        "severity": null,
+        "task": "T-04",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F514",
+      "line": 442,
+      "severity": null,
+      "responsible": "T-18",
+      "disposition": "已修",
+      "definition_id": "RR-F514",
+      "row_sha256_utf8": "fff2dfb2575f29170ade0697fcad557c7476112e3f7d81c47689bd5dea08e3e3",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-10",
+        "disposition": "生成器新增 --check 逐字节比较两份候选 schema，并已接入预推送 Quick Checks。",
+        "checks": [],
+        "limit": "检查两份生成产物的当前字节。",
+        "evidence": "tools/gameplay/gameplay_assembler/generate_author_schema.py:render/--check/stale candidate schema; tools/check_pre_push.ps1:Candidate author schema; tools/README.md:generate_author_schema.py; commit d055a3f6",
+        "manual": "generate_author_schema.py --check",
+        "severity": null,
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F515",
+      "line": 443,
+      "severity": null,
+      "responsible": "T-18",
+      "disposition": "已修",
+      "definition_id": "RR-F515",
+      "row_sha256_utf8": "1125d58493c4abead8c44138d6781e7c86a8e8caa431e4e70a381202cfa1ca9b"
+    },
+    {
+      "id": "RR-F516",
+      "line": 444,
+      "severity": null,
+      "responsible": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+      "disposition": "已处置",
+      "definition_id": "RR-F516",
+      "row_sha256_utf8": "6114c0b6d24d94034601a88b61674aa8ed2f8e4331f21f6431f625c1f9338a13",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-10",
+        "disposition": "compare_read_candidates.py 已迁入 tools/archive，归档索引记录原路径与 C2 关闭理由，现行工具、CMake 与 CTest 无调用。",
+        "checks": [],
+        "limit": "历史 manifest 仍保留原路径，归档脚本不恢复执行；责任 T-09；恢复门槛：仅在新立项、owner 授权且提供可复现输入时恢复调用。",
+        "evidence": "tools/archive/verification/playback_performance/compare_read_candidates.py:freeze/run; tools/archive/README.md:compare_read_candidates.py; tools/verification/playback_performance/README.md:2026-11-17 已归档; commit 06183435",
+        "severity": null,
+        "task": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F517",
+      "line": 445,
+      "severity": null,
+      "responsible": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+      "disposition": "已修",
+      "definition_id": "RR-F517",
+      "row_sha256_utf8": "ca1282c4919cd9b57fa11aa0746e713ebb1b4a74de9b078488e2af22b276253f",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-10",
+        "disposition": "14 个 R4 维护脚本均有 Reproduction mapping 头，build.py 的 vcvars/vcpkg 与 audit_layout.py 的 vcvars 已改为参数或环境变量。",
+        "checks": [],
+        "limit": "保留原位工具，本轮未重放正式工作负载。",
+        "evidence": "tools/verification/execution_acceptance/{audit_layout.py,build.py,capacity_evidence.py,formalize.py,player_evidence.py,prepare_capacity.py,prepare_controls.py,prepare_cpu.py,prepare_host.py,prepare_probe.py,prepare_seek.py,prepare_stream.py,runner.py,stream_observers.py}:Reproduction mapping; tools/verification/execution_acceptance/build.py:--vcvars/--vcpkg/CUEXIS_VCVARS/CUEXIS_VCPKG; tools/verification/execution_acceptance/audit_layout.py:--vcvars/CUEXIS_VCVARS; commit d055a3f6",
+        "manual": "14 个复现头、构建路径来源与 R4 自测 124 项",
+        "severity": null,
+        "task": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F518",
+      "line": 446,
+      "severity": null,
+      "responsible": "T-18",
+      "disposition": "已处置",
+      "definition_id": "RR-F518",
+      "row_sha256_utf8": "567c4fe90bc6eb9994ed2f55334349e1206d9f3a7f7b393a33faf0c1b6ebdd3a",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-10",
+        "disposition": "Linux documentation-contracts 已执行 check_docs_facts.py，生成块文案改为由 check_docs_facts.py 在预推送校验。",
+        "checks": [],
+        "limit": "静态核对 linux-quality.yml，并在本机运行文档事实检查。没有触发远端任务。",
+        "evidence": ".github/workflows/linux-quality.yml:Check documentation and version contracts/check_docs_facts.py; tools/verification/gen_docs_map.py:由 check_docs_facts.py 在预推送校验; tools/check_pre_push.ps1:Documentation facts; commit 06183435/a22e255f",
+        "severity": null,
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F519",
+      "line": 447,
+      "severity": null,
+      "responsible": "T-18",
+      "disposition": "已修",
+      "definition_id": "RR-F519",
+      "row_sha256_utf8": "c63f7437dd05583d73b7b2f8b910185f72b6e41e7e45eb90da1ac28ee5ba1f1c",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-10",
+        "disposition": "三项契约回归已同时接入预推送 Quick 与 Linux 文档 CI，section 固定路径已改为 completed/stage-07。",
+        "checks": [],
+        "limit": "本地实跑，CI 只核对接线。",
+        "evidence": "tools/check_pre_push.ps1:Documentation status contract/Documentation target contract/Documentation section contract; .github/workflows/linux-quality.yml:check_docs_status_contract_tests.py/check_docs_target_contract_tests.py/check_docs_section_contract_tests.py; tools/verification/check_docs_section_contract_tests.py:STAGE7_PLAN=completed/stage-07/plan.md; commit 06183435/a22e255f; 9f8fffd0 追加 test_check_plan_schedule.py",
+        "manual": "状态、目标和章节三套文档合同自测 8、2、19 项",
+        "severity": null,
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F520",
+      "line": 448,
+      "severity": null,
+      "responsible": "T-18",
+      "disposition": "已修",
+      "definition_id": "RR-F520",
+      "row_sha256_utf8": "c79c1f002cac1887f28d6bcb4166422f547e74dc327daed0704b1adf63d7cc00",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-10",
+        "disposition": "生成器 executionProfile 已改为 t4-k4.v1/rpa.v1 两项 enum，两份生成 schema 与 execution-coordination 合同一致。",
+        "checks": [],
+        "limit": "只验证在役生成器和产物。",
+        "evidence": "tools/gameplay/gameplay_assembler/generate_author_schema.py:executionProfile enum/--check; schemas/candidate/cuexis.gameplay-author.t4-k4.v1.schema.json:executionProfile; schemas/candidate/cuexis.gameplay-inline.t4-k4.v1.schema.json:executionProfile; docs/api/execution-coordination.md:gameplay.execution.t4-k4.rpa.v1; tools/check_pre_push.ps1:Candidate author schema; commit d055a3f6",
+        "manual": "generate_author_schema.py --check",
+        "severity": null,
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F521",
+      "line": 497,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已修",
+      "definition_id": "RR-F521",
+      "row_sha256_utf8": "289989da033381e0423890b0c7cdbdda3a8c18334ee1e91731e94b9ec35f5d2a",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-03",
+        "disposition": "engine/particles 已删除，当前引擎子目录接线和活动目标表均无 particles/cuexis_particles。",
+        "checks": [],
+        "limit": "按 T-07 已执行的空目标清理核对。",
+        "evidence": "engine/CMakeLists.txt:add_subdirectory; engine/particles (absent); docs/guides/BUILDING.md:CUEXIS_ACTIVE_TARGETS; commit f1810885",
+        "manual": "源码目录、引擎子目录声明及当前目标表核对",
+        "severity": null,
+        "task": "T-07",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F522",
+      "line": 498,
+      "severity": null,
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F522",
+      "row_sha256_utf8": "5f00c6427ed12d1922e8c08f034101f6eee38298b5f729dd001d9aeca22060ba",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "cuexis_debug 保留为测试专用库，CMake 与 BUILDING 明确仅 cuexis_debug_tests 链接，生产目标不消费。",
+        "checks": [
+          "DebugDraw emits three world-space axes per transform"
+        ],
+        "limit": "生产零引用但模块仍保留；责任 T-07 与后续清理评估；恢复门槛：owner 明确批准删除并迁移或退役两个 DebugDraw 用例，否则维持 test-only。",
+        "evidence": "engine/debug/CMakeLists.txt:Test-only/no production target consumes; tests/debug/CMakeLists.txt:cuexis_debug_tests/catch_discover_tests; docs/guides/BUILDING.md:cuexis_debug 只被 cuexis_debug_tests 链接; commit f1810885",
+        "severity": null,
+        "task": "T-07",
+        "verified_cases": {
+          "DebugDraw emits three world-space axes per transform": {
+            "example": "DebugDraw emits three world-space axes per transform",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F523",
+      "line": 513,
+      "severity": "P1",
+      "responsible": "T-06/T-14/T-16/T-09",
+      "disposition": "已处置",
+      "definition_id": "RR-F523",
+      "row_sha256_utf8": "62a48f64d3fb8629aef89c1d5a71e75ddfb48c49073edca63bc189d867d0adc8",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-05",
+        "disposition": "F401 由 T-16 负责，F419 由 T-06 核验，F420 由 T-14 按已接受方案核对来源与计数。",
+        "checks": [
+          "rr_chart_write",
+          "rr_frame_diagnostics",
+          "rr_session_control F420"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-06/T-14/T-16/T-09",
+        "verified_cases": {
+          "rr_chart_write": {
+            "example": "rr_chart_write",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "rr_frame_diagnostics": {
+            "example": "rr_frame_diagnostics",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_session_control F420": {
+            "example": "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F524",
+      "line": 514,
+      "severity": "P1",
+      "responsible": "T-08/T-09",
+      "disposition": "已处置",
+      "definition_id": "RR-F524",
+      "row_sha256_utf8": "2580a4cb39e813d7e93940b2654c32a822821c22ccfd7b46136e928220fb549d",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-04",
+        "disposition": "本轮核验安装面、替代接线与在役消费。受保护渲染接口尚未获准退出。",
+        "checks": [
+          "cuexis_external_consumer_find_package_playback",
+          "cuexis_rr_sdk_facade_compat"
+        ],
+        "limit": "退役由接口维护者按 D-19 分组补实际发布、稳定替代、消费与 ABI 证据并申请批准。",
+        "severity": "P1",
+        "task": "T-08/T-09",
+        "verified_cases": {
+          "cuexis_external_consumer_find_package_playback": {
+            "example": "cuexis_external_consumer_find_package_playback",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "cuexis_rr_sdk_facade_compat": {
+            "example": "cuexis_rr_sdk_facade_compat",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F525",
+      "line": 515,
+      "severity": "P1",
+      "responsible": "T-14/T-15",
+      "disposition": "已处置",
+      "definition_id": "RR-F525",
+      "row_sha256_utf8": "0f0126d78ea10830db75c0da50a8edd169437c0fb27aa7d7ce49176c4c91340e",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "等待期限属于 Player。短、长、无限等待下分别核对退出与 Retry，另核对冻结恢复和 ACK 失败的已封存前缀。",
+        "checks": [
+          "rr_player_realtime_positive_audio_wait_",
+          "rr_player_realtime_positive_frozen_resume",
+          "t14_events_post_ack_failure",
+          "rr_session_control waits past"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-14/T-15",
+        "verified_cases": {
+          "rr_player_realtime_positive_audio_wait_": {
+            "example": "rr_player_realtime_positive_audio_wait_unbounded_retry",
+            "matched": {
+              "candidate-debug": 6,
+              "candidate-shared-debug": 6
+            }
+          },
+          "rr_player_realtime_positive_frozen_resume": {
+            "example": "rr_player_realtime_positive_frozen_resume",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "t14_events_post_ack_failure": {
+            "example": "t14_events_post_ack_failure_still_delivers_the_sealed_pause_prefix",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_session_control waits past": {
+            "example": "rr_session_control waits past the observation window when the Player sets no deadline",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F526",
+      "line": 516,
+      "severity": "P1",
+      "responsible": "T-14",
+      "disposition": "已处置",
+      "definition_id": "RR-F526",
+      "row_sha256_utf8": "4a10f156c966bbbcb24031ec64a9050efde4c2a79ae6c0cf3b1d26330bfe1d8a",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-07",
+        "disposition": "以校正后的 observationTick 减去目标 Tick，时钟映射承担输入校正与谱面 offset。独立复核有符号等级与时间换算。",
+        "checks": [
+          "optional signed grade table",
+          "CLK-01 raw correction",
+          "cuexis_rr_timing_contract"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-14",
+        "verified_cases": {
+          "optional signed grade table": {
+            "example": "optional signed grade table seals actual error and permits repeated grade references",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "CLK-01 raw correction": {
+            "example": "CLK-01 raw correction clamps at zero and chart offset moves the logical position",
+            "matched": {
+              "candidate-debug": 2,
+              "candidate-shared-debug": 2
+            }
+          },
+          "cuexis_rr_timing_contract": {
+            "example": "cuexis_rr_timing_contract",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F527",
+      "line": 517,
+      "severity": "P2",
+      "responsible": "T-14",
+      "disposition": "已处置",
+      "definition_id": "RR-F527",
+      "row_sha256_utf8": "bff055d296752346b404c16f9c2c33bc0b4d7edb6d875eb9158c746dd2f72d25",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "普通控制器从已装配的 gameplay_ 取得本局判定状态。候选宿主仅在显式配置通过后接入实时输入，按本局结清和交付状态封口。",
+        "checks": [
+          "PlayerController rebuild repairs",
+          "rr_player_startup_judge_unsupported",
+          "t14_realtime_owner_silent_end_waits"
+        ],
+        "limit": "D-09 按会话绑定判定，未要求新增同义布尔量。T-14 的显式测试循环仍限 S2 已准范围。",
+        "severity": "P2",
+        "task": "T-14",
+        "verified_cases": {
+          "PlayerController rebuild repairs": {
+            "example": "PlayerController rebuild repairs a picture fault and applies D-14 to playback",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "rr_player_startup_judge_unsupported": {
+            "example": "rr_player_startup_judge_unsupported",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "t14_realtime_owner_silent_end_waits": {
+            "example": "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F528",
+      "line": 518,
+      "severity": "P2",
+      "responsible": "T-15",
+      "disposition": "已处置",
+      "definition_id": "RR-F528",
+      "row_sha256_utf8": "088ed8de26da13259772222595b18d8de26fdc4af08deab13be0e98e93a09969",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "A 与 B 切换期间的峰值只作观察。资源不足不提前释放 A，未设正式峰值预算。",
+        "checks": [
+          "rr_player_realtime_positive_f506_retry_reload_source_swap"
+        ],
+        "limit": "3C 的正式容量范围由 Stage 7.5 GE-R 标定 A/B 并存峰值，Stage 8 在准入前验证。换包用例不测容量。",
+        "severity": "P2",
+        "task": "T-15",
+        "verified_cases": {
+          "rr_player_realtime_positive_f506_retry_reload_source_swap": {
+            "example": "rr_player_realtime_positive_f506_retry_reload_source_swap",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F529",
+      "line": 519,
+      "severity": "P2",
+      "responsible": "T-14",
+      "disposition": "已修",
+      "definition_id": "RR-F529",
+      "row_sha256_utf8": "ddc5b0d90e62d79fb394af9f4bc3a34075b7bb9326017d408abb21b44d00dc76",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-08",
+        "disposition": "无音轨按有效绑定的有限表现尾与本局判定结清收尾。空、静态和无穷内容按呈现合同区分。",
+        "checks": [
+          "t14_realtime_owner_silent_end_waits",
+          "rr_player_realtime_positive_silent_natural"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-14",
+        "verified_cases": {
+          "t14_realtime_owner_silent_end_waits": {
+            "example": "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "rr_player_realtime_positive_silent_natural": {
+            "example": "rr_player_realtime_positive_silent_natural",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F530",
+      "line": 597,
+      "severity": "P1",
+      "responsible": "T-07",
+      "disposition": "已处置",
+      "definition_id": "RR-F530",
+      "row_sha256_utf8": "876324e07553f2011458d433ce28a85f68d7a8d7e57b79c0768da7fc011d25bd",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-05",
+        "disposition": "候选已在显式配置实施，尚未发行。正式支持表为空时，正式入口须拒绝未准内容。",
+        "checks": [
+          "rr_player_startup_judge_unsupported",
+          "rr_player_realtime_profile_rejected"
+        ],
+        "limit": "",
+        "severity": "P1",
+        "task": "T-07",
+        "verified_cases": {
+          "rr_player_startup_judge_unsupported": {
+            "example": "rr_player_startup_judge_unsupported",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_player_realtime_profile_rejected": {
+            "example": "rr_player_realtime_profile_rejected",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F531",
+      "line": 598,
+      "severity": "P1",
+      "responsible": "T-08/T-09",
+      "disposition": "已处置",
+      "definition_id": "RR-F531",
+      "row_sha256_utf8": "42d9c8eae334234b91a8c792c773fd8a89a088819768095f20e37477d7782581",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-04",
+        "disposition": "所有公共组采用 D-19 分组退出，当前构建、安装与实际退役的门槛分开。",
+        "checks": [
+          "cuexis_rr_sdk_facade_compat",
+          "cuexis_external_consumer_find_package_playback"
+        ],
+        "limit": "T-08 所属维护者于实际发布后补齐证据，保留 F210、F408 等原始开放项。",
+        "severity": "P1",
+        "task": "T-08/T-09",
+        "verified_cases": {
+          "cuexis_rr_sdk_facade_compat": {
+            "example": "cuexis_rr_sdk_facade_compat",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "cuexis_external_consumer_find_package_playback": {
+            "example": "cuexis_external_consumer_find_package_playback",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F532",
+      "line": 599,
+      "severity": "P2",
+      "responsible": "T-07/T-15",
+      "disposition": "已处置",
+      "definition_id": "RR-F532",
+      "row_sha256_utf8": "268f731ffeefccc577ad7ff018fb4db128be47bb17b21827f64c77c79730a8b5",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "普通命令表和架构页统一 R 重开、F5 重载，来源替换后分别使用 A 和 B。",
+        "checks": [
+          "rr_player_commands",
+          "rr_player_realtime_positive_f506_retry_reload_source_swap"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-07/T-15",
+        "verified_cases": {
+          "rr_player_commands": {
+            "example": "rr_player_commands",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_player_realtime_positive_f506_retry_reload_source_swap": {
+            "example": "rr_player_realtime_positive_f506_retry_reload_source_swap",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F533",
+      "line": 608,
+      "severity": "P2",
+      "responsible": "T-18",
+      "disposition": "已处置",
+      "definition_id": "RR-F533",
+      "row_sha256_utf8": "3161e90f29cf69baac2d00518e2eb087572a4200521a96bec70000df1bbbf0d1",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-10",
+        "disposition": "任务表区分现行、候选和已完成卡。检查器验证跨状态依赖和波次。",
+        "checks": [],
+        "limit": "schedule.md 与 test_check_plan_schedule.py",
+        "severity": "P2",
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F534",
+      "line": 609,
+      "severity": "P2",
+      "responsible": "T-01/T-09",
+      "disposition": "已处置",
+      "definition_id": "RR-F534",
+      "row_sha256_utf8": "da678f7445c82f4218762e7ca089814d57f86a4af926e19b9f371445a0f1b985",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-01",
+        "disposition": "验收清单改指随仓设计审查、修订报告和限范围回执。",
+        "checks": [],
+        "limit": "T-01 的四组原始封存目录在本工作区缺失。保留证据边界，未重建原件。",
+        "severity": "P2",
+        "task": "T-01/T-09",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F535",
+      "line": 610,
+      "severity": "P2",
+      "responsible": "T-09",
+      "disposition": "已处置",
+      "definition_id": "RR-F535",
+      "row_sha256_utf8": "e09aa3b29bcc0bd0538fb84baecb56f9f44f479bc7007139370cc0a833b9d02d",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-09",
+        "disposition": "验收清单列明 Writer、迁移器和 worker 的命令、期望及范围，结果按 A-09 索引。",
+        "checks": [
+          "rr_chart_write",
+          "rr_chart_migrator_cli"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-09",
+        "verified_cases": {
+          "rr_chart_write": {
+            "example": "rr_chart_write",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "rr_chart_migrator_cli": {
+            "example": "rr_chart_migrator_cli",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F536",
+      "line": 611,
+      "severity": "P3",
+      "responsible": "T-18",
+      "disposition": "已处置",
+      "definition_id": "RR-F536",
+      "row_sha256_utf8": "7eb4953beb0e9059f423b969eaf36cd09da4856617ca7707e57b4c22266fa866",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-10",
+        "disposition": "文档结构、卡目录和调度规则由文档政策及检查器维护。",
+        "checks": [],
+        "limit": "docs/DOCUMENTATION_POLICY.md、schedule.md、test_check_docs_governance.py",
+        "severity": "P3",
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F537",
+      "line": 612,
+      "severity": "P2",
+      "responsible": "T-18",
+      "disposition": "已处置",
+      "definition_id": "RR-F537",
+      "row_sha256_utf8": "b8f060574800ab4b795e8fbc5e6c922707b786c6041737b90b5f17383bcd3a0b",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-10",
+        "disposition": "核对候选合同元数据，附页的活代码引用改为路径和符号。保留外部定版参考资料。",
+        "checks": [],
+        "limit": "T-18 本项人工复核，通用检查器不保证识别所有活行号。",
+        "severity": "P2",
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F538",
+      "line": 613,
+      "severity": "P2",
+      "responsible": "T-18",
+      "disposition": "已修",
+      "definition_id": "RR-F538",
+      "row_sha256_utf8": "95e283a65e9356a96fff2fab63a022b79ed44d29bc39cfc9752e5c3f3ecf6659",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-10",
+        "disposition": "调度回归已接入预推送脚本和 linux-quality，五组自测含调度 27 项。",
+        "checks": [],
+        "limit": "仅实跑本地自测，未新增 hosted 执行。",
+        "severity": "P2",
+        "task": "T-18",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F539",
+      "line": 677,
+      "severity": "P2",
+      "responsible": "T-09",
+      "disposition": "已处置",
+      "definition_id": "RR-F539",
+      "row_sha256_utf8": "5ffd7d8d3871b1587160d5117bb29ed331e8cf53f5a03e386bbfa628b93780a9",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-10",
+        "disposition": "T-09 保留波次 16，前置含 T-07 和 T-17。",
+        "checks": [],
+        "limit": "schedule.md 和调度正反例",
+        "severity": "P2",
+        "task": "T-09",
+        "verified_cases": {}
+      }
+    },
+    {
+      "id": "RR-F540",
+      "line": 678,
+      "severity": "P2",
+      "responsible": "T-06/T-17",
+      "disposition": "已处置",
+      "definition_id": "RR-F540",
+      "row_sha256_utf8": "20ab655ae0d7674d3b4e6611c8ec653af77b1beb7b2312e510dc022e97431cb7",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-06",
+        "disposition": "T-06 交付呈现状态。卸载时清理会话和控制状态由 T-17 承接。",
+        "checks": [
+          "rr_session_unload_lifecycle"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-06/T-17",
+        "verified_cases": {
+          "rr_session_unload_lifecycle": {
+            "example": "rr_session_unload_lifecycle",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F541",
+      "line": 679,
+      "severity": "P2",
+      "responsible": "T-06",
+      "disposition": "已处置",
+      "definition_id": "RR-F541",
+      "row_sha256_utf8": "7b8cc2683ace6ca45c5f0aa770aa3c1c4184bc1b41444c37a9be300729f18deb",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-03",
+        "disposition": "F419 覆盖非负测量和可控正耗时，允许合法零值。F135 分开核对分配失败与容量。",
+        "checks": [
+          "rr_frame_diagnostics",
+          "rr_frame_observation_errors"
+        ],
+        "limit": "故障注入按 Static 实际执行范围记账。",
+        "severity": "P2",
+        "task": "T-06",
+        "verified_cases": {
+          "rr_frame_diagnostics": {
+            "example": "rr_frame_diagnostics",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_frame_observation_errors": {
+            "example": "rr_frame_observation_errors",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F542",
+      "line": 680,
+      "severity": "P2",
+      "responsible": "T-08/T-09",
+      "disposition": "已处置",
+      "definition_id": "RR-F542",
+      "row_sha256_utf8": "9510f7f8a2059736c1c149b22717ee3cbfb8f34849d9ba546a8e971b908a8f8c",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-04",
+        "disposition": "T-08 负责兼容、安装与内部入口，T-14/T-15 承接应用分层。F306、F310、F316、F405 至 F407 分行核对。",
+        "checks": [
+          "cuexis_rr_sdk_facade_compat",
+          "cuexis_architecture_tests"
+        ],
+        "limit": "各接口维护者按 D-19 单独核对过渡发布、稳定替代、独立采用与退役批准。",
+        "severity": "P2",
+        "task": "T-08/T-09",
+        "verified_cases": {
+          "cuexis_rr_sdk_facade_compat": {
+            "example": "cuexis_rr_sdk_facade_compat",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "cuexis_architecture_tests": {
+            "example": "cuexis_architecture_tests",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F543",
+      "line": 681,
+      "severity": "P2",
+      "responsible": "T-11/T-12/T-13",
+      "disposition": "已处置",
+      "definition_id": "RR-F543",
+      "row_sha256_utf8": "628bcb56baa08b3a7a1ec56e59f9043dcb03ee27aa33b2a9612e8806f0c38d57",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-07",
+        "disposition": "T-11 验源字段与几何，T-12 验共享量化及关系，T-13 验成品规范顺序与拒绝。",
+        "checks": [
+          "cuexis_rr_chart_beat_compile_ordinal",
+          "cuexis_rr_timing_contract",
+          "cuexis_rr_compiled_capsule_contract"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-11/T-12/T-13",
+        "verified_cases": {
+          "cuexis_rr_chart_beat_compile_ordinal": {
+            "example": "cuexis_rr_chart_beat_compile_ordinal",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "cuexis_rr_timing_contract": {
+            "example": "cuexis_rr_timing_contract",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "cuexis_rr_compiled_capsule_contract": {
+            "example": "cuexis_rr_compiled_capsule_contract",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F544",
+      "line": 682,
+      "severity": "P2",
+      "responsible": "T-10",
+      "disposition": "已处置",
+      "definition_id": "RR-F544",
+      "row_sha256_utf8": "5e81345ccac98ccbb1bed5246aaeda56d2dcc8b1547d41de17a8d9f8f8b49589",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-07",
+        "disposition": "T-10 分别核对预检优先级、槽和前缀不变及封定后结果投影的分配。",
+        "checks": [
+          "cuexis_rr_advance_contract",
+          "rr_settlement_buffer"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-10",
+        "verified_cases": {
+          "cuexis_rr_advance_contract": {
+            "example": "cuexis_rr_advance_contract",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "rr_settlement_buffer": {
+            "example": "rr_settlement_buffer",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F545",
+      "line": 683,
+      "severity": "P2",
+      "responsible": "T-13",
+      "disposition": "已处置",
+      "definition_id": "RR-F545",
+      "row_sha256_utf8": "b3fe90b3e9592d8ab9f3e5672ac825e31790c9ed66d128a2d51489ffd0080d13",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-07",
+        "disposition": "T-13 已列明动画预算用例。旧加载器在 N+1 处保留超限诊断并停止解析后续坏项。",
+        "checks": [
+          "Chart v4 loader stops animation clip parsing at budget"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-13",
+        "verified_cases": {
+          "Chart v4 loader stops animation clip parsing at budget": {
+            "example": "Chart v4 loader stops animation clip parsing at budget",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F546",
+      "line": 684,
+      "severity": "P2",
+      "responsible": "T-14/T-15",
+      "disposition": "已处置",
+      "definition_id": "RR-F546",
+      "row_sha256_utf8": "53898c62905df40da27aabe4164b9ed8cad4d710fb3434894cf495bcf6236a3c",
+      "current_review": {
+        "state": "已处置",
+        "gate": "A-08",
+        "disposition": "F420 单列精确和保守计数。冻结位置、Retry 及画面修复按时钟与用途分别验证。",
+        "checks": [
+          "rr_session_control F420",
+          "rr_player_realtime_positive_frozen_resume",
+          "PlayerController retry starts a new run",
+          "PlayerController rebuild repairs"
+        ],
+        "limit": "",
+        "severity": "P2",
+        "task": "T-14/T-15",
+        "verified_cases": {
+          "rr_session_control F420": {
+            "example": "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "candidate-headless-debug": 1
+            }
+          },
+          "rr_player_realtime_positive_frozen_resume": {
+            "example": "rr_player_realtime_positive_frozen_resume",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "PlayerController retry starts a new run": {
+            "example": "PlayerController retry starts a new run from each prepared entry",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          },
+          "PlayerController rebuild repairs": {
+            "example": "PlayerController rebuild repairs a picture fault and applies D-14 to playback",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1,
+              "shared-debug": 1,
+              "debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F547",
+      "line": 701,
+      "severity": null,
+      "responsible": "T-11/T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F547",
+      "row_sha256_utf8": "232c898da7ae8b4b011b409ac40f4c72120852a68c26a81e31c476cd79038274",
+      "current_review": {
+        "state": "已修",
+        "gate": "A-07",
+        "disposition": "候选 v5 loader 以 v5 语法读取本地 Clip2 与 Behavior Event2，动画属性使用 render.alpha；CXT2 adapter 强制 version 2，旧 Clip1/Event1/keyframe/opacity 语法分别被拒绝。",
+        "checks": [
+          "V5 Behavior alpha uses integers",
+          "cuexis_rr_compiled_capsule_contract"
+        ],
+        "limit": "仅证明 candidate v5 路径与 CXT2/Clip2 接受集；旧 v4/CXT1/keyframe 的原支持入口仍保留，不能据此宣称 Stage 8 正式 v3 成品收敛、默认 SDK 晋升或删除旧兼容项。责任 T-11/T-13/T-09。",
+        "evidence": "engine/chart/src/chart_v5_loader.cpp:1231-1309:AnimationAuthorSyntax::v5/readAnimationClip; engine/chart/src/canonical_chart_loader_behaviors.cpp:238-263:Behavior Event version 2; engine/chart/src/chart_v4_animation_reader_clip.cpp:90-108:expectedVersion=2; engine/chart/src/chart_v4_animation_reader_values.cpp:24-38,230-245,430-446:render.alpha; engine/chart/src/cxt_v2_animation_adapter.cpp:55-58,174-181:CXT2; tests/chart/rr_candidate_schema_tests.cpp:745-762,999-1016; tests/playback/rr_compiled_capsule_contract_tests.cpp:1414-1572",
+        "severity": null,
+        "task": "T-11/T-13",
+        "verified_cases": {
+          "V5 Behavior alpha uses integers": {
+            "example": "V5 Behavior alpha uses integers and rejects unsupported source forms",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          },
+          "cuexis_rr_compiled_capsule_contract": {
+            "example": "cuexis_rr_compiled_capsule_contract",
+            "matched": {
+              "candidate-debug": 1,
+              "candidate-shared-debug": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "RR-F548",
+      "line": 1023,
+      "severity": "P1",
+      "responsible": "T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F548",
+      "row_sha256_utf8": "06de6f6d7ffe6378b7586bde4e24a9c23feb90899c7d6e674fccfd621d6e8460"
+    },
+    {
+      "id": "RR-F549",
+      "line": 1030,
+      "severity": "P2",
+      "responsible": "T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F549",
+      "row_sha256_utf8": "efc05d5341f692d34c8670cdfce7cf6b313e59ba3c7a0919d7fdcebd34843d1b"
+    },
+    {
+      "id": "RR-F550",
+      "line": 1037,
+      "severity": "P3",
+      "responsible": "T-13",
+      "disposition": "已修",
+      "definition_id": "RR-F550",
+      "row_sha256_utf8": "98619efde9959529d15d9f24b81c0e4985aac8528c4d913837dced0f95b36f15"
+    },
+    {
+      "id": "RR-F551",
+      "line": 1044,
+      "severity": "P2",
+      "responsible": "T-15",
+      "disposition": "已修",
+      "definition_id": "RR-F551",
+      "row_sha256_utf8": "9dfd73df2e17f99ad8d0cc8ba54931c5a68bb4fe30413954f2b802f70203b1ed"
+    }
+  ],
+  "previous_review_sha256": "325a3d8de63c96dc8f5654e940ac1da0853708ecebb1530eda3a6b189d44f832"
+}

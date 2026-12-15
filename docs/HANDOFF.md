@@ -12,6 +12,10 @@ authority: owns
 
 ## 当前阶段与工作项
 
+2026-12-16，受验源码 `e98ea2b9355d99e5e55c0411957d137eb40b35a1`。F305、F312、F314、F403、F504 已按新源码核对。登记册保留 10 项开放，涉及原有保护边界的决定沿用原范围。F506 已补关闭诊断并隔离换包准备时间，旧版关闭失败的首因未证实。阶段仍 active，待 owner 最终裁定。 [验收报告](stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md#结论)。
+
+### 修复前的交接快照（`9f8fffd0`）
+
 2026-12-16，Stage 7-RR 保持 active。A-01 仅接受基线与派单。T-09 阶段退出不成立，T-13、T-14、T-15 部分成立。详见[逐项验收与交接](stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md#结论)。
 
 Windows MSVC Debug 冻结源码 `9f8fffd0`。候选 Static 1841/1842（跳过 1）、候选 Shared 1818/1824（跳过 6）、候选 Headless 112/112、默认 Shared 156/157（跳过 1）、默认 Static 156/156。五套均无失败。两个候选桌面配置执行全量，其他三套执行定向检查。分母包含跳过项。 [矩阵和产物摘要](stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json)。设备打开后回滚、无音轨自然结束和结清已完成本轮验证。两个原窗口用例各 50/50，按 owner 裁定作为环境波动接受。
@@ -37,6 +41,10 @@ F305、F312、F314、F403、F504 仍需逐项处置，见[复核记录](stage_re
 PR #47 更早的产品版本交付 head `c36d01d4`（tree `c3acf7a7`，审批评论 `7596138225`，Version Gate `48615870025` success，UTC 2026-12-10 的日期构建 `26.12.10-1`）；上一交付 docs 提交 `1b1fcd89`（tree `ef6dda50`，审批评论 `7620636773`，Version Gate `48783998589` success）；最新交付 docs 提交 `28d17d77`（tree `cb8246bb`，审批评论 `7623080253`，Version Gate `48799684045` success）已推送到 `stage-7-rr`（PR head 以 git 为准）。`204a30a0` 的 MinGW Release push 和 PR 构建报告普通 Player 可选 target reader 缺少显式初始化。后续为普通 Player 与 worker 的新可选 reader 写明空默认值，保留原调用语义。复验见 `E:/cx13-evidence/option-a-r5/delivery-mingw-followup-r5/`，最新 commit、tree、审批及线上状态见 `E:/cx13-evidence/option-a-r5/remote-mingw-followup/remote-delivery.json`。首轮推送的原始回执见 `E:/cx13-evidence/option-a-r5/remote/remote-delivery.json`。前一轮回执保留于 `E:/cx13-evidence/option1-takeover/remote-delivery.json`。
 
 ## 当前任务
+
+2026-12-16，受验源码 `e98ea2b9355d99e5e55c0411957d137eb40b35a1`。F305、F312、F314、F403、F504 已按新源码核对。登记册保留 10 项开放，涉及原有保护边界的决定沿用原范围。F506 已补关闭诊断并隔离换包准备时间，旧版关闭失败的首因未证实。阶段仍 active，待 owner 最终裁定。 [A-01 至 A-10](stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md#结论)、[新矩阵](stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json)。
+
+### 修复前的验收记录（`9f8fffd0`）
 
 2026-12-16，Lead 已核对 [T-09](stage_plans/active/stage-07-rr/tasks/T-09.md) 的技术证据。源码基线 `9f8fffd02cd5807ea8133f0583bfd996d082416a`，后续文档提交独立于受验源码。普通派单使用 DeepSeek V4.1 Flash max，仅疑难问题使用 Astra medium。以下早期记录按取证日期保留。
 
@@ -116,6 +124,8 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
+按修复后的验收表由 owner 最终裁定。下列旧版本待办按时间保留。
+
 1. 对照 T-09 和发现索引处置五项技术遗留。保留缺证和受保护项。若改动构建输入，重新冻结并复验受影响配置。
 2. 由 owner 根据 A-01 至 A-10 作最终阶段裁定。获得接受后再同步阶段指针。
 3. 交付时核对 UTC 日期构建、SDK、PR #47 的 base、候选提交和 tree。取得对应审批后按 Version Gate 与 CI 的实际回执登记。旧远端 head 的审批 `7657699880` 和 Version Gate `49012077217` 只适用于 `97707f8e`。
@@ -130,6 +140,8 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 6. T-13/T-09：T-13 补 A/B/C、installed facade、R5/hosted/Release 与最终接受；T-09 逐项核实 T-07 20 个 ID，执行阴性复核与最终门禁，退场仍不成立；清 T-06/T-08/T-17 残项。设备/发布按 `device-verification-checklist.md` 取得 R5/GL、Darwin、音频、实体设备/GPU 证据；owner 裁定 hosted/WSL、candidate Release、F306/F405/F510、D-02/D-06/A-01；最后请求阶段接受。
 
 ## 阻塞与待决
+
+2026-12-16，五项登记册修复已有复验记录。F506 旧版自发关闭失败首因未证实，保留为 A-08 的复核限制。开放项 10 项，范围见[登记册](stage_plans/active/stage-07-rr/findings.md)。推送、SDK 审批、阶段退出、Stage 7.5 入场由 owner 决定。以下为历史记录。
 
 2026-12-16，F305 状态归属、F312 线程注释、F314 工具源归属及 F403/F504 两项预算边界未获具名豁免。T-13 Release 和 S3 正式容量按现有决定承接。SDK 审批、推送和阶段接受均由 owner 决定。下列历史待办以本节最新记录为准。
 
@@ -154,6 +166,8 @@ F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节
 [RR-F550](stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 2026-12-11 全量验收后更新为已修，覆盖两 Reader 的既有结构诊断上下文。RR-F549 的完整修复须同时核对结构先于预算、预算先于关系与摘要，避免提前单项限额时掩盖其他结构错误。
 
 ## 验证状态
+
+candidate-debug 通过 1850/1851，跳过 1；candidate-shared-debug 通过 1827/1833，跳过 6；candidate-headless-debug 通过 121/121，跳过 0；shared-debug 通过 164/165，跳过 1；debug 通过 164/164，跳过 0。该源码五套均无失败。前一版 `dd910547` 的 F506 首次关闭故障曾复发，首因未证实。 [修复后证据](stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json)。以下为历史记录。
 
 2026-12-16，[最终源码检查](stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/checks.json)与[隔离负例](stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/isolation.json)已记录。五套配置的源码清单一致。目录符号链接受环境限制，Shared 跳过的解析和故障注入另在 Static 实跑。F551 人工听测以原端点和实际操作为限。
 
@@ -269,6 +283,8 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-16，复核五项修复并单独订正 Writer 深度样本。另见 [F506 旧版失败与复验](stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/f506-recheck.json)。
 
 2026-12-16，完成设备与初装回滚、无音轨表现尾、结果交付、SDL 发布和 HostClock 回退。合入定向回归与辅助目标调整，按冻结提交刷新任务卡、登记册、验收索引及交接。
 
