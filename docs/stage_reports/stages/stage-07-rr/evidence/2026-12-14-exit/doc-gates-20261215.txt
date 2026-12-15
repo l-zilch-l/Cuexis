@@ -1,0 +1,36 @@
+Stage 7-RR T-09 document gates (read-only)
+captured_at=2026-12-15T00:44:58.4577972+08:00
+cwd=E:\Cuexis-latest
+report=docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md
+
+[check_docs] command=python -B tools/check_docs.py
+exit_code=0
+NOTICE: Git protection checked against 17a3318aed37dc0a34946fff8a6945623e0eb70e: 153 definitions
+NOTICE: current definitions: 153; evidence sufficiency remains a human review
+NOTICE: topics covered: 8; unregistered/synonymous topics are not covered; semantic correctness is not checked
+NOTICE: templates, fenced examples and original evidence attachments are excluded; functional semantics are not checked
+NOTICE: source naming: 扫描 930 个路径段，0 个遗留例外
+Documentation checks passed: 824 Markdown files and 20 candidate JSON/CXT files validated.
+
+[check_docs_facts_list] command=python -B tools/verification/check_docs_facts.py --list
+exit_code=0
+version-drift findings: 0 (current claims fail; see --list)
+documentation facts are current (SDK 0.10.0, build 26.12.12-1)
+
+[gen_docs_map_check] command=python -B tools/verification/gen_docs_map.py --check
+exit_code=0
+generated documentation is current (805 documents)
+
+[check_plan_schedule] command=python -B tools/verification/check_plan_schedule.py --stage-dir docs/stage_plans/active/stage-07-rr
+exit_code=0
+Plan schedule checks passed: 13 active task cards; 0 candidate cards; 5 completed cards.
+Current-stage cards (adoption and prerequisites still apply): T-01, T-02, T-03, T-04, T-05, T-06, T-07, T-08, T-09, T-13, T-14, T-15, T-17
+Candidate-only cards (separate adoption required): none
+Completed cards: T-10, T-11, T-12, T-16, T-18
+
+[git_diff_check] command=git diff --check
+exit_code=0
+warning: in the working copy of 'docs/stage_plans/active/stage-07-rr/tasks/T-14.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'engine/judgement/src/execution_scheduler.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/judgement/runtime_session_tests.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/rpa/rr_session_control_tests.cpp', LF will be replaced by CRLF the next time Git touches it
