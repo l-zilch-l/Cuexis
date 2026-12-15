@@ -62,6 +62,7 @@ struct PlaybackSource::State final {
     std::optional<AuthorFramingAttachment> authorFramingAttachment;
 #endif
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    bool selectModeOnNextLoad{};
     GameplayContent gameplayContent;
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     std::optional<gameplay_packed::CompiledCapsule> compiledArtifact;

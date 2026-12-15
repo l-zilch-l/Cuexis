@@ -1,8 +1,10 @@
 // Execution-host coordination entry points defined in the experimental cuexis_playback library.
-// The unit forward only; each forwarded member keeps its own validation order, state and
-// diagnostics. It is compiled only by the candidate source table.
+// Compiled only by the candidate source table.
 
 #include <cuexis/playback/execution_host_access.hpp>
+
+#include "playback_session_gameplay_hooks.hpp"
+#include "playback_settlement_internal.hpp"
 
 namespace cuexis::playback::detail {
 
@@ -88,6 +90,96 @@ auto ExecutionHostAccess::resumeExecutionStep(PlaybackSession& session, const St
     -> core::Result<void> {
     return session.resumeExecutionStep(request, reconciliation, context, clock, now, routeReceipt);
 }
+auto ExecutionHostAccess::resetPreparedRealtimeRun(
+    PlaybackSession& session, const StepRequest& request, const ControlReceipt& proof,
+    const SchedulingProfile& profile, const std::string& domain) -> core::Result<void> try {
+    if (auto valid = session.validateExecutionControlProof(request, proof); !valid)
+        return valid;
+    auto& s = *session.state_;
+    const auto& next = request.target.nextContext;
+    if (s.operationActive || !s.hostFence || !controlReadyForCommit(proof) ||
+        // The existing owner fence/activate sequence also supports a discontinuity without
+        // a replay. Only this internal command can reset a compiled run from prepared content.
+        proof.request.kind != ControlKind::seek || request.key.phase != StepPhase::softwareCommit ||
+        request.target.archiveIdentity || request.target.replaySourceIdentity ||
+        request.target.seekHorizon || request.target.seekCompleteRecords ||
+        request.target.seekPartialHorizon || !s.compiledRealtime || !s.executionContext ||
+        !s.executionScheduler || !s.executionMapping || !s.compiledClockMapping || !next)
+        return core::unexpected(
+            core::Error{"host.rpa.control_pending", "Prepared Retry is not ready"});
+    auto expected = proof.request.context;
+    if (expected.runEpoch == UINT64_MAX || expected.clockSegment == UINT64_MAX ||
+        s.gameplayBindingGeneration == UINT64_MAX)
+        return core::unexpected(
+            core::Error{"host.rpa.capacity_exceeded", "Retry identity exhausted"});
+    ++expected.runEpoch;
+    ++expected.clockSegment;
+    if (*next != expected || !profile.retainedMessageCapacity ||
+        *profile.retainedMessageCapacity > SIZE_MAX)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Invalid prepared Retry target"});
+
+    SessionOperation operation{s.operationActive};
+    const GameplayExecutionContext context{next->sessionScope, next->clockSegment, next->runEpoch};
+    const judgement::RunKey run{next->sessionScope, next->runEpoch};
+    const auto& prepared = s.compiledRealtime->prepared;
+    auto owner = GameplaySettlementAccess::makePreparedOwner(prepared, run);
+    if (!owner)
+        return core::unexpected(std::move(owner.error()));
+    auto clock = RealtimeClock::create(profile, *s.executionMapping, domain, next->clockSegment);
+    if (!clock)
+        return core::unexpected(std::move(clock.error()));
+    const auto close = prepared.records().latePolicy.windowCloseThreshold.measuredValue()->value();
+    auto scheduler = judgement::ExecutionScheduler::create(
+        **owner, internalContext(context), judgement::TickSpan{close},
+        static_cast<std::size_t>(*profile.retainedMessageCapacity),
+        proof.request.commandOrdinal + 1, s.hostDecision,
+        s.executionScheduler->retentionProgress().lastAcceptedId);
+    if (!scheduler)
+        return core::unexpected(std::move(scheduler.error()));
+    auto replacement = std::make_unique<judgement::ExecutionScheduler>(std::move(*scheduler));
+    auto projectionScope =
+        s.compiledProjectionHistory ? std::make_shared<const std::uint8_t>(0) : nullptr;
+    auto mutation = internal::presentation::Mutation::reserve(s.presentationClock);
+    if (!mutation)
+        return core::unexpected(std::move(mutation.error()));
+    const RuntimeFrame frame{0.0, 0.0, next->clockSegment};
+    if (s.runtimeSession) {
+        auto updated = s.runtimeSession->updateGameplay(runtimeFrame(frame), {}, false);
+        if (!updated)
+            return updated;
+    }
+
+    s.executionScheduler = std::move(replacement);
+    s.gameplay = std::move(*owner);
+    s.executionContext = context;
+    s.realtimeClock = std::move(*clock);
+    s.compiledClockMapping->run = {run.sessionScope, run.runEpoch};
+    s.tailTransition.reset();
+    s.pendingRetiredRequestFloor.reset();
+    s.bumpGameplayBindingGeneration();
+    s.gameplayState = GameplayState::Prepared;
+    s.gameplayReceipt.reset();
+    s.gameplayProjection = {};
+    s.gameplayWrites.clear();
+    if (s.compiledProjectionHistory) {
+        auto& history = *s.compiledProjectionHistory;
+        history.run = run;
+        history.scope = std::move(projectionScope);
+        history.written = 0;
+        history.mayProject = true;
+    }
+    s.lastFrame = frame;
+    CommittedPresentationState descriptor;
+    descriptor.source = internal::presentation::Source::Restore;
+    descriptor.frame = frame;
+    descriptor.activationRevision = mutation->version();
+    s.publishPresentation(*mutation, descriptor);
+    s.bumpGeneration();
+    return {};
+} catch (...) {
+    return core::unexpected(core::Error{"host.rpa.capacity_exceeded", "Prepared Retry failed"});
+}
 auto ExecutionHostAccess::seekExecutionStep(
     PlaybackSession& session, const StepRequest& request, const ControlReceipt& proof,
     const GameplayReplay& archive, GameplayTick horizon, const GameplayReplayCut& cut,
@@ -96,6 +188,43 @@ auto ExecutionHostAccess::seekExecutionStep(
     const std::string& domain) -> core::Result<void> {
     return session.seekExecutionStep(request, proof, archive, horizon, cut, checkpoints, tick,
                                      frame, profile, mapping, domain);
+}
+
+auto ExecutionHostAccess::requestAdvanceSettlement(PlaybackSession& session,
+                                                   GameplayAdvanceRequest request,
+                                                   const ClockObservation& clock, std::int64_t now,
+                                                   GameplaySettlementBuffer& buffer,
+                                                   std::optional<GameplaySealedSettlement>& prefix)
+    -> core::Result<GameplayAdvanceSettlementReply> {
+    prefix.reset();
+    return GameplaySettlementAccess::requestAdvanceSettlement(session, request, clock, now, buffer,
+                                                              &prefix);
+}
+auto ExecutionHostAccess::captureSettlement(PlaybackSession& session,
+                                            const GameplayCaptureDelivery& delivery,
+                                            const ClockObservation& clock, std::int64_t now,
+                                            GameplaySettlementBuffer& buffer,
+                                            std::optional<GameplaySealedSettlement>& prefix)
+    -> core::Result<GameplayCaptureSettlementReply> {
+    prefix.reset();
+    return GameplaySettlementAccess::captureSettlement(session, delivery, clock, now, buffer,
+                                                       &prefix);
+}
+auto ExecutionHostAccess::pauseSettlement(PlaybackSession& session, std::int64_t now,
+                                          GameplaySettlementBuffer& buffer,
+                                          std::optional<GameplayStepSettlement>& prefix)
+    -> core::Result<GameplayPauseSettlementReply> {
+    prefix.reset();
+    return GameplaySettlementAccess::pauseSettlement(session, now, buffer, &prefix);
+}
+auto ExecutionHostAccess::resumeSettlement(
+    PlaybackSession& session, const GameplayReconciliation& reconciliation,
+    GameplayExecutionContext context, const ClockObservation& clock, std::int64_t now, bool applied,
+    std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer,
+    std::optional<GameplayStepSettlement>& prefix) -> core::Result<GameplayResumeSettlementReply> {
+    prefix.reset();
+    return GameplaySettlementAccess::resumeSettlement(session, reconciliation, context, clock, now,
+                                                      applied, tailResumeAt, buffer, &prefix);
 }
 
 } // namespace cuexis::playback::detail

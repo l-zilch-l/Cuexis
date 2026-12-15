@@ -413,9 +413,10 @@ auto ExecutionScheduler::pauseImpl(std::span<SettlementEvent> slots,
     if (!end_ || waiting_ || paused_ || suspended_ || !directResume_)
         return core::unexpected(hostError("control_pending", "cut not complete"));
     auto runtimeState = detail::SessionAccess::replay(session_);
-    //  The no-argument wrapper passes an empty span: it keeps the original path (legacy advance,
-    //  or the runtime session's stable legacy-entry rejection) and never enters the v3 drain.
-    if (!slots.empty() && runtimeState &&
+    //  Only the settlement overload selects the v3 drain. The old no-argument wrapper passes a
+    //  null settlement pointer and keeps its original path (legacy advance, or the runtime
+    //  session's stable legacy-entry rejection); an empty span is valid for a P=0 v3 buffer.
+    if (settlement != nullptr && runtimeState &&
         runtimeState->state == runtime::AdvanceSessionState::prepared) {
         // v3 Pause drain seals exactly through the cut; the ordinary horizon-W offset does not
         // apply, receive stays open and the scheduler (not the kernel) owns the paused flag.
@@ -479,9 +480,10 @@ auto ExecutionScheduler::resumeImpl(const RpaControlRecord& r, RpaContext c, boo
     if (!directResume_)
         return core::unexpected(hostError("resume_aborted", "direct continuation terminated"));
     auto runtimeState = detail::SessionAccess::replay(session_);
-    //  Empty slots means the caller used the old no-argument overload: preserve its original
-    //  legacy path and do not consume trace/seal through the v3 control entries.
-    const bool runtime = !slots.empty() && runtimeState &&
+    //  Only the settlement overload selects the v3 Resume. Empty slots are valid for a P=0
+    //  buffer; the old no-argument wrapper passes a null settlement pointer and keeps its
+    //  original legacy path.
+    const bool runtime = settlement != nullptr && runtimeState &&
                          runtimeState->state == runtime::AdvanceSessionState::prepared;
     //  A v3 Resume keeps the same RunKey; only the clock segment advances. Legacy keeps its
     //  runEpoch increment.

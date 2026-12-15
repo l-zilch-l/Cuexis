@@ -57,7 +57,6 @@ foreach(required_symbol IN ITEMS
         PlaybackSession
         PlaybackSource
         RuntimeTimeline
-        SourceCredentialAccess
         acquirePresentationResource
         computeContentRect
         computeFrameDigest
@@ -87,18 +86,26 @@ set(experimental_function_pattern
     "computeContentRect|computeFrameLayout|preparedFramings|extractLaidOutFrame|relayoutRetainedFrame")
 set(experimental_mangled_functions
     "18computeContentRect|18computeFrameLayout|16preparedFramings|19extractLaidOutFrame|21relayoutRetainedFrame")
-# T-14 build-only source reopen credential. The ordinary file Project and file CXC carriers need
-# this one detail entry in every build flavor, including the default shared build, so the default
-# gate allowlists the two static members by exact name and counts them below. The detail namespace
-# itself stays closed, and any other member of the class remains a fatal export.
-if(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "dumpbin")
-    set(source_credential_pattern
-        "^\\?(credential|reopen)@SourceCredentialAccess@detail@playback@cuexis@@SA")
-else()
-    set(source_credential_pattern
-        "^_ZN6cuexis8playback6detail22SourceCredentialAccess(10credential|6reopen)E")
+# Build-only source access. Project and CXC carriers need credential and reopen in every build.
+# Only the listed candidate members are exported for the Player's cross-DLL startup path.
+set(source_credential_members credential reopen)
+if(CUEXIS_GAMEPLAY_CANDIDATE)
+    list(APPEND source_credential_members resolveCxcFileCandidate selectModeOnNextLoad)
 endif()
-set(source_credential_count 0)
+set(source_credential_patterns "")
+foreach(member IN LISTS source_credential_members)
+    if(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "dumpbin")
+        set(source_credential_pattern_${member}
+            "^\\?${member}@SourceCredentialAccess@detail@playback@cuexis@@SA")
+    else()
+        string(LENGTH "${member}" member_length)
+        set(source_credential_pattern_${member}
+            "^_ZN6cuexis8playback6detail22SourceCredentialAccess${member_length}${member}E")
+    endif()
+    list(APPEND source_credential_patterns "${source_credential_pattern_${member}}")
+endforeach()
+string(JOIN "|" source_credential_pattern ${source_credential_patterns})
+set(source_credential_exports "")
 # T-13/T-14 build-only `PlaybackSource` factories are class-level exports caused by the
 # public-class dllexport annotation. They are registered here as known internal ABI, not as
 # stable SDK API; the follow-up is to narrow the export to explicit members. The pattern and
@@ -123,12 +130,28 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
         "fromCxcFileGameplayEntry|fromCxcMemoryGameplayEntry|fromFilesystemGameplayEntry|fromGameplayEntry|fromGameplayPacked|fromGameplayGraph|prepareGameplayLoad|prepareGameplayReload|prepareGameplaySettlementBuffer|submitGameplay|advanceGameplay|gameplayState|queryGameplayCapability|queryGameplay|queryGameplayPresentation|gameplayFeedback|sampleGameplayPresentation|controlGameplay|archiveGameplay|snapshotGameplay|evaluateGameplayReplay|restoreGameplay|seekGameplay|checkpointGameplay|gameplayReplayCut|computeGameplayReconciliationIdentity|invalidateGameplayClock|mapGameplayClock|beginRealtimeGameplay|beginRealtimeTail|deliverGameplayCapture|requestGameplayAdvance|queryGameplayAdvance|retireGameplayAdvance|gameplayAdvanceReceipt|acceptGameplayControl|pauseRealtimeGameplay|resumeRealtimeGameplay|gameplayExecutionLag|advanceGameplayStopCut|queryGameplayStopCut|requestGameplayAdvanceSettlement|captureGameplayDelivery|pauseRealtimeGameplaySettlement|resumeRealtimeGameplaySettlement")
     set(candidate_experimental_mangled_functions
         "24fromCxcFileGameplayEntry|26fromCxcMemoryGameplayEntry|27fromFilesystemGameplayEntry|17fromGameplayEntry|18fromGameplayPacked|17fromGameplayGraph|19prepareGameplayLoad|21prepareGameplayReload|31prepareGameplaySettlementBuffer|14submitGameplay|15advanceGameplay|13gameplayState|23queryGameplayCapability|13queryGameplay|25queryGameplayPresentation|16gameplayFeedback|26sampleGameplayPresentation|15controlGameplay|15archiveGameplay|16snapshotGameplay|22evaluateGameplayReplay|15restoreGameplay|12seekGameplay|18checkpointGameplay|17gameplayReplayCut|37computeGameplayReconciliationIdentity|23invalidateGameplayClock|16mapGameplayClock|21beginRealtimeGameplay|17beginRealtimeTail|22deliverGameplayCapture|22requestGameplayAdvance|20queryGameplayAdvance|21retireGameplayAdvance|22gameplayAdvanceReceipt|21acceptGameplayControl|21pauseRealtimeGameplay|22resumeRealtimeGameplay|20gameplayExecutionLag|22advanceGameplayStopCut|20queryGameplayStopCut|32requestGameplayAdvanceSettlement|23captureGameplayDelivery|31pauseRealtimeGameplaySettlement|32resumeRealtimeGameplaySettlement")
-    # Build-only execution-host coordination entries. They are static members of one named detail
-    # class, so the allowlist names both the class and every method instead of the detail namespace.
-    set(candidate_detail_functions
-        "enterExecutionFence|commitExecutionCandidate|releaseExecutionFence|executionFence|completeExecutionClose|validateExecutionControlBinding|validateExecutionControlProof|validateExecutionFrameContext|acceptExecutionControl|executionOwnerState|executionStepEffects|executionAdvanceRetention|retireExecutionStep|pauseExecutionStep|resumeExecutionStep|seekExecutionStep")
-    set(candidate_detail_mangled_functions
-        "19enterExecutionFence|24commitExecutionCandidate|21releaseExecutionFence|14executionFence|22completeExecutionClose|31validateExecutionControlBinding|29validateExecutionControlProof|29validateExecutionFrameContext|22acceptExecutionControl|19executionOwnerState|20executionStepEffects|25executionAdvanceRetention|19retireExecutionStep|18pauseExecutionStep|19resumeExecutionStep|17seekExecutionStep")
+    # These static members are the candidate-only cross-library execution-host entry points.
+    # Use one closed list for both ABI spellings and for the required per-method counts.
+    set(candidate_detail_names
+        enterExecutionFence commitExecutionCandidate releaseExecutionFence
+        executionFence completeExecutionClose validateExecutionControlBinding
+        validateExecutionControlProof validateExecutionFrameContext
+        acceptExecutionControl executionOwnerState executionStepEffects executionAdvanceRetention
+        retireExecutionStep pauseExecutionStep resumeExecutionStep seekExecutionStep
+        requestAdvanceSettlement captureSettlement pauseSettlement resumeSettlement
+        resetPreparedRealtimeRun)
+    set(candidate_detail_patterns "")
+    foreach(method IN LISTS candidate_detail_names)
+        if(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "dumpbin")
+            set(method_pattern "^\\?${method}@ExecutionHostAccess@detail@playback@cuexis@@SA")
+        else()
+            string(LENGTH "${method}" method_length)
+            set(method_pattern "^_ZN6cuexis8playback6detail19ExecutionHostAccess${method_length}${method}E")
+        endif()
+        set(candidate_detail_pattern_${method} "${method_pattern}")
+        list(APPEND candidate_detail_patterns "${method_pattern}")
+    endforeach()
+    list(JOIN candidate_detail_patterns "|" candidate_detail_allowlist)
     string(APPEND experimental_function_pattern "|${candidate_experimental_functions}")
     string(APPEND experimental_mangled_functions "|${candidate_experimental_mangled_functions}")
 endif()
@@ -220,21 +243,6 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
                     "Experimental Playback shared library does not export ${required_symbol}")
             endif()
         endforeach()
-        foreach(required_method IN ITEMS
-                enterExecutionFence commitExecutionCandidate releaseExecutionFence
-                executionFence completeExecutionClose validateExecutionControlBinding
-                validateExecutionControlProof validateExecutionFrameContext
-                acceptExecutionControl executionOwnerState executionStepEffects
-                executionAdvanceRetention retireExecutionStep pauseExecutionStep
-                resumeExecutionStep seekExecutionStep)
-            set(required_symbol "?${required_method}@ExecutionHostAccess@detail@playback@cuexis@@")
-            string(FIND "${required_symbol_output}" "${required_symbol}" position)
-            if(position EQUAL -1)
-                message(FATAL_ERROR
-                    "Experimental Playback shared library does not export "
-                    "cuexis::playback::detail::ExecutionHostAccess::${required_method}")
-            endif()
-        endforeach()
     elseif(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "objdump")
         foreach(required_name IN ITEMS
                 fromCxcFileGameplayEntry fromGameplayPacked prepareGameplayLoad
@@ -266,20 +274,6 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
                     "Experimental Playback shared library does not export ${required_symbol}")
             endif()
         endforeach()
-        foreach(required_method IN ITEMS
-                enterExecutionFence executionFence executionOwnerState
-                executionAdvanceRetention pauseExecutionStep resumeExecutionStep
-                seekExecutionStep)
-            set(required_symbol "_ZN6cuexis8playback6detail19ExecutionHostAccess")
-            string(LENGTH "${required_method}" method_length)
-            string(APPEND required_symbol "${method_length}${required_method}")
-            string(FIND "${required_symbol_output}" "${required_symbol}" position)
-            if(position EQUAL -1)
-                message(FATAL_ERROR
-                    "Experimental Playback shared library does not export "
-                    "cuexis::playback::detail::ExecutionHostAccess::${required_method}")
-            endif()
-        endforeach()
     else()
         foreach(required_name IN ITEMS
                 fromCxcFileGameplayEntry fromGameplayPacked prepareGameplayLoad
@@ -288,7 +282,7 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
                 requestGameplayAdvance resumeRealtimeGameplay)
             string(LENGTH "${required_name}" name_length)
             set(required_symbol "_ZN6cuexis8playback12experimental${name_length}${required_name}")
-            string(FIND "${required_symbol_output}" "${required_symbol}" position)
+            string(FIND "${symbol_output}" "${required_symbol}" position)
             if(position EQUAL -1)
                 message(FATAL_ERROR
                     "Experimental Playback shared library does not export "
@@ -375,9 +369,6 @@ foreach(symbol_line IN LISTS symbol_lines)
             if(exported_symbol MATCHES "@experimental@playback@cuexis@@")
                 list(APPEND candidate_observed_experimental "${exported_symbol}")
             endif()
-            if(exported_symbol MATCHES "@ExecutionHostAccess@detail@playback@cuexis@@")
-                list(APPEND candidate_observed_detail "${exported_symbol}")
-            endif()
             if(exported_symbol MATCHES "^\\?\\?[014]GameplaySettlementBuffer@playback@cuexis@@" OR
                exported_symbol MATCHES "^\\?(at|dictionary)@GameplaySettlementBuffer@playback@cuexis@@")
                 list(APPEND candidate_observed_settlement "${exported_symbol}")
@@ -385,7 +376,7 @@ foreach(symbol_line IN LISTS symbol_lines)
         endif()
         math(EXPR export_count "${export_count} + 1")
         if(exported_symbol MATCHES "${source_credential_pattern}")
-            math(EXPR source_credential_count "${source_credential_count} + 1")
+            list(APPEND source_credential_exports "${exported_symbol}")
             continue()
         endif()
         if(exported_symbol MATCHES "${playback_source_factory_pattern}")
@@ -408,11 +399,6 @@ foreach(symbol_line IN LISTS symbol_lines)
            exported_symbol MATCHES "^\\?[^@]+@(LaidOutFrame)@experimental@playback@cuexis@@")
             continue()
         endif()
-        if(CUEXIS_GAMEPLAY_CANDIDATE AND
-           exported_symbol MATCHES
-                "^\\?(${candidate_detail_functions})@ExecutionHostAccess@detail@playback@cuexis@@")
-            continue()
-        endif()
     else()
         if(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "objdump")
             # Only the PE ordinal/name pointer table. Address and import rows do not match.
@@ -425,20 +411,15 @@ foreach(symbol_line IN LISTS symbol_lines)
                 continue()
             endif()
             set(exported_symbol "${CMAKE_MATCH_1}")
-            if(CUEXIS_GAMEPLAY_CANDIDATE)
-                string(FIND "${exported_symbol}" "6cuexis8playback12experimental" experimental_position)
-                if(NOT experimental_position EQUAL -1)
-                    list(APPEND candidate_observed_experimental "${exported_symbol}")
-                endif()
-                string(FIND "${exported_symbol}" "6cuexis8playback6detail19ExecutionHostAccess" detail_position)
-                if(NOT detail_position EQUAL -1)
-                    list(APPEND candidate_observed_detail "${exported_symbol}")
-                endif()
-                string(FIND "${exported_symbol}" "6cuexis8playback24GameplaySettlementBuffer" settlement_position)
-                if(NOT settlement_position EQUAL -1 AND exported_symbol MATCHES
-                        "^_ZN[KVRrO]*6cuexis8playback24GameplaySettlementBuffer")
-                    list(APPEND candidate_observed_settlement "${exported_symbol}")
-                endif()
+        endif()
+        if(CUEXIS_GAMEPLAY_CANDIDATE)
+            # Both objdump's PE table and nm's ELF table use Itanium spellings.
+            string(FIND "${exported_symbol}" "6cuexis8playback12experimental" experimental_position)
+            if(NOT experimental_position EQUAL -1)
+                list(APPEND candidate_observed_experimental "${exported_symbol}")
+            endif()
+            if(exported_symbol MATCHES "^_ZN[KVRrO]*6cuexis8playback24GameplaySettlementBuffer")
+                list(APPEND candidate_observed_settlement "${exported_symbol}")
             endif()
         endif()
         if(NOT exported_symbol MATCHES "^_ZN[KVRrO]*6cuexis" AND
@@ -449,7 +430,7 @@ foreach(symbol_line IN LISTS symbol_lines)
         endif()
         math(EXPR export_count "${export_count} + 1")
         if(exported_symbol MATCHES "${source_credential_pattern}")
-            math(EXPR source_credential_count "${source_credential_count} + 1")
+            list(APPEND source_credential_exports "${exported_symbol}")
             continue()
         endif()
         if(exported_symbol MATCHES "${playback_source_factory_pattern}")
@@ -472,10 +453,10 @@ foreach(symbol_line IN LISTS symbol_lines)
                 "^_ZN[KVRrO]*6cuexis8playback12experimental12LaidOutFrame")
             continue()
         endif()
-        if(CUEXIS_GAMEPLAY_CANDIDATE AND exported_symbol MATCHES
-                "^_ZN6cuexis8playback6detail19ExecutionHostAccess(${candidate_detail_mangled_functions})")
-            continue()
-        endif()
+    endif()
+    if(CUEXIS_GAMEPLAY_CANDIDATE AND exported_symbol MATCHES "${candidate_detail_allowlist}")
+        list(APPEND candidate_observed_detail "${exported_symbol}")
+        continue()
     endif()
     if(CUEXIS_GAMEPLAY_CANDIDATE AND exported_symbol MATCHES "${compiled_factory_pattern}")
         math(EXPR compiled_factory_count "${compiled_factory_count} + 1")
@@ -486,12 +467,11 @@ endforeach()
 if(export_count EQUAL 0)
     message(FATAL_ERROR "Playback shared export inspection did not parse any symbols")
 endif()
-if(NOT source_credential_count EQUAL 2)
-    message(FATAL_ERROR
-        "Playback shared library exported ${source_credential_count} symbols for "
-        "cuexis::playback::detail::SourceCredentialAccess; expected exactly 2 "
-        "(credential and reopen). Additional members of the class are not allowed.")
-endif()
+foreach(member IN LISTS source_credential_members)
+    cuexis_verify_candidate_symbol_pattern("${source_credential_exports}"
+        "${source_credential_pattern_${member}}" 1
+        "cuexis::playback::detail::SourceCredentialAccess::${member}")
+endforeach()
 if(NOT playback_source_factory_count EQUAL 2)
     message(FATAL_ERROR
         "Playback shared library exported ${playback_source_factory_count} known private "
@@ -518,15 +498,14 @@ if(CUEXIS_GAMEPLAY_CANDIDATE)
             "experimental@playback@cuexis@@" "6cuexis8playback12experimental"
             "${symbol_name}" "${expected}")
     endforeach()
-    string(REPLACE "|" ";" candidate_detail_names "${candidate_detail_functions}")
-    foreach(symbol_name IN LISTS candidate_detail_names)
+    foreach(method IN LISTS candidate_detail_names)
         set(expected 1)
-        if("${symbol_name}" STREQUAL "enterExecutionFence")
+        if(method STREQUAL "enterExecutionFence")
             set(expected 2)
         endif()
-        cuexis_verify_candidate_symbol_count("${candidate_observed_detail}"
-            "ExecutionHostAccess@detail@playback@cuexis@@"
-            "6cuexis8playback6detail19ExecutionHostAccess" "${symbol_name}" "${expected}")
+        cuexis_verify_candidate_symbol_pattern("${candidate_observed_detail}"
+            "${candidate_detail_pattern_${method}}" "${expected}"
+            "cuexis::playback::detail::ExecutionHostAccess::${method}")
     endforeach()
 endif()
 # GameplaySettlementBuffer is an owning T-10 value. Presence is checked above; count its public

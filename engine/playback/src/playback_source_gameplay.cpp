@@ -7,8 +7,10 @@
 
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include <cuexis/playback/compiled_source_access.hpp>
+#include <cuexis/playback/source_credential_access.hpp>
 
 #include "gameplay_selected_entry_internal.hpp"
+#include <cuexis/cxc/cxc_candidate.hpp>
 
 #include <limits>
 #endif
@@ -277,6 +279,160 @@ auto cxcGameplaySource(const cxc::GameplayPackage& selectedPackage, std::string_
 #endif
 
 } // namespace
+
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto detail::SourceCredentialAccess::resolveCxcFileCandidate(
+    const std::filesystem::path& locator, std::string_view entryPath,
+    const GameplayConfiguration* gameplayConfiguration,
+    GameplayConfigurationDecodeBudget metadataBudget, GameplayGraphDecodeBudget graphBudget,
+    GameplayPrepareIntent intent, bool admitPackedCandidateFallback)
+    -> core::Result<detail::CandidateCxcFileResolution> try {
+    const auto buildOrdinaryCandidate =
+        [&locator](cxc::CxcPackage package,
+                   std::string requestedEntry) -> core::Result<detail::CandidateCxcFileResolution> {
+        if (requestedEntry.empty()) {
+            auto converted = convertCxcPackage(std::move(package));
+            if (!converted)
+                return core::unexpected(std::move(converted.error()));
+            auto state = std::make_unique<PlaybackSource::State>();
+            state->sourceId = std::move(converted->sourceId);
+            state->entryChartPath = std::move(converted->entryChartPath);
+            state->credentialCarrier = detail::SourceCarrierKind::Cxc;
+            state->credentialLocator = locator.generic_string();
+            state->credentialEntryPath = state->entryChartPath;
+            state->projectDocuments = std::move(converted->projectDocuments);
+            state->database = std::move(converted->database);
+            state->provider = std::move(converted->provider);
+            state->cxcPackageIdentity = converted->packageIdentity;
+            detail::CandidateCxcFileResolution resolution;
+            resolution.entryPath = state->entryChartPath;
+            resolution.source.emplace(PlaybackSource{std::move(state)});
+            return resolution;
+        }
+        auto candidate = cxc::validateCandidateChartEntry(package, requestedEntry);
+        if (!candidate.hasValue()) {
+            // An explicit --entry may name the ordinary bootstrap rather than a candidate
+            // extension row. The existing package reader remains the authority for that path.
+            auto ordinary = convertCxcPackage(package, requestedEntry);
+            if (ordinary) {
+                auto state = std::make_unique<PlaybackSource::State>();
+                state->sourceId = std::move(ordinary->sourceId);
+                state->entryChartPath = std::move(ordinary->entryChartPath);
+                state->credentialCarrier = detail::SourceCarrierKind::Cxc;
+                state->credentialLocator = locator.generic_string();
+                state->credentialEntryPath = state->entryChartPath;
+                state->projectDocuments = std::move(ordinary->projectDocuments);
+                state->database = std::move(ordinary->database);
+                state->provider = std::move(ordinary->provider);
+                state->cxcPackageIdentity = ordinary->packageIdentity;
+                detail::CandidateCxcFileResolution resolution;
+                resolution.entryPath = state->entryChartPath;
+                resolution.source.emplace(PlaybackSource{std::move(state)});
+                return resolution;
+            }
+            return core::unexpected(firstDiagnosticError("playback.candidate.invalid",
+                                                         "Candidate Packed entry is invalid",
+                                                         candidate.diagnostics));
+        }
+        auto converted = convertCxcPackage(std::move(package));
+        if (!converted)
+            return core::unexpected(std::move(converted.error()));
+        auto state = std::make_unique<PlaybackSource::State>();
+        state->sourceId = std::move(converted->sourceId);
+        state->entryChartPath = std::move(converted->entryChartPath);
+        state->credentialCarrier = detail::SourceCarrierKind::Cxc;
+        state->credentialLocator = locator.generic_string();
+        state->credentialEntryPath = state->entryChartPath;
+        state->projectDocuments = std::move(converted->projectDocuments);
+        state->database = std::move(converted->database);
+        state->provider = std::move(converted->provider);
+        state->cxcPackageIdentity = converted->packageIdentity;
+        state->candidate = std::move(*candidate.candidate);
+        detail::CandidateCxcFileResolution resolution;
+        resolution.entryPath = state->entryChartPath;
+        resolution.source.emplace(PlaybackSource{std::move(state)});
+        return resolution;
+    };
+
+    if (gameplayConfiguration == nullptr) {
+        auto loaded = cxc::loadGameplayPackageFile(locator);
+        if (!loaded.package || loaded.diagnostics.hasErrors()) {
+            return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
+                                                         "CXC package loading produced errors",
+                                                         loaded.diagnostics));
+        }
+        // The gameplay-directory loader also accepts ordinary CXC packages. A non-empty directory
+        // is therefore the successor discriminator: never let it fall back to the old bootstrap.
+        if (!loaded.package->entries.empty()) {
+            if (entryPath.empty()) {
+                return core::unexpected(core::Error{
+                    "playback.gameplay.invalid", "A v2 gameplay package requires an explicit entry"}
+                                            .withContext("reason", "entry_required")
+                                            .withContext("fieldPath", "/entry/path"));
+            }
+            auto selected = loaded.package->select(entryPath);
+            if (!selected) {
+                return core::unexpected(core::Error{
+                    "playback.gameplay.invalid", "The requested v2 gameplay entry is not declared"}
+                                            .withContext("reason", "entry_not_declared")
+                                            .withContext("fieldPath", "/entry/path"));
+            }
+            detail::CandidateCxcFileResolution resolution;
+            resolution.entryPath = selected->path;
+            resolution.sourceJsonEntry = selected->encoding == cxc::GameplayEncoding::sourceJson;
+            if (resolution.sourceJsonEntry) {
+                return resolution;
+            }
+            return core::unexpected(
+                core::Error{"playback.gameplay.invalid",
+                            "Compiled v2 gameplay needs its prepared source configuration"}
+                    .withContext("reason", "prepared_source_required")
+                    .withContext("fieldPath", "/entry/encoding"));
+        }
+        return buildOrdinaryCandidate(std::move(loaded.package->package), std::string{entryPath});
+    }
+
+    auto loaded = cxc::loadGameplayPackageFile(locator);
+    if (!loaded.package || loaded.diagnostics.hasErrors()) {
+        return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
+                                                     "CXC package loading produced errors",
+                                                     loaded.diagnostics));
+    }
+
+    detail::CandidateCxcFileResolution resolution;
+    auto selected = loaded.package->select(entryPath);
+    if (!selected) {
+        if (!admitPackedCandidateFallback || !loaded.package->entries.empty())
+            return core::unexpected(std::move(selected.error()));
+        // --gameplay-packed keeps the ordinary candidate fallback only for legacy packages whose
+        // gameplay directory is absent. A present v2 directory never falls back to old metadata.
+        return buildOrdinaryCandidate(std::move(loaded.package->package), std::string{entryPath});
+    }
+
+    resolution.entryPath = selected->path;
+    resolution.sourceJsonEntry = selected->encoding == cxc::GameplayEncoding::sourceJson;
+    if (resolution.sourceJsonEntry) {
+        // A selected source-json successor is never a packed candidate fallback, even when the
+        // execution line supplied --gameplay-packed. The caller retains the stable Player error.
+        return resolution;
+    }
+
+    resolution.compiledGameplayEntry = true;
+    auto source = cxcGameplaySource(*loaded.package, selected->path, *gameplayConfiguration,
+                                    metadataBudget, graphBudget, intent);
+    if (!source)
+        return core::unexpected(std::move(source.error()));
+    source->state_->cxcPackageIdentity = loaded.package->package.identity().sha256;
+    resolution.source.emplace(std::move(*source));
+    return resolution;
+} catch (const std::bad_alloc&) {
+    return core::unexpected(sourceAllocationFailure("cxc_gameplay_file"));
+} catch (const std::exception& exception) {
+    return core::unexpected(sourceFailure("cxc_gameplay_file", &exception));
+} catch (...) {
+    return core::unexpected(sourceAllocationFailure("cxc_gameplay_file"));
+}
+#endif
 
 auto PlaybackSource::fromCxcFileGameplayEntry(const std::filesystem::path& locator,
                                               std::string entryPath,

@@ -10,6 +10,9 @@
 #include <cuexis/chart/detail/chart_dispatch_internal.hpp>
 #include <cuexis/content/content_provider.hpp>
 #include <cuexis/core/error.hpp>
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+#include <cuexis/cxc/cxc_candidate.hpp>
+#endif
 #include <cuexis/cxc/cxc_package.hpp>
 #include <cuexis/filesystem/secure_file.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
@@ -374,6 +377,9 @@ auto PlaybackSource::fromFilesystemProjectEntry(const std::filesystem::path& loc
         if (!sourceResult) {
             return core::unexpected(std::move(sourceResult.error()));
         }
+        auto credential = detail::SourceCredentialAccess::credential(*sourceResult);
+        if (credential && credential->entryPath == entryPath)
+            return std::move(*sourceResult);
         auto selected = cxc::parseCandidateChartEntryExtension(
             projectResult.project->config.extensions.canonicalText, entryPath);
         if (!selected.hasValue()) {
@@ -423,6 +429,16 @@ auto PlaybackSource::fromCxcFileEntry(const std::filesystem::path& locator, std:
     return core::unexpected(candidateDisabledError());
 #else
     try {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        auto resolved = detail::SourceCredentialAccess::resolveCxcFileCandidate(
+            locator, entryPath, nullptr, {}, {}, GameplayPrepareIntent::Presentation, false);
+        if (!resolved)
+            return core::unexpected(std::move(resolved.error()));
+        if (!resolved->source)
+            return core::unexpected(core::Error{"playback.candidate.invalid",
+                                                "Candidate entry resolution produced no source"});
+        return std::move(*resolved->source);
+#else
         auto loaded = cxc::CxcPackageLoader::loadFile(locator);
         if (!loaded.hasValue()) {
             return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
@@ -448,6 +464,7 @@ auto PlaybackSource::fromCxcFileEntry(const std::filesystem::path& locator, std:
         state->cxcPackageIdentity = converted->packageIdentity;
         state->candidate = std::move(*candidate.candidate);
         return PlaybackSource{std::move(state)};
+#endif
     } catch (const std::bad_alloc&) {
         return core::unexpected(sourceAllocationFailure("cxc_file_entry"));
     } catch (const std::exception& exception) {

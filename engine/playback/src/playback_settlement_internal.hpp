@@ -44,6 +44,14 @@ namespace cuexis::playback::detail {
     return GameplayAdvanceStatus::Faulted;
 }
 
+inline auto markControlFault(GameplayAdvanceOutcome& outcome) noexcept -> void {
+    if (outcome.status == GameplayAdvanceStatus::Faulted)
+        return;
+    outcome.status = GameplayAdvanceStatus::Faulted;
+    outcome.fault = {GameplayAdvanceFaultStage::Control, GameplayAdvanceFaultReason::Invariant};
+    outcome.score.reset();
+}
+
 [[nodiscard]] inline auto toPlaybackFaultStage(judgement::AdvanceFaultStage stage) noexcept
     -> GameplayAdvanceFaultStage {
     switch (stage) {
@@ -197,6 +205,7 @@ struct GameplaySettlementBufferState final {
     std::size_t written{};
     std::vector<judgement::SettlementEvent> slots;
     GameplaySettlementDictionary dictionary;
+    bool failNextPauseSyncForTest{};
 };
 
 // The private binding shared by the one facade `advance` implementation and the later T-14
@@ -210,6 +219,12 @@ struct GameplaySettlementBinding final {
 };
 
 struct GameplaySettlementAccess final {
+    // Build-only one-shot fault injection for the post-seal Pause state-sync failure vector.
+    static void injectPauseSyncFailureForTest(GameplaySettlementBuffer& buffer) noexcept {
+        if (buffer.state_ != nullptr)
+            buffer.state_->failNextPauseSyncForTest = true;
+    }
+
     // Build the sole v3 owner before publishing it. The compiled-content prepare branch can
     // store this owner in the candidate and let commit move it into the active session.
     [[nodiscard]] static auto
@@ -359,18 +374,21 @@ struct GameplaySettlementAccess final {
     [[nodiscard]] static auto
     requestAdvanceSettlement(PlaybackSession& session, GameplayAdvanceRequest request,
                              const ClockObservation& observation, std::int64_t now,
-                             GameplaySettlementBuffer& buffer)
+                             GameplaySettlementBuffer& buffer,
+                             std::optional<GameplaySealedSettlement>* prefix = nullptr)
         -> core::Result<GameplayAdvanceSettlementReply>;
     //  Capture delivery can unblock a Waiting request: the v3 deliver overload fills the sealed
     //  settlement slot from the scheduler's own request identity.
-    [[nodiscard]] static auto captureSettlement(PlaybackSession& session,
-                                                const GameplayCaptureDelivery& message,
-                                                const ClockObservation& observation,
-                                                std::int64_t now, GameplaySettlementBuffer& buffer)
+    [[nodiscard]] static auto
+    captureSettlement(PlaybackSession& session, const GameplayCaptureDelivery& message,
+                      const ClockObservation& observation, std::int64_t now,
+                      GameplaySettlementBuffer& buffer,
+                      std::optional<GameplaySealedSettlement>* prefix = nullptr)
         -> core::Result<GameplayCaptureSettlementReply>;
     //  Pause seals exactly through the scheduler cut; the owner binds the StepKey.
-    [[nodiscard]] static auto pauseSettlement(PlaybackSession& session, std::int64_t now,
-                                              GameplaySettlementBuffer& buffer)
+    [[nodiscard]] static auto
+    pauseSettlement(PlaybackSession& session, std::int64_t now, GameplaySettlementBuffer& buffer,
+                    std::optional<GameplayStepSettlement>* prefix = nullptr)
         -> core::Result<GameplayPauseSettlementReply>;
     //  Resume submits the already-proven trace, seals at the same cut and projects the sealed
     //  prefix. Legacy keeps its old controlRpa path; only the v3 runtime branch consumes slots.
@@ -378,7 +396,8 @@ struct GameplaySettlementAccess final {
     resumeSettlement(PlaybackSession& session, const GameplayReconciliation& reconciliation,
                      GameplayExecutionContext context, const ClockObservation& observation,
                      std::int64_t now, bool finalRouteApplied,
-                     std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer)
+                     std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer,
+                     std::optional<GameplayStepSettlement>* prefix = nullptr)
         -> core::Result<GameplayResumeSettlementReply>;
 
     // The only post-seal projection entry: `noexcept`, allocation-free, no dictionary copy. The

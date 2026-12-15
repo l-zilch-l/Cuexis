@@ -13,6 +13,8 @@
 #include <cuexis/runtime/transaction_access.hpp>
 #endif
 
+#include <utility>
+
 namespace cuexis::playback {
 
 using namespace prepare_detail;
@@ -193,6 +195,10 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
             return core::unexpected(std::move(error));
         }
         auto& sourceState = *source.state_;
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        const bool selectMode =
+            !replacement && std::exchange(sourceState.selectModeOnNextLoad, false);
+#endif
         const auto* entryChart = sourceState.entryChart();
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
         auto* compiledArtifact =
@@ -380,6 +386,10 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
         }
         auto& chartRuntime = *chartRuntimeStorage;
         const bool hasMainMusic = chartRuntime.mainMusic.has_value();
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        if (selectMode)
+            context.mode = hasMainMusic ? PlaybackMode::CuexisAudio : PlaybackMode::ChartClock;
+#endif
         if ((context.mode == PlaybackMode::ChartClock && hasMainMusic) ||
             (context.mode != PlaybackMode::ChartClock && !hasMainMusic)) {
             auto error =

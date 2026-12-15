@@ -343,5 +343,9 @@ restore/seek/checkpoint/replay cut）。每个自由函数把第一个参数作�
 （`app/player/src/player_control.cpp`）据此在 Reload 时按同一 entry 重读字节；该头不安装、不提供
 公共类型或函数。默认共享库对这一处 `detail` 做具名例外，只导出
 `detail::SourceCredentialAccess::credential` 与 `reopen` 两个成员，`detail` 命名空间整体仍封闭。
+候选共享库另导出 `SourceCredentialAccess::resolveCxcFileCandidate` 和 `selectModeOnNextLoad`。
+前者让仓内 Player 在同一次 CXC 读取中完成条目选择和来源构造。后者只对指定来源的下一次加载准备生效，
+按验证后的 Chart 选择 `CuexisAudio` 或 `ChartClock`。`ExecutionHostAccess` 的结算与重开成员也限于候选构建。
+`cuexis_shared_export_surface` 按成员名和重载数核对这些跨库入口。两份内部头都不安装。
 安装公共头只增加 build-only friend 声明与两个 private static 重开接缝声明，类型、布局与已装函数
 集合不变。chart text、typed project、CXC memory 与 candidate gameplay 载体没有文件重开凭据。

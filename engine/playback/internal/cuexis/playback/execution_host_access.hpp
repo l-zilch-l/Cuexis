@@ -14,6 +14,10 @@
 #include <cuexis/playback/playback_types.hpp>
 #include <cuexis/playback/realtime_clock.hpp>
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#endif
+
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -66,6 +70,33 @@ struct ExecutionHostAccess final {
                               std::optional<std::uint64_t>& lastAcceptedId,
                               std::optional<std::uint64_t>& reclaimedThrough) -> core::Result<void>;
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    // A seal is published once through prefix even when the operation subsequently fails.
+    [[nodiscard]] static CUEXIS_PLAYBACK_API auto
+    requestAdvanceSettlement(PlaybackSession& session, GameplayAdvanceRequest request,
+                             const ClockObservation& clock, std::int64_t now,
+                             GameplaySettlementBuffer& buffer,
+                             std::optional<GameplaySealedSettlement>& prefix)
+        -> core::Result<GameplayAdvanceSettlementReply>;
+    [[nodiscard]] static CUEXIS_PLAYBACK_API auto
+    captureSettlement(PlaybackSession& session, const GameplayCaptureDelivery& delivery,
+                      const ClockObservation& clock, std::int64_t now,
+                      GameplaySettlementBuffer& buffer,
+                      std::optional<GameplaySealedSettlement>& prefix)
+        -> core::Result<GameplayCaptureSettlementReply>;
+    [[nodiscard]] static CUEXIS_PLAYBACK_API auto
+    pauseSettlement(PlaybackSession& session, std::int64_t now, GameplaySettlementBuffer& buffer,
+                    std::optional<GameplayStepSettlement>& prefix)
+        -> core::Result<GameplayPauseSettlementReply>;
+    [[nodiscard]] static CUEXIS_PLAYBACK_API auto
+    resumeSettlement(PlaybackSession& session, const GameplayReconciliation& reconciliation,
+                     GameplayExecutionContext context, const ClockObservation& clock,
+                     std::int64_t now, bool applied, std::optional<std::int64_t> tailResumeAt,
+                     GameplaySettlementBuffer& buffer,
+                     std::optional<GameplayStepSettlement>& prefix)
+        -> core::Result<GameplayResumeSettlementReply>;
+#endif
+
     // Owner steps.
     [[nodiscard]] static CUEXIS_PLAYBACK_API auto retireExecutionStep(PlaybackSession& session,
                                                                       const StepRequest& request,
@@ -79,6 +110,10 @@ struct ExecutionHostAccess final {
                         const GameplayReconciliation& reconciliation,
                         GameplayExecutionContext context, const ClockObservation& clock,
                         std::int64_t now, const StepReceipt* routeReceipt) -> core::Result<void>;
+    [[nodiscard]] static CUEXIS_PLAYBACK_API auto
+    resetPreparedRealtimeRun(PlaybackSession& session, const StepRequest& request,
+                             const ControlReceipt& proof, const SchedulingProfile& profile,
+                             const std::string& domain) -> core::Result<void>;
     [[nodiscard]] static CUEXIS_PLAYBACK_API auto seekExecutionStep(
         PlaybackSession& session, const StepRequest& request, const ControlReceipt& proof,
         const GameplayReplay& archive, GameplayTick horizon, const GameplayReplayCut& cut,

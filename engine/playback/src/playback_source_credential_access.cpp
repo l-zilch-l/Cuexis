@@ -46,4 +46,11 @@ auto SourceCredentialAccess::reopen(const SourceCredential& credential)
                                         "The source has no reopenable file carrier"});
 }
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+void SourceCredentialAccess::selectModeOnNextLoad(PlaybackSource& source) noexcept {
+    if (source.state_)
+        source.state_->selectModeOnNextLoad = true;
+}
+#endif
+
 } // namespace cuexis::playback::detail

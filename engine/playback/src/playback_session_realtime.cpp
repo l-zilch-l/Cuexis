@@ -7,6 +7,7 @@
 #include <cuexis/judgement/judgement_session_runtime.hpp>
 #include <cuexis/playback/experimental/gameplay.hpp>
 #include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <limits>
 
 namespace cuexis::playback {
 
@@ -79,6 +80,27 @@ auto PlaybackSession::beginRealtimeGameplay(SchedulingProfile profile,
                 gameplayError("Realtime startup requires prepared gameplay content"));
         calibrationToken = content->configuration.calibrationIdentityToken;
         closeThreshold = *content->configuration.latePolicy.windowCloseThreshold.measuredValue();
+    }
+    // The W/I inequality is a v3 runtime admission rule; legacy GameplayContent keeps its
+    // existing clock mapping path.
+    if (state_->compiledRealtime ||
+        judgement::detail::SessionAccess::runtimeMode(*state_->gameplay)) {
+        const auto& inputCompensation = config.inputCompensationUs;
+        if (inputCompensation.denominator <= 0 ||
+            inputCompensation.numerator % inputCompensation.denominator != 0) {
+            return core::unexpected(
+                core::Error{"host.rpa.profile_incomplete",
+                            "Input compensation must be an integer clock mapping value"}
+                    .withContext("fieldPath", "/clock/inputCompensationUs"));
+        }
+        const auto input = inputCompensation.numerator / inputCompensation.denominator;
+        const auto oddAdjustment = input % 2 != 0 ? std::int64_t{1} : std::int64_t{0};
+        if (input > std::numeric_limits<std::int64_t>::max() - oddAdjustment ||
+            closeThreshold.value() <= input + oddAdjustment) {
+            return core::unexpected(core::Error{"host.rpa.profile_incomplete",
+                                                "Realtime window must dominate input compensation"}
+                                        .withContext("fieldPath", "/clock/inputCompensationUs"));
+        }
     }
     auto calibration = RealtimeClock::calibrationIdentity(config);
     if (!calibration)
@@ -252,9 +274,19 @@ auto PlaybackSession::deliverGameplayCapture(const GameplayCaptureDelivery& mess
         value.payload =
             judgement::EndRunEpoch{judgement::Tick{end.inclusiveTick.value}, end.pauseEpoch};
     }
+    // A silent start can close its first capture epoch before Play. Validate the frozen
+    // observation only for the confirmed Pause cut. It never authorizes an advance.
+    const auto* end = std::get_if<GameplayEpochEnd>(&message.payload);
+    const auto& control = state_->acceptedHostControl;
+    const bool frozenCut = end && control && control->kind == ControlKind::pause &&
+                           control->target.pauseEpoch == end->pauseEpoch &&
+                           control->target.tick == end->inclusiveTick.value &&
+                           observation.playback == ClockPlaybackState::Paused &&
+                           !state_->compiledClockMapping && state_->realtimeClock;
     auto mapped = state_->tailTransition && observation == state_->tailTransition->eof
                       ? state_->realtimeClock->sampleTail(now)
-                      : state_->sampleClock(observation, now);
+                  : frozenCut ? state_->realtimeClock->observePaused(observation, now)
+                              : state_->sampleClock(observation, now);
     if (!mapped) {
         auto invalid = state_->executionScheduler->clockValid(false);
         if (!invalid)
@@ -683,11 +715,16 @@ auto GameplaySettlementAccess::sealedSettlement(GameplaySettlementBuffer& buffer
     return sealed;
 }
 
-auto GameplaySettlementAccess::requestAdvanceSettlement(PlaybackSession& session,
-                                                        GameplayAdvanceRequest r,
-                                                        const ClockObservation& observation,
-                                                        std::int64_t now,
-                                                        GameplaySettlementBuffer& buffer)
+namespace {
+[[nodiscard]] auto gameplaySealFault() -> core::Error {
+    return {"host.rpa.settlement_faulted", "Gameplay settlement seal faulted"};
+}
+} // namespace
+
+auto GameplaySettlementAccess::requestAdvanceSettlement(
+    PlaybackSession& session, GameplayAdvanceRequest r, const ClockObservation& observation,
+    std::int64_t now, GameplaySettlementBuffer& buffer,
+    std::optional<GameplaySealedSettlement>* prefix)
     -> core::Result<GameplayAdvanceSettlementReply> try {
     if (auto guard = session.gameplayWriteGuard(); !guard)
         return core::unexpected(guard.error());
@@ -723,11 +760,22 @@ auto GameplaySettlementAccess::requestAdvanceSettlement(PlaybackSession& session
         state.executionScheduler->request({internalContext(r.context), r.requestId,
                                            r.commandOrdinal, judgement::Tick{r.horizon.value}},
                                           schedulerSlots(buffer), scheduled);
+    const auto sealed =
+        scheduled ? std::optional{sealedSettlement(buffer, *scheduled)} : std::nullopt;
+    const bool sealFaulted = sealed && sealed->outcome.status == GameplayAdvanceStatus::Faulted;
+    if (sealFaulted && state.gameplayState != GameplayState::Faulted) {
+        state.gameplayState = GameplayState::Faulted;
+        state.bumpGeneration();
+    }
+    if (prefix)
+        *prefix = sealed;
     auto synced = state.syncExecutionState();
     if (!synced)
         return core::unexpected(synced.error());
     if (!result)
         return core::unexpected(detail::projectGameplayError(result.error()));
+    if (sealFaulted)
+        return core::unexpected(gameplaySealFault());
     if (!old && result->disposition == judgement::AdvanceDisposition::executed) {
         state.gameplayState = GameplayState::Running;
         state.bumpGeneration();
@@ -736,17 +784,16 @@ auto GameplaySettlementAccess::requestAdvanceSettlement(PlaybackSession& session
         state.gameplayState = GameplayState::Faulted;
     GameplayAdvanceSettlementReply reply;
     reply.decision = publicDecision(*result);
-    if (scheduled)
-        reply.settlement = sealedSettlement(buffer, *scheduled);
+    reply.settlement = sealed;
     return reply;
 } catch (...) {
     return core::unexpected(gameplayError("Advance settlement publication failed"));
 }
 
-auto GameplaySettlementAccess::captureSettlement(PlaybackSession& session,
-                                                 const GameplayCaptureDelivery& message,
-                                                 const ClockObservation& observation,
-                                                 std::int64_t now, GameplaySettlementBuffer& buffer)
+auto GameplaySettlementAccess::captureSettlement(
+    PlaybackSession& session, const GameplayCaptureDelivery& message,
+    const ClockObservation& observation, std::int64_t now, GameplaySettlementBuffer& buffer,
+    std::optional<GameplaySealedSettlement>* hostPrefix)
     -> core::Result<GameplayCaptureSettlementReply> try {
     if (auto guard = session.gameplayWriteGuard(); !guard)
         return core::unexpected(guard.error());
@@ -843,11 +890,22 @@ auto GameplaySettlementAccess::captureSettlement(PlaybackSession& session,
     }
     std::optional<judgement::ScheduledSettlement> scheduled;
     auto delivered = state.executionScheduler->deliver(value, schedulerSlots(buffer), scheduled);
+    const auto sealed =
+        scheduled ? std::optional{sealedSettlement(buffer, *scheduled)} : std::nullopt;
+    const bool sealFaulted = sealed && sealed->outcome.status == GameplayAdvanceStatus::Faulted;
+    if (sealFaulted && state.gameplayState != GameplayState::Faulted) {
+        state.gameplayState = GameplayState::Faulted;
+        state.bumpGeneration();
+    }
+    if (hostPrefix)
+        *hostPrefix = sealed;
     auto synced = state.syncExecutionState();
     if (!synced)
         return core::unexpected(synced.error());
     if (!delivered)
         return core::unexpected(detail::projectGameplayError(delivered.error()));
+    if (sealFaulted)
+        return core::unexpected(gameplaySealFault());
     if (!state.compiledRealtime) {
         auto query = state.gameplay->query();
         if (query && query->kernelView().state == judgement::KernelSessionState::Faulted)
@@ -859,15 +917,15 @@ auto GameplaySettlementAccess::captureSettlement(PlaybackSession& session,
     }
     state.bumpGeneration();
     GameplayCaptureSettlementReply reply;
-    if (scheduled)
-        reply.settlement = sealedSettlement(buffer, *scheduled);
+    reply.settlement = sealed;
     return reply;
 } catch (...) {
     return core::unexpected(gameplayError("Capture settlement publication failed"));
 }
 
 auto GameplaySettlementAccess::pauseSettlement(PlaybackSession& session, std::int64_t now,
-                                               GameplaySettlementBuffer& buffer)
+                                               GameplaySettlementBuffer& buffer,
+                                               std::optional<GameplayStepSettlement>* prefix)
     -> core::Result<GameplayPauseSettlementReply> try {
     auto& state = *session.state_;
     // This host-facing settlement entry runs inside the already-fenced host Pause step; the old
@@ -891,22 +949,55 @@ auto GameplaySettlementAccess::pauseSettlement(PlaybackSession& session, std::in
         return core::unexpected(gameplayError("Realtime session not started"));
     std::optional<judgement::AdvanceOutcome> outcome;
     auto result = state.executionScheduler->pause(schedulerSlots(buffer), outcome);
-    if (result && state.tailTransition)
-        result = state.realtimeClock->adoptTailPause(now);
-    auto synced = state.syncExecutionState();
-    if (!synced)
-        return core::unexpected(synced.error());
-    if (!result)
-        return core::unexpected(result.error());
-    state.gameplayState = GameplayState::Paused;
-    state.bumpGeneration();
     GameplayPauseSettlementReply reply;
     if (outcome) {
-        GameplayStepSettlement step;
-        step.run = GameplayRunKey{outcome->run.sessionScope, outcome->run.runEpoch};
-        step.outcome = project(buffer, *outcome);
-        reply.settlement = step;
+        auto projected = project(buffer, *outcome);
+        reply.settlement = GameplayStepSettlement{projected.run, projected};
     }
+    const bool sealFaulted =
+        reply.settlement && reply.settlement->outcome.status == GameplayAdvanceStatus::Faulted;
+    if (sealFaulted && state.gameplayState != GameplayState::Faulted) {
+        state.gameplayState = GameplayState::Faulted;
+        state.bumpGeneration();
+    }
+    if (prefix)
+        *prefix = reply.settlement;
+    if (sealFaulted)
+        result = core::unexpected(gameplaySealFault());
+    if (result && state.tailTransition)
+        result = state.realtimeClock->adoptTailPause(now);
+    core::Result<void> synced;
+    if (buffer.state_ != nullptr && buffer.state_->failNextPauseSyncForTest) {
+        buffer.state_->failNextPauseSyncForTest = false;
+        synced = core::unexpected(
+            gameplayError("Injected Pause settlement state synchronization failure"));
+    } else {
+        synced = state.syncExecutionState();
+    }
+    if (reply.settlement && !synced) {
+        markControlFault(reply.settlement->outcome);
+        if (state.gameplayState != GameplayState::Faulted) {
+            state.gameplayState = GameplayState::Faulted;
+            state.bumpGeneration();
+        }
+        if (prefix)
+            *prefix = reply.settlement;
+    }
+    if (reply.settlement && !result && !sealFaulted) {
+        markControlFault(reply.settlement->outcome);
+        if (state.gameplayState != GameplayState::Faulted) {
+            state.gameplayState = GameplayState::Faulted;
+            state.bumpGeneration();
+        }
+        if (prefix)
+            *prefix = reply.settlement;
+    }
+    if (!result)
+        return core::unexpected(std::move(result.error()));
+    if (!synced)
+        return core::unexpected(std::move(synced.error()));
+    state.gameplayState = GameplayState::Paused;
+    state.bumpGeneration();
     return reply;
 } catch (...) {
     return core::unexpected(gameplayError("Pause settlement publication failed"));
@@ -915,7 +1006,8 @@ auto GameplaySettlementAccess::pauseSettlement(PlaybackSession& session, std::in
 auto GameplaySettlementAccess::resumeSettlement(
     PlaybackSession& session, const GameplayReconciliation& r, GameplayExecutionContext context,
     const ClockObservation& observation, std::int64_t now, bool applied,
-    std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer)
+    std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer,
+    std::optional<GameplayStepSettlement>* prefix)
     -> core::Result<GameplayResumeSettlementReply> try {
     auto& state = *session.state_;
     struct HostMutationPermission final {
@@ -938,13 +1030,22 @@ auto GameplaySettlementAccess::resumeSettlement(
                                       r.finalTraceCut,
                                       {}};
     const auto* content = detail::GameplayAccess::content(state.gameplayContent);
+    if (!state.compiledRealtime && content == nullptr)
+        return core::unexpected(gameplayError("Resume requires prepared gameplay content"));
     bool failed = false;
     for (const auto& transition : r.trace) {
-        auto input = canonicalOccurrence(transition.occurrence, content->configuration);
+        auto input =
+            state.compiledRealtime
+                ? canonicalOccurrence(transition.occurrence, state.compiledRealtime->configuration)
+                : canonicalOccurrence(transition.occurrence, content->configuration);
         if (!input) {
             failed = true;
             break;
         }
+        // The compiled runtime consumes the canonical tick record, not the capture-route's
+        // occurrence-local ordering metadata. Trace order remains explicit in the control record.
+        if (state.compiledRealtime)
+            input->key.sourceLocalPosition.reset();
         value.trace.push_back({transition.sequence, std::move(input->key)});
     }
     auto known = state.executionScheduler->resumeStatus(value, internalContext(context));
@@ -993,9 +1094,25 @@ auto GameplaySettlementAccess::resumeSettlement(
                                             "Resume context or paused control identity mismatch"});
     }
     std::optional<judgement::AdvanceOutcome> sealed;
+    GameplayResumeSettlementReply reply;
+    auto publish = [&] {
+        if (sealed) {
+            auto projected = project(buffer, *sealed);
+            reply.settlement = GameplayStepSettlement{projected.run, projected};
+            if (prefix)
+                *prefix = reply.settlement;
+        }
+    };
     if (!applied || (!failed && value.trace.size() < value.finalTraceCut)) {
         auto result = state.executionScheduler->resume(value, internalContext(context), applied,
                                                        failed, schedulerSlots(buffer), sealed);
+        publish();
+        if (reply.settlement &&
+            reply.settlement->outcome.status == GameplayAdvanceStatus::Faulted &&
+            state.gameplayState != GameplayState::Faulted) {
+            state.gameplayState = GameplayState::Faulted;
+            state.bumpGeneration();
+        }
         if (!result)
             return core::unexpected(result.error());
     } else {
@@ -1030,6 +1147,13 @@ auto GameplaySettlementAccess::resumeSettlement(
         failed = failed || !clock || (clock && clock->observationTick <= r.cutTick.value);
         auto result = state.executionScheduler->resume(value, internalContext(context), applied,
                                                        failed, schedulerSlots(buffer), sealed);
+        publish();
+        if (reply.settlement &&
+            reply.settlement->outcome.status == GameplayAdvanceStatus::Faulted &&
+            state.gameplayState != GameplayState::Faulted) {
+            state.gameplayState = GameplayState::Faulted;
+            state.bumpGeneration();
+        }
         if (!result) {
             if (result.error().code() != "host.rpa.control_pending") {
                 const bool faulted =
@@ -1046,18 +1170,20 @@ auto GameplaySettlementAccess::resumeSettlement(
             return core::unexpected(result.error());
         }
     }
+    if (reply.settlement && reply.settlement->outcome.status == GameplayAdvanceStatus::Faulted) {
+        state.executionScheduler->abortResume();
+        if (state.gameplayState != GameplayState::Faulted) {
+            state.gameplayState = GameplayState::Faulted;
+            state.bumpGeneration();
+        }
+        state.bumpGeneration();
+        return core::unexpected(gameplaySealFault());
+    }
     if (state.compiledClockMapping)
         state.compiledClockMapping->run = detail::RunKey{context.sessionScope, context.runEpoch};
     state.executionContext = context;
     state.gameplayState = GameplayState::Running;
     state.bumpGeneration();
-    GameplayResumeSettlementReply reply;
-    if (sealed) {
-        GameplayStepSettlement step;
-        step.run = GameplayRunKey{sealed->run.sessionScope, sealed->run.runEpoch};
-        step.outcome = project(buffer, *sealed);
-        reply.settlement = step;
-    }
     return reply;
 } catch (...) {
     if (applied && session.state_->executionScheduler) {

@@ -2,7 +2,7 @@
 
 状态：candidate
 
-更新日期：2026-12-05
+更新日期：2026-12-15
 
 实现状态：部分实施。应用目录与根配置迁移（F313/F316 的目录与构建方向）已实施；P5 内部 Writer 与显式迁移（T-16 S1–S7）已实施并通过库/进程验收（两个 checked 写重载、v4 差分写、迁移 `chart.migration.data_loss`、`cuexis_chart_migrator` 帮助/退出/提交恢复行为、RR-F143 Windows worker 宽路径、`chart.writer.identity_loss`）。S8 已删除旧 `ChartWriter::write(ChartDocument)` 与 `writeV4` 过渡入口及对应 parity/characterization 引用，production/test-only 调用方均已清零。其余候选能力未实施。
 
@@ -241,6 +241,8 @@ CXC v1 及当前具名组合的既有 Reader 保留。新后继 CXC 源包的合
 
 Player 根据已校验内容描述精确匹配随发行编入的支持表：`(源种类及编码版本, 作者 profile, 玩法版本及 executionProfile, 系统音频后端能力, audio/chart 时钟)`。源种类及版本从 Chart 根版本或已校验成品 header/metadata 取；作者 profile 从 `gameplay.authorProfile` 或匹配源 closure 的 `compilerProfile` 取，执行 profile 从同一内容的 `common.executionProfile` 或等价 graph 字段取；不能从 `compilerProfile`、`rulesetRef` 或设备名推断执行 profile。先核验内容/身份；不合法保留原 Reader/绑定错误，合法但缺支持行或该输入语义不支持报 `player.judge.profile_unsupported`（携上述键和条目），无普通 fallback。表行只提供具名 host profile、证据标识、键盘输入语义及最大逻辑通道数（不得大于键位文件的可用物理键数）、设备/校准约束、队列/结果和 decode 容量预算及验证过的时钟/晚到适用域；它拒绝不适用的内容值，不重写作者规则、latePolicy、计分、窗口或等级。不从旧 `GameplayConfigurationDecodeBudget` 取得生产限额。本设计定义了行匹配，正式表的准入由发行实测门禁控制，门禁通过前表为空。测试目标注入具名 fixture 行 `rr.keyboard.fixture.v1`（7 条逻辑通道容量），走与正式表同一个匹配和校验函数，不能被 CLI 揭开或链接进正式包。发行采用须同一变更登记真实支持键、确证限额和源/成品/时钟/设备输入证据，正式构建用实际表跑正反两面，并证明测试行 ID 及替代注入路径未进入发行目标。
 
+2026-12-15 按 [S3 验收分工](../acceptance.md#延后记录)，Stage 7-RR 验证候选功能、设备等待与恢复、资源清理和正式入口的拒绝行为。Stage 7.5 GE-R 负责容量实测和标定，Stage 8 核验发行配置及适用设备。没有合格实测行时正式表保持为空，禁止采用 `testOnly` 限额。
+
 **启动键位配置。** `--keymap PATH` 仅用于正式 `--judge`，指定普通宿主文件（路径相对工作目录；不从 Chart/CXC 内读取、不搜索默认文件）。上限 65536 字节；用仓内有界 JSON Reader（UTF-8、拒绝重复键、未知字段及错误类型），不用 SDL 或 DOM 穿过 SDK。候选 schema 文件 `schemas/candidate/cuexis.player-keymap.v1.schema.json` 的根形状如下；整数版本须用精确 JSON 整数 token：
 
 ```json
@@ -385,7 +387,7 @@ Stop 复用现有 capture epoch/fence。T-14 的 Playing 路径先预检槽/时�
 - **T-08 内部入口。** 将 `engine/playback/src/replay_identity.hpp` 的现有实现原样迁至 `engine/playback/internal/cuexis/playback/replay_identity.hpp`，更新 Playback、自带 Player、host 和现有测试的全部引用。保留 `ReplayIdentityAccess` 的现有 friend、签名、身份字节与拒绝规则，不增加导出或安装头。与已有 `execution_host_access.hpp` 一起，只向具名仓内 host/测试目标提供 PRIVATE include 根；不得把整个 `playback/src` 暴露给应用。共享库继续消费同一个 Playback，旧已安装入口遵守其兼容窗口。
 - **T-14 应用目录与配置。** 将 `engine/player_support` 整体迁至 `app/player_support`，保留 `cuexis_player_support`、alias、原 include 拼写与命名空间，不安装该目标或头。根 CMake 在 `engine` 之后、`tools/tests` 之前进入 `app`：Player 开启或其支持测试开启时创建 player_support；候选且 Player 或相关测试开启时创建 execution_host_support；只有 Player 开启才进入窗口程序目录。移除 `engine/CMakeLists.txt` 对上述两个 app 支持目标的创建，根 active-target/ALLOWED 按实际存在性登记，`tests/player_support` 同条件注册。SDK-only、Player OFF 的 headless 测试均可独立配置，不为测试引入 SDL/GL。2026-12-05 该段已实施：目录迁移、根/engine/app 配置、active-target 存在性登记与架构门禁的应用边界检查已落地，隔离副本的未许可 internal、`engine/*/src` 引用、engine 侧 app 目标引用与 app 头安装阴性对照均按预期拒绝；Player ON/candidate/shared 配置与安装面复验仍待完成。
 - **T-14 唯一控制权。** `app/execution_host` 继续持有 owner/channel/protocol 和设备协调；Player 只做配置、输入与窗口装配。迁移后的 `player_support` 对消费者提供纯值命令/配置，不依赖 Playback、SDL 或 GL，头与跨目标签名不泄漏 JSON DOM。内部配置解析复用原 `config_json` 与 `json_support`，随目录整体迁移，保持校验、诊断和配置身份；不为消除内部解析依赖另建配置层。T-14 按原 D-11 完成旧控制分支的实际消费者迁移后删除重复控制实现；暂存的旧公开 SDK 转发不重新持有状态。不得把同一控制器复制为普通/判定两套。
-- **T-14 重开凭据（2026-12-05 实施）。** 文件 Project 与文件 CXC 工厂在首次实际解析时于 `PlaybackSource` 内部状态记录实际 carrier、原始载体路径与首次实际 entry；build-only 入口 `cuexis/playback/source_credential_access.hpp` 只向具名仓内消费者 `app/player/src/player_control.cpp` 提供读取与按锁定 entry 重开，默认共享库仅具名导出 `detail::SourceCredentialAccess::credential` 与 `reopen`，`detail` 命名空间整体仍封闭，安装公共头只增加 friend 与 private static 接缝声明。Player 在首次解析成功后把规范 locator（`carrier:path|entry:entryPath`）记为会话锁定身份；Reload/F5 重开同一 carrier 与同一 entry 并重读字节，bootstrap 或配置路径变化不能改选其它 entry，首次 prepare/设备失败不清除该身份。chart text、typed project、CXC memory 与候选 gameplay 载体没有文件凭据，保持原配置身份；显式 candidate entry 继续按 `|candidate:` 保留。
+- **T-14 重开凭据（2026-12-05 实施）。** 文件 Project 与文件 CXC 工厂在首次实际解析时于 `PlaybackSource` 内部状态记录实际 carrier、原始载体路径与首次实际 entry；build-only 入口 `cuexis/playback/source_credential_access.hpp` 只向具名仓内消费者 `app/player/src/player_control.cpp` 提供读取与按锁定 entry 重开，默认共享库仅具名导出 `detail::SourceCredentialAccess::credential` 与 `reopen`，`detail` 命名空间整体仍封闭，安装公共头只增加 friend 与 private static 接缝声明。候选共享库另向仓内 Player 提供 `SourceCredentialAccess::resolveCxcFileCandidate` 和 `selectModeOnNextLoad`。前者复用同一次 CXC 读取完成编码选择和构造，后者让下一次加载准备按验证后的 Chart 选择播放模式。导出检查逐一核对成员名，默认构建禁止导出这两个候选入口。Player 在首次解析成功后把规范 locator（`carrier:path|entry:entryPath`）记为会话锁定身份；Reload/F5 重开同一 carrier 与同一 entry 并重读字节，bootstrap 或配置路径变化不能改选其它 entry，首次 prepare/设备失败不清除该身份。chart text、typed project、CXC memory 与候选 gameplay 载体没有文件凭据，保持原配置身份；显式 candidate entry 继续按 `|candidate:` 保留。
 - **合法的内部工具。** 现有 `cuexis_internal/sha256.hpp` 是配置/路由身份的共享算法，保留同一实现与原摘要；`allocation_observer.hpp`、`presentation_metrics.hpp`、`execution_diagnostics.hpp` 是原测量/故障观察设施，保留 testOnly 开关和非致命观察语义；`pixel_probe.hpp` 仅由既有 `player_smoke.cpp` 使用。T-08 在现有 `VerifyArchitecture.cmake` 中登记实际消费文件到这些具名头的封闭许可，T-14 随目录搬迁更新路径。该许可不授予其它引擎内部头、其它源文件或目录通配访问，也不把测试设施安装到 SDK。
 
 F313 的门禁扩展在现有 CMake 检查中完成：扫描全部 `app/` 的头与 TU（T-14 完成后包含搬迁的支持库），规范化引号相对路径与尖括号 include，拒绝解析到任意 `engine/*/src` 的直接引用；跨模块 internal 引用仅允许上列具名入口与实际消费者。同步检查提供目标的 include 可见性、引擎链接图不得到达 app 目标、安装目录不得含 app/内部头。T-08 引入入口和 include 规则，T-14 完成目录/构建方向门禁，T-15 的新增装配同样接受规则。封闭表与现有检查脚本为唯一维护点，不另建依赖数据库或声称自动证明合同语义。
