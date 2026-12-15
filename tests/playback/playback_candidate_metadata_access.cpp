@@ -1,4 +1,4 @@
-// Shared-candidate test support: the two Prepared-owner introspection seams are defined in the
+// Shared-candidate test support: the candidate introspection seams are defined in the
 // Playback library but are intentionally not exported. A shared-library test executable cannot
 // import them, so it compiles the same private-access definitions locally. The body is identical to
 // playback_session_prepared.cpp; nothing here reaches the SDK surface.
@@ -19,6 +19,18 @@ auto CandidateMetadataAccess::candidateState(const PlaybackSession& session)
         .tailTransition = s.tailTransition.has_value(),
         .framings = s.framings.size(),
         .committedPresentationToken = s.committedPresentationToken.has_value(),
+    };
+}
+
+auto CandidateMetadataAccess::candidateSlots(PlaybackSession& session) -> CandidateSessionSlots {
+    auto& s = *session.state_;
+    return CandidateSessionSlots{
+        .hostFence = s.hostFence,
+        .acceptedHostControl = s.acceptedHostControl,
+        .confirmedHostContext = s.confirmedHostContext,
+        .executionMapping = s.executionMapping,
+        .tailTransition = s.tailTransition,
+        .hostCommitAuthorized = s.hostCommitAuthorized,
     };
 }
 

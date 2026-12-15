@@ -266,3 +266,25 @@ TEST_CASE("rr_gameplay_only_accept", "[playback][t17][candidate][gameplay-only]"
         REQUIRE(session.update({.chartTimeMs = 3.0}));
     }
 }
+
+TEST_CASE("F501 active fence preserves prepared gameplay and blocks independent commit",
+          "[playback][t17][candidate][gameplay-only]") {
+    auto [source, unused] = gameplayOnlySource(false);
+    static_cast<void>(unused);
+    PlaybackSession session{{.version = 1, .ids = {}}};
+    auto prepared = session.prepareLoad(std::move(source), PlaybackMode::ChartClock);
+    REQUIRE(prepared);
+    REQUIRE(prepared->valid());
+    auto slots = cuexis::playback::detail::CandidateMetadataAccess::candidateSlots(session);
+    REQUIRE_FALSE(slots.hostCommitAuthorized);
+    slots.hostFence.emplace();
+    const auto rejected = session.commit(std::move(*prepared));
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().code() == "host.rpa.control_pending");
+    CHECK(prepared->valid());
+    REQUIRE(*session.state() == SessionState::Empty);
+    REQUIRE(slots.hostFence);
+    slots.hostFence.reset();
+    REQUIRE(session.commit(std::move(*prepared)));
+    CHECK(*session.state() == SessionState::Ready);
+}
