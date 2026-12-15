@@ -14,7 +14,7 @@ authority: owns
 
 维护范围（2026-11-29）：[ADR 0048](../adr/0048-latest-chart-gameplay-only.md) 已取消本格式的持续旧版本兼容维护要求。本文保留字段与已有实现的解释；当前目标见 [CURRENT_STATUS](../CURRENT_STATUS.md)。现存旧代码不代表新线长期兼容承诺，但在役期间保留原有检查；实际退役后才移除专属测试，切换按原构建/测试矩阵验收。
 
-更新日期：2026-11-23
+更新日期：2026-12-14
 
 ## 1. 范围
 
@@ -521,6 +521,8 @@ render.material  Asset reference；初始基准 cuexis.renderable.material
 的 Beat。连续 Event 与 Step Event 不能共用同一 `groupId`。`behavior.event` 必须同时包含
 `events` 与 `stepEvents`；两个数组可以为空，但两者不能同时为空。ParentBinding 不属于 v3，
 不得用连续插值或未声明的 Step Property 近似。
+
+**旧毫秒重载的采样限制（RR-F133）。** `BehaviorSystem::evaluate(program, chartTimeMs, writes)` 不携带 Beat 输入，内部以 Beat 0 求值：v1 Keyframe Track 继续按 `chartTimeMs` 求值；v3 Event Track 与 Step Event 均按 Beat 0 采样，`startBeat <= 0` 的 Event 在 Beat 0 返回其值（非零持续期按 Beat 0 插值），`startBeat > 0` 的 Event 保持初始 baseline，Step Event 取 Beat 0 及之前最后一条，否则保持初始 baseline。该重载只适用于 Event/Step 均锚定在 Beat 0 或没有 Event/Step 的历史内容；包含 Beat 0 之后 Event/Step 的内容必须使用完整 `BehaviorSample`（提供 `chartTimeMs`、Beat、Stop 状态与 Stop 进度；compiled Step 另用 `chartTick`），由内容自己的 TimingMap 提供拍位。不得由 `chartTimeMs` 反推 Beat，也不得把 v3 时钟套给旧内容。
 
 ### 8b. v3 Behavior 绑定
 
