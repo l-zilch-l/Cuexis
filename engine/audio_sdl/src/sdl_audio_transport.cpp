@@ -503,6 +503,12 @@ auto SdlAudioTransport::activateReplacement() -> core::Result<void> {
     if (!opened) {
         return impl_->enterError(std::move(opened.error()));
     }
+    // openLease advances the discontinuity. Do not reuse the preceding stream's callback
+    // time or accumulated uncertainty while service primes the new stream.
+    impl_->clockAnchorUs.reset();
+    impl_->presentedSampleUs.reset();
+    impl_->clockErrorUs = 0;
+    impl_->clockAfterSequence = impl_->callback.sequence.load(std::memory_order_acquire);
     impl_->state = wasPlaying ? audio::PlaybackState::Playing : audio::PlaybackState::Paused;
     if (wasPlaying) {
         if (auto serviced = service(); !serviced) {
