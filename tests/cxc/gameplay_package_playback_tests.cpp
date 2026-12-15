@@ -578,23 +578,65 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
     const char* output = std::getenv("CUEXIS_S2_CARRIER_DIR");
     if (output == nullptr || *output == '\0')
         SKIP("CUEXIS_S2_CARRIER_DIR is not set");
-    auto rpa = configuration(true);
+    // Existing A and the runtime configuration use the beat-us normalization token. Apply it and
+    // recompile A/B from the source with calibration empty, then attach calibration only to the
+    // runtime configuration encoded below.
+    auto compileConfiguration = configuration(true);
+    compileConfiguration.session[2] = "gameplay.normalization.beat-us.v1";
+    auto rpa = compileConfiguration;
     rpa.calibration = take(pb::RealtimeClock::calibrationIdentity(
         pb::ClockMappingConfiguration{{0, 1}, {0, 1}, {0, 1}, {1, 1}}));
-    const auto& fixture = realtimePackageFixture();
-    const auto& carriers = fixture.first;
-    const auto& capsule = carriers[1];
+    CHECK(compileConfiguration.calibration.empty());
+    CHECK_FALSE(rpa.calibration.empty());
+    // The shared realtime fixture still declares normalization.one in its chart and core module.
+    // Patch only a local copy to the historical A token before compiling; the shared fixture and
+    // its files remain untouched.
+    auto fixture = realtimePackageFixture();
+    auto sourceDocument = parse(support::textFromBytes(fixture.first[0].bytes));
+    field(sourceDocument, "gameplay/common/normalizationProfileToken") =
+        Value{"gameplay.normalization.beat-us.v1"};
+    auto coreModule = parse(fixture.documents.front().utf8Text);
+    field(coreModule, "extensions/cuexis.gameplay.v3/common/normalizationProfileToken") =
+        Value{"gameplay.normalization.beat-us.v1"};
+    fixture.documents.front().utf8Text = text(coreModule);
+    const auto originalSource = text(sourceDocument);
+    const auto& sourceCarrier = fixture.first[0];
+    const auto compiledCarriers =
+        fixture.carriers(originalSource, sourceCarrier.path, compileConfiguration);
+    const auto& capsule = compiledCarriers[1];
     REQUIRE(capsule.metadata.find("encoding")->string() != nullptr);
     CHECK(*capsule.metadata.find("encoding")->string() == "capsule.5");
     CHECK(*capsule.metadata.find("compiledSemanticIdentity")->string() ==
           cxc::detail::sha256Hex(capsule.digest));
 
     const NormalEntries entries{fixture.request({capsule}, std::string{capsule.path})};
+    // The replacement uses the same real compile/Writer path, entry path and RPA configuration as
+    // A; only the chart default tempo changes, so its compiled semantic identity is distinct.
+    auto replacementSource = parse(originalSource);
+    field(replacementSource, "timing/defaultBpm") = Value{std::uint64_t{121}};
+    const auto replacementCarriers =
+        fixture.carriers(text(replacementSource), sourceCarrier.path, compileConfiguration);
+    const auto& replacementCapsule = replacementCarriers[1];
+    REQUIRE(replacementCapsule.path == capsule.path);
+    CHECK(replacementCapsule.encoding == cxc::GameplayEncoding::capsule5);
+    CHECK(replacementCapsule.digest != capsule.digest);
+    CHECK(replacementCapsule.bytes != capsule.bytes);
+    REQUIRE(replacementCapsule.metadata.find("compiledSemanticIdentity") != nullptr);
+    REQUIRE(replacementCapsule.metadata.find("compiledSemanticIdentity")->string() != nullptr);
+    CHECK(*replacementCapsule.metadata.find("compiledSemanticIdentity")->string() ==
+          cxc::detail::sha256Hex(replacementCapsule.digest));
+    CHECK(*replacementCapsule.metadata.find("compiledSemanticIdentity")->string() !=
+          *capsule.metadata.find("compiledSemanticIdentity")->string());
+    const NormalEntries replacementEntries{
+        fixture.request({replacementCapsule}, std::string{replacementCapsule.path})};
+
     const auto root = std::filesystem::path{output};
     std::filesystem::create_directories(root);
     support::writeBytes(root / "gameplay.capsule.5", capsule.bytes);
     support::writeBytes(root / "gameplay-packed.capsule.5", capsule.bytes);
     support::writeBytes(root / "candidate.cxc", entries.bytes);
+    support::writeBytes(root / "gameplay-b.capsule.5", replacementCapsule.bytes);
+    support::writeBytes(root / "candidate-b.cxc", replacementEntries.bytes);
 
     auto encoded = take(pb::encodeGameplayConfiguration(rpa));
     std::ofstream configurationFile{root / "gameplay-configuration.json",
@@ -608,6 +650,8 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
     REQUIRE(hashes.good());
     hashes << "gameplay.capsule.5 " << cxc::detail::sha256Hex(capsule.bytes) << "\n";
     hashes << "candidate.cxc " << cxc::detail::sha256Hex(entries.bytes) << "\n";
+    hashes << "gameplay-b.capsule.5 " << cxc::detail::sha256Hex(replacementCapsule.bytes) << "\n";
+    hashes << "candidate-b.cxc " << cxc::detail::sha256Hex(replacementEntries.bytes) << "\n";
     hashes << "gameplay-configuration.json "
            << cxc::detail::sha256Hex(support::bytesFromText(encoded)) << "\n";
 
@@ -645,11 +689,29 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
     auto cxcSource = take(entries.load(1, capsule.path, rpa));
     auto cxcPending = cxcSession.prepareLoad(std::move(cxcSource), pb::PlaybackMode::ChartClock);
     REQUIRE(cxcPending);
+    const auto cxcIdentity = cxcPending->semanticIdentity();
+    REQUIRE(cxcIdentity.has_value());
     REQUIRE(cxcSession.commit(std::move(*cxcPending)));
     auto cxcStarted = cxcSession.beginRealtimeGameplay(
         {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
     REQUIRE(cxcStarted);
     CHECK(take(pb::experimental::queryGameplayStopCut(cxcSession)).run.sessionScope != 0);
+
+    // The replacement CXC must also load through the selected-entry v2 route, prepare to a
+    // distinct semantic identity, and enter the same RPA realtime path as A.
+    pb::PlaybackSession replacementSession{candidateCapabilities()};
+    auto replacementSourceLoad = take(replacementEntries.load(1, replacementCapsule.path, rpa));
+    auto replacementPending = replacementSession.prepareLoad(std::move(replacementSourceLoad),
+                                                             pb::PlaybackMode::ChartClock);
+    REQUIRE(replacementPending);
+    const auto replacementIdentity = replacementPending->semanticIdentity();
+    REQUIRE(replacementIdentity.has_value());
+    CHECK_FALSE(*replacementIdentity == *cxcIdentity);
+    REQUIRE(replacementSession.commit(std::move(*replacementPending)));
+    auto replacementStarted = replacementSession.beginRealtimeGameplay(
+        {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
+    REQUIRE(replacementStarted);
+    CHECK(take(pb::experimental::queryGameplayStopCut(replacementSession)).run.sessionScope != 0);
 }
 
 TEST_CASE("rr_cxc_gameplay_selected_compiled_entry_begins_realtime",

@@ -208,3 +208,134 @@ produced errors [diagnostic_code=json.parse.syntax_error] [field_path=$]
 - The build was placed on `D:` after the `E:` volume filled. The delivered logs
   include the failed first build; the final binary and generator logs are from
   the successful `D:` build.
+
+---
+
+## Current F506 A/B verification addendum (2026-12-15)
+
+> **Historical scope note:** The title, verdict, delivered-file table, product-gap
+> analysis and "What is not met" sections above record the 2026-12-08 T-15 S2
+> snapshot only. Their conclusions (including "not loadable by the current
+> `cuexis_player` CLI" and "no Player-positive process evidence") apply only to
+> that snapshot; they are not conclusions about the 2026-12-15 F506 A/B pair
+> documented below.
+
+### Current subjects and verified hashes
+
+Verified in `E:\Cuexis-latest` (`stage-7-rr`) on 2026-12-15. The stored A files
+and shared configuration were verified against the Lead generation sample and
+were not rewritten by this verification.
+
+| Role | File | SHA-256 | Compiled/prepared semantic identity |
+| --- | --- | --- | --- |
+| A CXC package | [candidate.cxc](candidate.cxc) | `76d167c2693b70665aa686ecc1e2c9ca03ffbf6b8cc62c2d548fed4b32927d8e` | `101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb` |
+| A capsule.5 | [gameplay.capsule.5](gameplay.capsule.5) | `4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef` | `101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb` |
+| A packed copy | [gameplay-packed.capsule.5](gameplay-packed.capsule.5) | `4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef` | `101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb` |
+| B CXC package | [candidate-b.cxc](candidate-b.cxc) | `dd0d2dbf9ed6411e078bdf9196e05cee0fd8d01b8cc211aba60e5c03b0a94ef4` | `bc36f41e0408886f5417327a28a43544b0c1ac08c91b12c4d5d7090386de0fb5` |
+| B capsule.5 (generator output) | `gameplay-b.capsule.5` (in the Lead sample directory; not separately committed here) | `0bad31a891d3533dd0cd01f9b124e27d29f398a267a5259f8e7c39d54f591b5f` | `bc36f41e0408886f5417327a28a43544b0c1ac08c91b12c4d5d7090386de0fb5` |
+| Shared runtime config | [gameplay-configuration.json](gameplay-configuration.json) | `cecbbb46e7924d1d03f171ca4ee075cff835d3e6e845adb35a1430b91c253e49` | — |
+
+The semantic identities above are the `compiledSemanticIdentity` values in the two
+CXC `cuexis.gameplay-entry.v2` manifests, the hexadecimal capsule5 header digest
+at bytes `[32, 64)`, and the `contentIdentity` reported by the real Player. The A
+and B identities are distinct. The CXC manifests also record `artifactIdentity`
+`4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef` for A and
+`0bad31a891d3533dd0cd01f9b124e27d29f398a267a5259f8e7c39d54f591b5f` for B,
+matching the capsule SHA-256 values above. Both manifests use entry path
+`assets/charts/aa-main.cuexis.chart.json.capsule.5`, `cuexis.gameplay-entry.v2`,
+`entryKind=packed-chart`, `encoding=capsule.5`, and
+`compilerProfile=gameplay.author.beat-us.v1`.
+
+### Configuration used
+
+Both A and B use the unchanged shared canonical
+[gameplay-configuration.json](gameplay-configuration.json) (SHA-256
+`cecbbb46e7924d1d03f171ca4ee075cff835d3e6e845adb35a1430b91c253e49`):
+
+- `engine[1]=fact.semantic.rpa.v1`, `engine[4]=gameplay.execution.t4-k4.rpa.v1`,
+  `engine[5]=late.window.batch.v1`;
+- `session[2]=gameplay.normalization.beat-us.v1`;
+- `enabledCapabilities=["cuexis.gameplay.rpa.v1"]`;
+- `testOnly=true`;
+- `calibration=gameplay.clock-mapping.v1;A=0/1;I=0/1;rate=1/1`.
+
+The generator compiles both artifacts with
+`session[2]=gameplay.normalization.beat-us.v1` and an empty `calibration`
+(`compileConfiguration.calibration.empty()` is asserted), then copies that
+configuration and attaches the calibration token only for the runtime
+configuration and loader/session smoke contexts.
+
+### Generation method and trigger
+
+The generator case is `s2_carrier_generate` in
+`tests/cxc/gameplay_package_playback_tests.cpp`. It is gated by the environment
+variable `CUEXIS_S2_CARRIER_DIR`; when unset, Catch2 skips the case. The final
+run wrote into `E:\cx13-evidence\stage7rr-resume-20261214\lead-f506-final-20261215-162228-853-samples`.
+
+Both A and B are produced by the normal compile and package path, with no
+hand-written capsule bytes or digest rewriting:
+
+`Fixture::carriers` -> `gp::compilePreparedArtifact` ->
+`gp::encodeCompiledCapsule` (capsule.5) -> `tools::compiledDirectoryRow` ->
+`fixture.request` -> `cxc::writeGameplayPackage`.
+
+The generator uses a local copy of `realtimePackageFixture()` and patches both
+authored declarations to the historical A token
+`gameplay.normalization.beat-us.v1`:
+`gameplay/common/normalizationProfileToken` in the chart and
+`extensions/cuexis.gameplay.v3/common/normalizationProfileToken` in the core
+module. The shared fixture and on-disk fixture files are not changed. A is
+compiled from that source unchanged; B is compiled from the same source with only
+`timing/defaultBpm` set to `121`. Outputs are `gameplay.capsule.5`,
+`gameplay-packed.capsule.5`, `candidate.cxc`, `gameplay-b.capsule.5`,
+`candidate-b.cxc`, `gameplay-configuration.json`, and `hashes.txt`.
+`candidate-b.cxc` in this fixture directory matches the Lead sample byte-for-byte
+by SHA-256.
+
+### Reproducible commands
+
+With `candidate-shared-debug` already built at
+`E:\Cuexis-latest\out\build\candidate-shared-debug`:
+
+```powershell
+$out = 'E:\Cuexis-latest\out\review\stage-07-rr\T-15\f506-regenerate'
+$env:CUEXIS_S2_CARRIER_DIR = $out
+& 'E:\Cuexis-latest\out\build\candidate-shared-debug\bin\cuexis_cxc_tests.exe' s2_carrier_generate
+Remove-Item Env:CUEXIS_S2_CARRIER_DIR
+```
+
+The fresh scratch directory should contain `candidate.cxc` and
+`gameplay.capsule.5` with the A hashes above, `candidate-b.cxc` with the B hash
+above, and the shared configuration with its hash above.
+
+The real-process evidence run used:
+
+```powershell
+ctest --test-dir E:\Cuexis-latest\out\build\candidate-shared-debug -C Debug `
+  -R "^rr_player_realtime_positive_f506_retry_reload_source_swap$" `
+  --timeout 45 --no-tests=error --output-on-failure
+```
+
+### Source evidence
+
+- `E:\cx13-evidence\stage7rr-resume-20261214\lead-f506-final-20261215-162228-853-generate.log`:
+  `Filters: "s2_carrier_generate"`; `All tests passed (67 assertions in 1 test case)`.
+- `E:\cx13-evidence\stage7rr-resume-20261214\lead-f506-final-20261215-162228-853-samples\hashes.txt`
+  and the sample files: A capsule `4ee2c292...`, A CXC `76d167c2...`, B capsule
+  `0bad31a8...`, B CXC `dd0d2dbf...`, configuration `cecbbb46...`. The repository
+  A CXC, A capsule, configuration, and `candidate-b.cxc` hashes match those sample
+  hashes.
+- `E:\cx13-evidence\stage7rr-resume-20261214\mencius-f506-player-20261215-162705.log`:
+  real `cuexis_player` markers show startup
+  `contentIdentity=101247af... logicalReads=1 runEpoch=1 state=running`; Retry
+  kept A with `contentIdentity=101247af... logicalReads=1 runEpoch=2 state=running`
+  after `runEpoch=1->2`; Reload reported B with
+  `contentIdentity=bc36f41e... logicalReads=2 runEpoch=1 state=paused`.
+- `E:\cx13-evidence\stage7rr-resume-20261214\mencius-f506-ctest-20261215-162705.log`
+  records `rr_player_realtime_positive_f506_retry_reload_source_swap` passed
+  (1/1, 3.87 sec).
+
+`logicalReads` is the candidate test-only logical source-resolution counter, not
+an OS open count. The real-player evidence scope is a Windows candidate Shared
+Debug run; concurrent TOCTOU, Release/formal entry, and physical input/audio
+device coverage are outside that run.
