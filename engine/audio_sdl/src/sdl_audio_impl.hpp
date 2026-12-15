@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -22,6 +21,8 @@
 #include <string_view>
 #include <thread>
 #include <utility>
+
+#include "sdl_audio_published_clock.hpp"
 
 namespace cuexis::audio_sdl {
 
@@ -93,26 +94,6 @@ struct SdlAudioTransport::Impl final {
         std::atomic<std::uint32_t> deviceChannels{};
     };
 
-    struct PublishedClock final {
-        std::atomic<std::uint64_t> sequence{};
-        std::atomic<std::int64_t> presentedFrame{};
-        std::atomic<std::int64_t> positionMicroseconds{};
-        std::atomic<std::int64_t> latencyMicroseconds{};
-        std::atomic<std::uint32_t> sampleRate{};
-        std::atomic<std::uint64_t> discontinuityId{};
-        std::atomic<int> state{static_cast<int>(audio::PlaybackState::Empty)};
-        std::atomic<std::uint32_t> effectiveSourceSampleRate{};
-        std::atomic<std::uint32_t> effectiveSourceChannels{};
-        std::atomic<std::uint32_t> effectiveDeviceSampleRate{};
-        std::atomic<std::uint32_t> effectiveDeviceChannels{};
-        std::atomic<std::uint32_t> effectiveDeviceBufferFrames{};
-        std::atomic<std::uint32_t> effectiveTargetQueueMs{};
-        std::atomic<std::uint32_t> effectiveRefillLowWaterMs{};
-        std::atomic<std::uint64_t> effectiveEstimatedOutputLatencyBits{};
-        std::atomic<std::uint32_t> effectiveFormatConverted{};
-        std::atomic<std::uint32_t> effectiveDefaultRouteMayMigrate{};
-    };
-
     Impl(std::shared_ptr<SdlAudioSubsystem::State> subsystemState, audio::AudioClipStore& clipStore,
          const audio::ValidatedAudioConfig& validatedConfig)
         : subsystem(std::move(subsystemState)), store(&clipStore),
@@ -171,34 +152,15 @@ struct SdlAudioTransport::Impl final {
                                                static_cast<double>(sampleRate)));
         const auto latencyUs =
             static_cast<std::int64_t>(std::llround(effective.estimatedOutputLatencyMs * 1000.0));
-        published.sequence.fetch_add(1, std::memory_order_acq_rel);
-        published.presentedFrame.store(presentedFrame, std::memory_order_relaxed);
-        published.positionMicroseconds.store(positionUs, std::memory_order_relaxed);
-        published.latencyMicroseconds.store(latencyUs, std::memory_order_relaxed);
-        published.sampleRate.store(sampleRate, std::memory_order_relaxed);
-        published.discontinuityId.store(discontinuityId, std::memory_order_relaxed);
-        published.state.store(static_cast<int>(state), std::memory_order_relaxed);
-        published.effectiveSourceSampleRate.store(effective.sourceSampleRate,
-                                                  std::memory_order_relaxed);
-        published.effectiveSourceChannels.store(effective.sourceChannels,
-                                                std::memory_order_relaxed);
-        published.effectiveDeviceSampleRate.store(effective.deviceSampleRate,
-                                                  std::memory_order_relaxed);
-        published.effectiveDeviceChannels.store(effective.deviceChannels,
-                                                std::memory_order_relaxed);
-        published.effectiveDeviceBufferFrames.store(effective.deviceBufferFrames,
-                                                    std::memory_order_relaxed);
-        published.effectiveTargetQueueMs.store(effective.targetQueueMs, std::memory_order_relaxed);
-        published.effectiveRefillLowWaterMs.store(effective.refillLowWaterMs,
-                                                  std::memory_order_relaxed);
-        published.effectiveEstimatedOutputLatencyBits.store(
-            std::bit_cast<std::uint64_t>(effective.estimatedOutputLatencyMs),
-            std::memory_order_relaxed);
-        published.effectiveFormatConverted.store(effective.formatConverted ? 1U : 0U,
-                                                 std::memory_order_relaxed);
-        published.effectiveDefaultRouteMayMigrate.store(effective.defaultRouteMayMigrate ? 1U : 0U,
-                                                        std::memory_order_relaxed);
-        published.sequence.fetch_add(1, std::memory_order_release);
+        detail::PublishedAudioState next;
+        next.clock.presentedFrame = presentedFrame;
+        next.clock.source.positionMs = static_cast<double>(positionUs) / 1000.0;
+        next.clock.estimatedOutputLatencyMs = static_cast<double>(latencyUs) / 1000.0;
+        next.clock.sampleRate = sampleRate;
+        next.clock.source.discontinuityId = discontinuityId;
+        next.clock.source.state = state;
+        next.effective = effective;
+        published.publish(next);
     }
 
     void advanceDiscontinuity() noexcept {
@@ -401,7 +363,7 @@ struct SdlAudioTransport::Impl final {
     SDL_AudioDeviceID device{};
     bool callbackAttached{};
     CallbackCounters callback;
-    PublishedClock published;
+    detail::PublishedAudioStateStore published;
     audio::AudioClipLease clip;
     std::optional<audio::AudioClipLease> replacementClip;
     std::int64_t replacementFrame{};

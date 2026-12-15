@@ -3,6 +3,8 @@
 #include <cuexis/audio/audio_transport.hpp>
 #include <cuexis/audio_sdl/sdl_audio.hpp>
 
+#include "../../engine/audio_sdl/src/sdl_audio_published_clock.hpp"
+
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -263,6 +265,71 @@ TEST_CASE("SDL dummy clock snapshot is safe during owner-thread service", "[audi
     }
     reader.get();
     CHECK(valid.load(std::memory_order_relaxed));
+}
+
+TEST_CASE("SDL published state remains complete when a publisher stalls odd",
+          "[audio][sdl][clock][publication][rr-f211]") {
+    cuexis::audio_sdl::detail::PublishedAudioStateStore published;
+
+    cuexis::audio_sdl::detail::PublishedAudioState loaded;
+    loaded.clock.presentedFrame = 24000;
+    loaded.clock.source.positionMs = 500.0;
+    loaded.clock.estimatedOutputLatencyMs = 10.0;
+    loaded.clock.sampleRate = 48000;
+    loaded.clock.source.discontinuityId = 7;
+    loaded.clock.source.state = cuexis::audio::PlaybackState::Playing;
+    loaded.effective.sourceSampleRate = 48000;
+    loaded.effective.sourceChannels = 2;
+    loaded.effective.deviceSampleRate = 48000;
+    loaded.effective.deviceChannels = 2;
+    loaded.effective.deviceBufferFrames = 480;
+    loaded.effective.targetQueueMs = 40;
+    loaded.effective.refillLowWaterMs = 10;
+    loaded.effective.estimatedOutputLatencyMs = 10.0;
+    loaded.effective.formatConverted = false;
+    loaded.effective.defaultRouteMayMigrate = true;
+    published.publish(loaded);
+
+    // Model a publisher suspended after making the inactive slot odd. Its partial values must
+    // never leak into a snapshot; the active slot remains the last complete publication.
+    auto interrupted = loaded;
+    interrupted.clock.presentedFrame = 0;
+    interrupted.clock.source.positionMs = 999.0;
+    interrupted.clock.estimatedOutputLatencyMs = 99.0;
+    interrupted.clock.sampleRate = 44100;
+    interrupted.clock.source.discontinuityId = 99;
+    interrupted.clock.source.state = cuexis::audio::PlaybackState::Paused;
+    interrupted.effective.sourceSampleRate = 44100;
+    interrupted.effective.deviceSampleRate = 44100;
+    interrupted.effective.estimatedOutputLatencyMs = 99.0;
+    interrupted.effective.defaultRouteMayMigrate = false;
+    published.beginInactiveWriteForTest(interrupted);
+
+    for (int attempt = 0; attempt < 32; ++attempt) {
+        const auto clock = published.clock();
+        CHECK(clock.presentedFrame == loaded.clock.presentedFrame);
+        CHECK(clock.source.positionMs == loaded.clock.source.positionMs);
+        CHECK(clock.estimatedOutputLatencyMs == loaded.clock.estimatedOutputLatencyMs);
+        CHECK(clock.sampleRate == 48000);
+        CHECK(clock.source.discontinuityId == loaded.clock.source.discontinuityId);
+        CHECK(clock.source.state == cuexis::audio::PlaybackState::Playing);
+
+        const auto settings = published.effectiveSettings();
+        CHECK(settings.sourceSampleRate == 48000);
+        CHECK(settings.sourceChannels == loaded.effective.sourceChannels);
+        CHECK(settings.deviceSampleRate == loaded.effective.deviceSampleRate);
+        CHECK(settings.deviceChannels == loaded.effective.deviceChannels);
+        CHECK(settings.deviceBufferFrames == loaded.effective.deviceBufferFrames);
+        CHECK(settings.targetQueueMs == loaded.effective.targetQueueMs);
+        CHECK(settings.refillLowWaterMs == loaded.effective.refillLowWaterMs);
+        CHECK(settings.estimatedOutputLatencyMs == loaded.effective.estimatedOutputLatencyMs);
+        CHECK(settings.formatConverted == loaded.effective.formatConverted);
+        CHECK(settings.defaultRouteMayMigrate == loaded.effective.defaultRouteMayMigrate);
+    }
+
+    cuexis::audio_sdl::detail::PublishedAudioStateStore unloaded;
+    CHECK(unloaded.clock().source.state == cuexis::audio::PlaybackState::Empty);
+    CHECK_FALSE(unloaded.effectiveSettings().defaultRouteMayMigrate);
 }
 
 TEST_CASE("SDL effective settings follow load and unload state transitions",

@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <atomic>
-#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -372,30 +371,7 @@ audio::AudioClockSnapshot SdlAudioTransport::snapshot() const noexcept {
     if (!impl_) {
         return {};
     }
-    audio::AudioClockSnapshot result;
-    for (;;) {
-        const auto before = impl_->published.sequence.load(std::memory_order_acquire);
-        if ((before & 1U) != 0) {
-            continue;
-        }
-        result.presentedFrame = impl_->published.presentedFrame.load(std::memory_order_relaxed);
-        result.sampleRate = impl_->published.sampleRate.load(std::memory_order_relaxed);
-        result.source.positionMs = static_cast<double>(impl_->published.positionMicroseconds.load(
-                                       std::memory_order_relaxed)) /
-                                   1000.0;
-        result.estimatedOutputLatencyMs =
-            static_cast<double>(
-                impl_->published.latencyMicroseconds.load(std::memory_order_relaxed)) /
-            1000.0;
-        result.source.discontinuityId =
-            impl_->published.discontinuityId.load(std::memory_order_relaxed);
-        result.source.state = static_cast<audio::PlaybackState>(
-            impl_->published.state.load(std::memory_order_relaxed));
-        const auto after = impl_->published.sequence.load(std::memory_order_acquire);
-        if (before == after) {
-            return result;
-        }
-    }
+    return impl_->published.clock();
 }
 
 audio::AudioMetricsSnapshot SdlAudioTransport::metrics() const noexcept {
@@ -411,53 +387,7 @@ audio::EffectiveAudioSettings SdlAudioTransport::effectiveSettings() const noexc
     if (!impl_) {
         return emptyEffectiveSettings();
     }
-
-    struct SnapshotCache final {
-        const Impl* owner{};
-        audio::EffectiveAudioSettings settings = emptyEffectiveSettings();
-    };
-    thread_local SnapshotCache cache;
-    if (cache.owner != impl_.get()) {
-        cache.owner = impl_.get();
-        cache.settings = emptyEffectiveSettings();
-    }
-
-    constexpr std::uint32_t maxAttempts = 8;
-    for (std::uint32_t attempt = 0; attempt < maxAttempts; ++attempt) {
-        const auto before = impl_->published.sequence.load(std::memory_order_acquire);
-        if ((before & 1U) != 0) {
-            continue;
-        }
-
-        audio::EffectiveAudioSettings result;
-        result.sourceSampleRate =
-            impl_->published.effectiveSourceSampleRate.load(std::memory_order_relaxed);
-        result.sourceChannels =
-            impl_->published.effectiveSourceChannels.load(std::memory_order_relaxed);
-        result.deviceSampleRate =
-            impl_->published.effectiveDeviceSampleRate.load(std::memory_order_relaxed);
-        result.deviceChannels =
-            impl_->published.effectiveDeviceChannels.load(std::memory_order_relaxed);
-        result.deviceBufferFrames =
-            impl_->published.effectiveDeviceBufferFrames.load(std::memory_order_relaxed);
-        result.targetQueueMs =
-            impl_->published.effectiveTargetQueueMs.load(std::memory_order_relaxed);
-        result.refillLowWaterMs =
-            impl_->published.effectiveRefillLowWaterMs.load(std::memory_order_relaxed);
-        result.estimatedOutputLatencyMs = std::bit_cast<double>(
-            impl_->published.effectiveEstimatedOutputLatencyBits.load(std::memory_order_relaxed));
-        result.formatConverted =
-            impl_->published.effectiveFormatConverted.load(std::memory_order_relaxed) != 0;
-        result.defaultRouteMayMigrate =
-            impl_->published.effectiveDefaultRouteMayMigrate.load(std::memory_order_relaxed) != 0;
-
-        const auto after = impl_->published.sequence.load(std::memory_order_acquire);
-        if (before == after && (after & 1U) == 0) {
-            cache.settings = result;
-            return result;
-        }
-    }
-    return cache.settings;
+    return impl_->published.effectiveSettings();
 }
 
 auto SdlAudioTransport::prepareReplacement(audio::AudioClipHandle handle, double positionMs)

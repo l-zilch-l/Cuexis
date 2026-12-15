@@ -87,6 +87,12 @@ canonical bytes/order 和合法输入结果是兼容合同。
 首次读取、切换对象或错过发布等情况下若没有匹配缓存，返回默认样本 `Stopped`、0 ms、`discontinuityId = 0`。
 调用方不能据此推断采样新鲜度或设备刚刚停止。
 
+SDL 音频传输的 `snapshot()` 和 `effectiveSettings()` 可并发读取。发布者写完备用槽后切换，
+若写入停在中途，读取方仍可取得前一份完整结果。每次读取最多尝试 8 次，不分配、不等待、不抛异常。
+若每次都遇到覆盖，返回空时钟观察或空设备设置。`PlaybackState::Empty` 也可表示尚未装载或已卸载，
+不能作为源时钟样本提交给 `HostClock`。SDL 音频子系统和传输的非空对象须在创建线程移动和析构，
+违反该约束会调用 `std::terminate()`。上述并发读取要求对象一直存活。
+
 ## 失败与边界
 
 - NaN、无穷值、负 viewport 或无效 timing offset 必须通过 Result/diagnostics 拒绝。
