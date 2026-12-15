@@ -218,6 +218,7 @@ struct PlaybackSession::State final {
     // Both are pure values copied from the prepared candidate; extraction reads them in the same
     // owner/descriptor window as the snapshot and projection.
     std::vector<experimental::FrameFraming> framings;
+    std::optional<double> presentationEndMs;
     std::optional<PresentationCandidateToken> committedPresentationToken;
     void publishPresentation(internal::presentation::Mutation& mutation,
                              detail::CommittedPresentationState descriptor) noexcept {
@@ -386,6 +387,7 @@ struct PreparedPlayback::State final {
     // Prepared pure framing values. The source prepare path leaves this empty until an author
     // Chart v5 reader or the library-internal test wiring attaches a validated table.
     std::vector<experimental::FrameFraming> framings;
+    std::optional<double> presentationEndMs;
     SessionState committedState{SessionState::Ready};
     std::optional<detail::PreparedPresentation> presentation;
     std::uint64_t candidateGeneration{};

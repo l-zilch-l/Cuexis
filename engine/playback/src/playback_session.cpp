@@ -418,6 +418,7 @@ auto PlaybackSession::State::unloadContent() -> core::Result<void> {
     parameters = {};
     presentation.reset();
     framings.clear();
+    presentationEndMs.reset();
     committedPresentationToken.reset();
     sessionState = SessionState::Empty;
     publishPresentation(*mutation, {});

@@ -2,10 +2,12 @@
 
 // Library-internal access to the committed framing table and the laid-out frame builder. Tests use
 // attachFramings to place an already validated in-memory table on a fresh PreparedPlayback before
-// the real commit, extraction and renderer path. Nothing here is exported or installed.
+// the real commit, extraction and renderer path. Only the committed endpoint crosses the DLL
+// boundary. This header is never installed.
 
 #include <cuexis/core/result.hpp>
 #include <cuexis/playback/experimental/frame_layout.hpp>
+#include <cuexis/playback/playback_export.hpp>
 
 #include <cstdint>
 #include <numeric>
@@ -19,6 +21,9 @@ class PreparedPlayback;
 namespace detail {
 
 struct FrameLayoutAccess final {
+    // For silent content, zero is a static scene and nullopt requires an explicit Stop.
+    [[nodiscard]] static CUEXIS_PLAYBACK_API auto presentationEndMs(const PlaybackSession&)
+        -> core::Result<std::optional<double>>;
     // Owning copy through the existing Prepared owner/validity checks.
     [[nodiscard]] static auto framings(const PreparedPlayback&)
         -> core::Result<std::vector<experimental::FrameFraming>>;

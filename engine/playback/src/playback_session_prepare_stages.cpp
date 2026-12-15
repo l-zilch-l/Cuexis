@@ -366,6 +366,14 @@ assembleResourceIdentities(std::span<const chart::ChartResourceRequirement> requ
         if (!bound)
             return core::unexpected(std::move(bound.error()));
     }
+    // Only a bound scene can determine the tail, including the compiled timing map and Stops.
+    if (!artifact.audioSourceLease) {
+        auto end =
+            runtime::detail::CompiledSamplingAccess::presentationEndMs(*runtimePrepared.prepared);
+        if (!end)
+            return core::unexpected(std::move(end.error()));
+        artifact.presentationEndMs = *end;
+    }
     artifact.preparedRuntime = std::move(*runtimePrepared.prepared);
     return {};
 }

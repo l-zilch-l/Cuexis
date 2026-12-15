@@ -523,6 +523,7 @@ auto PlaybackSession::prepare(PlaybackSource&& source, PlaybackMode mode,
         prepared->audioSourceLease = std::move(audioSourceLease);
         prepared->targetFrame = committedFrame;
         prepared->framings = std::move(artifact.framings);
+        prepared->presentationEndMs = artifact.presentationEndMs;
         prepared->committedState = replacement ? state_->sessionState : SessionState::Ready;
         prepared->presentation = std::move(artifact.presentation);
         prepared->candidateGeneration = state_->nextCandidateGeneration++;
@@ -694,6 +695,7 @@ auto PlaybackSession::commit(PreparedPlayback&& prepared) -> core::Result<void> 
     state_->sessionState = candidate.committedState;
     state_->presentation = std::move(candidate.presentation);
     state_->framings = std::move(candidate.framings);
+    state_->presentationEndMs = candidate.presentationEndMs;
     state_->committedPresentationToken =
         committedToken ? std::optional<PresentationCandidateToken>{*committedToken} : std::nullopt;
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)

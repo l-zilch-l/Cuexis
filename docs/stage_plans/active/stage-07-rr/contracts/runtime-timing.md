@@ -2,9 +2,9 @@
 
 状态：candidate
 
-更新日期：2026-12-05
+更新日期：2026-12-16
 
-实现状态：未实施。
+实现状态：部分实施（未验收）。当前源码已接入无音轨表现尾的 runtime prepared 计算、Playback committed access 与 T-14 玩家接线；未完成或未验证的部分仍按任务卡和证据判定，本文不据接线宣称验收通过。
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.contract-runtime-timing
@@ -123,10 +123,12 @@ Packed 的离线读写和工具校验在 candidate=OFF 时仍有消费者，不�
 | 组合 | 消费契约 |
 | --- | --- |
 | R1 默认 static/shared | 普通 Playback 不连候选，static 保留当前 `Cuexis::InternalJudgement`，shared 导出及安装头保持 R1 当时的基线。 |
-| R5（T-06）后默认/实验 shared | 两种 Playback 库均精确导出 `computeContentRect`、`computeFrameLayout`、`preparedFramings`、`extractLaidOutFrame`、`relayoutRetainedFrame` 与 `LaidOutFrame` 跨库所需的移动、析构及只读访问成员，具体签名及白名单依[帧布局合同](render-player-writer.md)。声明只维护在 `engine/playback/experimental_include/cuexis/playback/experimental/frame_layout.hpp`；默认源码构建仅向实际仓内消费者提供 PRIVATE include，不安装该头；实验 SDK 经 `FILE_SET HEADERS` 安装。默认不增加候选 Reader/Gameplay 依赖，既有公共类布局不变。 |
+| R5（T-06）后默认/实验 shared | 两种 Playback 库均精确导出 `computeContentRect`、`computeFrameLayout`、`preparedFramings`、`extractLaidOutFrame`、`relayoutRetainedFrame`；另仅为仓内 app/worker 导出 build-private `FrameLayoutAccess::presentationEndMs`（其 internal 头不安装）；`LaidOutFrame` 跨库所需的移动、析构及只读访问成员，具体签名及白名单依[帧布局合同](render-player-writer.md)。声明只维护在 `engine/playback/experimental_include/cuexis/playback/experimental/frame_layout.hpp`；默认源码构建仅向实际仓内消费者提供 PRIVATE include，不安装该头；实验 SDK 经 `FILE_SET HEADERS` 安装。默认不增加候选 Reader/Gameplay 依赖，既有公共类布局不变。 |
 | ABI 收口后默认 | `Cuexis::Playback` 和原组件，static 随装所需内部归档（含 `InternalTiming`），无候选头和候选 archive；shared 只从公共库消费。 |
 | 实验 static/shared | 独立前缀，`Cuexis_ALLOW_EXPERIMENTAL=ON`。消费者链接 `Cuexis::Playback`；static 私有链接归档随装，shared 保留旧符号并新增下文精确表列的实验 facade 与仓内符号。内部头不安装，内部符号无 SDK 承诺；CLI 仅源码树消费。 |
 | D-19 通过后 | 候选组件 `Judgement`、导出 `Cuexis::Judgement`；安装 `judgement_session.hpp`、`timebase_tick.hpp`、`phase_types.hpp`、`prepared_identity.hpp`、`prepared_gameplay{,_records}.hpp`、`advance.hpp` 及直接运行依赖头与 `judgement_export.hpp`，不装作者头。 |
+
+**无音轨表现尾的内部 access（接线事实，未验收）。** `CompiledSamplingAccess::presentationEndMs(const PreparedRuntimeSession&)` 位于 `engine/runtime/internal/cuexis/runtime/compiled_sampling.hpp`，是 `prepareRuntimeStage` 在 bind 后为无音轨 artifact 调用的 build-private runtime 辅助，返回 `core::Result<std::optional<double>>`；该值随 prepared/committed Playback 状态保存。其 include 根为 PRIVATE，`cuexis_runtime` 当前为 static，该头不安装，也不承诺 SDK/ABI。提交后 `FrameLayoutAccess::presentationEndMs(const PlaybackSession&)` 位于 `engine/playback/internal/cuexis/playback/frame_layout_access.hpp`，只读取这一已提交值；该 internal 头同样不安装。shared Playback 仅让该 accessor 带 `CUEXIS_PLAYBACK_API` 作为仓内 session worker/Player 的跨 DLL build seam，它不是公共 API，其他 access 不因该方法获得导出承诺。该接线不替代合同验收或 `Completed` settlement 的独立事实。
 
 按 [D-19 分组迁移共识](../architecture-design.md#d-19-sdk-示例与宿主试用)逐组执行兼容新增和稳定后退出。兼容新增阶段提供 `cuexis/playback/experimental/{gameplay,gameplay_realtime,gameplay_replay}.hpp`，命名空间 `cuexis::playback::experimental`；保留对应旧成员与符号并公告弃用。每组至少经历一个实际发布的过渡版本，旧入口持续保留至替代入口稳定、适用迁移证据通过并获准退出。具体发布版本逐组裁定，不预排统一删除版本。
 

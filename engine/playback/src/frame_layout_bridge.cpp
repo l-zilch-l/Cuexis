@@ -164,6 +164,14 @@ using experimental::SelectedFrameLayout;
 
 } // namespace
 
+auto FrameLayoutAccess::presentationEndMs(const PlaybackSession& session)
+    -> core::Result<std::optional<double>> {
+    auto committed = PresentationAccess::state(session);
+    if (!committed)
+        return core::unexpected(std::move(committed.error()));
+    return session.state_->presentationEndMs;
+}
+
 auto FrameLayoutAccess::framings(const PreparedPlayback& prepared)
     -> core::Result<std::vector<FrameFraming>> try {
     if (!prepared.state_ || !prepared.state_->ownerThread.isCurrent() || !prepared.valid()) {

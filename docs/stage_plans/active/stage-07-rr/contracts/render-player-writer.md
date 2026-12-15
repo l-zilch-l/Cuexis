@@ -2,9 +2,9 @@
 
 状态：candidate
 
-更新日期：2026-12-15
+更新日期：2026-12-16
 
-实现状态：部分实施。应用目录与根配置迁移（F313/F316 的目录与构建方向）已实施；P5 内部 Writer 与显式迁移（T-16 S1–S7）已实施并通过库/进程验收（两个 checked 写重载、v4 差分写、迁移 `chart.migration.data_loss`、`cuexis_chart_migrator` 帮助/退出/提交恢复行为、RR-F143 Windows worker 宽路径、`chart.writer.identity_loss`）。S8 已删除旧 `ChartWriter::write(ChartDocument)` 与 `writeV4` 过渡入口及对应 parity/characterization 引用，production/test-only 调用方均已清零。其余候选能力未实施。
+实现状态：部分实施。应用目录与根配置迁移（F313/F316 的目录与构建方向）已实施；P5 内部 Writer 与显式迁移（T-16 S1–S7）已实施并通过库/进程验收（两个 checked 写重载、v4 差分写、迁移 `chart.migration.data_loss`、`cuexis_chart_migrator` 帮助/退出/提交恢复行为、RR-F143 Windows worker 宽路径、`chart.writer.identity_loss`）。S8 已删除旧 `ChartWriter::write(ChartDocument)` 与 `writeV4` 过渡入口及对应 parity/characterization 引用，production/test-only 调用方均已清零。其余候选能力仍按任务卡和证据逐项判定，不据局部接线宣称已验收或完成。
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.contract-render-player-writer
@@ -347,6 +347,8 @@ Retry/Reload 受理时锁定事务和未来 epoch；旧局已有的玩家 Pause 
 **自然结束与 Stop。** 不加结束管理器、公开/API 命令、固定等待、作者字段。普通有音轨以该局有效 EOF 完成；有音轨游玩须既收到有效 EOF，又已实际推进/结算所有本局判定义务。若仍有尾段，Player 复用 `ExecutionHost::beginTail` → 既有 `SessionTailStart` → `PlaybackSession::beginRealtimeTail`；确认旧 segment 的 capture 前缀并换新 `clockSegment`，保持 `RunKey`。后继路径按 [runtime/timing 的 EOF 尾段](runtime-timing.md#playback-时钟与实时准入) 适配 `RealtimeClock::startTail/sampleTail`：普通 `sampleCompiledClock` 对设备 EOF/paused 仍返回冻结位置；Playback 从有效 EOF 的一次校正逻辑锚走独立 tail 分支，沿真实活动单调时间按 1:1 采样，设备 correction/Chart offset 不再应用，输入和显示偏移各在分支转换时应用一次。首样本不倒退，Pause 冻结，Resume 换 segment 且从冻结点接续。用已准备义务与获准的时钟/输入边界产生原 tail 参数，不从工具取得 test-only deadline。无可信 EOF、过期或倒退时走 D-12 故障冻结，零推测推进。控制者只合并同局事实：义务先清等有效 EOF，EOF 先到等尾段实际结清；齐备即结束，不因时钟数字或空队列直接完局，不人为增加画面等待。
 
 **无音轨终点。** 在 prepare/commit 时从已绑定到该场景的表现程序计算内容尾，取 0 与有效有限记录末点的最大值：连续行为取 end，离散步进取最后事件时刻，有限动画实例（含已展开模板）取 `start + duration × durationScale × iterations` 的已编译末点（没有 scale/iterations 的记录按 1）。使用各版本既有时间域及编译映射，含实际 Stop 积分。有效记录来自已编译的实际绑定，至少有一个解析后可写且未被掩码排除的属性或步进。静态属性、空实例、终值保持、未绑定声明和编译期可证明始终零权重的记录不延长。包含有效连续轨或离散步进的无限绑定没有有限尾，须显式 Stop；不按逐帧可见性或实时权重猜测已结束。空/纯静态内容尾为 0，非法边界传播原 prepare/编译错误。Playing 后首次有效推进达到或跨过有限尾，普通无音轨即锁定结束事实；实时无音轨还须同局实际 seal 到所有必要判定义务并无待处理前缀。两事实可先后成立；不得由时间数值或空队列推断结算完成。到达尾的最后正常 Playback 帧沿既有呈现门禁；未取得有效呈现租约的末帧可放弃，不为等待画面延长运行。无音轨使用 Chart 单调时钟；终点仅用于会话结束，不限制已接受的普通 Seek。
+
+**无音轨终点的内部接线与边界（2026-12-16，未验收）。** `CompiledSamplingAccess::presentationEndMs` 在 `prepareRuntimeStage` 的 runtime 准备/bind 阶段计算无音轨内容尾，并随 prepared/committed Playback 状态保存；提交后 `FrameLayoutAccess::presentationEndMs` 只读该已提交值。T-14 的 realtime start 在仓内 `SessionRealtimeStarted` 中把该 optional 交到 `ExecutionHost`，Player 以 `silentEndReached` 单独锁定表现尾；`naturalSettled` 仍须来自实际 `Completed` settlement，两者齐备才走 `finishNatural`，不得由时间值推断结算完成。两处 access 头都是 build-private、不安装：runtime 头使用 PRIVATE include 且 `cuexis_runtime` 为 static；Playback internal 头不安装，shared Playback 仅让该 accessor 带 `CUEXIS_PLAYBACK_API` 作为仓内 app/worker 的跨 DLL build seam，不构成公共 SDK/ABI。此段记录接线事实，不改变本节语义，也不表示相应验收已通过。
 
 **Stop 截止。** 控制者按串行次序只受理一次本局收尾，使用当时已核验的逻辑 cutoff C（已暂停则用已确认的冻结位置）。实时 Stop 走既有会话 owner 任务，由 Playback 调 [runtime/timing 的 `detail::advanceStopCut`](runtime-timing.md#prepared-与当次推进) 作为唯一 Stop 结算入口。owner 按下述接线先收齐完整 capture 前缀并完成 canonical 接收编号，再读取上界、锁定并关闭 kernel 接收，结算到含端 C；关闭后到达的输入不获编号，已接受但未调度、且原规则生效 tick ≤ C 的输入仍结算，未到期音符/Hold 不补 Miss。不能直接 `advance(C)` 或伪造 `C+closeThreshold`。截止/接收前缀不可证明或结算故障时停播并保留已封事实和诊断，不交付正常结果。自然结束沿普通推进完成，共用后续已有清理；重复 Stop/EOF 不再进结算。
 

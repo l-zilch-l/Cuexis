@@ -74,6 +74,7 @@ struct PrepareArtifact final {
     std::optional<assets::AudioSourceLease> audioSourceLease;
     std::unique_ptr<runtime::RuntimeSession> runtimeSession;
     std::optional<runtime::PreparedRuntimeSession> preparedRuntime;
+    std::optional<double> presentationEndMs;
     std::optional<detail::PreparedPresentation> presentation;
     std::optional<RuntimeFrame> committedFrame;
     std::optional<SnapshotLayout> snapshotLayout;
