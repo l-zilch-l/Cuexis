@@ -229,11 +229,12 @@ class FrameObservationLedger final {
     struct CoverageInterval final {
         std::uint64_t first{}, last{};
     };
-    // `lossEvents` is the known missing-record count: every individually identified loss adds one,
-    // and an uncountable source contributes its known lower bound. `exactLossCount` is true only
-    // when every loss source was counted individually (no range/unknown-cardinality source) and
-    // the known-loss counter did not saturate. It never claims complete observation: an observed
-    // Unknown receipt keeps it false.
+    // `lossEvents` is the known missing-record count: every individually identified missing record
+    // adds one, and an unknown-cardinality source contributes its known lower bound. A feedback
+    // record moved into a still-queryable tombstone is not missing; it adds one only when the
+    // tombstone is actually evicted or expires. `exactLossCount` is true only when every missing
+    // record was counted individually (no range/unknown-cardinality loss), the counter did not
+    // saturate, and no explicit unknown-evidence marker was raised.
     struct CoverageView final {
         std::span<const CoverageInterval> incomplete;
         std::uint64_t retainedFirst{}, retainedLast{}, lossEvents{};
@@ -286,17 +287,22 @@ class FrameObservationLedger final {
     }
     // Observation loss never stops the execution or owns payload lifetime.
     //
-    // Loss-source classification (RR-F420; a source is exact only when each lost record is
+    // Loss-source classification (RR-F420; a source is exact only when each missing record is
     // individually identified):
-    // - exact, +1 `lossEvents` per record: attempt eviction (`dropAttempt`), feedback eviction
-    //   (`dropFeedback`), tombstone trim/expiry/overwrite. They add no unknown marker while the
-    //   affected evidence is known; evicting a submitted/transferred attempt whose present
-    //   receipt is unknown raises the marker only when it turns a created feedback observation
-    //   into `UnknownEvidence`, so an incomplete observation cannot read as exact evidence.
+    // - exact, +1 `lossEvents` per missing record: attempt eviction (`dropAttempt`) and actual
+    //   feedback tombstone eviction/trim/expiry. Moving a feedback record into a tombstone that can
+    //   still be queried does not add a loss; overwriting a tombstone, trimming it, or letting it
+    //   expire adds one exactly once. These add no unknown marker while the affected evidence is
+    //   known; evicting a submitted or dispatched attempt whose present receipt is unknown raises
+    //   the marker only when it turns a created feedback observation into `UnknownEvidence`, so an
+    //   incomplete observation cannot read as exact evidence.
     // - unknown cardinality, +1 known lower bound and a `recordMissing()` marker: `coverageLost`
-    //   (range/count not enumerable), `receiptLost` (receipt ranges are merged, so the number of
-    //   lost receipts in the range is not known) and `historyMiss` (history unavailable; the
-    //   missing-record count is not derivable, so it adds no known lower bound).
+    //   (range/count not enumerable) and `receiptLost` (receipt ranges are merged, so the number of
+    //   lost receipts in the range is not known). Without a reliable frame range, `coverageLost`
+    //   adds no interval or source flag; a reliable range is recorded as an incomplete interval
+    //   without inventing a source flag.
+    // - unavailable history: `historyMiss` only adds a `recordMissing()` marker and
+    //   `historyMisses`, never a known lower bound.
     // - observed Unknown receipt, receipt deadline expiry, expiry with an unresolved attempt: the
     //   record exists, so they only raise the unknown-evidence marker; `exactLossCount` stays
     //   false because incomplete observation must not read as complete evidence.
@@ -343,6 +349,9 @@ class FrameObservationLedger final {
     void recordMissing() noexcept;
     // Known, individually identified loss: saturates at UINT64_MAX instead of wrapping.
     void recordKnownLoss() noexcept;
+    // Coverage loss with a frame range known to belong to this ledger: record the known lower
+    // bound and the actual incomplete interval without inventing a source flag.
+    void coverageLostForRange(std::uint64_t first, std::uint64_t last) noexcept;
     void dropAttempt(std::size_t) noexcept;
     void dropFeedback(std::size_t) noexcept;
     void trim(std::size_t needed) noexcept;
