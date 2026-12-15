@@ -34,8 +34,12 @@ class PublicationRead final {
     auto operator=(PublicationRead&&) noexcept -> PublicationRead& = delete;
     PublicationRead(const PublicationRead&) = delete;
     ~PublicationRead();
-    auto metadata() const -> core::Result<std::reference_wrapper<const PublicationMetadata>>;
-    auto fact(std::uint64_t ordinal) const -> core::Result<PublicationFact>;
+    // The read must outlive the returned borrows. Never lend from a temporary read.
+    auto
+    metadata() const&& -> core::Result<std::reference_wrapper<const PublicationMetadata>> = delete;
+    auto fact(std::uint64_t) const&& -> core::Result<PublicationFact> = delete;
+    auto metadata() const& -> core::Result<std::reference_wrapper<const PublicationMetadata>>;
+    auto fact(std::uint64_t ordinal) const& -> core::Result<PublicationFact>;
 
   private:
     friend struct PublicationAccess;
