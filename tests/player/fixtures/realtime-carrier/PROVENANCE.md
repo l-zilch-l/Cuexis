@@ -339,3 +339,22 @@ ctest --test-dir E:\Cuexis-latest\out\build\candidate-shared-debug -C Debug `
 an OS open count. The real-player evidence scope is a Windows candidate Shared
 Debug run; concurrent TOCTOU, Release/formal entry, and physical input/audio
 device coverage are outside that run.
+
+### Real-process readiness checks
+
+The silent Debug swap case primes A and waits for the script to verify the
+replacement and publish its marker. The Player keeps pumping window events.
+Time spent waiting for that marker does not advance the silent fixture or allow
+gameplay capture. The existing 15-second deadline still applies. Retry, Reload
+and Quit offsets start at the observed marker.
+
+`f506_delayed_source_swap` deliberately holds the marker for at least 3.5 seconds.
+It uses the same A/B identity, logical read, epoch and paused-state assertions
+as `f506_retry_reload_source_swap`. Both require zero Stop and CompletedRun events.
+
+`reload_close_failure` injects one cleanup error when F5 closes the previous run.
+The second attempt completes cleanup. The process must still exit with code 1,
+report the first error, and publish no replacement run. The diagnostic reports
+elapsed time across all close attempts. `rendererCloseUs` measures the interval
+from entry into renderer close to entry into audio close. It is `unknown` when
+both boundaries were not observed. This interval is not a driver call timing.

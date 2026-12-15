@@ -812,7 +812,8 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
     const auto testRetryFrame = testHookFrame("CUEXIS_PLAYER_TEST_PRESS_R_AFTER_FRAMES");
     const auto testReloadFrame = testHookFrame("CUEXIS_PLAYER_TEST_PRESS_F5_AFTER_FRAMES");
     const auto testReadyPath = testHookPath("CUEXIS_PLAYER_TEST_F506_READY_FILE");
-    const auto testReadyDeadline = nowUs() + 15'000'000;
+    const auto testReadyStart = nowUs();
+    const auto testReadyDeadline = testReadyStart + 15'000'000;
     const SDL_WindowID testWindowId =
         SDL_GetWindowID(static_cast<SDL_Window*>(window.lease().nativeHandle()));
     const auto pushTestKey = [testWindowId](SDL_Scancode scanCode, bool pressed = true) {
@@ -947,11 +948,15 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
 #endif
 #if defined(CUEXIS_PLAYER_TEST_HOOKS)
         ++realtimeFrameCount;
-        // Optional script-published marker: keep pumping events without injecting keys until the
-        // carrier swap has been verified; subsequent offsets are relative to the observed frame.
+        // The silent swap fixture is already primed. Pump the window, but do not advance its
+        // clock or admit gameplay capture while the external script verifies the replacement.
         if (testReadyPath && !testReadyObserved) {
+            if (host->hasAudio())
+                throw Failure{error("The source swap test requires a silent clock")};
             std::error_code readyError;
             if (std::filesystem::is_regular_file(*testReadyPath, readyError)) {
+                anchorUs += nowUs() - testReadyStart;
+                readyForCapture = true;
                 testReadyObserved = true;
                 testGateBaseFrame = realtimeFrameCount;
                 logger.info(
@@ -962,6 +967,11 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                         " escapeAfter=" + std::to_string(testEscapeFrame.value_or(0)));
             } else if (nowUs() >= testReadyDeadline) {
                 throw Failure{error("F506 readiness marker was not observed before timeout")};
+            } else {
+                readyForCapture = false;
+                take(pumpMain());
+                std::this_thread::sleep_for(std::chrono::milliseconds{1});
+                continue;
             }
         }
         if (testReadyObserved) {

@@ -135,6 +135,7 @@ $hooks = @{
     retry_reload        = @{ R = '40'; F5 = '80'; Escape = '120' }
     # F506 offsets are frames after the test-only readiness marker opens the input gate.
     f506_retry_reload_source_swap = @{ R = '120'; F5 = '200'; Escape = '280' }
+    f506_delayed_source_swap = @{ R = '120'; F5 = '200'; Escape = '280'; SwapDelayMs = 3500 }
     reload_close_failure = @{ R = '40'; F5 = '80'; Escape = '200'; CloseFail = '1' }
     close_failure       = @{ S = $null; R = $null; Escape = '200'; CloseFail = '1' }
     close_budget_exhausted = @{ S = $null; R = $null; Escape = '200'; CloseFail = '2' }
@@ -184,7 +185,7 @@ if ($hooks.FrozenResume) { $env:CUEXIS_PLAYER_TEST_FROZEN_RESUME = $hooks.Frozen
 $configurationName = if ($Case -eq 'frozen_resume') { 'frozen-resume-configuration.json' }
                      else { 'gameplay-configuration.json' }
 $candidateEntryPath = 'assets/charts/aa-main.cuexis.chart.json.capsule.5'
-$isF506SourceSwap = $Case -eq 'f506_retry_reload_source_swap'
+$isF506SourceSwap = $Case -in @('f506_retry_reload_source_swap', 'f506_delayed_source_swap')
 $candidateFixturePath = Join-Path $Fixture 'candidate.cxc'
 $carrierPath = $candidateFixturePath
 $f506OriginalCarrierSha = $null
@@ -322,6 +323,8 @@ if ($isF506SourceSwap) {
         $process.Refresh()
         Stop-With-Failure "F506 process exited before the carrier swap (exit=$($process.ExitCode))"
     }
+    # Keep the external handshake pending beyond the silent fixture's natural end.
+    if ($hooks.SwapDelayMs) { Start-Sleep -Milliseconds $hooks.SwapDelayMs }
     $stagedReplacementPath = Join-Path $temporaryDirectory 'candidate-b.staged.cxc'
     [System.IO.File]::Copy($f506ReplacementSource, $stagedReplacementPath, $false)
     if ((Get-Sha256Hex $stagedReplacementPath) -cne $f506ReplacementCarrierSha) {
@@ -522,7 +525,7 @@ if ($text.Contains('player.failure')) { Stop-With-Failure 'player reported playe
 if ($stopExpected -and $stopCount -ne 1) { Stop-With-Failure "Stop count $stopCount, expected 1" }
 if ($stopExpected -and $completedCount -ne 1) { Stop-With-Failure "CompletedRun count $completedCount, expected 1" }
 $retryMatches = [regex]::Matches($text, 'player\.execution\.retry.*?runEpoch=(\d+)->(\d+)')
-$retryExpected = $Case -in @('retry_stop', 'retry_reload', 'retry_cxc_entry', 'f506_retry_reload_source_swap')
+$retryExpected = $isF506SourceSwap -or $Case -in @('retry_stop', 'retry_reload', 'retry_cxc_entry')
 if ($retryMatches.Count -ne [int]$retryExpected) {
     Stop-With-Failure "Retry count $($retryMatches.Count), expected $([int]$retryExpected)"
 }
@@ -530,7 +533,7 @@ if ($retryExpected -and
     [uint64]$retryMatches[0].Groups[2].Value -ne ([uint64]$retryMatches[0].Groups[1].Value + 1)) {
     Stop-With-Failure 'Retry did not advance runEpoch exactly once'
 }
-if ($Case -in @('retry_reload', 'f506_retry_reload_source_swap') -and
+if (($isF506SourceSwap -or $Case -eq 'retry_reload') -and
     $text -notmatch '(?s)player\.execution\.retry.*player\.execution\.reload[^\r\n]*state=paused') {
     Stop-With-Failure 'F5 after Retry did not complete paused'
 }
@@ -612,7 +615,7 @@ if ($isF506SourceSwap) {
     }
     Write-Output "F506 source verified: reads=1/1/2 gateFrame=$($gateMarker.Groups[1].Value) A=$($startupIdentity.Substring(0, 8)) B=$($reloadIdentity.Substring(0, 8)) reloadState=$reloadState"
 }
-if ($Case -in @('quit_only', 'retry_reload', 'f506_retry_reload_source_swap')) {
+if ($isF506SourceSwap -or $Case -in @('quit_only', 'retry_reload')) {
     if ($stopCount -ne 0) { Stop-With-Failure "Quit-only run sealed $stopCount Stop(s)" }
     if ($completedCount -ne 0) { Stop-With-Failure "Quit-only run delivered $completedCount CompletedRun(s)" }
 }
