@@ -4,6 +4,7 @@
 #include <cuexis/core/result.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <utility>
 #include <vector>
@@ -16,6 +17,9 @@ struct CompiledBehaviorTiming final {
     std::vector<std::vector<std::pair<std::int64_t, std::int64_t>>> eventTracks;
 };
 struct CompiledSamplingAccess final {
+    // Inspect only the bound prepared program. An unbounded writer has no finite endpoint.
+    [[nodiscard]] static auto presentationEndMs(const PreparedRuntimeSession&)
+        -> core::Result<std::optional<double>>;
     [[nodiscard]] static auto bind(PreparedRuntimeSession&, std::span<const CompiledBehaviorTiming>)
         -> core::Result<void>;
 };

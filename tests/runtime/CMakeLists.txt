@@ -1,6 +1,7 @@
 add_executable(cuexis_runtime_tests
     animation_runtime_tests.cpp
     behavior_runtime_tests.cpp
+    compiled_sampling_tests.cpp
     migration_equivalence_tests.cpp
     runtime_session_tests.cpp
     ../pd/runtime_transaction_tests.cpp

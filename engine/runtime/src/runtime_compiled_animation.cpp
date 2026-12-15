@@ -81,6 +81,96 @@ struct Boundaries final {
     }
 };
 
+auto animationEndMs(const RuntimeEvaluationState& state, const chart::TimingMap& legacy,
+                    const chart::ResolvedClipInstance& instance, const chart::AnimationClip& clip)
+    -> core::Result<double> {
+    const auto count = static_cast<std::int64_t>(instance.iterations.count);
+    if (count <= 0 || instance.durationScale.numerator() <= 0 ||
+        clip.durationBeats.numerator() <= 0)
+        return core::unexpected(timeRange());
+    if (state.compiledMap) {
+        auto start = exactBeat(instance.startBeat);
+        auto scale = exactBeat(instance.durationScale);
+        auto duration = exactBeat(clip.durationBeats);
+        if (!start || !scale || !duration)
+            return core::unexpected(timeRange());
+        auto end = Boundaries{*state.compiledMap, *start, *scale, *duration}.tick(count);
+        if (!end)
+            return core::unexpected(std::move(end.error()));
+        return static_cast<double>(*end) / 1000.0;
+    }
+    auto cycles = chart::RationalBeat::create(count, 1);
+    if (!cycles)
+        return core::unexpected(std::move(cycles.error()));
+    auto duration = chart::multiplyRationalBeats(clip.durationBeats, instance.durationScale);
+    if (!duration)
+        return core::unexpected(std::move(duration.error()));
+    auto elapsed = chart::multiplyRationalBeats(*duration, *cycles);
+    if (!elapsed)
+        return core::unexpected(std::move(elapsed.error()));
+    auto end = chart::addRationalBeats(instance.startBeat, *elapsed);
+    if (!end)
+        return core::unexpected(std::move(end.error()));
+    return legacy.beatToChartTimeMs(end->toDouble());
+}
+
+auto behaviorEndMs(const RuntimeEvaluationState& state, const chart::TimingMap& legacy)
+    -> core::Result<double> {
+    double end = 0.0;
+    for (const auto& binding : state.program.bindings) {
+        const auto index = binding.behavior.value;
+        const auto& definition = state.program.definitions[index];
+        const auto writable = [&](world::PropertyId property) {
+            return state.resolver.resolvedValue(binding.entity, property).has_value();
+        };
+        for (const auto& track : definition.tracks) {
+            if (track.keys.size() < 2 || !writable(track.property))
+                continue;
+            if (!std::isfinite(track.keys.back().chartTimeMs))
+                return core::unexpected(timeRange());
+            end = std::max(end, track.keys.back().chartTimeMs);
+        }
+        // bind() moved the compiled event tracks to the same saved-tick table as the sampler.
+        if (state.compiledMap) {
+            if (index >= state.compiledBehaviorTimings.size() ||
+                index >= state.compiledEvents.size())
+                return core::unexpected(core::Error{"runtime.behavior.compiled_timing_invalid",
+                                                    "Missing bound event timing"});
+            const auto& tracks = state.compiledEvents[index];
+            const auto& timings = state.compiledBehaviorTimings[index].eventTracks;
+            if (timings.size() != tracks.size())
+                return core::unexpected(core::Error{"runtime.behavior.compiled_timing_invalid",
+                                                    "Bound event timing count mismatch"});
+            for (std::size_t i = 0; i < tracks.size(); ++i) {
+                if (!timings[i].empty() && writable(tracks[i].property))
+                    end = std::max(end, static_cast<double>(timings[i].back().second) / 1000.0);
+            }
+        } else {
+            for (const auto& track : definition.eventTracks) {
+                if (track.events.empty() || !writable(track.property))
+                    continue;
+                auto at = legacy.beatToChartTimeMs(track.events.back().endBeat);
+                if (!at)
+                    return core::unexpected(std::move(at.error()));
+                end = std::max(end, *at);
+            }
+        }
+        for (const auto& track : definition.stepTracks) {
+            if (track.events.empty() || !writable(track.property))
+                continue;
+            if (!track.savedTicks.empty()) {
+                end = std::max(end, static_cast<double>(track.savedTicks.back()) / 1000.0);
+            } else {
+                auto at = legacy.beatToChartTimeMs(track.events.back().beat);
+                if (!at)
+                    return core::unexpected(std::move(at.error()));
+                end = std::max(end, *at);
+            }
+        }
+    }
+    return end;
+}
+
 // Inverse Beat chooses only the first probe. Every admission and the final adjacent check use
 // ticks.
 auto activeCycle(const Boundaries& boundaries, const chart::ResolvedClipInstance& instance,
@@ -269,6 +359,74 @@ auto sampleInstance(void* opaque, const chart::ResolvedClipInstance& instance)
 }
 
 } // namespace
+
+auto detail::CompiledSamplingAccess::presentationEndMs(const PreparedRuntimeSession& prepared)
+    -> core::Result<std::optional<double>> {
+    if (!prepared.evaluation_)
+        return core::unexpected(
+            core::Error{"runtime.program.behavior_missing", "No prepared evaluation state"});
+    const auto& state = *prepared.evaluation_;
+    const auto& legacy = prepared.chartRuntime_.timingMap;
+    auto behaviorEnd = behaviorEndMs(state, legacy);
+    if (!behaviorEnd)
+        return core::unexpected(std::move(behaviorEnd.error()));
+    std::optional<double> end{*behaviorEnd};
+    if (!state.animation)
+        return end;
+    const auto& objects = state.animation->objects();
+    if (objects.size() != state.animationBindings.size())
+        return core::unexpected(core::Error{"runtime.animation.binding_missing",
+                                            "Bound animation object count mismatch"});
+    for (std::size_t i = 0; i < objects.size(); ++i) {
+        const auto entity = state.animationBindings[i].entity;
+        for (const auto& layer : objects[i].layers) {
+            if (!(layer.weight > 0.0))
+                continue;
+            for (const auto& group : layer.blendGroups) {
+                if (!(group.weight > 0.0))
+                    continue;
+                for (const auto& instance : group.instances) {
+                    if (!(instance.weight > 0.0))
+                        continue;
+                    const auto* row = state.animation->findClip(instance.clipIdentity);
+                    if (!row)
+                        return core::unexpected(
+                            core::Error{"animation.sample.clip_missing",
+                                        "Compiled animation clip identity is missing"});
+                    const auto& clip = row->clip;
+                    const auto writable = [&](world::PropertyId property) {
+                        return animation::maskAllows(layer.propertyMask, property) &&
+                               animation::maskAllows(instance.propertyMask, property) &&
+                               state.resolver.resolvedValue(entity, property).has_value();
+                    };
+                    const bool writes =
+                        std::ranges::any_of(
+                            clip.tracks,
+                            [&](const auto& track) {
+                                return !track.segments.empty() &&
+                                       writable(animation::animationPropertyId(track.property));
+                            }) ||
+                        std::ranges::any_of(clip.stepTracks, [&](const auto& track) {
+                            return !track.steps.empty() &&
+                                   writable(animation::animationStepPropertyId(track.property));
+                        });
+                    if (!writes)
+                        continue;
+                    if (instance.iterations.infinite) {
+                        end.reset();
+                        continue;
+                    }
+                    auto at = animationEndMs(state, legacy, instance, clip);
+                    if (!at)
+                        return core::unexpected(std::move(at.error()));
+                    if (end)
+                        *end = std::max(*end, *at);
+                }
+            }
+        }
+    }
+    return end;
+}
 
 auto sampleCompiledAnimation(RuntimeEvaluationState& state, chart::RationalBeat rationalBeat,
                              double beat, std::int64_t tick, bool capture)
