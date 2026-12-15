@@ -1,7 +1,7 @@
 # Stage 7-RR 架构设计附页：Player 实时执行与普通播放收敛
 
 状态：active
-更新日期：2026-11-29
+更新日期：2026-12-16
 
 <!-- cuexis-meta
 id: PLAN-stage-07-rr.architecture-design
@@ -201,9 +201,9 @@ D-07 的启动请求、固定用途、失败退出与 D-13–D-15 的局间生�
 
 ### Retry、Reload 与失败（D-13：2026-11-19 owner 已确认的未来设计）
 
-**目标按键（已确认，拟实施）。** Player 的 `R` 触发 Retry。Reload 键位和启动来源、条目选择边界见 [Player 命令与启动](contracts/render-player-writer.md#命令与启动)。该候选合同已选定 `F5=Reload`、无值布尔 `--judge` 及 SDL 物理 scancode 接线，供 T-15 按卡实施；这些是代理在已接受行为边界内细化的当前技术选择，不把 D-07/D-13 的早期记录改写为 owner 逐字批准拼写。后续 D-16 已接受外部行为约束与之共同适用，候选状态只表示尚未生产实现。D-13 不改变 D-05 或实施授权。
+**已确认的按键。** Player 的 `R` 触发 Retry。Reload 键位和启动来源、条目选择边界见 [Player 命令与启动](contracts/render-player-writer.md#命令与启动)。该候选合同已选定 `F5=Reload`、无值布尔 `--judge` 及 SDL 物理 scancode 接线，供 T-15 按卡实施；这些是代理在已接受行为边界内细化的当前技术选择，不把 D-07/D-13 的早期记录改写为 owner 逐字批准拼写。后续 D-16 已接受外部行为约束与之共同适用，候选状态只表示尚未生产实现。D-13 不改变 D-05 或实施授权。
 
-**源码现状。** 普通 Player 的窗口 `R` 映射为 `Reload`：重新读取启动配置所确定的当前来源并执行 `RestartAtZero`；尚无独立的 Retry 按键。启动来源由 `--chart`、`--project`、`--cxc` 之一确定，均未指定时使用默认工程（[选项解析](../../../../app/player/src/player_options.cpp)、[启动默认值与来源端口](../../../../app/player/src/player_app.cpp)）；当前 `R` 接线见[按键绑定](../../../../app/player/src/player_assembly.cpp)、[命令映射](../../../../app/player/src/player_control.cpp)及[来源解析与重载](../../../../app/player/src/player_control_transaction.cpp)。内部 [`PlayerCommand`](../../../../app/player/src/player_control.hpp) 可携带显式 `PlaybackSource`；当前代码仍不提供窗口选谱，旧命令表拒绝 Empty/Failed 的 Reload。此段只记录源码现状，不限制下述有配置来源的首次失败恢复目标。
+**当前接线。** 普通窗口的 `R` 复用当前已准备内容，`F5` 重读已配置来源。首次装载失败后有配置来源时可用 `F5` 重试，成功换版后在零点暂停。没有活动内容时 `Retry` 被拒绝。见[按键绑定](../../../../app/player/src/player_assembly.cpp)、[命令映射](../../../../app/player/src/player_control.cpp)、[事务](../../../../app/player/src/player_control_transaction.cpp)与[命令准入](../../../../app/player_support/src/player_command.cpp)。
 
 **2026-11-20 续议（owner 已接受，实现未开始）。** 会话按 D-15 跨局保留当前已解析的不可变内容和已准备且健康的音频。Owner 接受这部分局间内存开销，优先让 Retry 免于重复加载。本续议不改变 D-05 或实施授权。
 
@@ -225,7 +225,7 @@ D-07 的启动请求、固定用途、失败退出与 D-13–D-15 的局间生�
 - **来源未变重载**：正在播放或暂停 A 且来源仍为 A；Reload 仍重读、解析并校验来源，成功后同样以该版本开从零、暂停、无声的新局，不推进判定，直到显式 Play。
 - **Reload 失败**：分别在 B 的解析、校验、资源不足、解码、判定初始化与设备接入阶段注入失败；验证只清理 B 尝试，保留 A 的不可变内容和已准备音频，报告实际阶段并保持停播，不自动续局。设备受影响时，确认只有恢复或重新接入设备后才允许显式 Retry A；不依赖旧局进度或设备状态回滚。另在成功切换后注入故障，验证按实际当前版本停止和报告，不声称撤销了切换。
 
-现有 Player 对照证据显示，解码准备失败会保留旧 bundle，且当前实际状态仍为 `Playing`（L299）；设备激活失败会保留旧 bundle 但进入 `Failed`（L319）。L299 的继续播放是当前现状证据，与 D-13 未来“Reload 失败即停播”的设计不同；D-13 尚未实现，不能把该测试描述为已满足未来目标。这些测试只说明资源事务现状，不证明 gameplay 状态可整局回滚：[`player_control_load_tests.cpp`（准备失败）](../../../../tests/player/player_control_load_tests.cpp#L299)、[（激活失败）](../../../../tests/player/player_control_load_tests.cpp#L319)。D-13 也不改变未来在同一实机路径内从指定点开始或跳段时的 `Miss` 语义。
+[准备和激活失败用例](../../../../tests/player/player_control_load_tests.cpp)分别核对解码失败和音频替换激活失败。两者都保留已发布的 A，应用进入 `Failed`。解码失败时旧音频暂停，修复解码器后再执行 F5，在起点静音暂停。模式不匹配、仅表现准备失败和退出取消按 [`runReload`](../../../../app/player/src/player_control_transaction.cpp) 的各自路径处理。切换后的故障按已经提交的内容处理。
 
 ### 纯渲染资源重建（D-14：2026-11-19 owner 共识，边界确认，非实现或授权）
 
@@ -237,7 +237,7 @@ D-14 只覆盖纯渲染资源重建：重建后的画面应来自当前已加载
 
 实时游玩若因画面中断暂停，须先显示冻结画面，再等待玩家显式 Resume；用于继续的那次按键不得同时进入游玩判定，恢复前播放位置和判定均不推进。若音频也中断，恢复还须满足 D-12 的安全续局条件。首版不设时长阈值、倒计时或配置项。以上续议不扩大 D-05，不改变 API 或线程，也不构成实现授权。
 
-现状对照：[`player_control_transaction.cpp` 的 `runRebuild`](../../../../app/player/src/player_control_transaction.cpp#L156) 比纯画面恢复更广，会重建 renderer、处理 audio seat、读取来源，并调用 `prepareReload(..., KeepChartTime)`。当尚无 bundle 且处于 `Failed` 时，该路径还会转入 `runLoad`。因此 D-14 不适用于所有 `Rebuild` 或 `Failed` 恢复；现有接线也不表示 D-14 已实现。
+[`PlayerController::runRebuild`](../../../../app/player/src/player_control_transaction.cpp) 在正常状态下重建画面和音频路径并以 `KeepChartTime` 重载来源。在 `Failed` 下只修复画面。仅由画面故障冻结的普通播放，在没有其他暂停原因时自动恢复。`gameplay_.has_value()` 标识会话已装配实时判定适配器，禁止该自动恢复。缺少已加载内容时，使用 `Reload` 重新读取已配置的来源。
 
 以下为未来验收方向，不表示已实现或验证：
 
@@ -264,7 +264,7 @@ D-14 只覆盖纯渲染资源重建：重建后的画面应来自当前已加载
 
 候选规则参考：[RPA 执行合同 §7](../../../formats/rpa-execution-contract.md#7-需要测量的后续门禁)描述候选 profile 的 EOF 尾段路径及生产测量门槛；该合同仍为 candidate，不代表通用生产语义或已实现。无音轨自然终点的候选规则见[Player 收尾合同](contracts/render-player-writer.md#所有权暂停与收尾)；该规则随合同保持 candidate，本段不另作裁定。
 
-现状对照：普通音频 `Ended` 只使应用进入 `Stopped`（[会话测试](../../../../tests/player/player_control_session_tests.cpp#L141)）。候选玩法的 [`runStop`](../../../../app/player/src/player_control_transaction.cpp#L262) 调用 `GameplayControl::Stop` 后会重置适配器；该控制本身还会[替换判定会话](../../../../engine/playback/src/playback_session_realtime.cpp#L481)。因此不能先走旧 Stop 再查询本局成绩。[候选结果对象](../../../../engine/playback/include/cuexis/playback/gameplay_candidate.hpp#L230)可以独立持有取出的结果，但目前尚无 D-15 的统一结算、交付与局清理流程。
+[普通窗口控制器](../../../../app/player/src/player_control_transaction.cpp) 按本局已装配的适配器决定是否发送玩法控制。候选[实时 owner](../../../../app/player/src/player_realtime_owner.cpp) 检查本局宿主、停止状态与 `naturalSettled()`。[帧处理](../../../../app/player/src/execution_host_frame.cpp) 在结清后停止接收入局事件，以 `resultDelivered_` 防止重复交付。结清与取得成绩在清理本局之前完成，显式退出不补交成绩。无音轨会话同时核对表现终点和判定结清。
 
 未来验收方向（不表示已实现或验证）：
 
@@ -416,7 +416,7 @@ Exact 由作者在判定表中配置为非零宽、包含 0、可非对称的半
 
 **普通单击的最后窗口（拟实施）。** 最后一个可命中窗口左闭右开，取 `[start, end)`。以 `[1.000, 1.100)` 秒为例：逻辑时间推进到或越过终点时，先处理此前已提交且时间戳落在窗口内的有效输入；仍未命中且尚无结果的音符只结算一次 `Miss`，发生时间记为窗口终点 `1.100 s`。即使跨帧才越过终点，宿主也从该次 `advance` 取得结果，无需操作系统恰在终点回调。当次结果交付按 [D-24](#d-24-sdk-判定接入与实验扩展)；既有摘要、回放与留存规则不变。
 
-**现有基础。** 候选[作者编译器](../../../../tools/gameplay/gameplay_assembler/src/gameplay_author.cpp#L106)和[成品的 Measure 声明](../../../../engine/gameplay_packed/src/gameplay_capsule_model_internal.hpp#L204)只传递等级标识，未携带各档的误差区间。[内核](../../../../engine/judgement/src/execution_kernel_impl_fold.cpp#L272)在已有等级表且本次判定有时间误差时，按带符号区间选中一档，将其标识与 `Outcome` 一起写入结果。[候选宿主的成绩汇总](../../../../engine/playback/include/cuexis/playback/gameplay_candidate.hpp#L226)列出分数、连击和 Hit/Miss 数量，没有等级明细。
+**实现范围。** 旧[成品的 Measure 声明](../../../../engine/gameplay_packed/src/gameplay_capsule_model_internal.hpp) 保留 `declaredGradeTokens`。当前目标的等级表、区间和计分规则由[编译测试](../../../../tests/judgement/rr_chart_beat_compile_tests.cpp)核对规范顺序。[内核](../../../../engine/judgement/src/execution_kernel_impl_fold.cpp) 在存在等级表并取得时间误差时按带符号区间选档，具体结果见[等级与恢复测试](../../../../tests/judgement/fold_recovery_tests.cpp)。
 
 **未来验收方向。** 作者声明的标识和区间须能经编译成品传到准备阶段。准备时检查区间上下界和标识引用，并验证在声明要评档的误差范围内，每个误差恰好对应一档。用区间重叠、应评档处有空档或引用未声明标识的反例，验证开局前即给出诊断并拒绝该表。
 

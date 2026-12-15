@@ -2,7 +2,7 @@
 
 状态：evidence
 
-更新日期：2026-12-15
+更新日期：2026-12-16
 
 <!-- cuexis-meta
 id: REPORT-stage-07-rr.exit-and-handoff-20261214
@@ -12,6 +12,46 @@ date: 2026-12-14
 -->
 
 ## 结论
+
+### 2026-12-16 技术复核
+
+阶段退出不成立。A-05 不成立，阶段仍 active。T-09 在此提交技术复核结果，最终接受由 owner 决定。A-01 只接受基线和派单。T-13、T-14、T-15 沿用部分成立的卡级范围。Stage 7.5 入场前置仍然有效。
+
+Windows MSVC Debug 冻结源码 `9f8fffd0`。候选 Static 1841/1842（跳过 1）、候选 Shared 1818/1824（跳过 6）、候选 Headless 112/112、默认 Shared 156/157（跳过 1）、默认 Static 156/156。五套均无失败。两个候选桌面配置执行全量，其他三套执行定向检查。分母包含跳过项。
+
+受验提交 `9f8fffd02cd5807ea8133f0583bfd996d082416a`，tree `d882be8e02290027ce7e6970efdda25c9627ffc0`。前后构建输入清单 SHA-256 为 `CA452DEF68875347880D85AA11740DBA047AD5DA9F8CA73F6161513DEDA2B869`。五次校验的源码、构建输入与提交身份一致。后续只提交文档和回执。命令、筛选、产物清单摘要、JUnit、用例名及旧运行的排除记录见[矩阵](../evidence/2026-12-16-verification/matrix.json)。原始记录在 `E:\cx13-evidence\stage7rr-resume-20261214`，以每个 `tag` 定位。重复用例按配置分别计数。
+
+| Windows Debug 配置 | 范围 | 通过 | 跳过 | 失败 |
+| --- | --- | ---: | ---: | ---: |
+| `candidate-debug` | 全量 | 1841 | 1 | 0 |
+| `candidate-shared-debug` | 全量 | 1818 | 6 | 0 |
+| `candidate-headless-debug` | 定向 | 112 | 0 | 0 |
+| `shared-debug` | 定向 | 156 | 1 | 0 |
+| `debug` | 定向 | 156 | 0 | 0 |
+
+目录符号链接受环境限制，两个候选桌面配置均未执行该用例。Shared 跳过的私有解析与跨 DLL 分配故障注入用例，在候选 Static 上逐个核对同名通过结果。矩阵的 `cross_check_skips` 只记录其他配置实际通过的同名用例。旧 C6 失败、Seek 反例和提前结束的轮次均保留原结果。[补充验证](../evidence/2026-12-16-verification/supplement.json)记录 F132 身份、F143 进程、修复前后日志与两次坏库重新链接。链接异常根因无法核实。
+
+| 门禁 | 结论与复核范围 | 证据入口 |
+| --- | --- | --- |
+| A-01 | 成立，限基线与派单。早期四组设计审查的原始目录在本 checkout 缺失，范围按随仓审查与回执核实。 | [限范围接受](../evidence/2026-12-14-exit/a01-limited-acceptance.json)、[验收清单](../../../../stage_plans/active/stage-07-rr/acceptance.md#证据清单) |
+| A-02 | 成立，限现役格式与目标合同。两套候选核对 packed、entry、输入排序、版本拒绝和 F132 两种身份。3425 与 3592 字节均与 T-03 留存值一致。 | `rr2_contract_*`、`rr_f132_identity_baseline`、补充验证 |
+| A-03 | 部分成立。闭包隔离、F207 资源、帧布局、F135 故障分类与唯一辅助对象通过。F305 的其他状态层与 F314 的工具依赖仍须处置。 | `rr_r1_playback_sources`、`rr_f302_chart_boundaries`、`rr_frame_observation_errors`、[构建检查](../evidence/2026-12-16-verification/checks.json) |
+| A-04 | 成立，限当前安装、兼容新增和 Shared 导出。SDK 退役或晋升仍须符合 D-19。 | `consumer_checks`、[T-08](../../../../stage_plans/active/stage-07-rr/tasks/T-08.md#证据) |
+| A-05 | 不成立。三组缺证负例均能阻止相应检查，恢复后仍缺最终接受。未自行增加例外。 | [隔离复核](../evidence/2026-12-16-verification/isolation.json)、[发现索引](../evidence/2026-12-16-verification/review.json) |
+| A-06 | 成立。F501 有效内容在 fence 下拒绝提交，解除后可提交。F508、F509 验卸载和所有者寿命，F203 验整批登记原子性。 | `F501 active fence`、`rr_session_unload_lifecycle`、`rr_session_prepared_owner`、`rr_override_registration_validation` |
+| A-07 | 部分成立。v5/v3 源和成品、时钟、拒绝用例与旧路径回归通过。保留 F504 预算粒度问题和 T-13 candidate Release 具名延期。 | `cuexis_rr_compiled_capsule_contract`、`cuexis_rr_compiled_clock_contract`、`rr_settlement_buffer`、[T-13](../../../../stage_plans/active/stage-07-rr/tasks/T-13.md#证据) |
+| A-08 | 部分成立。实际窗口、时序、失败回滚、无音轨结清、迟到输入拒绝、换包和正式准入拒绝均有 Debug 证据。显式测试控制循环仍限 S2 范围。 | [增量回归](../evidence/2026-12-16-verification/player-tail.json)、[两组 50 次记录](../evidence/2026-12-15-verification/window-50.json)、[设备和换包](../evidence/2026-12-15-verification/f506-f551.json) |
+| A-09 | 部分成立。checked 保存的输出预算、损失报告、迁移器原子恢复和 Windows 特殊路径 worker 已验。普通 Chart 仍缺 F403 限额对照，未运行整套可选媒体工具。 | `rr_chart_write`、`rr_chart_migrator_cli`、补充验证 `windows_worker` |
+| A-10 | 成立，限本地治理。治理 136 项、文档合同 29 项、R4 工具 124 项通过，版本、格式、工具清单及 schema 新鲜度通过。F538 已接入本地和 CI，未触发 hosted 重跑。 | [自测记录](../evidence/2026-12-16-verification/checks.json)、[T-18](../../../../stage_plans/active/stage-07-rr/tasks/T-18.md) |
+
+**尚需处置。** [登记册](../../../../stage_plans/active/stage-07-rr/findings.md)的 153 项中，63 项已修，75 项已处置，15 项开放。原表明确标注 P0/P1 的 53 项均保留原责任和逐项依据。未标注严重度的项目不补造分级。旧的 31 项待核清单只对应当时的审查范围。
+
+- F305 的同帧布局证据只覆盖单帧持有。准备、活动和诊断状态仍需按所有者逐字段核对。F314 仍有候选作者工具与 Playback 分别编译 `gameplay_entry.cpp` 的情况。现有 CLI 回归只证明运行行为。
+- F312 的 `world.cpp` 文件头与安装头线程约束不一致。遵循 `world.hpp` 的 owner 线程要求。F403 须验证普通 Chart 放宽限额不会改变格式语义。F504 按节点重置预算，现有测试不能证明整次构造有累计上限。以上各项未获新增延期。
+- F122、F209、F210、F306、F309、F405、F408、F510 的受保护入口和休眠字段，F308 的旧时间实现及 F410 的枚举可观察性，按对应接口组分别复核。D-19 要求实际过渡发布、稳定替代、消费者、布局及批准。F136 的普通方向键已统一经命令表拒绝实时 Seek。显式 `--execution-test-only` 的独立循环没有永久例外或正式发行授权。
+- 两项原窗口偶发故障各 50/50，依 12 月 15 日裁定按环境波动接受。F551 的第二轮听测只重复部分操作，不能推断全端点或严格逐项通过。S3 容量实测和 A/B 并存峰值归 Stage 7.5 GE-R，Stage 8 负责正式支持行启用前验证与 T-13 candidate Release。正式支持行保持为空。见[具名延期](../../../../stage_plans/active/stage-07-rr/acceptance.md#延后记录)。
+
+### 2026-12-15 及此前取证快照
 
 2026-12-15 追加复核。A-05 不成立，阶段仍 active。下方原取证快照保留当时的失败和缺口。RR-F420、RR-F506 和 RR-F551 已通过独立复核及 Lead 技术验收。RR-F420 的区间修复见 `2ceb4934`，两个合法载体的生成与复现见 `9b438110`，换包与音频探针见[复核摘要](../evidence/2026-12-15-verification/f506-f551.json)。`b0eb834a` 收录三份必需负例，按[原索引](../evidence/2026-12-14-exit/exit-gate-index.json)的 `required_negative_evidence[].path` 从索引所在目录读取，三份原始文件的哈希、预期诊断或退出码均匹配。普通窗口设备事务和修订后的全量矩阵仍待验收。正式准入与设备标定按[验收范围](../../../../stage_plans/active/stage-07-rr/acceptance.md#延后记录)处理。
 

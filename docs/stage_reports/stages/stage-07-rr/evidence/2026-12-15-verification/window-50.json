@@ -1,0 +1,53 @@
+{
+  "recorded_date": "2026-12-15",
+  "owner_rule": "Treat each incident as environmental for A-08 if its original window test passes 50 consecutive times with no recurrence. No cause inferred.",
+  "preset": "candidate-debug",
+  "platform": "Windows x64 MSVC, real SDL Windows display, OpenGL",
+  "base_head": "11de924e5c04c15b1d628419ff53792dc83cc8b1",
+  "dirty_worktree": true,
+  "identity_scope": "Local incremental build. Use executable SHA-256, not the HEAD alone, to identify this run.",
+  "evidence_root": "E:/cx13-evidence/stage7rr-resume-20261214/lead-owner-50-20261215-222538-896",
+  "inputs_sha256": {
+    "cuexis_player.exe": "e5bfc05b0278effd2d753141138088e84ec60e44f6237b4c25c11916b941130b",
+    "run_player_positive_realtime.ps1": "5dbf0abc4693ea9ac1328e695c1646bf1aae08ce026e4504fc2a88d32b08c091",
+    "SDL3.dll": "8e73e5853338c8cc0a3b60644fae19571e31b5aadc8d76cc7d7cef39d6b28e95",
+    "candidate.cxc": "76d167c2693b70665aa686ecc1e2c9ca03ffbf6b8cc62c2d548fed4b32927d8e",
+    "gameplay-configuration.json": "cecbbb46e7924d1d03f171ca4ee075cff835d3e6e845adb35a1430b91c253e49",
+    "frozen-resume-configuration.json": "1a100cc070300a641920be6bfaa430139b05051f885d2d27bc272ad870867960"
+  },
+  "cases": [
+    {
+      "ctest": "rr_player_realtime_positive_audio_wait_unbounded_retry",
+      "start": "2026-12-15T22:25:43.5124210+08:00",
+      "end": "2026-12-15T22:27:41.9506683+08:00",
+      "attempts": 50,
+      "passed": 50,
+      "skipped": 0,
+      "failures": [],
+      "accepted_as_environmental": true
+    },
+    {
+      "ctest": "rr_player_realtime_positive_frozen_resume",
+      "start": "2026-12-15T22:27:42.0525563+08:00",
+      "end": "2026-12-15T22:29:04.0918376+08:00",
+      "attempts": 50,
+      "passed": 50,
+      "skipped": 0,
+      "failures": [],
+      "accepted_as_environmental": true
+    }
+  ],
+  "renderer": "AMD Radeon 780M Graphics",
+  "evidence_sha256": {
+    "run50.ps1": "5cdf16c35eb23c0cc24d48dc5139200cdf82d03439f8483a705a0020721791b3",
+    "head.txt": "260ef84a86ce2129f15d3764eff43f11a7ea842fdd5a1883cb48f74c938e7d4e",
+    "dirty.txt": "debdc70a99972568667e9b922fcbe8ef7bae4e1ac9f337fcfdef431069f438aa",
+    "inputs.csv": "d36c1411b967a78f67bf6588e908009ab95e2a13a5af2e12247067af5476ec77",
+    "inputs-after.csv": "d36c1411b967a78f67bf6588e908009ab95e2a13a5af2e12247067af5476ec77",
+    "build.log": "c68f37ae72d50a18f7a472a08d70f77ff5eb280eeb0252d327b05942bb343528",
+    "results.csv": "84a73e534003072183808e6615d3f0af3807ad11eed31c6a1b0241b39d1a5fd5",
+    "logs.sha256": "7ed6e6265b1a8169c095dca983a6a840564e31fd2ad7d5e851a0ee618f54ed56",
+    "audit.py": "5e1dfb51dbd6c5d5052f1884025034e0a33d0c9425f432d9331914abbb09488d"
+  },
+  "log_layout": "<case>/<01..50>.{ctest.log,xml,process.log,stderr.log}; serial runs, no retries."
+}

@@ -1,0 +1,274 @@
+{
+  "date": "2026-12-16",
+  "scope": "Incremental Windows MSVC Debug runs before freeze, not full matrices",
+  "directory": "E:\\cx13-evidence\\stage7rr-resume-20261214",
+  "driver": "lead-rr-targeted-1814.ps1",
+  "base": "11de924e5c04c15b1d628419ff53792dc83cc8b1",
+  "dirty": true,
+  "runs": [
+    {
+      "file": "lead-tail-ordinary-20261215-235722-837-shared-debug.xml",
+      "sha256": "e80369956dc6d6709064abb002acf61635a6dda02fa28a6a738954d3bbafa3b0",
+      "tests": 82,
+      "failures": 1,
+      "skipped": 0,
+      "disabled": 0,
+      "failed": [
+        "PlayerController keeps the window alive but stops presenting after a no-audio end"
+      ],
+      "key_cases": [
+        {
+          "name": "PlayerController finishes a finite no-audio tail only after a playing advance",
+          "status": "run",
+          "time": "0.199269"
+        },
+        {
+          "name": "PlayerController accepts a no-audio seek beyond the tail without ending",
+          "status": "run",
+          "time": "0.204235"
+        },
+        {
+          "name": "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "status": "fail",
+          "time": "0.0812779"
+        }
+      ]
+    },
+    {
+      "file": "lead-tail-ordinary-r2-20261216-000233-906-shared-debug.xml",
+      "sha256": "424b5f8f5c88be9631bbe1910c812198639673e8ecf5b53eb12baaf2fcc8d33b",
+      "tests": 82,
+      "failures": 3,
+      "skipped": 0,
+      "disabled": 0,
+      "failed": [
+        "PlayerController keeps the window alive but stops presenting after a no-audio end",
+        "PlayerController rebuild repairs a picture fault and applies D-14 to playback",
+        "PlayerController ChartClock transport commands publish one discontinuity each"
+      ],
+      "key_cases": [
+        {
+          "name": "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "status": "fail",
+          "time": "0.151318"
+        },
+        {
+          "name": "PlayerController finishes a finite no-audio tail only after a playing advance",
+          "status": "run",
+          "time": "0.140742"
+        },
+        {
+          "name": "PlayerController accepts a no-audio seek beyond the tail without ending",
+          "status": "run",
+          "time": "0.14157"
+        }
+      ]
+    },
+    {
+      "file": "lead-tail-ordinary-r3-20261216-001013-170-candidate-debug.xml",
+      "sha256": "d3e6bfb76871d1b9dc6b38d48816472cd4cea8648cd754755a3deeab7d5419c8",
+      "tests": 89,
+      "failures": 0,
+      "skipped": 0,
+      "disabled": 0,
+      "failed": [],
+      "key_cases": [
+        {
+          "name": "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+          "status": "run",
+          "time": "0.57405"
+        },
+        {
+          "name": "PlayerController accepts a no-audio seek beyond the tail without ending",
+          "status": "run",
+          "time": "0.0459102"
+        },
+        {
+          "name": "PlayerController finishes a finite no-audio tail only after a playing advance",
+          "status": "run",
+          "time": "0.0595232"
+        },
+        {
+          "name": "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "status": "run",
+          "time": "0.145952"
+        },
+        {
+          "name": "rr_player_realtime_positive_silent_natural",
+          "status": "run",
+          "time": "7.13835"
+        }
+      ]
+    },
+    {
+      "file": "lead-tail-ordinary-r3-20261216-001013-170-candidate-shared-debug.xml",
+      "sha256": "ecb68783498d7cdc1c093370c0a6b78b512b4457f94b1308e389491f385b92fe",
+      "tests": 90,
+      "failures": 0,
+      "skipped": 0,
+      "disabled": 0,
+      "failed": [],
+      "key_cases": [
+        {
+          "name": "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+          "status": "run",
+          "time": "0.658258"
+        },
+        {
+          "name": "PlayerController finishes a finite no-audio tail only after a playing advance",
+          "status": "run",
+          "time": "0.11144"
+        },
+        {
+          "name": "PlayerController accepts a no-audio seek beyond the tail without ending",
+          "status": "run",
+          "time": "0.123541"
+        },
+        {
+          "name": "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "status": "run",
+          "time": "0.31747"
+        },
+        {
+          "name": "rr_player_realtime_positive_silent_natural",
+          "status": "run",
+          "time": "6.39884"
+        }
+      ]
+    },
+    {
+      "file": "lead-tail-ordinary-r3-20261216-001013-170-debug.xml",
+      "sha256": "1efdf540883ccc04664466809647a4251d21475ac5b779362e9e78f37d6fb57f",
+      "tests": 81,
+      "failures": 0,
+      "skipped": 0,
+      "disabled": 0,
+      "failed": [],
+      "key_cases": [
+        {
+          "name": "PlayerController accepts a no-audio seek beyond the tail without ending",
+          "status": "run",
+          "time": "0.0471746"
+        },
+        {
+          "name": "PlayerController finishes a finite no-audio tail only after a playing advance",
+          "status": "run",
+          "time": "0.17289"
+        },
+        {
+          "name": "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "status": "run",
+          "time": "0.149551"
+        }
+      ]
+    },
+    {
+      "file": "lead-tail-ordinary-r3-20261216-001013-170-shared-debug.xml",
+      "sha256": "2b9add61ae6d1264e75a24be6aa7aebcc0141cb21742902c3c0a89359d97654e",
+      "tests": 82,
+      "failures": 0,
+      "skipped": 0,
+      "disabled": 0,
+      "failed": [],
+      "key_cases": [
+        {
+          "name": "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "status": "run",
+          "time": "0.246244"
+        },
+        {
+          "name": "PlayerController finishes a finite no-audio tail only after a playing advance",
+          "status": "run",
+          "time": "0.217189"
+        },
+        {
+          "name": "PlayerController accepts a no-audio seek beyond the tail without ending",
+          "status": "run",
+          "time": "0.153167"
+        }
+      ]
+    },
+    {
+      "file": "lead-tail-confirm-20261216-001540-445-candidate-debug.xml",
+      "sha256": "cf39d04e114f344a1e1341ec93019b9534cc6453a6bfca0eae3e2f7c7b2d73cf",
+      "tests": 91,
+      "failures": 0,
+      "skipped": 0,
+      "disabled": 0,
+      "failed": [],
+      "key_cases": [
+        {
+          "name": "t14_post_open_realtime_worker_failure_rolls_back_audio_and_preserves_errors",
+          "status": "run",
+          "time": "0.328334"
+        },
+        {
+          "name": "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+          "status": "run",
+          "time": "0.56955"
+        },
+        {
+          "name": "PlayerController accepts a no-audio seek beyond the tail without ending",
+          "status": "run",
+          "time": "0.0489192"
+        },
+        {
+          "name": "PlayerController finishes a finite no-audio tail only after a playing advance",
+          "status": "run",
+          "time": "0.0559922"
+        },
+        {
+          "name": "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "status": "run",
+          "time": "0.267575"
+        },
+        {
+          "name": "rr_player_realtime_positive_silent_natural",
+          "status": "run",
+          "time": "4.83301"
+        }
+      ]
+    },
+    {
+      "file": "lead-tail-confirm-20261216-001540-445-candidate-shared-debug.xml",
+      "sha256": "feb25c9d9734a0bfb85e8641bf5a455d1fd3df3d6b46b2b1564eb6d7de55ad8b",
+      "tests": 92,
+      "failures": 0,
+      "skipped": 0,
+      "disabled": 0,
+      "failed": [],
+      "key_cases": [
+        {
+          "name": "t14_post_open_realtime_worker_failure_rolls_back_audio_and_preserves_errors",
+          "status": "run",
+          "time": "0.443706"
+        },
+        {
+          "name": "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+          "status": "run",
+          "time": "0.716167"
+        },
+        {
+          "name": "PlayerController accepts a no-audio seek beyond the tail without ending",
+          "status": "run",
+          "time": "0.212434"
+        },
+        {
+          "name": "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "status": "run",
+          "time": "0.199818"
+        },
+        {
+          "name": "PlayerController finishes a finite no-audio tail only after a playing advance",
+          "status": "run",
+          "time": "0.244001"
+        },
+        {
+          "name": "rr_player_realtime_positive_silent_natural",
+          "status": "run",
+          "time": "4.98967"
+        }
+      ]
+    }
+  ]
+}

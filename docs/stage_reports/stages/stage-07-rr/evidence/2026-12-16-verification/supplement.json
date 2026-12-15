@@ -1,0 +1,170 @@
+{
+  "source": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+  "tree": "d882be8e02290027ce7e6970efdda25c9627ffc0",
+  "baseline": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/identity-baseline/identity-baseline.txt",
+  "baseline_sha256": "873eac20ba49e8e11070dc4e806d57b12054e6d7f5ff9084bd6bb238372fb407",
+  "baseline_commit": "5dc55387",
+  "comparison": "Compare decoded bytes. The old SHA-256 hashes the lowercase hex text without newline. No historical release or device equivalence inferred.",
+  "identity": [
+    {
+      "preset": "candidate-debug",
+      "log": "lead-identity-final-candidate-debug.log",
+      "log_sha256": "65fa23c4523d13cf68a1531f11698eb4f0d2163bcbe2c862970d0e2f65722fa5",
+      "graded": false,
+      "size": 3425,
+      "binary_sha256": "79c5c0b389cb0f5b3afc42de5afe24329acfde339d918b65e1ea969d7ef7cbf9",
+      "hex_sha256": "84efa8707f26b36a6232602cf1e45ccb476a4a287137c8e9e955d7824cbc11a0",
+      "equal": true
+    },
+    {
+      "preset": "candidate-debug",
+      "log": "lead-identity-final-candidate-debug.log",
+      "log_sha256": "65fa23c4523d13cf68a1531f11698eb4f0d2163bcbe2c862970d0e2f65722fa5",
+      "graded": true,
+      "size": 3592,
+      "binary_sha256": "3ad83503d10e357d7aa65669abb4b695f7b228da7c5f56d670608f8025ea51ee",
+      "hex_sha256": "d18e2c47e9bf9e8332cee8d2a0456cc141287f8242b1c56c53a7d32ee34a1f70",
+      "equal": true
+    },
+    {
+      "preset": "candidate-shared-debug",
+      "log": "lead-identity-final-candidate-shared-debug.log",
+      "log_sha256": "d226548df301288a66c41c7208974251aa00e703a10d1f10607b2478e38265bd",
+      "graded": false,
+      "size": 3425,
+      "binary_sha256": "79c5c0b389cb0f5b3afc42de5afe24329acfde339d918b65e1ea969d7ef7cbf9",
+      "hex_sha256": "84efa8707f26b36a6232602cf1e45ccb476a4a287137c8e9e955d7824cbc11a0",
+      "equal": true
+    },
+    {
+      "preset": "candidate-shared-debug",
+      "log": "lead-identity-final-candidate-shared-debug.log",
+      "log_sha256": "d226548df301288a66c41c7208974251aa00e703a10d1f10607b2478e38265bd",
+      "graded": true,
+      "size": 3592,
+      "binary_sha256": "3ad83503d10e357d7aa65669abb4b695f7b228da7c5f56d670608f8025ea51ee",
+      "hex_sha256": "d18e2c47e9bf9e8332cee8d2a0456cc141287f8242b1c56c53a7d32ee34a1f70",
+      "equal": true
+    }
+  ],
+  "windows_worker": {
+    "tested_source": "c35fe336",
+    "unchanged_paths": {
+      "tests/media_import/media_import_tests.cpp": "43a0f197aac6a9f5f5b9a9adf91051925ed3753ebb2179bf530ac7fe83ab87c6",
+      "tools/media/media_importer/src/worker_process.cpp": "2eb556482d2cc2b1dded2e691fbe539cb85659712313ebb1005956b3177a80a3",
+      "tools/media/media_importer/src/worker_process.hpp": "5d5ad10dd0a48827c8427c8e4eb60bce50b9e4726c0d15730b9058e3acdd43b9",
+      "tests/media_import/media_importer_worker_probe.cpp": "dce01f018c0a03048779c9848d94798ee675901d083f48ebf2223de0ffea1993"
+    },
+    "scope": "Targeted MSVC Debug probe outside CTest. Extracted the Windows test section, qualified utf8ToWide, compiled the real worker and a probe under 中文 子进程/worker probe.exe. No full media-tools build claimed. F501 is also covered by a separate committed regression.",
+    "logs": {
+      "review-lead-0032/cuexis_playback_tests-1797357245188490900/verification.xml": "c7e1aeccb2e7ee5448cb22192e0ed8dfc621a97ce7f81c64e26e43fd623e1f50",
+      "review-lead-0032/cuexis_playback_tests-1797357245188490900/test.log": "4918287170da9936217cf60690048db11088a0e21ee3305c2210c6982d452129",
+      "review-lead-0032/rr_t17_session_tests.cpp": "a57eae24f9620941f3f5ab4e9758295cd85d20f1e7a4cfdf0ec4c5dbd09fc235",
+      "review-lead-0032/中文 子进程/worker probe.exe": "d6ab71f7c4ccb3291fe88e883971f138ffb520efdd7a85a52bde7e9169ab2704"
+    },
+    "passed": [
+      "the media importer worker converts and quotes Windows argv for a real child process",
+      "F501 active fence preserves prepared gameplay and blocks independent commit"
+    ],
+    "total_assertions": 34
+  },
+  "before_fix": {
+    "RR-F134": [
+      {
+        "log": "review-lead-0032/cuexis_audio_sdl_tests-1797354755064516300/test.log",
+        "sha256": "33dd3a1c33775afc905e762433d34d63efa1b28090d3a7eb228e7ac6b4885588",
+        "outcome": "failed"
+      },
+      {
+        "log": "review-lead-0032/cuexis_audio_sdl_tests-1797354787287412000/test.log",
+        "sha256": "328aa36c4fb2f9c3c2294eeaeedde1a1ee9e5eea6e9dd3dd85e9b716a42ccbec",
+        "outcome": "passed"
+      }
+    ],
+    "RR-F136": [
+      {
+        "log": "review-lead-0032/cuexis_player_control_tests-1797357432472998100/test.log",
+        "sha256": "778a711c539592159ab94fbdce17911d616aec93349cc1886160600887dccb2c",
+        "outcome": "failed"
+      },
+      {
+        "log": "review-lead-0032/cuexis_player_control_tests-1797357445201498500/test.log",
+        "sha256": "630fe4a65455e02877d2dec457ea15a68b00eec170135c14c23b6a2379644f39",
+        "outcome": "passed"
+      }
+    ]
+  },
+  "superseded": {
+    "commit": "c35fe336",
+    "reason": "Stopped both jobs before JUnit to integrate reproduced RR-F136 and add the fenced commit regression. No pass claimed.",
+    "partial_logs": {
+      "lead-frozen-candidate-debug-20261216-014352-948-ctest.log": "923e0933e960bd1dbe220fb27211a76ad8834e84d8b1d57d6bf02d4e63bde46c",
+      "lead-frozen-candidate-headless-debug-20261216-014410-138-ctest.log": "90cabcec91edf8bd4d5f8fdc48c93a19aa97d6e91de00e54cafc4ad4e14efbcc"
+    }
+  },
+  "link_failures": {
+    "error": "LNK1235",
+    "invalid_artifacts": {
+      "invalid-headless-support.lib": "a5743b02830f698f40cebac9923b3337dbf2a8bc06cc8cd3b683333b93b7ab51",
+      "invalid-static-support.lib": "832fb11b81c6e90919571d0271e286b642d505c8a4bc74d2862cab06cf489404"
+    },
+    "action": "Retained failing artifacts outside the build trees, regenerated libraries and relinked. Root cause unconfirmed."
+  },
+  "targeted": {
+    "lead-audio-host-recheck-20261216-013435-155-candidate-debug.xml": {
+      "passed": 17,
+      "sha256": "68347d8ec565d0329e7876cd8cd74901d9e6e174f66fc1eea850433507517763"
+    },
+    "lead-audio-host-recheck-20261216-013435-155-candidate-shared-debug.xml": {
+      "passed": 17,
+      "sha256": "002f4e2bb0c6253bd891db5f43ed5d49049fa4bafc3c729d69e0c6df0d83c7a9"
+    },
+    "lead-shader-profile-20261216-013643-770-candidate-debug.xml": {
+      "passed": 5,
+      "sha256": "cdbb420340940d928b48f1788a9c29c28f42c959eb6acada1263b2dd873d0737"
+    },
+    "lead-shader-profile-20261216-013643-770-candidate-shared-debug.xml": {
+      "passed": 5,
+      "sha256": "b16ff488c19b7570481f955b9f93d586b9ad468b787b766e339fadfad9a5f62a"
+    },
+    "lead-judgement-guard-20261216-014105-136-candidate-debug.xml": {
+      "passed": 13,
+      "sha256": "8e5fcd123d9754b13f75578d6d72eb1f6ba24e7da6f7680f7c7bc100814f4f34"
+    },
+    "lead-judgement-guard-20261216-014105-136-candidate-shared-debug.xml": {
+      "passed": 13,
+      "sha256": "3d0024d1382f284af544a8961e772bd3283587c99e38301f952aa4b0c53d1714"
+    },
+    "lead-seek-fence-20261216-015916-427-candidate-debug.xml": {
+      "passed": 7,
+      "sha256": "f9832f40d656340b12aef5466f6730dc4396325af7ee6871f29d0e9fb49f8fb0"
+    },
+    "lead-seek-fence-20261216-015916-427-candidate-shared-debug.xml": {
+      "passed": 7,
+      "sha256": "c35739c198a3aa51733dca3e60f49fde6ff6ad6620f05df7f262c118a06517a1"
+    },
+    "lead-unique-frame-20261216-023230-139-candidate-debug.xml": {
+      "passed": 25,
+      "sha256": "0ccf58bf82939025df392ff49b50e8a5c3ba7aa5489628d64674ae357849e473"
+    },
+    "lead-unique-frame-20261216-023230-139-candidate-shared-debug.xml": {
+      "passed": 25,
+      "sha256": "76ffc14cec22e912eaa9645f5878841e90a2ea9d32a63d1d9cb3fc21e5068860"
+    }
+  },
+  "identity_command": "out/build/<preset>/bin/cuexis_judgement_tests.exe rr_f132_identity_baseline -s",
+  "targeted_scope": "Intermediate paired smoke runs across the fixes. See matrix.json for frozen verification.",
+  "superseded_shared": {
+    "commit": "91e3bbd1",
+    "reason": "Stopped to rebuild with bounded SDL publication, shared object files and updated schedule checks. No pass claimed.",
+    "partial_logs": {
+      "lead-frozen-candidate-shared-debug-20261216-022333-458-build.log": "fff4716bd5ee9112b4deddbfc83b35c516c1b5e4b73f10c0edf6aa6b790dee5c",
+      "lead-frozen-candidate-shared-debug-20261216-022333-458-config.log": "c88e7d222c6a1bc800ff325aae40d44a4e61a1141732588f04ece9e4336885cc",
+      "lead-frozen-candidate-shared-debug-20261216-022333-458-ctest.log": "d38cc10ec9fe9b5cd5658f6f1628b3b3f603092efe76b60aa41d23d79e8960b1",
+      "lead-frozen-candidate-shared-debug-20261216-022333-458.status": "4bf06391190fda3ac3221d8fbe62e913d7204d372ada56bba50bbce14a445e0e",
+      "lead-frozen-shared-debug-20261216-023116-854-build.log": "753adcb6381197606cde66ba6ddafc1d6855b020dbed33e14bb527ef16ff9cae",
+      "lead-frozen-shared-debug-20261216-023116-854-config.log": "fd3cd1f4155ea5144747d17cee4d2b8b2c27de7f6282370df86cadb06ef73f5d",
+      "lead-frozen-shared-debug-20261216-023116-854.status": "dc20d436d492aaa0836b5ab546149439271830545631711f71a3f4455c5db93d"
+    }
+  }
+}
