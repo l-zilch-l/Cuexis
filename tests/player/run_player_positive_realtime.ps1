@@ -135,6 +135,7 @@ $hooks = @{
     retry_reload        = @{ R = '40'; F5 = '80'; Escape = '120' }
     # F506 offsets are frames after the test-only readiness marker opens the input gate.
     f506_retry_reload_source_swap = @{ R = '120'; F5 = '200'; Escape = '280' }
+    reload_close_failure = @{ R = '40'; F5 = '80'; Escape = '200'; CloseFail = '1' }
     close_failure       = @{ S = $null; R = $null; Escape = '200'; CloseFail = '1' }
     close_budget_exhausted = @{ S = $null; R = $null; Escape = '200'; CloseFail = '2' }
     frozen_resume       = @{ FrozenResume = '1' }
@@ -414,7 +415,7 @@ $completedCount = ([regex]::Matches($text, 'player\.run\.completed')).Count
 if ([string]::IsNullOrEmpty($text)) { Stop-With-Failure "player log is empty (exit=$exitCode)" }
 Remove-TemporaryCarrierDirectory
 
-if ($Case -in @('close_failure', 'close_budget_exhausted')) {
+if ($Case -in @('close_failure', 'close_budget_exhausted', 'reload_close_failure')) {
     if ($text.Contains('Video driver: dummy')) { Write-Output 'skipped (no usable display)'; exit 0 }
     if ($exitCode -ne 1) { Stop-With-Failure "D-16 close failure returned exit $exitCode, expected 1" }
     if ($stopCount -ne 0 -or $completedCount -ne 0) {
@@ -424,7 +425,12 @@ if ($Case -in @('close_failure', 'close_budget_exhausted')) {
     if (-not $diagnostic.Success) { Stop-With-Failure 'D-16 close attempt diagnostic is missing' }
     $closeAttempts = [int]$diagnostic.Groups[1].Value
     $firstClose = $diagnostic.Groups[2].Value
-    if ($Case -eq 'close_failure') {
+    if ($Case -in @('close_failure', 'reload_close_failure')) {
+        if ($Case -eq 'reload_close_failure' -and
+            ($text -notmatch '(?s)player\.execution\.retry[^\r\n]*runEpoch=1->2.*?player\.realtime\.exit_predicate[^\r\n]*reason=reload elapsedUs=\d+ rendererCloseUs=\d+\b' -or
+             $text -match 'player\.execution\.reload\b|phase=reload\b')) {
+            Stop-With-Failure 'Expected Retry followed by failed F5 close, without publication of a replacement run'
+        }
         if ($closeAttempts -ne 2 -or $firstClose -cne 'player.realtime.close_cleanup_injected' -or
             $text -notmatch 'player\.failure[^\r\n]*Realtime owner exited with a Failed run') {
             Stop-With-Failure "D-16 Close must recover on attempt 2 and report the first cleanup failure (attempts=$closeAttempts, first=$firstClose)"

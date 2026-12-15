@@ -283,12 +283,12 @@ if(WIN32 AND TARGET cuexis_player AND CUEXIS_ENABLE_CHART_V5_CANDIDATE)
     foreach(positive_case IN ITEMS
             stop_quit quit_only stop_retry_ignored retry_stop retry_reload retry_cxc_entry
             f506_retry_reload_source_swap
-            close_failure close_budget_exhausted frozen_resume silent_natural
+            close_failure reload_close_failure close_budget_exhausted frozen_resume silent_natural
             audio_wait_unbounded_retry audio_wait_unbounded_quit
             audio_wait_short_retry audio_wait_short_quit
             audio_wait_long_retry audio_wait_long_quit)
         set(positive_configurations)
-        if(positive_case MATCHES "^(close_budget_exhausted|f506_retry_reload_source_swap|frozen_resume|audio_wait_.+)$")
+        if(positive_case MATCHES "^(close_budget_exhausted|reload_close_failure|f506_retry_reload_source_swap|frozen_resume|audio_wait_.+)$")
             if(player_multi_config)
                 set(positive_configurations CONFIGURATIONS Debug)
             elseif(NOT CMAKE_BUILD_TYPE MATCHES "^[Dd][Ee][Bb][Uu][Gg]$")

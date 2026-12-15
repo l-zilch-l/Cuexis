@@ -538,6 +538,10 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
     const auto startupInterrupted = [&] { return quitting || faulted || overflow; };
     // The owner, including a partially started host, must be destroyed before the ports and
     // their captured state. The host destructor can still pump while draining an unclosed job.
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    std::optional<std::int64_t> rendererCloseStartUs;
+    std::optional<std::int64_t> rendererCloseElapsedUs;
+#endif
     std::unique_ptr<PlayerRealtimeOwner> owner;
     bool compiledRealtime = false;
     auto start = [&](bool startSilent) {
@@ -553,27 +557,26 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
         hostOptions.frameLayout = makePlayerFrameLayoutBinding(*backend);
 #if defined(CUEXIS_PLAYER_TEST_HOOKS) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
         const auto closeFailureMode = testHookFrame("CUEXIS_PLAYER_TEST_CLOSE_FAIL");
-        if (closeFailureMode == 1) {
-            ports.beforeClosePhase =
-                [failOnce = true](ExecutionClosePhase phase) mutable -> core::Result<void> {
-                if (phase == ExecutionClosePhase::cleanup && std::exchange(failOnce, false))
-                    return core::unexpected(core::Error{"player.realtime.close_cleanup_injected",
-                                                        "Injected first cleanup failure"});
+        ports.beforeClosePhase = [&, closeFailureMode, failOnce = true](
+                                     ExecutionClosePhase phase) mutable -> core::Result<void> {
+            if (phase == ExecutionClosePhase::rendererClose && !rendererCloseStartUs)
+                rendererCloseStartUs = nowUs();
+            if (phase == ExecutionClosePhase::audioClose && rendererCloseStartUs &&
+                !rendererCloseElapsedUs)
+                rendererCloseElapsedUs = nowUs() - *rendererCloseStartUs;
+            if (phase != ExecutionClosePhase::cleanup)
                 return {};
-            };
-        }
+            if (closeFailureMode == 1 && std::exchange(failOnce, false))
+                return core::unexpected(core::Error{"player.realtime.close_cleanup_injected",
+                                                    "Injected first cleanup failure"});
 #if !defined(NDEBUG)
-        if (closeFailureMode == 2) {
-            // This no-audio test case reaches emergency host destruction with cleanup still
-            // failing. Keep the injection active through the destructor's final Close attempt.
-            ports.beforeClosePhase = [](ExecutionClosePhase phase) -> core::Result<void> {
-                if (phase == ExecutionClosePhase::cleanup)
-                    return core::unexpected(core::Error{"player.realtime.close_cleanup_persistent",
-                                                        "Injected persistent cleanup failure"});
-                return {};
-            };
-        }
+            // Preserve the injected failure through emergency host destruction.
+            if (closeFailureMode == 2)
+                return core::unexpected(core::Error{"player.realtime.close_cleanup_persistent",
+                                                    "Injected persistent cleanup failure"});
 #endif
+            return {};
+        };
 #endif
         owner = std::make_unique<PlayerRealtimeOwner>(*backend, hostOptions, ports);
         std::optional<GameplayContent> gameplay;
@@ -705,11 +708,45 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
         }
         pauseFinished();
     };
-    const auto closeForRestart = [&] {
-        readyForCapture = false;
-        take(owner->close());
+    const auto closeRealtimeOwner = [&]([[maybe_unused]] const char* reason) -> core::Result<void> {
+#if defined(CUEXIS_PLAYER_TEST_HOOKS)
         if (owner->exitCode() != 0)
-            throw Failure{error("Realtime owner exited with a Failed run")};
+            logger.warn("player.realtime.exit_predicate_before_close",
+                        "owner failed=" + std::string{owner->failed() ? "1" : "0"} +
+                            " hostFailed=" + std::string{host->failedUnrecovered() ? "1" : "0"});
+#endif
+        readyForCapture = false;
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        rendererCloseStartUs.reset();
+        rendererCloseElapsedUs.reset();
+        const auto closeStartUs = nowUs();
+#endif
+        auto closed = owner->close();
+        if (!closed || owner->exitCode() != 0) {
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+            const auto closeElapsedUs = nowUs() - closeStartUs;
+            const auto& firstClose = owner->testFirstCloseError();
+            std::string detail{"owner exit=1; closeAttempts="};
+            detail += std::to_string(owner->testCloseAttempts());
+            detail += " firstClose=";
+            detail += firstClose ? firstClose->code() : "none";
+            detail += " ";
+            detail += firstClose ? firstClose->message() : "";
+            detail += " reason=";
+            detail += reason;
+            detail += " elapsedUs=" + std::to_string(closeElapsedUs);
+            detail += " rendererCloseUs=";
+            detail += rendererCloseElapsedUs ? std::to_string(*rendererCloseElapsedUs) : "unknown";
+            logger.warn("player.realtime.exit_predicate", detail);
+#endif
+            if (!closed)
+                return core::unexpected(std::move(closed.error()));
+            return core::unexpected(error("Realtime owner exited with a Failed run"));
+        }
+        return {};
+    };
+    const auto closeForRestart = [&](const char* reason) {
+        take(closeRealtimeOwner(reason));
         owner.reset();
         host = nullptr;
         backend.reset();
@@ -730,7 +767,7 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
             start(keepPaused);
             if (!prime(keepPaused)) {
                 // Retire provisional audio and workers before waiting for a restored drawable.
-                closeForRestart();
+                closeForRestart("prime");
                 continue;
             }
             readyForCapture = !startupInterrupted();
@@ -1154,7 +1191,7 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
                 pd5Trace.resumed();
 #endif
-                closeForRestart();
+                closeForRestart("reload");
                 // F5 is always a replacement-at-zero Paused load, including while A is playing.
                 // Retry remains a separate path that reuses A and advances runEpoch.
                 load(true);
@@ -1380,29 +1417,9 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
             pd5ReplayEqual = replay.evidenceValid && take(expected.sameResult(replay.result));
         }
 #endif
-#if defined(CUEXIS_PLAYER_TEST_HOOKS)
-        if (owner->exitCode() != 0)
-            logger.warn("player.realtime.exit_predicate_before_close",
-                        "owner failed=" + std::string{owner->failed() ? "1" : "0"} +
-                            " hostFailed=" + std::string{host->failedUnrecovered() ? "1" : "0"});
-#endif
-        readyForCapture = false;
-        auto closed = owner->close();
-        if (!closed || owner->exitCode() != 0) {
-#if defined(CUEXIS_PLAYER_TEST_HOOKS) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-            const auto& firstClose = owner->testFirstCloseError();
-            std::string detail{"owner exit=1; closeAttempts="};
-            detail += std::to_string(owner->testCloseAttempts());
-            detail += " firstClose=";
-            detail += firstClose ? firstClose->code() : "none";
-            detail += " ";
-            detail += firstClose ? firstClose->message() : "";
-            logger.warn("player.realtime.exit_predicate", detail);
-#endif
-            if (!closed)
-                return core::unexpected(std::move(closed.error()));
-            return core::unexpected(error("Realtime owner exited with a Failed run"));
-        }
+        auto closed = closeRealtimeOwner("exit");
+        if (!closed)
+            return core::unexpected(std::move(closed.error()));
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
         pd5Trace.finish(pd5HadAudio, pd5ReplayEqual);
 #endif
