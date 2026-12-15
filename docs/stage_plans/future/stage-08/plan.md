@@ -2,7 +2,7 @@
 
 状态：future；未启动，仅为方向提纲
 
-更新日期：2026-12-13
+更新日期：2026-12-15
 
 <!-- cuexis-meta
 id: PLAN-future.stage-08.plan
@@ -40,6 +40,8 @@ authority: none
 - 随后独立 Stage 7.5 当前计划范围完成、owner 接受并交接本阶段。
 
 ## 已确认约束
+
+正式 Player 支持表承接 [Stage 7-RR S3](../../active/stage-07-rr/acceptance.md#延后记录) 和 [Stage 7.5 GE-R](../../active/stage-07-5/plan.md#8-ge-r局部重构与性能稳定)。启用每行前须核实容量证据与适用设备，运行发行包正反例并确认测试行和 `testOnly` 参数无法进入发行路径。覆盖目标设备的认证和发行资格由本阶段验收，证据不足时保持相应组合拒绝。
 
 2026-11-23 责任衔接：CXT2 Animation 源导入与既有 Animator 绑定由 [RR T-13](../../active/stage-07-rr/tasks/T-13.md)提前交付；取得实际验收后，Stage 8 复用同一适配及 BHV1/ANI1 成品路径，完成正式 v5/v3 默认能力、Writer 与发行验收。旧 ANM0 等不再新增长期兼容开发义务；只要旧路径仍在受支持构建或被调用，就保留原有验证，实际退役并清理调用后才可调整专属项。正式 wire 仍须接受，当前不称已实现。
 
