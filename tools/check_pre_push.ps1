@@ -217,6 +217,9 @@ function Invoke-QuickChecks {
     Invoke-ExternalCommand -Label "Source naming regressions" -Executable $python -Arguments @(
         "-B", "tools/verification/test_check_source_naming.py"
     )
+    Invoke-ExternalCommand -Label "Plan schedule regressions" -Executable $python -Arguments @(
+        "-B", "tools/verification/test_check_plan_schedule.py"
+    )
     Invoke-ExternalCommand -Label "Finding ledger regressions" -Executable $python -Arguments @(
         "-B", "tools/verification/test_check_findings.py"
     )

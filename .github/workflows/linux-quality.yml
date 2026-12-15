@@ -303,6 +303,7 @@ jobs:
           python3 -B tools/check_docs.py
           python3 -B tools/verification/check_docs_facts.py
           python3 -B tools/verification/test_check_docs_governance.py
+          python3 -B tools/verification/test_check_plan_schedule.py
           python3 -B tools/verification/test_check_findings.py
           python3 -B tools/verification/test_check_source_naming.py
           python3 -B tools/verification/test_check_docs_facts.py
