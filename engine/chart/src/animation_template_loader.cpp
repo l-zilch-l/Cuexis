@@ -5,6 +5,7 @@
 #include <cuexis/json/reader.hpp>
 
 #include "animation_template_reader_internal.hpp"
+#include "chart_limits_internal.hpp"
 #include "chart_v4_animation_reader_internal.hpp"
 #include "chart_v4_common_reader_internal.hpp"
 #include "diagnostic_limit.hpp"
@@ -162,8 +163,9 @@ void validateTemplateApplicationClip(const AnimationTemplateApplication& applica
 
 } // namespace detail
 
-auto AnimationTemplateLoader::load(std::string_view jsonText, const ChartLimits& limits)
+auto AnimationTemplateLoader::load(std::string_view jsonText, const ChartLimits& requested)
     -> AnimationTemplateResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return AnimationTemplateResult{std::nullopt, std::move(diagnostics)};

@@ -1,6 +1,7 @@
 #include <cuexis/chart/candidate_lowering.hpp>
 #include <cuexis/chart/execution_identity.hpp>
 
+#include "chart_limits_internal.hpp"
 #include "diagnostic_limit.hpp"
 #include "packed_identity_internal.hpp"
 #include "packed_profile_internal.hpp"
@@ -112,8 +113,9 @@ auto candidateExecutionId(const CanonicalEntityIdentity& identity) -> std::strin
     return "v5g1:" + detail::sha256Hex(digest);
 }
 
-auto lowerStaticCandidateRuntime(const CanonicalSemanticChart& chart, const ChartLimits& limits,
+auto lowerStaticCandidateRuntime(const CanonicalSemanticChart& chart, const ChartLimits& requested,
                                  bool gameplayValidated) -> CandidateRuntimeArtifactResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return CandidateRuntimeArtifactResult{std::nullopt, std::move(diagnostics)};

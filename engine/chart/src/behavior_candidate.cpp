@@ -1,3 +1,4 @@
+#include "chart_limits_internal.hpp"
 #include "chart_writer_internal.hpp"
 #include <algorithm>
 #include <cuexis/chart/behavior_candidate.hpp>
@@ -75,8 +76,9 @@ void bindStepTicks(const ChartDocument& document, std::vector<RuntimeBehavior>& 
     }
 }
 } // namespace
-auto compileBehaviorCandidate(std::string_view source, const ChartLimits& limits)
+auto compileBehaviorCandidate(std::string_view source, const ChartLimits& requested)
     -> core::Result<CandidateRuntimeArtifact> try {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto value = take(
         json::parse(source, {limits.maxInputBytes, limits.maxNestingDepth, limits.maxStringBytes}));
     require(integer(member(value, "version"), "$/version") == 5, "$/version", "Version 5 required");

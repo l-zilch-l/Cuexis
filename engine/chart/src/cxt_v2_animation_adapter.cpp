@@ -4,6 +4,7 @@
 #include <cuexis/json/parse.hpp>
 
 #include "animation_template_reader_internal.hpp"
+#include "chart_limits_internal.hpp"
 #include "chart_project_path_internal.hpp"
 #include "chart_v4_animation_reader_internal.hpp"
 #include "chart_v4_common_reader_internal.hpp"
@@ -308,7 +309,8 @@ auto AnimationSourceBudget::preflightClip(const json::Reader& clip, const ChartL
 
 auto resolveChartV5AnimationImports(const ChartV5SourceDocument& source,
                                     std::span<const ProjectDocument> documents,
-                                    const ChartLimits& limits) -> ChartV5AnimationImportResult {
+                                    const ChartLimits& requested) -> ChartV5AnimationImportResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     const auto reject = [&] {
         return ChartV5AnimationImportResult{std::nullopt, std::move(diagnostics)};

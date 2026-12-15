@@ -2,6 +2,7 @@
 #include <cuexis/chart/chart_v5_document.hpp>
 
 #include "canonical_chart_event_reader_internal.hpp"
+#include "chart_limits_internal.hpp"
 #include "chart_parameter_resolver_internal.hpp"
 #include "chart_v4_resolver_units_internal.hpp"
 #include "chart_v5_core_reader_internal.hpp"
@@ -9,7 +10,8 @@
 namespace cuexis::chart {
 
 auto compileChartV5Source(std::string_view text, std::span<const ProjectDocument> documents,
-                          const ChartLimits& limits) -> ChartV5CompileResult {
+                          const ChartLimits& requested) -> ChartV5CompileResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto loaded = ChartV5Loader::load(text, limits);
     auto& diagnostics = loaded.diagnostics;
     const auto reject = [&] {

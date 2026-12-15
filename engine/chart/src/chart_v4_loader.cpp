@@ -8,6 +8,7 @@
 #include <cuexis_internal/prepare_trace.hpp>
 
 #include "canonical_chart_loader_internal.hpp"
+#include "chart_limits_internal.hpp"
 #include "chart_v4_animation_reader_internal.hpp"
 #include "chart_v4_common_reader_internal.hpp"
 #include "chart_v4_loader_helpers_internal.hpp"
@@ -40,7 +41,8 @@ void addParseError(core::Diagnostics& diagnostics, const core::Error& error) {
 }
 } // namespace
 
-auto ChartV4Loader::isV4(std::string_view jsonText, const ChartLimits& limits) -> bool {
+auto ChartV4Loader::isV4(std::string_view jsonText, const ChartLimits& requested) -> bool {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto parsed =
         json::parse(jsonText, json::ParseLimits{limits.maxInputBytes, limits.maxNestingDepth,
                                                 limits.maxStringBytes});
@@ -60,8 +62,9 @@ auto ChartV4Loader::isV4(std::string_view jsonText, const ChartLimits& limits) -
     return false;
 }
 
-auto detail::loadV4Value(const json::Value& parsed, const ChartLimits& limits)
+auto detail::loadV4Value(const json::Value& parsed, const ChartLimits& requested)
     -> ChartV4SourceResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartV4SourceResult{std::nullopt, std::move(diagnostics)};
@@ -197,8 +200,9 @@ auto detail::loadV4Value(const json::Value& parsed, const ChartLimits& limits)
         std::move(diagnostics)};
 }
 
-auto ChartV4Loader::load(std::string_view jsonText, const ChartLimits& limits)
+auto ChartV4Loader::load(std::string_view jsonText, const ChartLimits& requested)
     -> ChartV4SourceResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartV4SourceResult{std::nullopt, std::move(diagnostics)};
@@ -214,8 +218,9 @@ auto ChartV4Loader::load(std::string_view jsonText, const ChartLimits& limits)
     return detail::loadV4Value(*parsed, limits);
 }
 
-auto detail::loadChartForPlayback(std::string_view jsonText, const ChartLimits& limits)
+auto detail::loadChartForPlayback(std::string_view jsonText, const ChartLimits& requested)
     -> ChartDispatchResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartDispatchResult{false, std::nullopt, std::nullopt,
@@ -275,8 +280,9 @@ auto detail::loadChartForPlayback(std::string_view jsonText, const ChartLimits& 
                                {},    std::move(canonicalText),   std::move(loaded.diagnostics)};
 }
 
-auto detail::loadV4IfPresent(std::string_view jsonText, const ChartLimits& limits)
+auto detail::loadV4IfPresent(std::string_view jsonText, const ChartLimits& requested)
     -> std::optional<ChartV4SourceDocument> {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     // The version alone decides whether this text is a v4 source at all, and the callers that ask
     // are the ones that already hold the text for the real parse. Building the value tree only to
     // read one member would make them pay twice for the whole document, so the top-level version is

@@ -7,6 +7,7 @@
 #include <cuexis/json/schema.hpp>
 
 #include "canonical_chart_event_reader_internal.hpp"
+#include "chart_limits_internal.hpp"
 #include "chart_project_path_internal.hpp"
 #include "chart_v4_animation_reader_internal.hpp"
 #include "chart_v4_loader_helpers_internal.hpp"
@@ -1335,7 +1336,8 @@ auto readCoreGameplayPayload(const json::Value& value, const json::Value& module
     return result;
 }
 
-auto ChartV5Loader::isV5(std::string_view jsonText, const ChartLimits& limits) -> bool {
+auto ChartV5Loader::isV5(std::string_view jsonText, const ChartLimits& requested) -> bool {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto parsed =
         json::parse(jsonText, json::ParseLimits{limits.maxInputBytes, limits.maxNestingDepth,
                                                 limits.maxStringBytes});
@@ -1347,8 +1349,9 @@ auto ChartV5Loader::isV5(std::string_view jsonText, const ChartLimits& limits) -
     return exactI64(version, value) && value == 5;
 }
 
-auto ChartV5Loader::load(std::string_view jsonText, const ChartLimits& limits)
+auto ChartV5Loader::load(std::string_view jsonText, const ChartLimits& requested)
     -> ChartV5SourceResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartV5SourceResult{std::nullopt, std::move(diagnostics)};

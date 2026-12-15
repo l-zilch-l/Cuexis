@@ -7,6 +7,7 @@
 #include <cuexis/core/diagnostic.hpp>
 #include <cuexis/core/math.hpp>
 
+#include "chart_limits_internal.hpp"
 #include "diagnostic_limit.hpp"
 
 #include <algorithm>
@@ -550,8 +551,9 @@ void validateEventBehaviorSources(const std::vector<ChartBehavior>& behaviors,
     }
 }
 
-auto ChartCompiler::compile(const ChartDocument& document, const ChartLimits& limits)
+auto ChartCompiler::compile(const ChartDocument& document, const ChartLimits& requested)
     -> ChartRuntimeResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartRuntimeResult{std::nullopt, std::move(diagnostics)};

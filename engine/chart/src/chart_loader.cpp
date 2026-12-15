@@ -10,6 +10,7 @@
 #include <cuexis/json/reader.hpp>
 
 #include "canonical_chart_loader_internal.hpp"
+#include "chart_limits_internal.hpp"
 #include "diagnostic_limit.hpp"
 
 #include <optional>
@@ -30,8 +31,9 @@ void addParseError(core::Diagnostics& diagnostics, const core::Error& error) {
 
 } // namespace
 
-auto ChartLoader::load(std::string_view jsonText, const ChartLimits& limits)
+auto ChartLoader::load(std::string_view jsonText, const ChartLimits& requested)
     -> ChartDocumentResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartDocumentResult{std::nullopt, std::move(diagnostics)};

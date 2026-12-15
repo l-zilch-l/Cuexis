@@ -655,7 +655,7 @@ code
 
 字段路径示例为 `$/objects/0/components/cuexis.transform`。路径段会进行必要转义，用于稳定定位诊断；当前契约不宣称它覆盖或严格等同于外部 JSON Pointer 标准的全部语法。
 
-默认解析和编译预算包括：输入 16 MiB、嵌套深度 64、单个 JSON object key 或 string value 1 MiB、Template 10000、Behavior 10000、Object 100000、每个 Template Patch 256、扩展 256、诊断 1024。调用方可以传入更严格的 `ChartLimits`，但不得通过放宽预算改变格式语义。
+默认解析和编译预算包括：输入 16 MiB、嵌套深度 64、单个 JSON object key 或 string value 1 MiB、Template 10000、Behavior 10000、Object 100000、每个 Template Patch 256、扩展 256、诊断 1024。普通 Chart 加载、编译、迁移及受检保存入口按字段取调用方 `ChartLimits` 与默认上限的较小值。零是实际限额；Beat 的有符号限额为负时仍按收紧处理，不转为无符号大数。Packed 单独按 `PackedChartLimits` 处理。
 
 ## 12. v1 明确不支持
 

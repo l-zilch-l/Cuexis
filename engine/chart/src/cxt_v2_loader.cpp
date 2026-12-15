@@ -1,5 +1,6 @@
 #include <cuexis/chart/cxt_v2_loader.hpp>
 
+#include "chart_limits_internal.hpp"
 #include "cxt_v2_loader_units_internal.hpp"
 
 #include <cuexis/core/diagnostic.hpp>
@@ -26,7 +27,8 @@
 namespace cuexis::chart {
 
 auto CxtV2Loader::expand(std::string_view jsonText, const CxtV2Invocation& invocation,
-                         const ChartLimits& limits) -> CxtV2ExpansionResult {
+                         const ChartLimits& requested) -> CxtV2ExpansionResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     CxtV2ExpansionResult result;
     core::Diagnostics diagnostics{limits.maxDiagnostics,
                                   core::Diagnostic{core::DiagnosticSeverity::Error,

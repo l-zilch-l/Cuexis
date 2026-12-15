@@ -10,6 +10,7 @@
 
 #include "sha256_internal.hpp"
 
+#include "chart_limits_internal.hpp"
 #include "chart_migrator_internal.hpp"
 #include "diagnostic_limit.hpp"
 
@@ -628,8 +629,9 @@ struct V3MigrationRun final {
 
 } // namespace
 
-auto ChartMigrator::migrateToV3(std::string_view sourceJson, const ChartLimits& limits)
+auto ChartMigrator::migrateToV3(std::string_view sourceJson, const ChartLimits& requested)
     -> ChartMigrationResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto run = runMigrateToV3(sourceJson, limits);
     auto merged =
         detail::mergeMigrationLosses(std::move(run.conversionLosses), std::move(run.writerLosses));
@@ -641,8 +643,9 @@ auto ChartMigrator::migrateToV3(std::string_view sourceJson, const ChartLimits& 
     return std::move(run.result);
 }
 
-auto ChartMigrator::migrateToV4(std::string_view sourceJson, const ChartLimits& limits)
+auto ChartMigrator::migrateToV4(std::string_view sourceJson, const ChartLimits& requested)
     -> ChartMigrationResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     ChartMigrationResult result;
     auto parsed = json::parse(sourceJson, parseLimits(limits));
     if (!parsed) {

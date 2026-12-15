@@ -9,6 +9,7 @@
 
 #include <cuexis_internal/prepare_trace.hpp>
 
+#include "chart_limits_internal.hpp"
 #include "chart_writer_internal.hpp"
 
 #include <algorithm>
@@ -1536,8 +1537,10 @@ void runCheckpoint(const detail::WriterTestHooks* hooks, detail::WriterCheckpoin
 }
 
 [[nodiscard]] auto writeCheckedV3(const ChartDocument& document, std::uint32_t targetVersion,
-                                  const ChartLimits& limits, const detail::WriterTestHooks* hooks)
+                                  const ChartLimits& requested,
+                                  const detail::WriterTestHooks* hooks)
     -> core::Result<ChartWriteResult> {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     if (document.version != 3 || targetVersion != 3) {
         return core::unexpected(targetUnsupportedError(document, targetVersion));
     }
@@ -3514,9 +3517,10 @@ void compareV4SourceDocuments(const ChartV4SourceDocument& source,
 }
 
 [[nodiscard]] auto writeV4Checked(const ChartV4SourceDocument& document,
-                                  std::uint32_t targetVersion, const ChartLimits& limits,
+                                  std::uint32_t targetVersion, const ChartLimits& requested,
                                   const detail::WriterTestHooks* hooks)
     -> core::Result<ChartWriteResult> {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     if (document.legacyProjection.version != 4 || targetVersion != 4) {
         return core::unexpected(v4TargetUnsupportedError(document, targetVersion));
     }
@@ -3614,8 +3618,9 @@ auto ChartWriter::write(const ChartV4SourceDocument& document, std::uint32_t tar
     return writeV4Checked(document, targetVersion, limits, nullptr);
 }
 
-auto ChartWriter::writeCanonicalJson(std::string_view jsonText, const ChartLimits& limits)
+auto ChartWriter::writeCanonicalJson(std::string_view jsonText, const ChartLimits& requested)
     -> core::Result<std::string> {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto parsed = json::parse(
         jsonText, {limits.maxInputBytes, limits.maxNestingDepth, limits.maxStringBytes});
     if (!parsed) {
@@ -3627,7 +3632,9 @@ auto ChartWriter::writeCanonicalJson(std::string_view jsonText, const ChartLimit
 }
 
 auto ChartWriter::writeAnimationTemplate(const AnimationTemplateDocument& document,
-                                         const ChartLimits& limits) -> core::Result<std::string> {
+                                         const ChartLimits& requested)
+    -> core::Result<std::string> {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     Object root;
     Object application;
     application.emplace("blendMode",

@@ -9,6 +9,7 @@
 #include <cuexis/json/value.hpp>
 
 #include "canonical_chart_loader_internal.hpp"
+#include "chart_limits_internal.hpp"
 #include "chart_parameter_resolver_internal.hpp"
 #include "chart_project_path_internal.hpp"
 #include "chart_v4_animation_reader_internal.hpp"
@@ -410,7 +411,8 @@ auto ChartV4Resolver::resolve(const ChartV4SourceDocument& source,
                               std::span<const ChartParameterInput> parameters,
                               std::span<const ProjectDocument> projectDocuments,
                               std::span<const RequiredExtension> supportedExtensions,
-                              const ChartLimits& limits) -> ChartV4ResolveResult {
+                              const ChartLimits& requested) -> ChartV4ResolveResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartV4ResolveResult{std::nullopt, std::move(diagnostics)};
@@ -437,7 +439,8 @@ auto detail::resolveV4Parsed(const ChartV4SourceDocument& source,
                              std::span<const ChartParameterInput> parameters,
                              std::span<const ProjectDocument> projectDocuments,
                              std::span<const RequiredExtension> supportedExtensions,
-                             const ChartLimits& limits) -> ChartV4ResolveResult {
+                             const ChartLimits& requested) -> ChartV4ResolveResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartV4ResolveResult{std::nullopt, std::move(diagnostics)};
