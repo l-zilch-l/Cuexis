@@ -5,6 +5,7 @@
 #include "playback_gameplay_fixture.hpp"
 
 #include <cuexis/content/content_provider.hpp>
+#include <cuexis/playback/control_proof.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/playback_source.hpp>
 
@@ -287,4 +288,60 @@ TEST_CASE("F501 active fence preserves prepared gameplay and blocks independent 
     slots.hostFence.reset();
     REQUIRE(session.commit(std::move(*prepared)));
     CHECK(*session.state() == SessionState::Ready);
+}
+
+TEST_CASE("F305 software retirement requires current capture and isolated audio evidence",
+          "[playback][control]") {
+    using namespace cuexis::playback;
+    ControlReceipt proof{};
+    proof.request.context.sessionScope = 11;
+    proof.request.operationId = 23;
+    proof.request.target.expectedGeneration = 31;
+    const auto apply = [&](Participant participant, StepPhase phase) -> StepReceipt& {
+        auto& step =
+            proof.steps[static_cast<unsigned>(participant)][static_cast<unsigned>(phase)].emplace();
+        step.request.key = {11, 23, participant, phase, 1};
+        step.request.target = proof.request.target;
+        step.status = StepStatus::applied;
+        return step;
+    };
+    const auto evidence = [&] { return cuexis::playback::detail::retirementEvidence(proof); };
+    REQUIRE_FALSE(evidence().captureCleared);
+    REQUIRE_FALSE(evidence().audioCleared);
+    auto& capture = apply(Participant::capture, StepPhase::cut);
+    auto& isolation = apply(Participant::audio, StepPhase::isolate);
+    isolation.effects.callbackIsolated = true;
+    REQUIRE(evidence().captureCleared);
+    REQUIRE_FALSE(evidence().audioCleared);
+    auto& stop = apply(Participant::audio, StepPhase::stop);
+    REQUIRE(evidence().audioCleared);
+    SECTION("an isolated callback cannot compensate for a failed stop") {
+        stop.status = StepStatus::failed;
+        REQUIRE_FALSE(evidence().audioCleared);
+    }
+    SECTION("isolation must be confirmed by the callback") {
+        isolation.effects.callbackIsolated = false;
+        REQUIRE_FALSE(evidence().audioCleared);
+    }
+    SECTION("old operations, sessions and generations do not authorize retirement") {
+        ++capture.request.key.sessionScope;
+        ++stop.request.key.operationId;
+        REQUIRE_FALSE(evidence().captureCleared);
+        REQUIRE_FALSE(evidence().audioCleared);
+        --stop.request.key.operationId;
+        ++isolation.request.target.expectedGeneration;
+        REQUIRE_FALSE(evidence().audioCleared);
+    }
+    SECTION("receipt keys have to match their slots") {
+        capture.request.key.participant = Participant::software;
+        isolation.request.key.phase = StepPhase::stop;
+        REQUIRE_FALSE(evidence().captureCleared);
+        REQUIRE_FALSE(evidence().audioCleared);
+    }
+    SECTION("nonparticipants require no evidence") {
+        proof.request.participants = {false, true, false, false};
+        proof.steps = {};
+        REQUIRE(evidence().captureCleared);
+        REQUIRE(evidence().audioCleared);
+    }
 }

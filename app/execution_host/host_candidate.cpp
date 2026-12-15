@@ -1,22 +1,11 @@
 #include "host_candidate.hpp"
 #include "capture_route.hpp"
+#include <cuexis/playback/control_proof.hpp>
 #include <cuexis/playback/execution_host_access.hpp>
 #include <cuexis/playback/replay_identity.hpp>
 #include <cuexis_internal/execution_diagnostics.hpp>
 namespace cuexis::playback::detail {
 namespace {
-auto matchingStep(const ControlReceipt& proof, Participant participant, StepPhase phase)
-    -> const StepReceipt* {
-    const auto& step =
-        proof.steps[static_cast<unsigned>(participant)][static_cast<unsigned>(phase)];
-    if (!step || step->status != StepStatus::applied ||
-        step->request.target != proof.request.target ||
-        step->request.key.operationId != proof.request.operationId ||
-        step->request.key.participant != participant || step->request.key.phase != phase ||
-        step->request.key.sessionScope != proof.request.context.sessionScope)
-        return nullptr;
-    return &*step;
-}
 auto softwareReceipt(PlaybackSession& session, OwnerStepLedger& ledger, const StepRequest& request,
                      const core::Result<void>& result) -> core::Result<StepReceipt> {
     StepReceipt receipt{request,
@@ -249,16 +238,7 @@ auto HostCoordinationAccess::retireSoftware(PlaybackSession& session, OwnerStepL
     const bool operationMatch = request.key.operationId == proof.request.operationId;
     const bool participantMatch = request.key.participant == Participant::software;
     const bool phaseMatch = request.key.phase == StepPhase::retire;
-    const bool captureCleared =
-        !proof.request.participants[0] ||
-        matchingStep(proof, Participant::capture, StepPhase::cut) != nullptr;
-    const bool audioCleared = [&] {
-        if (!proof.request.participants[2])
-            return true;
-        const auto* isolation = matchingStep(proof, Participant::audio, StepPhase::isolate);
-        return matchingStep(proof, Participant::audio, StepPhase::stop) != nullptr && isolation &&
-               isolation->effects.callbackIsolated;
-    }();
+    const auto [captureCleared, audioCleared] = retirementEvidence(proof);
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     if (auto* sink = internal::execution_diagnostics::rpa::fenceSink) {
         sink->permitAttempted = true;
