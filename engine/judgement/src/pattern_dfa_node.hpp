@@ -33,7 +33,7 @@ struct DfaNode final {
 //  The minimised, determinised state count of `nodes[rootIndex]` over `symbolCount` symbols.
 [[nodiscard]] inline auto buildMinimalPatternDfa(const std::vector<DfaNode>& nodes,
                                                  std::size_t rootIndex, std::size_t symbolCount,
-                                                 bool measurement = true) -> PatternDfaResult {
+                                                 ConstructionBudget& budget) -> PatternDfaResult {
     //  A node's automaton is needed only by the nodes that reference it, so it is released as soon
     //  as its last parent has been built. Without that, a deep declaration would cost the sum of
     //  every intermediate automaton instead of the live set.
@@ -49,7 +49,6 @@ struct DfaNode final {
     std::vector<PartialDfa> built(nodes.size());
     for (std::size_t index = 0; index < nodes.size(); ++index) {
         const DfaNode& node = nodes[index];
-        ConstructionBudget budget{measurement};
         std::vector<const PartialDfa*> operands;
         operands.reserve(node.operands.size());
         for (const std::size_t operand : node.operands) {
@@ -123,6 +122,15 @@ struct DfaNode final {
         }
     }
     return PatternDfaResult{};
+}
+
+//  The production entry point creates one budget for the whole call. The overload above lets the
+//  internal accumulation regression supply its own budget without changing the production limits.
+[[nodiscard]] inline auto buildMinimalPatternDfa(const std::vector<DfaNode>& nodes,
+                                                 std::size_t rootIndex, std::size_t symbolCount,
+                                                 bool measurement = true) -> PatternDfaResult {
+    ConstructionBudget budget{measurement};
+    return buildMinimalPatternDfa(nodes, rootIndex, symbolCount, budget);
 }
 
 } // namespace cuexis::judgement::detail

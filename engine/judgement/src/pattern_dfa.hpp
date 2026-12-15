@@ -84,7 +84,13 @@ inline constexpr std::uint64_t kPatternDfaConstructionWork = 1U << 24;
 //  per construction step; once it is exceeded the caller abandons the measurement.
 class ConstructionBudget final {
   public:
-    explicit ConstructionBudget(bool measurement = true) : measurement_(measurement) {}
+    //  The limits default to the module's working-set bounds. The explicit limits are used by the
+    //  internal accumulation regression to exercise the same accounting at a tiny cost; they do not
+    //  change the production defaults or turn either bound into a content threshold.
+    explicit ConstructionBudget(bool measurement = true,
+                                std::uint64_t stateLimit = kPatternDfaConstructionStates,
+                                std::uint64_t workLimit = kPatternDfaConstructionWork)
+        : measurement_(measurement), stateLimit_(stateLimit), workLimit_(workLimit) {}
     [[nodiscard]] auto isMeasurement() const noexcept -> bool {
         return measurement_;
     }
@@ -98,7 +104,7 @@ class ConstructionBudget final {
             return;
         }
         ++states_;
-        if (measurement_ && states_ > kPatternDfaConstructionStates) {
+        if (measurement_ && states_ > stateLimit_) {
             exceeded_ = true;
         }
     }
@@ -112,7 +118,7 @@ class ConstructionBudget final {
             return;
         }
         work_ += units;
-        if (measurement_ && work_ > kPatternDfaConstructionWork) {
+        if (measurement_ && work_ > workLimit_) {
             exceeded_ = true;
         }
     }
@@ -122,7 +128,9 @@ class ConstructionBudget final {
     //  count is reported as unavailable, and no declaration is refused on behalf of this bound. The
     //  state budget is still decided on what the content proves, which this call does not touch.
     void abandon() noexcept {
-        states_ = kPatternDfaConstructionStates + 1U;
+        states_ = stateLimit_ == std::numeric_limits<std::uint64_t>::max()
+                      ? stateLimit_
+                      : std::max(states_, stateLimit_ + 1U);
         exceeded_ = true;
     }
 
@@ -132,6 +140,8 @@ class ConstructionBudget final {
 
   private:
     bool measurement_;
+    std::uint64_t stateLimit_;
+    std::uint64_t workLimit_;
     std::uint64_t states_{0};
     std::uint64_t work_{0};
     bool exceeded_{false};
