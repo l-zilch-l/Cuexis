@@ -399,6 +399,15 @@ TEST_CASE("B5 owner channel reserves control and reply slots in FIFO order", "[r
     channel.closeAdmission();
     REQUIRE_FALSE(channel.post(80, true));
 }
+TEST_CASE("B5 owner channel waitFor returns promptly when admission is already closed",
+          "[rpa][b5]") {
+    OwnerChannel<int, int> channel{2, 0};
+    channel.closeAdmission();
+    const auto started = std::chrono::steady_clock::now();
+    channel.waitFor(std::chrono::milliseconds{5'000});
+    const auto elapsed = std::chrono::steady_clock::now() - started;
+    CHECK(elapsed < std::chrono::milliseconds{1'000});
+}
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 TEST_CASE("B5 audio service owns device decode and publication without render drive", "[rpa][b5]") {
     AudioWorkerOptions options;
@@ -560,6 +569,123 @@ TEST_CASE("B5 candidate AudioOwner rejects ordinary device commands",
     }
     CHECK(destroyed.load() == 0);
     shutdownAndJoin(**worker);
+    CHECK(destroyed.load() == 1);
+}
+TEST_CASE("B5 candidate command reply refreshes device publication immediately",
+          "[rpa][b5][candidate][publication]") {
+    AudioWorkerOptions options;
+    options.testOnly = true;
+    options.sessionScope = 1;
+    options.timeDomain = 77;
+    options.capacity = 32;
+    options.controlReserve = 8;
+    // Keep periodic sampling out of the observation window so a missing command publication
+    // cannot be repaired by a later service tick.
+    options.serviceInterval = std::chrono::milliseconds{3'600'000};
+    std::atomic<unsigned> destroyed{};
+    std::atomic<Device*> device{nullptr};
+    auto worker = AudioWorker::start(
+        options,
+        [&](audio::AudioClipStore& store) -> core::Result<std::unique_ptr<OwnedAudioDevice>> {
+            auto opened = std::make_unique<Device>(store, destroyed);
+            device.store(opened.get(), std::memory_order_release);
+            return std::unique_ptr<OwnedAudioDevice>{std::move(opened)};
+        },
+        [](std::span<const std::byte>) -> core::Result<audio::AudioClip> {
+            return audio::AudioClip::create(48000, 1, std::vector<float>(48000));
+        });
+    REQUIRE(worker);
+
+    AudioWorkerCommand decode;
+    decode.kind = AudioWorkerCommandKind::decode;
+    decode.candidateId = 1;
+    decode.encoded = {std::byte{1}};
+    auto decodedId = (*worker)->post(std::move(decode), false);
+    REQUIRE(decodedId);
+    auto decoded = finishReply(**worker, *decodedId);
+    REQUIRE(decoded);
+    REQUIRE(decoded->clip);
+
+    AudioWorkerCommand command;
+    command.kind = AudioWorkerCommandKind::prepare;
+    command.step.key = {1, 1, Participant::audio, StepPhase::prepare, 0};
+    command.step.target.context.sessionScope = 1;
+    command.step.target.context.controlSequence = 1;
+    command.step.target.candidateId = 1;
+    command.step.target.audioClip = *decoded->clip;
+    command.step.target.audioPositionMs = 0;
+    auto preparedId = (*worker)->post(command, false);
+    REQUIRE(preparedId);
+    auto prepared = finishReply(**worker, *preparedId);
+    REQUIRE(prepared);
+    REQUIRE(prepared->step);
+    REQUIRE(prepared->step->status == StepStatus::applied);
+
+    auto* controlled = device.load(std::memory_order_acquire);
+    REQUIRE(controlled != nullptr);
+    // The prepare reply is only produced after the worker's startup service tick has advanced
+    // nextService by the one-hour interval, so no periodic sample can mask a missing publish.
+    auto beforeActivate = (*worker)->publication();
+    REQUIRE(beforeActivate);
+    REQUIRE(beforeActivate->sequence > 0);
+    CHECK(beforeActivate->clock.source.state == audio::PlaybackState::Empty);
+
+    const auto postAndCheck = [&](AudioWorkerCommand candidate, std::uint64_t beforeSequence,
+                                  audio::PlaybackState expectedState, bool control) {
+        auto posted = (*worker)->post(std::move(candidate), control);
+        REQUIRE(posted);
+        (*worker)->waitForReply(*posted, std::chrono::seconds{3});
+        auto polled = (*worker)->poll(*posted);
+        REQUIRE(polled);
+        REQUIRE(*polled);
+        auto reply = std::move(**polled);
+        // Read publication immediately after observing the terminal reply, before any ACK or wait.
+        auto published = (*worker)->publication();
+        REQUIRE(reply);
+        REQUIRE(reply->step);
+        REQUIRE(reply->step->status == StepStatus::applied);
+        REQUIRE(published);
+        const auto actual = controlled->transport().snapshot();
+        CHECK(actual.source.state == expectedState);
+        CHECK(published->sequence > beforeSequence);
+        CHECK(published->clock.source.state == actual.source.state);
+        CHECK(published->clock.source.positionMs == actual.source.positionMs);
+        CHECK(published->clock.source.discontinuityId == actual.source.discontinuityId);
+        CHECK(published->clock.presentedFrame == actual.presentedFrame);
+        CHECK(published->clock.sampleRate == actual.sampleRate);
+        CHECK(published->clock.estimatedOutputLatencyMs == actual.estimatedOutputLatencyMs);
+        REQUIRE((*worker)->acknowledge(*posted));
+    };
+
+    command.kind = AudioWorkerCommandKind::activate;
+    command.step.key.phase = StepPhase::activate;
+    postAndCheck(command, beforeActivate->sequence, audio::PlaybackState::Playing, false);
+
+    auto beforePause = (*worker)->publication();
+    REQUIRE(beforePause);
+    CHECK(beforePause->clock.source.state == audio::PlaybackState::Playing);
+    command.kind = AudioWorkerCommandKind::fence;
+    command.step.key.operationId = 2;
+    command.step.key.phase = StepPhase::fence;
+    command.step.target.context.controlSequence = 2;
+    command.step.target.expectedGeneration = 1;
+    postAndCheck(command, beforePause->sequence, audio::PlaybackState::Paused, true);
+
+    auto beforeReactivate = (*worker)->publication();
+    REQUIRE(beforeReactivate);
+    CHECK(beforeReactivate->clock.source.state == audio::PlaybackState::Paused);
+    command.kind = AudioWorkerCommandKind::activate;
+    command.step.key.operationId = 3;
+    command.step.key.phase = StepPhase::activate;
+    command.step.target.context.controlSequence = 3;
+    postAndCheck(command, beforeReactivate->sequence, audio::PlaybackState::Playing, false);
+
+    (*worker)->requestShutdown();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+    while (!(*worker)->exited() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::yield();
+    REQUIRE((*worker)->exited());
+    REQUIRE((*worker)->joinExited());
     CHECK(destroyed.load() == 1);
 }
 #endif

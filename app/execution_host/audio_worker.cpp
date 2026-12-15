@@ -429,6 +429,23 @@ void AudioWorker::run(State& state) noexcept {
                         }
                         if (!receipt)
                             return core::unexpected(receipt.error());
+                        const bool transportChanged =
+                            command.kind == AudioWorkerCommandKind::activate ||
+                            command.kind == AudioWorkerCommandKind::activateSilent ||
+                            command.kind == AudioWorkerCommandKind::fence ||
+                            command.kind == AudioWorkerCommandKind::stop ||
+                            command.kind == AudioWorkerCommandKind::retire;
+                        if (device && transportChanged && receipt->status == StepStatus::applied) {
+                            std::optional<core::Error> priorServiceError;
+                            {
+                                std::lock_guard lock{state.publicationMutex};
+                                priorServiceError = state.publication.serviceError;
+                            }
+                            // Publish the actual post-command transport snapshot before the
+                            // terminal reply so callers cannot observe the previous state.
+                            // Preserve any pending service error; this is not a service poll.
+                            publish(&device->transport(), std::move(priorServiceError));
+                        }
                         if (command.kind == AudioWorkerCommandKind::retire &&
                             receipt->status == StepStatus::applied &&
                             receipt->effects.referencesReleased) {

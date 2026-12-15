@@ -181,9 +181,11 @@ template <typename Command, typename Reply> class OwnerChannel final {
     }
     void waitFor(std::chrono::milliseconds duration) {
         std::unique_lock lock{mutex_};
+        if (closed_)
+            return;
         const auto version = wakeVersion_;
         cv_.wait_for(lock, duration, [&] {
-            if (wakeVersion_ != version)
+            if (closed_ || wakeVersion_ != version)
                 return true;
             for (const auto& slot : slots_)
                 if (slot && !slot->taken)
