@@ -70,7 +70,9 @@ class HostClock final {
     [[nodiscard]] CUEXIS_AUDIO_API auto submit(const SourceClockSample& sample)
         -> core::Result<void>;
 
-    // Read a complete published sample, even while submit() is running.
+    // After eight unsuccessful reads, reuse this thread's cached sample only if it matches
+    // this clock's last completed publication at entry. Otherwise return the default sample
+    // (Stopped, 0 ms, discontinuity 0). A complete snapshot does not guarantee freshness.
     [[nodiscard]] CUEXIS_AUDIO_API SourceClockSample snapshot() const noexcept;
 
   private:

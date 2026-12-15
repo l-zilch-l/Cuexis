@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-11-24
+更新日期：2026-12-16
 
 适用版本：SDK API `0.10.0`
 
@@ -81,6 +81,11 @@ canonical bytes/order 和合法输入结果是兼容合同。
 
 `PlaybackMode::ChartClock`、`HostClock` 和 `CuexisAudio` 选择 Session 的时钟模式。具体 SDL audio backend
 不是 Playback 的传递依赖。
+
+`audio::HostClock` 仅允许一个写入者。`snapshot()` 可并发读取，最多尝试 8 次，不分配、不抛异常。
+若每次都遇到写入，只有读取线程缓存的样本与本次调用开始时该时钟最后一次完整发布匹配，才返回该缓存。
+首次读取、切换对象或错过发布等情况下若没有匹配缓存，返回默认样本 `Stopped`、0 ms、`discontinuityId = 0`。
+调用方不能据此推断采样新鲜度或设备刚刚停止。
 
 ## 失败与边界
 

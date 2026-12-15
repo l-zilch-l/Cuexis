@@ -2,12 +2,16 @@
 #include <cuexis/audio/audio_config.hpp>
 #include <cuexis/audio/audio_transport.hpp>
 
+#include "../../engine/audio/src/audio_transport_internal.hpp"
+
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <limits>
+#include <memory>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -118,6 +122,101 @@ TEST_CASE("HostClock keeps its last published sample after rejected input",
     CHECK(nextSegment.positionMs == 0.0);
     CHECK(nextSegment.state == cuexis::audio::PlaybackState::Stopped);
     CHECK(nextSegment.discontinuityId == 4);
+}
+
+TEST_CASE("HostClock snapshot fallback is bounded and scoped to one object lifetime",
+          "[audio][clock][fallback]") {
+    using cuexis::audio::HostClock;
+    using cuexis::audio::PlaybackState;
+    using cuexis::audio::SourceClockSample;
+    using cuexis::audio::detail::HostClockSnapshotCache;
+    using cuexis::audio::detail::HostClockSnapshotRead;
+    using cuexis::audio::detail::readHostClockSnapshot;
+
+    const auto checkDefault = [](const SourceClockSample& sample) {
+        CHECK(sample.positionMs == 0.0);
+        CHECK(sample.state == PlaybackState::Stopped);
+        CHECK(sample.discontinuityId == 0);
+    };
+
+    HostClockSnapshotCache cache;
+    int owner{};
+    std::uint32_t attempts{};
+    const auto fail = [&]() noexcept -> HostClockSnapshotRead {
+        ++attempts;
+        return {};
+    };
+
+    const auto first = readHostClockSnapshot(cache, &owner, 2, fail);
+    CHECK(attempts == 8);
+    checkDefault(first);
+
+    const SourceClockSample published{125.0, PlaybackState::Playing, 7};
+    attempts = 0;
+    const auto captured =
+        readHostClockSnapshot(cache, &owner, 2, [&]() noexcept -> HostClockSnapshotRead {
+            ++attempts;
+            return {published, 2, true};
+        });
+    CHECK(attempts == 1);
+    CHECK(captured.positionMs == published.positionMs);
+    CHECK(captured.state == published.state);
+    CHECK(captured.discontinuityId == published.discontinuityId);
+
+    attempts = 0;
+    const auto fallback = readHostClockSnapshot(cache, &owner, 2, fail);
+    CHECK(attempts == 8);
+    CHECK(fallback.positionMs == published.positionMs);
+    CHECK(fallback.state == published.state);
+    CHECK(fallback.discontinuityId == published.discontinuityId);
+
+    attempts = 0;
+    const auto reusedAddress = readHostClockSnapshot(cache, &owner, 4, fail);
+    CHECK(attempts == 8);
+    checkDefault(reusedAddress);
+
+    // A different publication at the same address must invalidate a populated cache.
+    attempts = 0;
+    checkDefault(readHostClockSnapshot(cache, &owner, 4, fail));
+    CHECK(attempts == 8);
+    const auto updated = readHostClockSnapshot(
+        cache, &owner, 4, [&]() noexcept -> HostClockSnapshotRead { return {published, 6, true}; });
+    CHECK(updated.discontinuityId == 7);
+    CHECK(readHostClockSnapshot(cache, &owner, 6, fail).positionMs == 125.0);
+    int otherOwner{};
+    attempts = 0;
+    checkDefault(readHostClockSnapshot(cache, &otherOwner, 6, fail));
+    CHECK(attempts == 8);
+
+    STATIC_REQUIRE(noexcept(std::declval<const HostClock&>().snapshot()));
+}
+
+TEST_CASE("HostClock snapshot does not inherit a previous object at a reused address",
+          "[audio][clock][fallback][lifetime]") {
+    using cuexis::audio::HostClock;
+    using cuexis::audio::PlaybackState;
+
+    alignas(HostClock) std::byte storage[sizeof(HostClock)]{};
+    auto* first = std::construct_at(reinterpret_cast<HostClock*>(storage));
+    REQUIRE(first->submit({125.0, PlaybackState::Playing, 7}).has_value());
+    const auto firstSample = first->snapshot();
+    CHECK(firstSample.positionMs == 125.0);
+    CHECK(firstSample.state == PlaybackState::Playing);
+    CHECK(firstSample.discontinuityId == 7);
+    std::destroy_at(first);
+
+    auto* second = std::construct_at(reinterpret_cast<HostClock*>(storage));
+    const auto initial = second->snapshot();
+    CHECK(initial.positionMs == 0.0);
+    CHECK(initial.state == PlaybackState::Stopped);
+    CHECK(initial.discontinuityId == 0);
+
+    REQUIRE(second->submit({25.0, PlaybackState::Paused, 9}).has_value());
+    const auto next = second->snapshot();
+    CHECK(next.positionMs == 25.0);
+    CHECK(next.state == PlaybackState::Paused);
+    CHECK(next.discontinuityId == 9);
+    std::destroy_at(second);
 }
 
 TEST_CASE("Source clock validation rejects invalid states and stopped positions",

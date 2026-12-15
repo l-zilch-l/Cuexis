@@ -1,5 +1,7 @@
 #include <cuexis/audio/audio_transport.hpp>
 
+#include "audio_transport_internal.hpp"
+
 #include <cuexis/core/error.hpp>
 
 #include <cmath>
@@ -51,41 +53,32 @@ auto HostClock::submit(const SourceClockSample& sample) -> core::Result<void> {
     positionMs_.store(sample.positionMs);
     state_.store(static_cast<int>(sample.state));
     discontinuityId_.store(sample.discontinuityId);
-    sequence_.fetch_add(1);
+    // Even stamps identify completed publications across clocks, including address reuse.
+    // During a write the odd sequence still identifies the previous completed publication.
+    static std::atomic<std::uint64_t> nextPublication{2};
+    sequence_.store(nextPublication.fetch_add(2, std::memory_order_relaxed));
     initialized_ = true;
     return {};
 }
 
 SourceClockSample HostClock::snapshot() const noexcept {
-    struct SnapshotCache final {
-        const HostClock* owner{};
-        SourceClockSample sample{};
-    };
-    thread_local SnapshotCache cache;
-    if (cache.owner != this) {
-        cache.owner = this;
-        cache.sample = {};
-    }
-
-    constexpr std::uint32_t maxAttempts = 8;
-    for (std::uint32_t attempt = 0; attempt < maxAttempts; ++attempt) {
-        const auto before = sequence_.load();
-        if ((before & 1U) != 0) {
-            continue;
-        }
-
-        SourceClockSample result;
-        result.positionMs = positionMs_.load();
-        result.state = static_cast<PlaybackState>(state_.load());
-        result.discontinuityId = discontinuityId_.load();
-
-        const auto after = sequence_.load();
-        if (before == after && (after & 1U) == 0) {
-            cache.sample = result;
-            return result;
-        }
-    }
-    return cache.sample;
+    thread_local detail::HostClockSnapshotCache cache;
+    const auto previous = sequence_.load() & ~std::uint64_t{1};
+    return detail::readHostClockSnapshot(
+        cache, this, previous, [&]() noexcept -> detail::HostClockSnapshotRead {
+            const auto before = sequence_.load();
+            if ((before & 1U) != 0) {
+                return {};
+            }
+            SourceClockSample result;
+            result.positionMs = positionMs_.load();
+            result.state = static_cast<PlaybackState>(state_.load());
+            result.discontinuityId = discontinuityId_.load();
+            if (before != sequence_.load()) {
+                return {};
+            }
+            return {result, before, true};
+        });
 }
 
 } // namespace cuexis::audio
