@@ -128,6 +128,12 @@ auto behaviorEndMs(const RuntimeEvaluationState& state, const chart::TimingMap& 
                 continue;
             if (!std::isfinite(track.keys.back().chartTimeMs))
                 return core::unexpected(timeRange());
+            // Outside the key range this sampler holds the first/last value. A track whose
+            // keys all agree therefore writes a static value for its entire lifetime.
+            if (std::ranges::all_of(track.keys, [&](const auto& key) {
+                    return key.value == track.keys.front().value;
+                }))
+                continue;
             end = std::max(end, track.keys.back().chartTimeMs);
         }
         // bind() moved the compiled event tracks to the same saved-tick table as the sampler.

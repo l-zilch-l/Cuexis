@@ -1,5 +1,12 @@
 #include "player_control_fixture.hpp"
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/content_provider.hpp>
+
+#include <fstream>
+#include <iterator>
+#endif
+
 // Reload must silence the outgoing stream before replacing it, and a failed replacement must not
 // leave the new clip or device audible or reusable in a broken state.
 
@@ -44,6 +51,38 @@ class ActivationProbeSeat final : public PlayerAudioSeat {
     FakeAudioTransport transport_;
     ActivationProbe& probe_;
 };
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+[[nodiscard]] auto candidateGameplayProfile() -> cuexis::player::PlayerGameplayProfile {
+    const auto root = std::filesystem::path{CUEXIS_BUILD_DIR} / "s7a78-public-fixture";
+    cuexis::player::PlayerOptions options;
+    options.gameplayConfiguration = root / "configuration.json";
+    options.gameplayBudget = "131072,64,8192,16384,8192";
+    options.gameplayHStep = "5";
+    options.gameplayTStep = "7";
+    options.gameplayKeys = {"4:lane.one:domain.binding.one"};
+    auto profile = cuexis::player::readPlayerGameplay(options);
+    REQUIRE(profile.has_value());
+    return std::move(*profile);
+}
+
+[[nodiscard]] auto candidateGameplaySource(const cuexis::player::PlayerGameplayProfile& profile)
+    -> Result<PlaybackSource> {
+    const auto path =
+        std::filesystem::path{CUEXIS_BUILD_DIR} / "s7a78-public-fixture" / "main.packed";
+    std::ifstream stream{path, std::ios::binary};
+    REQUIRE(stream);
+    const std::string text{std::istreambuf_iterator<char>{stream}, {}};
+    std::vector<std::byte> bytes(text.size());
+    for (std::size_t index = 0; index < text.size(); ++index)
+        bytes[index] = std::byte{static_cast<unsigned char>(text[index])};
+    auto provider = cuexis::playback::MemoryContentProvider::create({});
+    REQUIRE(provider.has_value());
+    return PlaybackSource::fromGameplayPacked(
+        "player-control-reload", "compiled/main.packed", std::move(bytes), profile.configuration,
+        {}, std::move(*provider), cuexis::playback::GameplayPrepareIntent::Presentation);
+}
+#endif
 
 } // namespace
 
@@ -194,3 +233,76 @@ TEST_CASE("PlayerController unloads a newly opened Reload seat when commit fails
     CHECK(fixture.audio.openCalls == 2);
     CHECK(fixture.store.metrics().registeredClips == 1);
 }
+
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+TEST_CASE("PlayerController publishes B before reporting a post-commit gameplay control failure",
+          "[player][control][command][reload][gameplay][failure]") {
+    SECTION("initial install") {
+        auto profile = candidateGameplayProfile();
+        PlayerControlPorts ports;
+        ports.gameplay = profile;
+        ports.makeSource = []() -> Result<PlaybackSource> {
+            return projectSource(chartClockProject);
+        };
+
+        TestPresentationRenderer renderer;
+        AudioClipStore store;
+        auto created = PlayerLogger::create("cuexis_player_control_reload");
+        REQUIRE(created.has_value());
+        auto logger = std::move(*created);
+        PlayerController controller{renderer, store, 1.0, 0, std::move(ports), *logger};
+
+        const auto rejected = controller.apply(PlayerCommand{.kind = PlayerCommandKind::Load});
+        REQUIRE_FALSE(rejected.has_value());
+        CHECK(contextValue(rejected.error(), "stage") == "gameplay_control");
+        CHECK(controller.state() == PlayerAppState::Failed);
+        CHECK(controller.mode() == PlaybackMode::ChartClock);
+        CHECK(controller.runEndReason() == cuexis::player::PlayerRunEndReason::None);
+        CHECK(controller.activeAudioHandle() == std::nullopt);
+        CHECK(controller.consumeBundleReplaced());
+        const auto info = controller.session().contentInfo();
+        REQUIRE(info.has_value());
+        CHECK(info->mode == PlaybackMode::ChartClock);
+    }
+
+    SECTION("reload") {
+        auto profile = candidateGameplayProfile();
+        bool firstSource = true;
+        PlayerControlPorts ports;
+        ports.gameplay = profile;
+        ports.makeSource = [&]() -> Result<PlaybackSource> {
+            if (firstSource) {
+                firstSource = false;
+                return candidateGameplaySource(profile);
+            }
+            return projectSource(chartClockProject);
+        };
+        ports.sourceLocator = [](const PlaybackSource&) -> std::string { return "candidate"; };
+        ports.openLockedSource = [](std::string_view) -> Result<PlaybackSource> {
+            return projectSource(chartClockProject);
+        };
+
+        TestPresentationRenderer renderer;
+        AudioClipStore store;
+        auto created = PlayerLogger::create("cuexis_player_control_reload");
+        REQUIRE(created.has_value());
+        auto logger = std::move(*created);
+        PlayerController controller{renderer, store, 1.0, 0, std::move(ports), *logger};
+
+        REQUIRE(controller.apply(PlayerCommand{.kind = PlayerCommandKind::Load}).has_value());
+        const auto epochBeforeReload = controller.runEpoch();
+        const auto rejected = controller.apply(PlayerCommand{.kind = PlayerCommandKind::Reload});
+        REQUIRE_FALSE(rejected.has_value());
+        CHECK(contextValue(rejected.error(), "stage") == "gameplay_control");
+        CHECK(controller.state() == PlayerAppState::Failed);
+        CHECK(controller.mode() == PlaybackMode::ChartClock);
+        CHECK(controller.runEpoch() == epochBeforeReload + 1U);
+        CHECK(controller.runEndReason() == cuexis::player::PlayerRunEndReason::None);
+        CHECK(controller.activeAudioHandle() == std::nullopt);
+        CHECK(controller.consumeBundleReplaced());
+        const auto info = controller.session().contentInfo();
+        REQUIRE(info.has_value());
+        CHECK(info->mode == PlaybackMode::ChartClock);
+    }
+}
+#endif

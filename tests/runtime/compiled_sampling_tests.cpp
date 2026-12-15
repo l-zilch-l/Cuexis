@@ -132,10 +132,12 @@ using cuexis::runtime::detail::CompiledSamplingAccess;
     };
 }
 
-[[nodiscard]] auto animationProgram(bool infinite = false, double layerWeight = 1.0,
-                                    std::vector<std::string> layerMask = {"transform.position.x"},
-                                    std::vector<std::string> instanceMask = {
-                                        "transform.position.x"}) -> AnimationProgram {
+[[nodiscard]] auto
+animationProgram(bool infinite = false, double layerWeight = 1.0,
+                 std::vector<std::string> layerMask = {"transform.position.x"},
+                 std::vector<std::string> instanceMask = {"transform.position.x"},
+                 cuexis::chart::AnimationFillMode fill = cuexis::chart::AnimationFillMode::None,
+                 bool equalEndpoints = false) -> AnimationProgram {
     cuexis::chart::AnimationProgramInput input;
     cuexis::chart::AnimationClip clip{
         .id = "clip",
@@ -144,7 +146,9 @@ using cuexis::runtime::detail::CompiledSamplingAccess;
                     .segments = {{.startBeat = chartBeat(0),
                                   .durationBeats = chartBeat(2),
                                   .startValue = 0.0,
-                                  .endValue = 1.0}}}},
+                                  .endValue = equalEndpoints ? 0.0 : 1.0,
+                                  .startSlope = equalEndpoints ? 1.0 : 0.0,
+                                  .endSlope = equalEndpoints ? -1.0 : 0.0}}}},
     };
     input.clips.push_back({.identity = "clip", .clip = std::move(clip)});
 
@@ -154,7 +158,7 @@ using cuexis::runtime::detail::CompiledSamplingAccess;
         .startBeat = chartBeat(1),
         .durationScale = chartBeat(2),
         .iterations = {.infinite = infinite, .count = 2},
-        .fillMode = cuexis::chart::AnimationFillMode::None,
+        .fillMode = fill,
         .weight = 1.0,
         .propertyMask = {.properties = std::move(instanceMask)},
     };
@@ -385,4 +389,66 @@ TEST_CASE(
     REQUIRE(prepared.hasValue());
     const auto end = readEnd(*prepared.prepared, {});
     CHECK_FALSE(end.has_value());
+}
+
+TEST_CASE("CompiledSamplingAccess::presentationEndMs keeps finite Hold at the instance end",
+          "[runtime][compiled][presentation][tail][animation]") {
+    using cuexis::runtime::RuntimeSession;
+    const auto map =
+        compiledTiming({timingBeat(9)}, {{.beat = timingBeat(2), .durationMs = 250.0}});
+
+    const auto endForFillMode = [&](cuexis::chart::AnimationFillMode fillMode) {
+        RuntimeSession session;
+        auto prepared = session.prepare(singleObjectRuntime(baseComponents()),
+                                        animationProgram(false, 1.0, {"transform.position.x"},
+                                                         {"transform.position.x"}, fillMode),
+                                        map, std::span<const std::string>{});
+        REQUIRE(prepared.hasValue());
+        const auto end = readEnd(*prepared.prepared, {});
+        REQUIRE(end.has_value());
+        return *end;
+    };
+
+    const auto noneEnd = endForFillMode(cuexis::chart::AnimationFillMode::None);
+    const auto holdEnd = endForFillMode(cuexis::chart::AnimationFillMode::Hold);
+    CHECK(noneEnd == Catch::Approx(4750.0));
+    CHECK(holdEnd == Catch::Approx(4750.0));
+    CHECK(holdEnd == Catch::Approx(noneEnd));
+}
+
+TEST_CASE("CompiledSamplingAccess::presentationEndMs counts equal-endpoint finite curves",
+          "[runtime][compiled][presentation][tail][animation]") {
+    using cuexis::runtime::RuntimeSession;
+    const auto map =
+        compiledTiming({timingBeat(9)}, {{.beat = timingBeat(2), .durationMs = 250.0}});
+    RuntimeSession session;
+    auto prepared = session.prepare(
+        singleObjectRuntime(baseComponents()),
+        // Equal endpoints are non-static when the explicit curve has non-zero tangents.
+        animationProgram(false, 1.0, {"transform.position.x"}, {"transform.position.x"},
+                         cuexis::chart::AnimationFillMode::None, true),
+        map, std::span<const std::string>{});
+    REQUIRE(prepared.hasValue());
+    const auto end = readEnd(*prepared.prepared, {});
+    REQUIRE(end.has_value());
+    CHECK(*end == Catch::Approx(4750.0));
+}
+
+TEST_CASE("CompiledSamplingAccess::presentationEndMs treats identical multi-key behavior as static",
+          "[runtime][compiled][presentation][tail][behavior]") {
+    using cuexis::runtime::RuntimeSession;
+    auto components = baseComponents();
+    components.behavior = cuexis::chart::BehaviorReferenceData{{"keys"}};
+    auto same = keyframeBehavior({1000.0, 2000.0, 3000.0});
+    for (auto& key : same.tracks[0].keys)
+        key.value = 7.0;
+    RuntimeSession session;
+    auto prepared =
+        session.prepare(singleObjectRuntime(std::move(components), {std::move(same)}),
+                        AnimationProgram{}, compiledTiming(), std::span<const std::string>{});
+    REQUIRE(prepared.hasValue());
+    std::vector<CompiledBehaviorTiming> timings(1);
+    const auto end = readEnd(*prepared.prepared, timings);
+    REQUIRE(end.has_value());
+    CHECK(*end == Catch::Approx(0.0));
 }

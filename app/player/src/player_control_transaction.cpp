@@ -201,11 +201,21 @@ auto PlayerController::apply(PlayerCommand command) -> core::Result<void> {
         break;
     }
     if (!result) {
+        const auto failedStage = errorContextValue(result.error(), "stage");
+        const bool committedBundleFailure = bundleReplaced_ && (failedStage == "gameplay_control" ||
+                                                                failedStage == "presentation_end");
         if (newRun) {
             // Contract 343: the pending independent Pause requests are resolved by the same
             // transaction failure/cancellation cause instead of silently disappearing with the
             // aborted run.
             recordPendingPauseTerminals(result.error());
+            if (committedBundleFailure) {
+                // B is already the committed session even though the command failed. Advance the
+                // controller's run identity and retire old pause reasons so late A replies cannot
+                // be mistaken for the failed B transaction.
+                ++runEpoch_;
+                pauseSources_.clear();
+            }
             newRunTransaction_ = false;
             newRunAcceptedContext_.reset();
             pendingPauseSources_.clear();
@@ -937,26 +947,18 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
         publishFailure("commit", PlayerFailureKind::Run);
         return core::unexpected(std::move(error).withContext("stage", "commit"));
     }
-    // A no-audio ChartClock scene publishes its finite tail with the committed descriptor. Query it
-    // before activating the new presentation so an invalid boundary never exposes a candidate or a
-    // replacement audio seat as the active run. `nullopt` is the contracted explicit-unbounded
-    // case; a finite zero is a valid empty/static tail.
+    // A ChartClock scene publishes its tail with the committed descriptor. The session already
+    // owns B, so any later error must preserve B as the controller's current content.
     auto presentationEnd = mode == playback::PlaybackMode::ChartClock
                                ? queryPresentationEnd(session)
                                : core::Result<std::optional<double>>{std::nullopt};
+    std::optional<core::Error> postCommitError;
     if (!presentationEnd) {
-        auto error = std::move(presentationEnd.error());
-        if (sameDeviceReplacement) {
-            cancelStagedReplacement();
-        } else if (stagedSeat != nullptr) {
-            releaseStagedSeat(stagedSeat);
-        } else if (needsAudio && audioSeat_ != nullptr) {
-            retireCurrentSeat();
-        }
-        discardClip(replacementClip);
-        renderer_.discard(std::move(*candidate));
-        publishFailure("presentation_end", PlayerFailureKind::Run);
-        return core::unexpected(std::move(error).withContext("stage", "presentation_end"));
+        // Session::commit has already made B the current content. Preserve B and finish the
+        // ownership exchange before reporting the invalid endpoint; attempting to expose A again
+        // would leave the session, renderer, audio seat, and controller bookkeeping mixed.
+        postCommitError.emplace(
+            std::move(presentationEnd.error()).withContext("stage", "presentation_end"));
     }
     renderer_.activate(std::move(*candidate));
 
@@ -973,8 +975,14 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
                                  ? playback::GameplayControl::Resume
                                  : playback::GameplayControl::Pause;
         auto controlled = session_->controlGameplay(control);
-        if (!controlled)
-            return core::unexpected(std::move(controlled.error()));
+        if (!controlled) {
+            auto error = std::move(controlled.error()).withContext("stage", "gameplay_control");
+            if (!postCommitError) {
+                postCommitError.emplace(std::move(error));
+            } else {
+                logger_.warn("player.command", "Gameplay control also failed after Session commit");
+            }
+        }
     }
 #endif
     timeline_ = std::move(*nextTimeline);
@@ -982,7 +990,7 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
     activeMode_ = mode;
     sessionConfig_ = config;
     timingOffsetMs_ = timingOffsetMs;
-    presentationEndMs_ = *presentationEnd;
+    presentationEndMs_ = presentationEnd ? *presentationEnd : std::nullopt;
     // A ChartClock bundle has no transport to reposition, so the frame loop rebases the chart
     // clock on its next sample: to zero for a restart, or to the pre-transaction time for a keep.
     if (mode == playback::PlaybackMode::ChartClock) {
@@ -1032,6 +1040,16 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
                          ", resources: " + std::to_string(chartInfo->resourceCount));
     } else {
         logger_.warn("player.playback", "Committed chart metadata is unavailable");
+    }
+    if (postCommitError) {
+        // B is fully owned and published now. Keep the controller's run flags consistent with a
+        // failed committed run instead of returning while the old run's flags still appear valid.
+        runEndReason_ = PlayerRunEndReason::None;
+        pauseSources_.clear();
+        stopPlaybackAfterFailure();
+        const auto stage = errorContextValue(*postCommitError, "stage");
+        publishFailure(stage.empty() ? "post_commit" : stage, PlayerFailureKind::Run);
+        return core::unexpected(std::move(*postCommitError));
     }
     return {};
 }

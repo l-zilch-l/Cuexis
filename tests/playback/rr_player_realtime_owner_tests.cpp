@@ -544,6 +544,13 @@ TEST_CASE("t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_
     SECTION("outer completion hands over the sealed score exactly once") {
         REQUIRE(owner.finishNatural());
         CHECK(owner.stopped());
+        auto late = press;
+        late.sequence = 3;
+        late.observationTick = {5000001};
+        const auto rejected = host.capture(late);
+        REQUIRE_FALSE(rejected);
+        CHECK(rejected.error().code() == "host.rpa.control_pending");
+        CHECK_FALSE(host.failedUnrecovered());
         CHECK(finished == 1);
         CHECK(eventsAtFinish == events);
         REQUIRE(owner.completedRun());

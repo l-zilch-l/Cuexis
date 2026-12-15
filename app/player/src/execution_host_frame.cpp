@@ -22,13 +22,13 @@ namespace rpa = cuexis::internal::execution_diagnostics::rpa;
 
 auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> gameplay,
                          bool startSilent) -> core::Result<void> try {
-    // AudioWorker::start launches a worker that owns the opened device. If this initial Load
-    // fails after that point, retire it through the normal Close state machine; the catch below
-    // still returns this Load's original error rather than a cleanup error.
-    struct OpenedAudioRollback final {
+    // Once the HostCoordinator exists, any later initial Load failure, with or without audio,
+    // retires it through the normal Close state machine; the catch below still returns this
+    // Load's original error rather than a cleanup error.
+    struct InitialLoadRollback final {
         ExecutionHost& host;
         bool armed{};
-        ~OpenedAudioRollback() noexcept {
+        ~InitialLoadRollback() noexcept {
             if (!armed)
                 return;
             host.failed();
@@ -42,7 +42,7 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
             }
         }
     };
-    OpenedAudioRollback openedAudio{*this};
+    InitialLoadRollback initialLoadRollback{*this};
     checkOwner();
     Busy operation{busy_};
     if (host_)
@@ -83,6 +83,9 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
             session(playback::detail::SessionPreparedFramings{}));
     softwareGeneration_ = candidate_->mutationGeneration;
     host_.emplace(take(HostCoordinator::create(context_, options_.hostCapacity, 0, resumePolicy_)));
+    // Any failure from here on must retire the coordinator, including silent content that
+    // never opens an AudioWorker.
+    initialLoadRollback.armed = true;
     rendererOwner_.emplace(take(RendererOwner<presentation_renderer::IPresentationRenderer>::create(
         context_.sessionScope, renderer_, options_.session.stepCapacity,
         options_.session.stepReserve)));
@@ -95,7 +98,6 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
         auto audioOptions = options_.audio;
         audioOptions.sessionScope = context_.sessionScope;
         audio_ = take(AudioWorker::start(audioOptions, ports_.audioDevice, ports_.decode));
-        openedAudio.armed = true;
         AudioWorkerCommand decode;
         decode.kind = AudioWorkerCommandKind::decode;
         decode.candidateId = candidate_->candidateId;
@@ -148,7 +150,7 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
             start.context, options_.captureCapacity, options_.captureReserve, 2, resumePolicy_)));
     }
     registerRenderer();
-    openedAudio.armed = false;
+    initialLoadRollback.armed = false;
     return {};
 } catch (const Failure& failure) {
     failed();
@@ -163,7 +165,9 @@ auto ExecutionHost::capture(GameplayInput input, bool clockValid) -> core::Resul
     if (retrying_)
         return core::unexpected(error("control_pending"));
 #endif
-    if (!capture_ || suspended_ || state() == HostState::closing)
+    // A Pause can seal the score before the outer end and still need key reconciliation.
+    // Once the owner finishes, reject late input even outside the window input pump.
+    if (!capture_ || suspended_ || resultDelivered_ || state() == HostState::closing)
         return core::unexpected(error("control_pending"));
     if (tail_ && input.observationTick.value > tail_->inputDeadline)
         return core::unexpected(

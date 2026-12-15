@@ -2659,7 +2659,7 @@ TEST_CASE("t14_post_open_realtime_worker_failure_rolls_back_audio_and_preserves_
         return std::unique_ptr<playback::detail::OwnedAudioDevice>{
             std::make_unique<rpa_b5_host_fixture::Device>(store)};
     };
-    // The real rollback Close is invoked inside OpenedAudioRollback. Fail it once at the cleanup
+    // The real rollback Close is invoked inside InitialLoadRollback. Fail it once at the cleanup
     // boundary so the error remains observable, then allow the caller's retry to finish teardown.
     wired.beforeClosePhase = [&](player::ExecutionClosePhase phase) -> core::Result<void> {
         if (phase == player::ExecutionClosePhase::cleanup && failRollbackClose) {
@@ -2719,6 +2719,73 @@ TEST_CASE("t14_post_open_realtime_worker_failure_rolls_back_audio_and_preserves_
     auto publication = (*host)->audioPublication();
     REQUIRE(publication);
     CHECK(publication->clock.source.state == audio::PlaybackState::Empty);
+    REQUIRE((*host)->close());
+    CHECK((*host)->state() == playback::detail::HostState::closed);
+}
+
+TEST_CASE("t14_post_host_no_audio_failure_retires_created_host",
+          "[rpa][host][rr][settlement][realtime][failure][rollback][no-audio]") {
+    // The default compiled fixture has no audio track. Fail the realtime start after the host
+    // coordinator and renderer owner have been created, then prove the initial-load guard closes
+    // that host even though no AudioWorker was ever opened.
+    CompiledRealtimeFixture fixture;
+    CompiledCapabilityRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    std::atomic<bool> deviceOpened{};
+    std::atomic<bool> failureWasPostHost{};
+    std::atomic<bool> rollbackCloseInjected{};
+    bool failRollbackClose = true;
+    auto wired = ports(pumps);
+    wired.audioDevice = [&](audio::AudioClipStore& store)
+        -> core::Result<std::unique_ptr<playback::detail::OwnedAudioDevice>> {
+        deviceOpened.store(true, std::memory_order_release);
+        return std::unique_ptr<playback::detail::OwnedAudioDevice>{
+            std::make_unique<rpa_b5_host_fixture::Device>(store)};
+    };
+    wired.beforeClosePhase = [&](player::ExecutionClosePhase phase) -> core::Result<void> {
+        if (phase == player::ExecutionClosePhase::cleanup && failRollbackClose) {
+            failRollbackClose = false;
+            rollbackCloseInjected.store(true, std::memory_order_release);
+            return core::unexpected(core::Error{"test.no_audio.rollback.close_failed",
+                                                "Injected no-audio rollback Close failure"});
+        }
+        return {};
+    };
+    auto settings = options();
+    settings.sourceMode = PlaybackMode::ChartClock;
+    settings.session.capabilities = fixture.caps();
+    settings.realtime = detail::SessionRealtimeStart{{100000000, 100, 64, "", true},
+                                                     fixture.mapping(),
+                                                     GameplayExecutionContext{1, 1, 1},
+                                                     "test.no-audio"};
+    settings.session.beforeDispatch = [&](std::uint64_t, const detail::SessionCommand& command) {
+        if (!std::holds_alternative<detail::SessionRealtimeStart>(command))
+            return;
+        failureWasPostHost.store(true, std::memory_order_release);
+        throw std::runtime_error{"Injected no-audio post-host initial load failure"};
+    };
+    auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
+    REQUIRE(host);
+    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        "host.no-audio", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
+        fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
+    auto loaded = (*host)->load(std::move(source));
+    REQUIRE_FALSE(loaded);
+    // The rollback guard must preserve the initial Load error, not replace it with a Close error.
+    CHECK(loaded.error().code() == "host.rpa.capacity_exceeded");
+    CHECK(failureWasPostHost.load());
+    CHECK_FALSE(deviceOpened.load());
+    CHECK(rollbackCloseInjected.load());
+    CHECK_FALSE((*host)->hasAudio());
+    CHECK((*host)->state() == playback::detail::HostState::closing);
+    CHECK((*host)->failedUnrecovered());
+    REQUIRE((*host)->closeFirstError().has_value());
+    CHECK((*host)->closeFirstError()->code() == "test.no_audio.rollback.close_failed");
+    REQUIRE((*host)->close());
+    CHECK((*host)->state() == playback::detail::HostState::closed);
+    CHECK((*host)->failedUnrecovered());
+    REQUIRE((*host)->closeFirstError().has_value());
+    CHECK((*host)->closeFirstError()->code() == "test.no_audio.rollback.close_failed");
     REQUIRE((*host)->close());
     CHECK((*host)->state() == playback::detail::HostState::closed);
 }
