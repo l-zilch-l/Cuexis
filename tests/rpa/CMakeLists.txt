@@ -24,6 +24,17 @@ target_link_libraries(cuexis_rpa_tests
         Catch2::Catch2WithMain
 )
 
+# Ordinary builds have no candidate execution_host_support library. Compile the standalone
+# non-candidate AudioWorker here so B5 audio lifecycle tests are discovered in the default build.
+# Candidate builds keep rpa_b5_audio_tests.cpp in cuexis_execution_host_tests, which links the
+# existing candidate-macro execution_host_support library without compiling a second copy.
+if(NOT CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_sources(cuexis_rpa_tests PRIVATE
+        rpa_b5_audio_tests.cpp
+        "${PROJECT_SOURCE_DIR}/app/execution_host/audio_worker.cpp"
+    )
+endif()
+
 include(Catch)
 catch_discover_tests(cuexis_rpa_tests ADD_TAGS_AS_LABELS PROPERTIES LABELS "rpa")
 
