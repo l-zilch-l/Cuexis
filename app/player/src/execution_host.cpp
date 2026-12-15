@@ -70,10 +70,15 @@ void ExecutionHost::checkOwner() const {
         throw Failure{error("owner_closed")};
 }
 ExecutionHostLifetime::~ExecutionHostLifetime() {
-    while (host_ && host_->state() != HostState::closed) {
+    // Match the realtime owner's retry bound. A persistent close fault must still reach the
+    // host's emergency retirement while callback captures are alive.
+    constexpr unsigned maxAttempts = 64;
+    for (unsigned attempt = 0;
+         host_ && host_->state() != HostState::closed && attempt < maxAttempts; ++attempt) {
         const auto result = host_->close();
-        if (!result && host_->state() != HostState::closed)
-            host_->waitFor(std::chrono::milliseconds{1});
+        if (result || host_->state() == HostState::closed)
+            break;
+        host_->waitFor(std::chrono::milliseconds{1});
     }
     host_.reset();
 }

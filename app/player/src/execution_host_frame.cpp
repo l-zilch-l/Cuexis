@@ -22,9 +22,9 @@ namespace rpa = cuexis::internal::execution_diagnostics::rpa;
 
 auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> gameplay,
                          bool startSilent) -> core::Result<void> try {
-    // Once the HostCoordinator exists, any later initial Load failure, with or without audio,
-    // retires it through the normal Close state machine; the catch below still returns this
-    // Load's original error rather than a cleanup error.
+    // The realtime player owns startup cleanup even without audio. A standalone presentation
+    // host keeps its suspended transaction for the caller's independent Close, unless an
+    // opened audio worker needs immediate rollback. Preserve the original Load error.
     struct InitialLoadRollback final {
         ExecutionHost& host;
         bool armed{};
@@ -83,9 +83,7 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
             session(playback::detail::SessionPreparedFramings{}));
     softwareGeneration_ = candidate_->mutationGeneration;
     host_.emplace(take(HostCoordinator::create(context_, options_.hostCapacity, 0, resumePolicy_)));
-    // Any failure from here on must retire the coordinator, including silent content that
-    // never opens an AudioWorker.
-    initialLoadRollback.armed = true;
+    initialLoadRollback.armed = options_.realtime.has_value();
     rendererOwner_.emplace(take(RendererOwner<presentation_renderer::IPresentationRenderer>::create(
         context_.sessionScope, renderer_, options_.session.stepCapacity,
         options_.session.stepReserve)));
@@ -98,6 +96,7 @@ auto ExecutionHost::load(PlaybackSource source, std::optional<GameplayContent> g
         auto audioOptions = options_.audio;
         audioOptions.sessionScope = context_.sessionScope;
         audio_ = take(AudioWorker::start(audioOptions, ports_.audioDevice, ports_.decode));
+        initialLoadRollback.armed = true;
         AudioWorkerCommand decode;
         decode.kind = AudioWorkerCommandKind::decode;
         decode.candidateId = candidate_->candidateId;
