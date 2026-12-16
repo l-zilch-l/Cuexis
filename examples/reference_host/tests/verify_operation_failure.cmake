@@ -2,8 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # Independent reference-host operation-failure test.
 #
-# The current Playback SDK reports failures through core::Result and never writes
-# SessionState::Failed. The normal reference-host run exercises a provider failure during reload,
+# Playback reports operation failures through core::Result. The normal reference-host run exercises a provider failure during reload,
 # then proves that the active session and frame survive. This script turns that existing evidence
 # into an exact assertion, checks that process termination is deterministic, and self-tests the
 # assertion by rejecting a report with the wrong failure reason. A second negative run uses an

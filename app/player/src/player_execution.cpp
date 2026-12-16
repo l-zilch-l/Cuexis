@@ -1,7 +1,10 @@
-#include "player_execution.hpp"
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#endif
 #include "execution_host.hpp"
 #include "player_assembly.hpp"
 #include "player_control.hpp"
+#include "player_execution.hpp"
 #include "player_frame_selection.hpp"
 #include "player_gameplay.hpp"
 #include "player_realtime_owner.hpp"
@@ -221,6 +224,8 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
     };
 #if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
     const bool testFrozenResume = testHookFrame("CUEXIS_PLAYER_TEST_FROZEN_RESUME") == 1;
+    bool testInterruptRetry = false;
+    playback::experimental::FrameTarget testPresentTarget{};
     unsigned testRejectedSpace = 0;
     unsigned testMappedTransitions = 0;
 #endif
@@ -495,6 +500,14 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
         }};
     ports.readFrameTarget = readFrameTarget;
 #if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
+    if (testFrozenResume) {
+        ports.readFrameTarget = [&] {
+            auto current = readFrameTarget();
+            if (current)
+                testPresentTarget = *current;
+            return current;
+        };
+    }
     // Hold only the requested Pause fence on the real worker. The watchdog also releases it
     // if startup, injection, or event processing fails before the scenario can finish.
     struct AudioGate {
@@ -504,10 +517,11 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
     };
     std::shared_ptr<AudioGate> gate;
     const auto testWaitAction = testHookFrame("CUEXIS_PLAYER_TEST_AUDIO_WAIT_ACTION");
+    const bool testRetryQuit = testWaitAction == 3;
     if (testWaitAction) {
         const auto limit = testHookFrame("CUEXIS_PLAYER_TEST_AUDIO_WAIT_MS");
         const char* track = SDL_getenv("CUEXIS_PLAYER_TEST_AUDIO_TRACK");
-        if (!limit || !track || (*testWaitAction != 1 && *testWaitAction != 2))
+        if (!limit || !track || (*testWaitAction != 1 && *testWaitAction != 2 && !testRetryQuit))
             throw Failure{error("Invalid AudioWorker test settings")};
         std::size_t size = 0;
         std::unique_ptr<void, decltype(&SDL_free)> wav{SDL_LoadFile(track, &size), &SDL_free};
@@ -651,11 +665,23 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                 return false;
             if (decision.disposition == GameplayAdvanceDisposition::Executed) {
                 const auto ticks = take(host->inputTicks(clock));
+                const RuntimeFrame initial{static_cast<double>(ticks.presentationTick) / 1000.0,
+                                           0.0, host->context().clockSegment};
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
+                if (testInterruptRetry) {
+                    // Lose the drawable after a real publication and delivery, before present.
+                    const auto frame =
+                        take(host->trySample(ticks.presentationTick, initial, false));
+                    if (!frame || frame->context != host->context())
+                        throw Failure{error("Retry did not sample its new run")};
+                    take(window.setMinimized(true));
+                    logger.info("player.execution.visual_retry_sampled",
+                                "Lost drawable after sampling the new run before present");
+                    return false;
+                }
+#endif
                 const bool primed = take(host->establishInitialPresentation(
-                    ticks.presentationTick,
-                    {static_cast<double>(ticks.presentationTick) / 1000.0, 0.0,
-                     host->context().clockSegment},
-                    waitForRetained));
+                    ticks.presentationTick, initial, waitForRetained));
                 if (!primed || startupInterrupted())
                     return false;
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
@@ -688,14 +714,42 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
             pausedPositionUs = *cut + app.profile.outputCorrectionUs;
         }
     };
+    const auto trackPendingPause = [&] {
+        const auto job = host->windowPauseJob();
+        if (!job)
+            return false;
+        pendingPause.emplace(PendingPause{
+            *job, host->context(),
+            session_control::makeDeviceWaitWindow(std::chrono::steady_clock::now(), deviceWait,
+                                                  hostOptions.deviceWaitUnbounded)});
+        return true;
+    };
+    const auto pollPendingPause = [&] {
+        if (host->windowPauseJob() != pendingPause->job || host->context() != pendingPause->origin)
+            throw Failure{error("Pending Pause identity changed")};
+        if (!take(host->pollWindowPause())) {
+            if (!pendingPause->expired &&
+                pendingPause->wait.expired(std::chrono::steady_clock::now())) {
+                pendingPause->expired = true;
+                logger.warn("player.execution.wait_timeout",
+                            "Still waiting for audio job=" + std::to_string(pendingPause->job));
+            }
+            host->waitFor(std::chrono::milliseconds{1});
+            return;
+        }
+        if (host->state() != HostState::paused ||
+            session_control::identityOf(host->context()) !=
+                session_control::identityOf(pendingPause->origin))
+            throw Failure{error("Pause completed for a different run")};
+        pauseFinished();
+        if (pendingPause->retry && !quitting)
+            actions.push_back(PlayerInputAction::Retry);
+        pendingPause.reset();
+    };
     const auto pause = [&] {
         if (compiledRealtime && host->hasAudio() && !host->tail()) {
             take(host->beginWindowPause(observation));
-            if (const auto job = host->windowPauseJob()) {
-                pendingPause.emplace(PendingPause{*job, host->context(),
-                                                  session_control::makeDeviceWaitWindow(
-                                                      std::chrono::steady_clock::now(), deviceWait,
-                                                      hostOptions.deviceWaitUnbounded)});
+            if (trackPendingPause()) {
                 // Include actions received in the same SDL batch or during acceptance.
                 for (const auto action : actions)
                     if (action == PlayerInputAction::Retry)
@@ -842,7 +896,8 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
         minimizeForRetry,
         waitForRetryPause,
         waitForRetryDeferral,
-        waitForRetryFrame
+        waitForRetryFrame,
+        waitForRetryResume
     };
     auto frozenResumeTestStep = FrozenResumeTestStep::waitForPause;
     HostContext testPausedContext;
@@ -865,11 +920,17 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
     if (gate && !startupInterrupted()) {
         if (!compiledRealtime || !host->hasAudio())
             throw Failure{error("AudioWorker test requires compiled realtime audio")};
-        gate->armed = true;
+        // R and Space must both be admitted against the still drawable old run.
+        if (testRetryQuit) {
+            pushTestKey(SDL_SCANCODE_R);
+            pushTestKey(SDL_SCANCODE_R, false);
+        } else {
+            gate->armed = true;
+        }
         pushSpacePair();
     }
 #endif
-    while (!quitting && !faulted && !overflow) {
+    const auto pumpWindow = [&] {
 #if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
         if (gate && pendingPause && !testWaitInjected && gate->enteredUs.load() != 0 &&
             nowUs() - gate->enteredUs.load() > 500'000) {
@@ -884,10 +945,20 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                 pushTestKey(SDL_SCANCODE_R);
                 pushTestKey(SDL_SCANCODE_R, false);
             }
-            if (*testWaitAction == 2)
+            if (*testWaitAction == 2 || testRetryQuit)
                 pushTestKey(SDL_SCANCODE_ESCAPE);
             testWaitInjected = true;
         }
+#endif
+        take(pumpMain());
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
+        if (gate && testWaitInjected && pendingPause && pendingPause->retry &&
+            (*testWaitAction == 1 || quitting))
+            gate->inputSeen = true;
+#endif
+    };
+    while (!quitting && !faulted && !overflow) {
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
         if (testFrozenResume) {
             if (nowUs() >= testFrozenDeadline)
                 throw Failure{error("D-14 timed out waiting for a real window transition")};
@@ -938,10 +1009,29 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
                 frozenResumeTestStep = FrozenResumeTestStep::waitForRetryFrame;
             } else if (frozenResumeTestStep == FrozenResumeTestStep::waitForRetryFrame &&
                        readyForCapture && host->context().runEpoch != testRetryContext.runEpoch) {
-                if (!drawableAvailable(target) || host->state() != HostState::running ||
-                    host->context().sessionScope != testRetryContext.sessionScope ||
+                if (host->state() != HostState::paused)
+                    throw Failure{error("D-14 Retry resumed without explicit input")};
+                if (inputSequence != 0)
+                    throw Failure{error("D-14 Retry admitted early input")};
+                if (host->context().sessionScope != testRetryContext.sessionScope ||
                     host->context().runEpoch != testRetryContext.runEpoch + 1)
                     throw Failure{error("D-14 deferred Retry did not prime exactly one new run")};
+                // A restore can emit a follow-up resize after the first successful swap.
+                // The ordinary paused frame loop must confirm the latest physical target.
+                if (drawableAvailable(target) && !host->frozenRedrawPending(target)) {
+                    testRetryContext = host->context();
+                    pushSpacePair();
+                    frozenResumeTestStep = FrozenResumeTestStep::waitForRetryResume;
+                }
+            } else if (frozenResumeTestStep == FrozenResumeTestStep::waitForRetryResume &&
+                       host->state() == HostState::running) {
+                if (host->context().sessionScope != testRetryContext.sessionScope ||
+                    host->context().runEpoch != testRetryContext.runEpoch ||
+                    host->context().clockSegment != testRetryContext.clockSegment + 1 ||
+                    inputSequence != 0)
+                    throw Failure{error("Retry did not resume only on fresh Space")};
+                logger.info("player.execution.visual_retry_resumed",
+                            "Fresh Space resumed the restored run");
                 pushTestKey(SDL_SCANCODE_ESCAPE);
             }
         }
@@ -1000,36 +1090,11 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
             }
         }
 #endif
-        take(pumpMain());
-#if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
-        if (gate && testWaitInjected && pendingPause && pendingPause->retry &&
-            (*testWaitAction == 1 || quitting))
-            gate->inputSeen = true;
-#endif
+        pumpWindow();
         if (faulted || overflow || quitting)
             break;
         if (pendingPause) {
-            if (host->windowPauseJob() != pendingPause->job ||
-                host->context() != pendingPause->origin)
-                throw Failure{error("Pending Pause identity changed")};
-            if (!take(host->pollWindowPause())) {
-                if (!pendingPause->expired &&
-                    pendingPause->wait.expired(std::chrono::steady_clock::now())) {
-                    pendingPause->expired = true;
-                    logger.warn("player.execution.wait_timeout",
-                                "Still waiting for audio job=" + std::to_string(pendingPause->job));
-                }
-                host->waitFor(std::chrono::milliseconds{1});
-                continue;
-            }
-            if (host->state() != HostState::paused ||
-                session_control::identityOf(host->context()) !=
-                    session_control::identityOf(pendingPause->origin))
-                throw Failure{error("Pause completed for a different run")};
-            pauseFinished();
-            if (pendingPause->retry && !quitting)
-                actions.push_back(PlayerInputAction::Retry);
-            pendingPause.reset();
+            pollPendingPause();
             continue;
         }
         if (naturallyFinished) {
@@ -1171,13 +1236,94 @@ auto runRealtimePlayer(const PlayerOptions& options, const player_support::AppCo
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
                 pd5Trace.resumed();
 #endif
-                const auto primed = prime(false);
+                // A second drawable loss can occur after Retry has already changed runEpoch.
+                // Never reload the source or issue a second Retry to recover this new run.
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
+                testInterruptRetry = testRetryQuit || (testFrozenResume && testRetryDeferred &&
+                                                       frozenResumeTestStep ==
+                                                           FrozenResumeTestStep::waitForRetryFrame);
+                if (testRetryQuit) {
+                    if (actions.empty() || actions.front() != PlayerInputAction::PlayPause)
+                        throw Failure{error("Expected Space queued in the Retry batch")};
+                    gate->armed = true;
+                }
+#endif
+                bool primed = prime(false);
                 if (!primed && !startupInterrupted()) {
-                    // The drawable disappeared after Retry was admitted. The old frame was
-                    // retired, so pausing the unprimed run would leave no legal frozen redraw.
-                    throw Failure{
-                        core::Error{"player.execution.retry_first_frame_interrupted",
-                                    "Drawable lost before the retried run could present"}};
+                    // A Space queued alongside Retry was admitted against the old run. Only
+                    // a fresh Space after this run's frozen present may resume it.
+                    std::erase(actions, PlayerInputAction::PlayPause);
+                    host->requireFrozenRedraw();
+                    const auto publishedTick = take(host->pauseForInitialPresentation(observation));
+                    if (trackPendingPause()) {
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
+                        if (testRetryQuit) {
+                            if (!actions.empty() ||
+                                host->context().runEpoch != previousRunEpoch + 1)
+                                throw Failure{error("Retry inherited input from the old run")};
+                            logger.info("player.execution.visual_retry_wait",
+                                        "Discarded old Space before waiting job=" +
+                                            std::to_string(pendingPause->job));
+                        }
+#endif
+                        while (pendingPause && !startupInterrupted()) {
+                            pumpWindow();
+                            if (!startupInterrupted())
+                                pollPendingPause();
+                        }
+                    } else {
+                        pauseFinished();
+                    }
+                    // Close drains the original job on Quit, even with an unbounded device wait.
+                    if (startupInterrupted())
+                        break;
+                    const auto frozenContext = host->context();
+                    // Validate the paused device observation separately. Its clock may have
+                    // advanced since the software publication, which remains the baseline for
+                    // Resume.
+                    static_cast<void>(take(host->inputTicks(take(observation(frozenContext)))));
+                    const auto deadline = [&] { return nowUs() + 5000000; };
+                    auto until = deadline();
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
+                    if (testInterruptRetry) {
+                        testInterruptRetry = false;
+                        take(pumpMain());
+                        take(window.setMinimized(false));
+                    }
+#endif
+                    while (!startupInterrupted() && !primed) {
+                        take(pumpMain());
+                        if (startupInterrupted())
+                            break;
+                        if (!drawableAvailable(take(readFrameTarget()))) {
+                            until = deadline();
+                            host->waitFor(std::chrono::milliseconds{1});
+                            continue;
+                        }
+                        if (nowUs() >= until)
+                            throw Failure{error("Retry first frame did not present")};
+                        primed = take(host->establishInitialPresentation(
+                            publishedTick,
+                            {static_cast<double>(publishedTick) / 1000.0, 0.0,
+                             frozenContext.clockSegment},
+                            [&]() -> core::Result<bool> {
+                                host->waitFor(std::chrono::milliseconds{1});
+                                return false;
+                            }));
+                    }
+                    if (primed && !startupInterrupted()) {
+                        if (host->context() != frozenContext || host->state() != HostState::paused)
+                            throw Failure{error("Retry recovery lost the paused run")};
+#if defined(CUEXIS_PLAYER_TEST_HOOKS) && !defined(NDEBUG)
+                        // Test the target of this very swap, before a later redraw or resize.
+                        if (testFrozenResume && host->frozenRedrawPending(testPresentTarget))
+                            throw Failure{error("Retry first present did not confirm the freeze")};
+#endif
+                        previousPresentationTick = publishedTick;
+                        previousPresentationSegment = frozenContext.clockSegment;
+                        logger.info("player.execution.visual_retry_restored",
+                                    "Retried run presented its first frame while paused");
+                    }
                 }
                 readyForCapture = primed && !startupInterrupted();
                 if (readyForCapture)

@@ -8,6 +8,9 @@
 #include <cuexis/core/result.hpp>
 #include <cuexis/playback/playback_export.hpp>
 #include <cuexis/playback/playback_source.hpp>
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/gameplay_candidate.hpp>
+#endif
 
 #include <cstdint>
 #include <filesystem>

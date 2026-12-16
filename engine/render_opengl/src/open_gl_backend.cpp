@@ -2,13 +2,14 @@
 //  configureOpenGlContext: 在 SDL 主线程设置进程级 GL 属性并返回一次性配置令牌
 //  create: 创建 SDL GL Context，加载 glad，验证版本和 Core Profile
 //  createDebugPipeline: 编译内联 GLSL 330 Vertex/Fragment Shader，创建 VAO+VBO
-//  renderFrame: 清屏 → 上传 DebugVertex → glDrawArrays(GL_LINES) → SwapWindow
+//  Startup clear swaps a solid color before presentation is active.
 //  release: 在 SDL 主线程释放 GPU 资源；非主线程或 context_ 为空时直接返回。上下文无法
-//  make current 时记录 warning 并调用 presentation_.release()，debug GPU 句柄不在此分支删除
+//  make current 时清除本地句柄及记账，由上下文销毁回收其 GPU 对象。
 
 #include <cuexis/render_opengl/open_gl_backend.hpp>
 
 #include "../internal/cuexis_internal/gpu_storage_observer.hpp"
+#include "../internal/cuexis_internal/pixel_probe.hpp"
 #include "open_gl_presentation_internal.hpp"
 
 #include <cuexis/core/error.hpp>
@@ -108,8 +109,7 @@ class ContextGuard final {
 
     ~ContextGuard() {
         if (context_ != nullptr && !SDL_GL_DestroyContext(context_)) {
-            logWarning(logSink_, std::string{"Could not destroy a rolled-back OpenGL context: "} +
-                                     sdlError());
+            logWarning(logSink_, "Could not destroy a rolled-back OpenGL context");
         }
     }
 
@@ -294,12 +294,6 @@ void main() {
                                             "OpenGL rejected the debug pipeline setup"});
     }
     return pipeline;
-}
-
-[[nodiscard]] auto makeDebugVertex(const core::Vec3& position, const render::Color& color) noexcept
-    -> DebugVertex {
-    return DebugVertex{position.x,  position.y, position.z, color.red,
-                       color.green, color.blue, color.alpha};
 }
 
 } // namespace
@@ -539,14 +533,14 @@ auto OpenGlBackend::info() const noexcept -> const OpenGlInfo& {
 }
 
 auto OpenGlBackend::close() -> core::Result<void> {
-    if (interfaceCandidate_) {
-        return core::unexpected(core::Error{"presentation.renderer.close.candidate_outstanding",
-                                            "Close cannot run while a candidate is outstanding"});
-    }
     if (!SDL_IsMainThread() || !ownerThread_.isCurrent()) {
         return core::unexpected(core::Error{"render.opengl.not_main_thread",
                                             "OpenGL backend must be closed on its owner thread"}
                                     .withContext("operation", "close"));
+    }
+    if (interfaceCandidate_) {
+        return core::unexpected(core::Error{"presentation.renderer.close.candidate_outstanding",
+                                            "Close cannot run while a candidate is outstanding"});
     }
 #if defined(CUEXIS_ALLOCATION_LIFETIME_OBSERVER)
     // Separate observer only: explicit GPU completion before resource reclamation.
@@ -567,20 +561,27 @@ auto OpenGlBackend::close() -> core::Result<void> {
     return {};
 }
 
-auto OpenGlBackend::renderFrame(const render::RenderFrame& frame) -> core::Result<void> {
-    if (auto result = requireMainThread("render_frame"); !result) {
+auto OpenGlBackend::presentStartupClear(render::Color color, std::uint32_t drawableWidth,
+                                        std::uint32_t drawableHeight) -> core::Result<void> {
+    if (auto result = requireMainThread("startup_clear"); !result) {
         return core::unexpected(std::move(result.error()));
     }
     if (!ownerThread_.isCurrent()) {
         return core::unexpected(core::Error{"render.opengl.not_main_thread",
                                             "The OpenGL backend belongs to another thread"}
-                                    .withContext("operation", "render_frame"));
+                                    .withContext("operation", "startup_clear"));
     }
     ownerThread_.assertCurrent();
 
     if (!window_.valid() || context_ == nullptr) {
         return core::unexpected(core::Error{"render.opengl.backend_unavailable",
                                             "The OpenGL backend has no active context"});
+    }
+
+    if (frameSubmitted_ || interfaceCandidate_ ||
+        (presentation_ && (presentation_->active || presentation_->pending))) {
+        return core::unexpected(core::Error{"render.opengl.startup_already_active",
+                                            "A startup clear cannot replace a presentation"});
     }
 
     auto* nativeWindow = static_cast<SDL_Window*>(window_.nativeHandle());
@@ -592,67 +593,19 @@ auto OpenGlBackend::renderFrame(const render::RenderFrame& frame) -> core::Resul
         return core::unexpected(core::Error{"render.opengl.context_current_failed", sdlError()});
     }
 
-    if (!render::isValidColor(frame.clearColor)) {
+    if (!render::isValidColor(color)) {
         return core::unexpected(
             core::Error{"render.opengl.invalid_frame",
                         "Clear color components must be finite values in the range [0, 1]"});
     }
-    if (!core::isFinite(frame.viewProjection)) {
-        return core::unexpected(
-            core::Error{"render.opengl.invalid_frame", "View-projection matrix must be finite"});
-    }
-
-    std::vector<DebugVertex> vertices;
-    if (frame.scene != nullptr) {
-        if (frame.scene->size() > render::RenderScene::maxCommandCount) {
-            return core::unexpected(core::Error{"render.opengl.command_limit_exceeded",
-                                                "RenderScene command limit was exceeded"});
-        }
-        vertices.reserve(frame.scene->size() * 2);
-        for (const auto& command : frame.scene->commands()) {
-            if (command.type != render::RenderCommandType::DebugLine ||
-                !core::isFinite(command.start) || !core::isFinite(command.end) ||
-                !render::isValidColor(command.color)) {
-                return core::unexpected(core::Error{"render.opengl.invalid_command",
-                                                    "RenderScene contains an invalid command"});
-            }
-            vertices.push_back(makeDebugVertex(command.start, command.color));
-            vertices.push_back(makeDebugVertex(command.end, command.color));
-        }
-    }
-
     constexpr auto maxDimension = static_cast<std::uint32_t>(std::numeric_limits<GLsizei>::max());
-    const auto width = static_cast<GLsizei>(std::min(frame.extent.width, maxDimension));
-    const auto height = static_cast<GLsizei>(std::min(frame.extent.height, maxDimension));
+    const auto width = static_cast<GLsizei>(std::min(drawableWidth, maxDimension));
+    const auto height = static_cast<GLsizei>(std::min(drawableHeight, maxDimension));
 
     glViewport(0, 0, width, height);
     glEnable(GL_DEPTH_TEST);
-    glClearColor(frame.clearColor.red, frame.clearColor.green, frame.clearColor.blue,
-                 frame.clearColor.alpha);
+    glClearColor(color.red, color.green, color.blue, color.alpha);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    if (!vertices.empty()) {
-        glUseProgram(debugProgram_);
-        glUniformMatrix4fv(viewProjectionLocation_, 1, GL_FALSE,
-                           frame.viewProjection.values.data());
-        glBindVertexArray(debugVertexArray_);
-        glBindBuffer(GL_ARRAY_BUFFER, debugVertexBuffer_);
-        test_only::GpuStorage::charge(1, debugVertexBuffer_, vertices.size() * sizeof(DebugVertex));
-        glBufferData(GL_ARRAY_BUFFER,
-                     static_cast<GLsizeiptr>(vertices.size() * sizeof(DebugVertex)),
-                     vertices.data(), GL_DYNAMIC_DRAW);
-        glDrawArrays(GL_LINES, 0, static_cast<GLsizei>(vertices.size()));
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindVertexArray(0);
-        glUseProgram(0);
-
-        const GLenum drawError = glGetError();
-        if (drawError != GL_NO_ERROR) {
-            return core::unexpected(
-                core::Error{"render.opengl.draw_failed", "OpenGL rejected debug line drawing"}
-                    .withContext("gl_error", std::to_string(drawError)));
-        }
-    }
 
     if (!SDL_GL_SwapWindow(nativeWindow)) {
         return core::unexpected(core::Error{"render.opengl.swap_failed", sdlError()});
@@ -661,7 +614,18 @@ auto OpenGlBackend::renderFrame(const render::RenderFrame& frame) -> core::Resul
     return {};
 }
 
-void OpenGlBackend::release() noexcept {
+auto detail::OpenGlDiagnosticsAccess::releaseWithoutCurrentContext(OpenGlBackend& backend) noexcept
+    -> bool {
+    if (!SDL_IsMainThread() || !backend.ownerThread_.isCurrent() || !backend.context_ ||
+        backend.interfaceCandidate_) {
+        return false;
+    }
+    backend.release(false);
+    return !backend.presentation_ && !backend.context_ && !backend.debugVertexBuffer_ &&
+           !backend.debugProgram_ && !backend.debugVertexArray_;
+}
+
+void OpenGlBackend::release(bool allowGpuCleanup) noexcept {
     if (context_ == nullptr) {
         return;
     }
@@ -673,7 +637,7 @@ void OpenGlBackend::release() noexcept {
 
     ownerThread_.assertCurrent();
     auto* nativeWindow = static_cast<SDL_Window*>(window_.nativeHandle());
-    bool canReleaseGpuResources = nativeWindow != nullptr;
+    bool canReleaseGpuResources = allowGpuCleanup && nativeWindow != nullptr;
     if (canReleaseGpuResources && SDL_GL_GetCurrentContext() != context_) {
         canReleaseGpuResources =
             SDL_GL_MakeCurrent(nativeWindow, static_cast<SDL_GLContext>(context_));
@@ -692,19 +656,45 @@ void OpenGlBackend::release() noexcept {
         }
     } else if (presentation_ || debugProgram_ != 0 || debugVertexArray_ != 0 ||
                debugVertexBuffer_ != 0) {
-        //  Context could not be made current: warn and release the presentation arena, but the
-        //  debug GPU handles are left untouched by this branch.
+        // GL names are local to the lost context. Disarm the RAII owners before freeing
+        // their CPU storage: a glDelete call here could delete a different context's object.
+        const auto forget = [](unsigned kind, GLuint& handle) noexcept {
+            if (handle != 0) {
+                test_only::GpuStorage::release(kind, std::exchange(handle, 0));
+            }
+        };
+        forget(1, debugVertexBuffer_);
+        if (presentation_) {
+            presentation_->pipeline.program.value = 0;
+            const auto abandonGpuNames = [&](auto& set) noexcept {
+                if (!set)
+                    return;
+                for (auto& mesh : set->meshes) {
+                    mesh.vertexArray.value = 0;
+                    forget(1, mesh.vertexBuffer.value);
+                    forget(1, mesh.indexBuffer.value);
+                }
+                for (auto& texture : set->textures) {
+                    forget(2, texture.texture.value);
+                }
+                for (auto& program : set->programs) {
+                    program.program.value = 0;
+                    forget(1, program.cuexisObject.value);
+                }
+            };
+            abandonGpuNames(presentation_->active);
+            abandonGpuNames(presentation_->pending);
+            abandonGpuNames(presentation_->retired);
+            presentation_.reset();
+        }
         logWarning(logSink_, "Could not make the context current to release OpenGL resources");
-        presentation_.release();
     }
     if (nativeWindow != nullptr && SDL_GL_GetCurrentContext() == context_ &&
         !SDL_GL_MakeCurrent(nativeWindow, nullptr)) {
-        logWarning(logSink_,
-                   std::string{"Could not release the current OpenGL context: "} + sdlError());
+        logWarning(logSink_, "Could not release the current OpenGL context");
     }
     if (!SDL_GL_DestroyContext(static_cast<SDL_GLContext>(context_))) {
-        logWarning(logSink_,
-                   std::string{"Could not destroy the OpenGL context cleanly: "} + sdlError());
+        logWarning(logSink_, "Could not destroy the OpenGL context cleanly");
     }
 
     context_ = nullptr;

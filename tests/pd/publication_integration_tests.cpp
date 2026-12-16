@@ -1,3 +1,8 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "../rpa/execution_fixture.hpp"
 
 using namespace cuexis;
@@ -22,24 +27,25 @@ TEST_CASE("PD publication sampling cannot activate a faulted Fold prefix",
     playback::PlaybackSession session;
     f.load(session);
     const auto event = test_support::input();
-    REQUIRE(session.submitGameplay(std::span{&event, 1}));
-    REQUIRE_FALSE(session.advanceGameplay({20}, {20}, {20, 0, 0}));
-    auto receipt = session.gameplayAdvanceReceipt();
+    REQUIRE(cuexis::playback::experimental::submitGameplay(session, std::span{&event, 1}));
+    REQUIRE_FALSE(cuexis::playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 0}));
+    auto receipt = cuexis::playback::experimental::gameplayAdvanceReceipt(session);
     REQUIRE(receipt);
     CHECK(receipt->sealedFacts > receipt->publishableFacts);
-    auto before = session.queryGameplayPresentation();
+    auto before = cuexis::playback::experimental::queryGameplayPresentation(session);
     REQUIRE(before);
-    auto sampled = session.sampleGameplayPresentation({20}, {20, 0, 0});
+    auto sampled =
+        cuexis::playback::experimental::sampleGameplayPresentation(session, {20}, {20, 0, 0});
     CHECK_FALSE(sampled);
-    auto after = session.queryGameplayPresentation();
+    auto after = cuexis::playback::experimental::queryGameplayPresentation(session);
     REQUIRE(after);
     CHECK(after->sources.empty());
     CHECK(after->projectionScope == before->projectionScope);
-    auto result = session.queryGameplay();
+    auto result = cuexis::playback::experimental::queryGameplay(session);
     REQUIRE(result);
-    auto archive = session.archiveGameplay();
+    auto archive = cuexis::playback::experimental::archiveGameplay(session);
     REQUIRE(archive);
-    auto replay = session.evaluateGameplayReplay(*archive);
+    auto replay = cuexis::playback::experimental::evaluateGameplayReplay(session, *archive);
     REQUIRE(replay);
     REQUIRE(result->sameResult(replay->result));
     CHECK(*result->sameResult(replay->result));

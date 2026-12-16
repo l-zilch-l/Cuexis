@@ -1,3 +1,7 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "../../app/player/src/execution_host.hpp"
 #include "../rpa/execution_fixture.hpp"
 #include "../support/environment.hpp"

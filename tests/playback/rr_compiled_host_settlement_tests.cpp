@@ -5,6 +5,8 @@
 #include "execution_testing.hpp"
 #include "playback_settlement_internal.hpp"
 #include "rr_host_settlement_test_access.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
@@ -125,7 +127,7 @@ TEST_CASE("rr_s4_3_realtime_host_compiled_p_slot_and_capture_seal",
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
 
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.compiled", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     auto loaded = (*host)->load(std::move(source));
@@ -257,7 +259,7 @@ TEST_CASE("rr_s4_3_realtime_host_settlement_timeout_keeps_slot_recoverable",
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.timeout", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -328,7 +330,7 @@ TEST_CASE("rr_s4_3_realtime_host_post_rejection_restores_owner_slot",
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.rejection", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -404,7 +406,7 @@ TEST_CASE("rr_s4_3_realtime_host_capture_post_failure_propagates",
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.capture-failure", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -453,7 +455,7 @@ TEST_CASE("rr_s4_3_realtime_host_ack_retry_has_bound",
     auto wired = ports(pumps);
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.ack-bound", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -483,7 +485,7 @@ TEST_CASE("rr_s4_3_realtime_host_capture_prepost_failure_restores_slot",
     auto wired = ports(pumps);
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.capture-prepop", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -518,7 +520,7 @@ TEST_CASE("rr_s4_3_realtime_host_recovery_error_propagates",
     auto wired = ports(pumps);
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.recovery-error", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -603,7 +605,7 @@ TEST_CASE("t14_b2_realtime_host_stop_completes_once",
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.stop", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -692,7 +694,7 @@ TEST_CASE("t14_s1_host_stop_query_failure_restores_owning_p_slot",
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.stop-query-failure", "gameplay/realtime", fixture.realtimeBytes,
         fixture.configuration, fixture.descriptors, fixture.provider,
         pb::GameplayPrepareIntent::Presentation));
@@ -733,7 +735,7 @@ TEST_CASE("t14_s1_host_stop_dispatch_exception_restores_owning_p_slot",
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.stop-dispatch-exception", "gameplay/realtime", fixture.realtimeBytes,
         fixture.configuration, fixture.descriptors, fixture.provider,
         pb::GameplayPrepareIntent::Presentation));
@@ -776,7 +778,7 @@ TEST_CASE("t14_b3_realtime_host_compiled_pause_settlement_then_resume_keeps_run"
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.pause-resume", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -866,7 +868,7 @@ TEST_CASE("CLK-02 StopCut query upper bound is used before advance",
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.clk02-stop", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -933,7 +935,7 @@ TEST_CASE("t14_b3_host_compiled_pause_dispatch_failure_restores_p_slot",
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.pause-fallback", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -989,7 +991,7 @@ TEST_CASE("t14_b3_host_compiled_resume_dispatch_failure_restores_p_slot",
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.resume-fallback", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -1052,7 +1054,7 @@ TEST_CASE("CLK-02 rejects a capture upper bound change between query and advance
     wired.now = [] { return std::chrono::steady_clock::now(); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.clk02-negative", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -1081,8 +1083,9 @@ TEST_CASE("CLK-03 realtime startup enforces the W over I admission inequality",
         mapping.inputCompensationUs = compensation;
         fixture.configuration.calibration = ok(pb::RealtimeClock::calibrationIdentity(mapping));
         fixture.load(session);
-        return session.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping,
-                                             GameplayExecutionContext{1, 1, 1}, "test.clock");
+        return cuexis::playback::experimental::beginRealtimeGameplay(
+            session, {1000, 100, 64, "", true}, mapping, GameplayExecutionContext{1, 1, 1},
+            "test.clock");
     };
 
     // The fixture's measured W is 3. Exact unreduced I=4/2 is admissible; odd I=6/2 needs W>4.
@@ -1136,7 +1139,7 @@ TEST_CASE("CLK-02 a Stop from Paused completes and delivers one score",
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.clk02-paused-stop", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -1280,7 +1283,7 @@ TEST_CASE("t14_events_realtime_host_delivers_sealed_advance_events_before_score"
     wired.onRunFinished = [&](playback::detail::CompletedRun&&) { order.push_back("finished"); };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.events-advance", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -1414,7 +1417,7 @@ TEST_CASE("t14_events_compiled_pause_drain_delivers_prefix_and_completed_score",
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.events-pause", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -1510,7 +1513,7 @@ TEST_CASE("t14_events_compiled_pause_drain_delivers_prefix_and_completed_score",
     auto silentHost =
         player::ExecutionHost::create(silentRenderer, settings, std::move(silentWired));
     REQUIRE(silentHost);
-    auto silentSource = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto silentSource = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.events-pause-silent", "gameplay/realtime", fixture.realtimeBytes,
         fixture.configuration, fixture.descriptors, fixture.provider,
         pb::GameplayPrepareIntent::Presentation));
@@ -1584,7 +1587,7 @@ TEST_CASE("t14_events_post_ack_failure_still_delivers_the_sealed_pause_prefix",
         REQUIRE(created);
         auto host = std::move(*created);
         hostPointer = host.get();
-        auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+        auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
             "host.events-pause-failure", "gameplay/realtime", fixture.realtimeBytes,
             fixture.configuration, fixture.descriptors, fixture.provider,
             pb::GameplayPrepareIntent::Presentation));
@@ -1747,7 +1750,7 @@ TEST_CASE("p4_12_compiled_worker_preserves_faulted_pause_resume_and_stop_prefixe
     auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(created);
     auto host = std::move(*created);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.p412.fold", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE(host->load(std::move(source)));
@@ -1868,7 +1871,7 @@ TEST_CASE("t14_events_foreign_identity_completed_reply_delivers_no_event_or_scor
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.events-identity", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -2027,7 +2030,7 @@ TEST_CASE("t14_events_throwing_observer_is_swallowed_and_the_p_slot_is_reclaimed
     wired.onRunFinished = [&](playback::detail::CompletedRun&&) { ++finished; };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.events-throwing", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -2107,7 +2110,7 @@ TEST_CASE("t14_p4_05_stop_after_natural_completion_cleans_without_stopcut_or_res
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.p4-05.natural-stop", "gameplay/realtime", fixture.realtimeBytes,
         fixture.configuration, fixture.descriptors, fixture.provider,
         pb::GameplayPrepareIntent::Presentation));
@@ -2226,7 +2229,7 @@ TEST_CASE("t14_p4_05_completed_without_score_reports_unavailable_and_skips_stopc
     wired.onRunFinished = [&](playback::detail::CompletedRun&&) { ++finished; };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.p4-05.missing-score", "gameplay/realtime", fixture.realtimeBytes,
         fixture.configuration, fixture.descriptors, fixture.provider,
         pb::GameplayPrepareIntent::Presentation));
@@ -2382,7 +2385,7 @@ TEST_CASE("t14_events_recovery_drain_delivers_the_sealed_prefix",
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.events-recovery", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     REQUIRE((*host)->load(std::move(source)));
@@ -2694,7 +2697,7 @@ TEST_CASE("t14_post_open_realtime_worker_failure_rolls_back_audio_and_preserves_
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.post-open", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     auto loaded = (*host)->load(std::move(source));
@@ -2766,7 +2769,7 @@ TEST_CASE("t14_post_host_no_audio_failure_retires_created_host",
     };
     auto host = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(host);
-    auto source = ok(pb::PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "host.no-audio", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, pb::GameplayPrepareIntent::Presentation));
     auto loaded = (*host)->load(std::move(source));

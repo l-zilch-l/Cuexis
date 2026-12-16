@@ -7,7 +7,10 @@
 #include <cuexis/gameplay_packed/compiled_source.hpp>
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
 #include <cuexis/json/parse.hpp>
+#include <cuexis/playback/execution_host_access.hpp>
 #include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
 #include <cuexis_internal/sha256.hpp>
@@ -166,7 +169,7 @@ struct CompiledRealtimeFixture final {
         return value;
     }
     auto load(pb::PlaybackSession& session, std::string id = "compiled.realtime") const -> void {
-        auto entry = ok(pb::PlaybackSource::fromGameplayPacked(
+        auto entry = ok(cuexis::playback::experimental::fromGameplayPacked(
             std::move(id), "gameplay/realtime", realtimeBytes, configuration, descriptors, provider,
             pb::GameplayPrepareIntent::Presentation));
         auto pending = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
@@ -197,8 +200,8 @@ struct CompiledRealtimeFixture final {
 void startSession(pb::PlaybackSession& session, const CompiledRealtimeFixture& fixture) {
     fixture.load(session);
     const pb::GameplayExecutionContext execution{1, 1, 1};
-    REQUIRE(session.beginRealtimeGameplay({1000, 100, 64, "", true}, fixture.mapping(), execution,
-                                          "test.clock"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+        session, {1000, 100, 64, "", true}, fixture.mapping(), execution, "test.clock"));
 }
 
 auto closedBatch() -> pb::GameplayClosedBatch {
@@ -216,8 +219,8 @@ TEST_CASE("rr_s4_3_realtime_immediate_advance_returns_its_settlement",
     pb::PlaybackSession session{fixture.caps()};
     fixture.load(session);
     const pb::GameplayExecutionContext execution{1, 1, 1};
-    REQUIRE(session.beginRealtimeGameplay({1000, 100, 64, "", true}, fixture.mapping(), execution,
-                                          "test.clock"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+        session, {1000, 100, 64, "", true}, fixture.mapping(), execution, "test.clock"));
     auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
     const auto clock = fixture.clock();
     REQUIRE(
@@ -379,7 +382,7 @@ TEST_CASE("rr_s4_3_realtime_compiled_owner_state_and_effects",
     const pb::GameplayExecutionContext execution{1, 1, 1};
     const auto clock = fixture.clock();
 
-    auto initial = ok(session.executionOwnerState());
+    auto initial = ok(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session));
     // The v3 runtime has no legacy RPA logical state; the ordinal starts at the initial value.
     REQUIRE(initial.reconciliationOrdinal.has_value());
     CHECK(*initial.reconciliationOrdinal == 0);
@@ -393,7 +396,7 @@ TEST_CASE("rr_s4_3_realtime_compiled_owner_state_and_effects",
     REQUIRE(executed);
     REQUIRE(executed->settlement);
 
-    auto effects = ok(session.executionStepEffects());
+    auto effects = ok(cuexis::playback::detail::ExecutionHostAccess::executionStepEffects(session));
     REQUIRE(effects.sealedFactCursor.has_value());
     CHECK(*effects.sealedFactCursor == executed->settlement->outcome.written);
     CHECK(effects.foldedFactCursor == effects.sealedFactCursor);
@@ -467,8 +470,8 @@ TEST_CASE("compiled realtime first presentation sample uses settlement history",
     CompiledRealtimeFixture fixture;
     pb::PlaybackSession session{fixture.caps()};
     startSession(session, fixture);
-    auto sampled = session.sampleGameplayPresentation(pb::GameplayPresentationTick{0},
-                                                      pb::RuntimeFrame{0.0, 0.0, 0});
+    auto sampled = cuexis::playback::experimental::sampleGameplayPresentation(
+        session, pb::GameplayPresentationTick{0}, pb::RuntimeFrame{0.0, 0.0, 0});
     if (!sampled)
         UNSCOPED_INFO(sampled.error().code() << ": " << sampled.error().message());
     REQUIRE(sampled);

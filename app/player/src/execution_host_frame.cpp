@@ -494,14 +494,25 @@ auto ExecutionHost::pause(const ClockSource& source) -> core::Result<void> {
 auto ExecutionHost::beginWindowPause(const ClockSource& source) -> core::Result<void> {
     return pauseImpl(source, true);
 }
-auto ExecutionHost::pauseImpl(const ClockSource& source, bool deferAudio) -> core::Result<void> {
+auto ExecutionHost::pauseForInitialPresentation(const ClockSource& source)
+    -> core::Result<std::int64_t> {
+    std::optional<std::int64_t> published;
+    auto result = pauseImpl(source, true, &published);
+    if (!result)
+        return core::unexpected(std::move(result.error()));
+    if (!published)
+        return core::unexpected(error("context_stale"));
+    return *published;
+}
+auto ExecutionHost::pauseImpl(const ClockSource& source, bool deferAudio,
+                              std::optional<std::int64_t>* initialTick) -> core::Result<void> {
     try {
         checkOwner();
         Busy operation{busy_};
         if (suspended_ || state() != HostState::running || !capture_ || !clock_ || !source)
             throw Failure{error("control_pending")};
         // Inspect may pump and capture additional input. Take q only after that await completes.
-        const auto inspection = value<SessionInspection>(session(SessionInspect{}));
+        auto generation = value<SessionInspection>(session(SessionInspect{})).generation;
         const auto observation = tail_ ? tail_->eof : take(source(context_));
         const auto ticks = take(inputTicks(observation));
         lastObservation_ = observation;
@@ -512,13 +523,30 @@ auto ExecutionHost::pauseImpl(const ClockSource& source, bool deferAudio) -> cor
         target.candidateId = candidate_->candidateId;
         target.tick = ticks.observationTick;
         target.pauseEpoch = ++pauseEpoch_;
+        // A Retry can lose its drawable before any frame of the new run was submitted.
+        // Publish the presentation at the actual pause observation while gameplay still
+        // permits sampling. Pause then preserves this publication for first delivery.
+        const auto& displayed = retainedPresentation_.frame();
+        if (initialTick && frozenRedrawFromRequest_ &&
+            (!displayed || displayed->context.runEpoch != context_.runEpoch ||
+             displayed->context.sessionScope != context_.sessionScope)) {
+            const RuntimeFrame initial{static_cast<double>(ticks.presentationTick) / 1000.0, 0.0,
+                                       context_.clockSegment};
+            static_cast<void>(session(SessionUpdatePresentation{context_, projectionScope_,
+                                                                ticks.presentationTick, initial,
+                                                                bool(options_.realtime)},
+                                      false));
+            *initialTick = ticks.presentationTick;
+            // The publication may advance the software generation before the Pause fence.
+            generation = value<SessionInspection>(session(SessionInspect{})).generation;
+        }
         if (tail_)
             target.tailPauseAt = nowUs();
         target.audioClip = clip_;
         if (audio_)
             target.audioPositionMs = take(audio_->publication()).clock.source.positionMs;
         prepareControl(ControlKind::pause, std::move(target),
-                       {true, true, bool(audio_) && !tail_, true}, inspection.generation);
+                       {true, true, bool(audio_) && !tail_, true}, generation);
         postControl();
         if (tail_) {
             take(clock_->pauseTail(*control_.target.tailPauseAt));
@@ -617,6 +645,28 @@ void ExecutionHost::finishPause() {
 }
 auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
     std::shared_ptr<playback::GameplaySettlementBuffer> resumeFallback;
+    bool audioActivated = false;
+    const auto failResume = [&] {
+        if (resumeFallback && !sessionJob_ && !settlementBuffer_)
+            returnSettlementBuffer(std::move(resumeFallback));
+        if (capture_ && host_ && control_.kind == ControlKind::resume) {
+            auto result = host_->abortResume();
+            if (result)
+                capture_->abortResume();
+        }
+        failed();
+        if (!audioActivated || audioJob_)
+            return;
+        // A1: silence the activated device on the original Resume operation. Close owns
+        // any outstanding job and isolation; neither a stop failure nor a timeout replaces
+        // the Resume error or grants permission to run again.
+        try {
+            Busy operation{busy_};
+            audioStep(AudioWorkerCommandKind::stop, StepPhase::stop);
+        } catch (...) {
+            // The pending job or its recorded step remains available to cleanup().
+        }
+    };
     try {
         checkOwner();
         Busy operation{busy_};
@@ -653,6 +703,7 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
         observed(take(rendererOwner_->fence(step(Participant::renderer, StepPhase::fence))));
         // ResumeStarting is a real device stage. A subsequent R2 preparation failure must stop it.
         audioStep(AudioWorkerCommandKind::activate, StepPhase::activate);
+        audioActivated = control_.participants[2];
         std::optional<std::int64_t> tailResumeAt;
         if (tail_) {
             if (*cut_ > INT64_MAX - tail_->closeThreshold)
@@ -727,6 +778,7 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
         }
         observed(take(rendererOwner_->activate(step(Participant::renderer, StepPhase::activate))));
         finish();
+        audioActivated = false;
         take(capture_->enableOrdinary(proof()));
         if (!tail_)
             take(clock_->startSegment(context_.clockSegment, observation, nowUs()));
@@ -734,19 +786,10 @@ auto ExecutionHost::resume(const ClockSource& source) -> core::Result<void> {
         ++reconciliationOrdinal_;
         return {};
     } catch (const Failure& failure) {
-        if (resumeFallback && !sessionJob_)
-            returnSettlementBuffer(std::move(resumeFallback));
-        if (capture_ && host_ && control_.kind == ControlKind::resume) {
-            auto result = host_->abortResume();
-            if (result)
-                capture_->abortResume();
-        }
-        failed();
+        failResume();
         return core::unexpected(failure.error);
     } catch (...) {
-        if (resumeFallback && !sessionJob_)
-            returnSettlementBuffer(std::move(resumeFallback));
-        failed();
+        failResume();
         return core::unexpected(error("capacity_exceeded"));
     }
 }
@@ -901,8 +944,10 @@ auto ExecutionHost::frozenRedrawPending(const experimental::FrameTarget& target)
     if (!frozenRedrawFromRequest_)
         return false;
     const auto& frame = retainedPresentation_.frame();
+    // A paused run's first frame has no retained source. The successful present, not
+    // the serial of its source, proves that the new request reached the drawable.
     if (target.extent.width == 0 || target.extent.height == 0 || !frame ||
-        frame->requestId < *frozenRedrawFromRequest_ || frame->retainedSerial == 0 ||
+        frame->requestId < *frozenRedrawFromRequest_ || retainedPresentation_.serial() == 0 ||
         frame->context != context_ || frame->projectionScope != projectionScope_)
         return true;
     const auto* layout = frame->layoutView();
@@ -926,6 +971,14 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
         throw Failure{error("context_stale")};
     }
     pendingFrame_.reset();
+    // A paused Retry may have lost its drawable before its first successful present. In
+    // that case deliver the publication prepared at Pause. Do not update paused gameplay
+    // or accept a frame from the previous run.
+    const auto& previous = retainedPresentation_.frame();
+    const bool initialPausedFrame =
+        frozen && frozenRedrawFromRequest_ && state() == HostState::paused && cut_ &&
+        (!previous || previous->context.sessionScope != context_.sessionScope ||
+         previous->context.runEpoch != context_.runEpoch);
     // Update is reliable work, independent of delivery admission or available CPU leases.
     if (!frozen)
         static_cast<void>(session(SessionUpdatePresentation{context_, projectionScope_, tick,
@@ -959,7 +1012,7 @@ auto ExecutionHost::trySample(std::int64_t tick, RuntimeFrame runtime, bool froz
     else if (usePhysicalTarget)
         request.target = frameTarget_;
     request.framing = shape.framing;
-    request.frozen = frozen;
+    request.frozen = frozen && !initialPausedFrame;
     const auto& retainedFrame = retainedPresentation_.frame();
     // Retained redraw normally permits an older control context. During visual recovery its
     // source still has to belong to this run, even though Pause advanced the control sequence.

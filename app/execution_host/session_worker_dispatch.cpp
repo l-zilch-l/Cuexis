@@ -1,4 +1,6 @@
 #include "session_worker_internal.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 #include <cuexis/playback/frame_layout_access.hpp>
 
@@ -41,7 +43,7 @@ using namespace worker_detail;
                     *state, *generation, std::this_thread::get_id(),
                     logical ? std::optional<std::uint64_t>{*logical} : std::nullopt, *scope}};
             } else if constexpr (std::is_same_v<T, SessionGameplayResult>) {
-                auto result = session.queryGameplay();
+                auto result = cuexis::playback::experimental::queryGameplay(session);
                 if (!result)
                     return core::unexpected(result.error());
                 return SessionReply{std::move(*result)};
@@ -51,10 +53,11 @@ using namespace worker_detail;
                         workerError("control_pending", "A Prepared candidate is retained"));
                 core::Result<PreparedPlayback> result =
                     job.gameplay
-                        ? (job.reload ? session.prepareGameplayReload(std::move(job.source),
-                                                                      *job.gameplay, *job.reload)
-                                      : session.prepareGameplayLoad(std::move(job.source), job.mode,
-                                                                    *job.gameplay))
+                        ? (job.reload
+                               ? cuexis::playback::experimental::prepareGameplayReload(
+                                     session, std::move(job.source), *job.gameplay, *job.reload)
+                               : cuexis::playback::experimental::prepareGameplayLoad(
+                                     session, std::move(job.source), job.mode, *job.gameplay))
                         : (job.reload ? session.prepareReload(std::move(job.source),
                                                               job.targetFrame, *job.reload)
                                       : session.prepareLoad(std::move(job.source), job.mode));
@@ -105,8 +108,8 @@ using namespace worker_detail;
                     presentationEndMs = *end;
                 }
                 std::optional<SessionRealtimeStart> nextRealtime{job};
-                auto started = session.beginRealtimeGameplay(job.profile, job.mapping, job.context,
-                                                             job.monotonicDomain);
+                auto started = cuexis::playback::experimental::beginRealtimeGameplay(
+                    session, job.profile, job.mapping, job.context, job.monotonicDomain);
                 if (!started)
                     return reply(std::move(started));
                 realtime.emplace(std::move(*nextRealtime));
@@ -116,7 +119,8 @@ using namespace worker_detail;
                         SessionRealtimeStarted{std::move(settlement), presentationEndMs}};
                 return SessionReply{std::monostate{}};
             } else if constexpr (std::is_same_v<T, SessionCaptureDelivery>) {
-                return reply(session.deliverGameplayCapture(job.delivery, job.clock, now()));
+                return reply(cuexis::playback::experimental::deliverGameplayCapture(
+                    session, job.delivery, job.clock, now()));
             } else if constexpr (std::is_same_v<T, std::shared_ptr<GameplaySettlementCommand>>) {
                 if (!job)
                     return core::unexpected(
@@ -141,7 +145,8 @@ using namespace worker_detail;
                     } else if (sealed) {
                         // The capture job that unblocked Waiting owns the seal. Failure to query
                         // the original decision must not discard that seal.
-                        auto decision = session.queryGameplayAdvance(sealed->requestId);
+                        auto decision = cuexis::playback::experimental::queryGameplayAdvance(
+                            session, sealed->requestId);
                         if (decision)
                             settlement->advance = std::move(*decision);
                         else
@@ -176,9 +181,11 @@ using namespace worker_detail;
                 }
                 return SessionReply{std::move(settlement)};
             } else if constexpr (std::is_same_v<T, SessionAdvance>) {
-                return reply(session.requestGameplayAdvance(job.request, job.clock, now()));
+                return reply(cuexis::playback::experimental::requestGameplayAdvance(
+                    session, job.request, job.clock, now()));
             } else if constexpr (std::is_same_v<T, SessionTailStart>) {
-                return reply(session.beginRealtimeTail(job.eof, job.segment, job.profile, now()));
+                return reply(cuexis::playback::experimental::beginRealtimeTail(
+                    session, job.eof, job.segment, job.profile, now()));
             } else if constexpr (std::is_same_v<T, SessionCoherentAdvance>) {
                 internal::execution_diagnostics::Trace diagnostic{"SessionCoherentAdvance"};
                 auto progress = HostCoordinationAccess::advanceRetention(session);
@@ -200,7 +207,8 @@ using namespace worker_detail;
                         return core::unexpected(
                             workerError("message_conflict", "Coherent request payload conflict"));
                     }
-                    return reply(session.queryGameplayAdvance(job.requestId));
+                    return reply(cuexis::playback::experimental::queryGameplayAdvance(
+                        session, job.requestId));
                 }
                 auto slot = std::find_if(coherent.begin(), coherent.end(),
                                          [](const auto& entry) { return !entry; });
@@ -215,9 +223,9 @@ using namespace worker_detail;
                     slot->reset();
                     return core::unexpected(mapped.error());
                 }
-                auto advanced = session.requestGameplayAdvance(
-                    {job.context, job.requestId, job.commandOrdinal, {mapped->horizon}}, job.clock,
-                    actualNow);
+                auto advanced = cuexis::playback::experimental::requestGameplayAdvance(
+                    session, {job.context, job.requestId, job.commandOrdinal, {mapped->horizon}},
+                    job.clock, actualNow);
                 if (!advanced ||
                     advanced->disposition == GameplayAdvanceDisposition::BusyNotAccepted) {
                     auto retained = HostCoordinationAccess::advanceRetention(session);
@@ -229,9 +237,11 @@ using namespace worker_detail;
                 return reply(std::move(advanced));
 
             } else if constexpr (std::is_same_v<T, SessionQueryAdvance>) {
-                return reply(session.queryGameplayAdvance(job.requestId));
+                return reply(
+                    cuexis::playback::experimental::queryGameplayAdvance(session, job.requestId));
             } else if constexpr (std::is_same_v<T, SessionRetireAdvance>) {
-                auto retired = session.retireGameplayAdvance(job.requestId);
+                auto retired =
+                    cuexis::playback::experimental::retireGameplayAdvance(session, job.requestId);
                 if (retired) {
                     auto progress = HostCoordinationAccess::advanceRetention(session);
                     if (!progress)
@@ -523,13 +533,15 @@ using namespace worker_detail;
                     return core::unexpected(workerError("context_stale", "Frame ledger absent"));
                 return reply(frames->observe(job.receipt));
             } else if constexpr (std::is_same_v<T, SessionEvaluateReplay>) {
-                return reply(session.evaluateGameplayReplay(job.archive));
+                return reply(
+                    cuexis::playback::experimental::evaluateGameplayReplay(session, job.archive));
             } else if constexpr (std::is_same_v<T, SessionLag>) {
-                return reply(session.gameplayExecutionLag(job.horizon));
+                return reply(
+                    cuexis::playback::experimental::gameplayExecutionLag(session, job.horizon));
             } else if constexpr (std::is_same_v<T, SessionArchive>) {
-                return reply(session.archiveGameplay());
+                return reply(cuexis::playback::experimental::archiveGameplay(session));
             } else if constexpr (std::is_same_v<T, SessionSnapshot>) {
-                return reply(session.snapshotGameplay());
+                return reply(cuexis::playback::experimental::snapshotGameplay(session));
             } else if constexpr (std::is_same_v<T, SessionArchiveCut>) {
                 return reply(HostCoordinationAccess::archiveCut(session, job.archive, job.horizon));
             } else {

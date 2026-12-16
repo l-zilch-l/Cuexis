@@ -231,7 +231,9 @@ class PlayerController final {
     // transaction that needs the presentation backend: the renderer candidate, the audio
     // replacement, and the single no-failure content exchange. Only the startup path uses it,
     // because every interactive Load goes through apply() to stay inside the command table.
-    [[nodiscard]] auto adoptStartupLoad(PlayerLoadBundle&& load) -> core::Result<void>;
+    // Recovery adopts the already prepared F5 bundle directly at silent Paused@0.
+    [[nodiscard]] auto adoptStartupLoad(PlayerLoadBundle&& load, bool recoveredAtStartup = false)
+        -> core::Result<void>;
 
     // Folds an observed audio transport state into the application state.
     void observeTransport(const audio::SourceClockSample& sample) noexcept;
@@ -320,8 +322,9 @@ class PlayerController final {
                                     bool restartTimeline, bool keepPaused) -> core::Result<void>;
     void discardClip(const std::optional<audio::AudioClipHandle>& clip);
     void publishFailure(std::string_view reason, PlayerFailureKind kind) noexcept;
-    // Stops the active output after a transaction fails before commit without discarding A.
-    void stopPlaybackAfterFailure() noexcept;
+    // Silence output after a failed transaction or presentation without discarding the bundle.
+    // True only if the playback position was preserved for a possible picture-only repair.
+    auto stopPlaybackAfterFailure() noexcept -> bool;
     [[nodiscard]] auto seekChartClock(double targetMs) -> core::Result<void>;
     [[nodiscard]] auto seekAudio(double targetMs) -> core::Result<void>;
     // Reads the committed no-audio presentation tail through the internal Playback access shim.

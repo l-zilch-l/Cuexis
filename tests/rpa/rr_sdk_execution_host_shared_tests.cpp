@@ -5,6 +5,8 @@
 
 #include "execution_fixture.hpp"
 #include "rpa_b4_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 #include <cuexis/playback/execution_host_access.hpp>
 #include <cuexis/playback/playback_session.hpp>
@@ -161,8 +163,9 @@ TEST_CASE("rr_sdk_execution_host_shared_advance_retention", "[rpa][sdk][shared]"
     REQUIRE(owner);
 
     const playback::GameplayExecutionContext execution{owner->sessionScope, 1, 1};
-    REQUIRE(session.beginRealtimeGameplay(playback::SchedulingProfile{1000, 100, 64, "", true},
-                                          mapping, execution, "rr.sdk.shared.retention"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+        session, playback::SchedulingProfile{1000, 100, 64, "", true}, mapping, execution,
+        "rr.sdk.shared.retention"));
 
     const auto readRetention = [&] {
         playback::GameplayExecutionContext context{};
@@ -192,7 +195,8 @@ TEST_CASE("rr_sdk_execution_host_shared_advance_retention", "[rpa][sdk][shared]"
                                            false,
                                            false,
                                            false};
-    auto decision = session.requestGameplayAdvance({execution, 1, 0, {20}}, clock, 0);
+    auto decision = cuexis::playback::experimental::requestGameplayAdvance(
+        session, {execution, 1, 0, {20}}, clock, 0);
 
     REQUIRE(decision);
     CHECK(decision->disposition == playback::GameplayAdvanceDisposition::Waiting);
@@ -203,11 +207,11 @@ TEST_CASE("rr_sdk_execution_host_shared_advance_retention", "[rpa][sdk][shared]"
     CHECK(*accepted.first == 1);
     CHECK_FALSE(accepted.second);
 
-    REQUIRE(session.acceptGameplayControl(execution, 1));
-    const auto canceled = session.queryGameplayAdvance(1);
+    REQUIRE(cuexis::playback::experimental::acceptGameplayControl(session, execution, 1));
+    const auto canceled = cuexis::playback::experimental::queryGameplayAdvance(session, 1);
     REQUIRE(canceled);
     CHECK(canceled->disposition == playback::GameplayAdvanceDisposition::CanceledNotExecuted);
-    REQUIRE(session.retireGameplayAdvance(1));
+    REQUIRE(cuexis::playback::experimental::retireGameplayAdvance(session, 1));
 
     const auto reclaimed = readRetention();
     REQUIRE(reclaimed.first);

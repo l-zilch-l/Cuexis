@@ -1,3 +1,7 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "fake_audio_transport.hpp"
 #include "player_control.hpp"
 #include "player_gameplay.hpp"
@@ -37,7 +41,7 @@ TEST_CASE("Player focus loss and resume never admit earlier aggregate key input"
     for (std::size_t i = 0; i < text.size(); ++i)
         bytes[i] = std::byte{static_cast<unsigned char>(text[i])};
     auto provider = take(playback::MemoryContentProvider::create({}));
-    auto source = take(playback::PlaybackSource::fromGameplayPacked(
+    auto source = take(cuexis::playback::experimental::fromGameplayPacked(
         "player-fixture", "compiled/main.packed", bytes, profile.configuration, {}, provider,
         playback::GameplayPrepareIntent::Presentation));
     presentation_renderer::TestPresentationRenderer renderer;
@@ -82,7 +86,8 @@ TEST_CASE("Player focus loss and resume never admit earlier aggregate key input"
     player::PlayerFrameLoop loop{
         .controller = controller, .renderer = renderer, .surface = surface, .logger = *logger};
     take(player::runPlayerFrameLoop(loop));
-    const auto score = take(take(controller.session().queryGameplay()).score());
+    const auto score =
+        take(take(cuexis::playback::experimental::queryGameplay(controller.session())).score());
     // Both rejected seeks leave exactly five ordinary steps. Focus loss pauses one frame.
     CHECK(controller.gameplay()->horizon().value == (surface.seek ? 25 : 20));
     CHECK(score.hits == 0);
@@ -105,7 +110,7 @@ TEST_CASE("Player freshly loaded discrete key input is not a trajectory disconti
     for (std::size_t i = 0; i < text.size(); ++i)
         bytes[i] = std::byte{static_cast<unsigned char>(text[i])};
     auto provider = take(playback::MemoryContentProvider::create({}));
-    auto source = take(playback::PlaybackSource::fromGameplayPacked(
+    auto source = take(cuexis::playback::experimental::fromGameplayPacked(
         "player-discrete-fixture", "compiled/main.packed", bytes, profile.configuration, {},
         provider, playback::GameplayPrepareIntent::Presentation));
     presentation_renderer::TestPresentationRenderer renderer;
@@ -165,13 +170,15 @@ TEST_CASE("Player freshly loaded discrete key input is not a trajectory disconti
     take(player::runPlayerFrameLoop(loop));
     CHECK(controller.gameplay()->horizon().value ==
           5 * (static_cast<std::int64_t>(batch.empty() ? 1 : batch.size()) + 3));
-    const auto result = take(controller.session().queryGameplay());
+    const auto result = take(cuexis::playback::experimental::queryGameplay(controller.session()));
     const auto score = take(result.score());
     CHECK(score.score == 2);
     CHECK(score.hits == 1);
     CHECK(score.misses == 0);
-    const auto archive = take(controller.session().archiveGameplay());
-    const auto replay = take(controller.session().evaluateGameplayReplay(archive));
+    const auto archive =
+        take(cuexis::playback::experimental::archiveGameplay(controller.session()));
+    const auto replay =
+        take(cuexis::playback::experimental::evaluateGameplayReplay(controller.session(), archive));
     CHECK(replay.evidenceValid);
     CHECK(take(result.sameResult(replay.result)));
 }
@@ -191,7 +198,7 @@ TEST_CASE("Player typed discrete sampling uses actual Gameplay and complete Repl
     for (std::size_t i = 0; i < text.size(); ++i)
         bytes[i] = std::byte{static_cast<unsigned char>(text[i])};
     auto provider = take(playback::MemoryContentProvider::create({}));
-    auto source = take(playback::PlaybackSource::fromGameplayPacked(
+    auto source = take(cuexis::playback::experimental::fromGameplayPacked(
         "player-fixture", "compiled/main.packed", bytes, profile.configuration, {}, provider,
         playback::GameplayPrepareIntent::GameplayOnly));
     playback::PlaybackSession session;
@@ -213,17 +220,19 @@ TEST_CASE("Player typed discrete sampling uses actual Gameplay and complete Repl
     CHECK(hit.combo == 1);
     CHECK(hit.hits == 1);
     CHECK(hit.misses == 0);
-    take(session.controlGameplay(playback::GameplayControl::Pause));
+    take(
+        cuexis::playback::experimental::controlGameplay(session, playback::GameplayControl::Pause));
     CHECK_FALSE(adapter.step(session, pressed, {0, 0, 0}));
     CHECK(adapter.horizon().value == 20);
     take(adapter.seek(session, {20}, {0, 0, 0}));
-    CHECK(take(take(session.queryGameplay()).score()).score == 2);
-    take(session.controlGameplay(playback::GameplayControl::Stop));
+    CHECK(take(take(cuexis::playback::experimental::queryGameplay(session)).score()).score == 2);
+    take(cuexis::playback::experimental::controlGameplay(session, playback::GameplayControl::Stop));
     adapter.reset(true);
-    take(session.controlGameplay(playback::GameplayControl::Resume));
+    take(cuexis::playback::experimental::controlGameplay(session,
+                                                         playback::GameplayControl::Resume));
     for (int i = 0; i < 4; ++i)
         take(adapter.step(session, {}, {0, 0, 0}));
-    CHECK(take(take(session.queryGameplay()).score()).misses == 1);
+    CHECK(take(take(cuexis::playback::experimental::queryGameplay(session)).score()).misses == 1);
     options.gameplayKeys.push_back("4:duplicate:domain.binding.one");
     CHECK_FALSE(player::readPlayerGameplay(options));
     options.gameplayKeys.clear();
@@ -246,14 +255,15 @@ TEST_CASE("Player transition clock overflow rejects the entire poll before admis
     for (std::size_t i = 0; i < text.size(); ++i)
         bytes[i] = std::byte{static_cast<unsigned char>(text[i])};
     auto provider = take(playback::MemoryContentProvider::create({}));
-    auto source = take(playback::PlaybackSource::fromGameplayPacked(
+    auto source = take(cuexis::playback::experimental::fromGameplayPacked(
         "player-overflow-fixture", "compiled/main.packed", bytes, profile.configuration, {},
         provider, playback::GameplayPrepareIntent::GameplayOnly));
     playback::PlaybackSession session;
     take(session.commit(
         take(session.prepareLoad(std::move(source), playback::PlaybackMode::ChartClock))));
-    const auto before = take(take(session.archiveGameplay()).toBytes());
-    const auto result = take(session.queryGameplay());
+    const auto before =
+        take(take(cuexis::playback::experimental::archiveGameplay(session)).toBytes());
+    const auto result = take(cuexis::playback::experimental::queryGameplay(session));
     player::PlayerGameplay adapter{profile};
     player::PlayerInput input;
     input.keys = {{7, true, 100}, {7, false, 200}};
@@ -261,8 +271,8 @@ TEST_CASE("Player transition clock overflow rejects the entire poll before admis
     REQUIRE_FALSE(rejected);
     CHECK(rejected.error().code() == "player.arguments.unknown");
     CHECK(adapter.horizon().value == 0);
-    CHECK(before == take(take(session.archiveGameplay()).toBytes()));
-    CHECK(take(result.sameResult(take(session.queryGameplay()))));
+    CHECK(before == take(take(cuexis::playback::experimental::archiveGameplay(session)).toBytes()));
+    CHECK(take(result.sameResult(take(cuexis::playback::experimental::queryGameplay(session)))));
 }
 
 TEST_CASE("Player rejected audio control preserves actual Gameplay state and complete result",
@@ -287,7 +297,7 @@ TEST_CASE("Player rejected audio control preserves actual Gameplay state and com
         music[i] = std::byte{static_cast<unsigned char>(wav[i])};
     auto provider = take(
         playback::MemoryContentProvider::create({{"main", "audio/main.wav", std::move(music)}}));
-    auto source = take(playback::PlaybackSource::fromGameplayPacked(
+    auto source = take(cuexis::playback::experimental::fromGameplayPacked(
         "player-audio-fixture", "compiled/music.packed", std::move(bytes), profile.configuration,
         {{.id = "audio.main",
           .type = playback::PlaybackAssetType::Audio,
@@ -338,18 +348,22 @@ TEST_CASE("Player rejected audio control preserves actual Gameplay state and com
     take(controller.apply({.kind = player_support::PlayerCommandKind::Load,
                            .source = std::move(source),
                            .mode = playback::PlaybackMode::CuexisAudio}));
-    const auto before = take(controller.session().queryGameplay());
-    REQUIRE(take(controller.session().gameplayState()) == playback::GameplayState::Paused);
+    const auto before = take(cuexis::playback::experimental::queryGameplay(controller.session()));
+    REQUIRE(take(cuexis::playback::experimental::gameplayState(controller.session())) ==
+            playback::GameplayState::Paused);
     REQUIRE(seat);
     seat->fake.failNextService();
     auto rejected = controller.apply({.kind = player_support::PlayerCommandKind::Play});
     REQUIRE_FALSE(rejected);
     CHECK(rejected.error().code() == "audio.fake.service_failed");
-    CHECK(take(controller.session().gameplayState()) == playback::GameplayState::Paused);
-    CHECK(take(before.sameResult(take(controller.session().queryGameplay()))));
+    CHECK(take(cuexis::playback::experimental::gameplayState(controller.session())) ==
+          playback::GameplayState::Paused);
+    CHECK(take(before.sameResult(
+        take(cuexis::playback::experimental::queryGameplay(controller.session())))));
     CHECK(controller.gameplay()->horizon().value == 0);
-    auto replay = take(
-        controller.session().evaluateGameplayReplay(take(controller.session().archiveGameplay())));
+    auto replay = take(cuexis::playback::experimental::evaluateGameplayReplay(
+        controller.session(),
+        take(cuexis::playback::experimental::archiveGameplay(controller.session()))));
     CHECK(replay.evidenceValid);
     CHECK(take(before.sameResult(replay.result)));
 }
@@ -369,7 +383,7 @@ TEST_CASE("Realtime gameplay picture repair never auto resumes the frozen run",
     for (std::size_t i = 0; i < text.size(); ++i)
         bytes[i] = std::byte{static_cast<unsigned char>(text[i])};
     auto provider = take(playback::MemoryContentProvider::create({}));
-    auto source = take(playback::PlaybackSource::fromGameplayPacked(
+    auto source = take(cuexis::playback::experimental::fromGameplayPacked(
         "player-rebuild-fixture", "compiled/main.packed", bytes, profile.configuration, {},
         provider, playback::GameplayPrepareIntent::Presentation));
     presentation_renderer::TestPresentationRenderer renderer;

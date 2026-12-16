@@ -632,6 +632,7 @@ function(cuexis_verify_source_architecture source_dir)
     set(app_internal_entries
         "replay_identity.hpp|app/execution_host/host_candidate.cpp,app/player/src/execution_host.cpp,app/player/src/execution_host_close.cpp,app/player/src/execution_host_frame.cpp,app/player/src/execution_host_replay.cpp,app/player/src/execution_host_rpa.cpp"
         "execution_host_access.hpp|app/execution_host/host_candidate.cpp"
+        "prepared_presentation_access.hpp|app/execution_host/host_candidate.cpp"
         "frame_layout_access.hpp|app/execution_host/session_worker_owner.cpp,app/execution_host/session_worker_dispatch.cpp,app/player/src/player_control.cpp"
         "source_credential_access.hpp|app/player/src/player_control.cpp"
     )

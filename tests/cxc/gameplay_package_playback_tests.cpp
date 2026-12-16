@@ -7,6 +7,7 @@
 #include <cuexis/gameplay_packed/detail/compiled_payload_wire.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
 
@@ -306,13 +307,13 @@ struct NormalEntries {
               pb::GameplayConfigurationDecodeBudget budget = metadataBudget) const
         -> core::Result<pb::PlaybackSource> {
         if (route == 0)
-            return pb::PlaybackSource::fromCxcMemoryGameplayEntry(bytes, std::move(path), c, budget,
-                                                                  graphBudget, intent);
-        if (route == 1)
-            return pb::PlaybackSource::fromCxcFileGameplayEntry(file, std::move(path), c, budget,
+            return pb::experimental::fromCxcMemoryGameplayEntry(bytes, std::move(path), c, budget,
                                                                 graphBudget, intent);
-        return pb::PlaybackSource::fromFilesystemGameplayEntry(project.root(), std::move(path), c,
-                                                               budget, graphBudget, intent);
+        if (route == 1)
+            return pb::experimental::fromCxcFileGameplayEntry(file, std::move(path), c, budget,
+                                                              graphBudget, intent);
+        return pb::experimental::fromFilesystemGameplayEntry(project.root(), std::move(path), c,
+                                                             budget, graphBudget, intent);
     }
 };
 
@@ -664,7 +665,7 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
          "cuexis.animation.layers.v1", "cuexis.material.snapshot.v1", "cuexis.render.visibility.v1",
          "cuexis.source.cxc.v1", "cuexis.gameplay.rpa.v1"}};
     pb::PlaybackSession session{capabilities};
-    auto candidateSource = take(pb::PlaybackSource::fromGameplayPacked(
+    auto candidateSource = take(pb::experimental::fromGameplayPacked(
         "s2-carrier", "compiled/gameplay.packed", capsule.bytes, rpa,
         packageFixture().playbackAssets(), packageFixture().assetProvider(),
         pb::GameplayPrepareIntent::Presentation));
@@ -676,8 +677,9 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
     REQUIRE(pending);
     REQUIRE(session.commit(std::move(*pending)));
     const pb::ClockMappingConfiguration mapping{{0, 1}, {0, 1}, {0, 1}, {1, 1}};
-    auto started = session.beginRealtimeGameplay(
-        {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
+    auto started = pb::experimental::beginRealtimeGameplay(
+        session, {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1},
+        "test.clock");
     if (!started)
         UNSCOPED_INFO(started.error().code() << " " << started.error().message());
     REQUIRE(started);
@@ -692,8 +694,9 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
     const auto cxcIdentity = cxcPending->semanticIdentity();
     REQUIRE(cxcIdentity.has_value());
     REQUIRE(cxcSession.commit(std::move(*cxcPending)));
-    auto cxcStarted = cxcSession.beginRealtimeGameplay(
-        {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
+    auto cxcStarted = pb::experimental::beginRealtimeGameplay(
+        cxcSession, {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1},
+        "test.clock");
     REQUIRE(cxcStarted);
     CHECK(take(pb::experimental::queryGameplayStopCut(cxcSession)).run.sessionScope != 0);
 
@@ -708,8 +711,9 @@ TEST_CASE("s2_carrier_generate", "[s2-carrier][generator]") {
     REQUIRE(replacementIdentity.has_value());
     CHECK_FALSE(*replacementIdentity == *cxcIdentity);
     REQUIRE(replacementSession.commit(std::move(*replacementPending)));
-    auto replacementStarted = replacementSession.beginRealtimeGameplay(
-        {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
+    auto replacementStarted = pb::experimental::beginRealtimeGameplay(
+        replacementSession, {1000, 100, 64, "", true}, mapping,
+        pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
     REQUIRE(replacementStarted);
     CHECK(take(pb::experimental::queryGameplayStopCut(replacementSession)).run.sessionScope != 0);
 }
@@ -728,9 +732,9 @@ TEST_CASE("rr_cxc_gameplay_selected_compiled_entry_begins_realtime",
             REQUIRE(pending);
             REQUIRE(session.commit(std::move(*pending)));
             const pb::ClockMappingConfiguration mapping{{0, 1}, {0, 1}, {0, 1}, {1, 1}};
-            auto started =
-                session.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping,
-                                              pb::GameplayExecutionContext{1, 1, 1}, "test.clock");
+            auto started = pb::experimental::beginRealtimeGameplay(
+                session, {1000, 100, 64, "", true}, mapping, pb::GameplayExecutionContext{1, 1, 1},
+                "test.clock");
             REQUIRE(started);
             CHECK(take(pb::experimental::queryGameplayStopCut(session)).run.sessionScope != 0);
         }

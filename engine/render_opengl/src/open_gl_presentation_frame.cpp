@@ -51,17 +51,10 @@ void OpenGlBackend::setShaderCacheDirectory(std::filesystem::path directory) {
     }
 }
 
-auto OpenGlBackend::renderPresentationFrame(const playback::FrameSnapshot& snapshot,
-                                            const render::RenderScene* debugScene,
-                                            OpenGlDrawSummary* summary,
-                                            OpenGlPixelProbe* pixelProbe) -> core::Result<void> {
-    return renderPresentation(snapshot, debugScene, summary, pixelProbe, true);
-}
-
 auto OpenGlBackend::renderPresentation(const playback::FrameSnapshot& snapshot,
                                        const render::RenderScene* debugScene,
-                                       OpenGlDrawSummary* summary, OpenGlPixelProbe* pixelProbe,
-                                       bool presentFrame) -> core::Result<void> {
+                                       OpenGlDrawSummary* summary, OpenGlPixelProbe* pixelProbe)
+    -> core::Result<void> {
     if (auto mainThread = requireMainThread("render_presentation_frame"); !mainThread) {
         return core::unexpected(std::move(mainThread.error()));
     }
@@ -191,9 +184,6 @@ auto OpenGlBackend::renderPresentation(const playback::FrameSnapshot& snapshot,
                 !checked) {
                 return core::unexpected(std::move(checked.error()));
             }
-        }
-        if (presentFrame && !SDL_GL_SwapWindow(nativeWindow)) {
-            return core::unexpected(core::Error{"render.opengl.swap_failed", sdlError()});
         }
         lastProbe_ = preparedProbe;
         if (summary != nullptr) {
@@ -359,9 +349,9 @@ auto OpenGlBackend::submit(const playback::FrameSnapshot& snapshot,
     }
     presentation_renderer::DrawSummary summary;
     OpenGlPixelProbe probe;
-    auto drawn = renderPresentation(
-        snapshot, debugScene, &summary,
-        presentation_ && presentation_->pixelReadbackEnabled ? &probe : nullptr, false);
+    auto drawn =
+        renderPresentation(snapshot, debugScene, &summary,
+                           presentation_ && presentation_->pixelReadbackEnabled ? &probe : nullptr);
     if (!drawn) {
         return core::unexpected(std::move(drawn.error()));
     }

@@ -7,9 +7,6 @@
 // the resulting PlaybackSession and PreparedPlayback follow the rules in playback_session.hpp.
 
 #include <cuexis/content/content_provider.hpp>
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-#include <cuexis/playback/gameplay_candidate.hpp>
-#endif
 #include <cuexis/core/abi_warnings.hpp>
 #include <cuexis/core/result.hpp>
 #include <cuexis/playback/playback_export.hpp>
@@ -31,10 +28,9 @@ namespace detail {
 // because the ordinary file Project and file CXC carriers need the reopen seam in every build
 // flavor; the definition lives in the build-only source access translation unit.
 struct SourceCredentialAccess;
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+struct CandidateAccess;
 struct AuthorSourceAccess;
 struct CompiledSourceAccess;
-#endif
 } // namespace detail
 
 enum class PlaybackAssetType {
@@ -106,51 +102,12 @@ class CUEXIS_PLAYBACK_API PlaybackSource final {
                                                  std::string entryPath)
         -> core::Result<PlaybackSource>;
 
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    [[nodiscard]] static auto
-    fromCxcFileGameplayEntry(const std::filesystem::path&, std::string entryPath,
-                             const GameplayConfiguration&, GameplayConfigurationDecodeBudget,
-                             GameplayGraphDecodeBudget, GameplayPrepareIntent)
-        -> core::Result<PlaybackSource>;
-    [[nodiscard]] static auto
-    fromCxcMemoryGameplayEntry(std::vector<std::byte>, std::string entryPath,
-                               const GameplayConfiguration&, GameplayConfigurationDecodeBudget,
-                               GameplayGraphDecodeBudget, GameplayPrepareIntent)
-        -> core::Result<PlaybackSource>;
-    [[nodiscard]] static auto
-    fromFilesystemGameplayEntry(const std::filesystem::path&, std::string entryPath,
-                                const GameplayConfiguration&, GameplayConfigurationDecodeBudget,
-                                GameplayGraphDecodeBudget, GameplayPrepareIntent)
-        -> core::Result<PlaybackSource>;
-    [[nodiscard]] static auto fromGameplayEntry(
-        std::string sourceId, std::string metadataJson, std::vector<std::byte> entryBytes,
-        const GameplayConfiguration&, GameplayConfigurationDecodeBudget metadataBudget,
-        GameplayGraphDecodeBudget graphBudget, std::vector<PlaybackAssetDescriptor> assets,
-        std::shared_ptr<content::IContentProvider>, GameplayPrepareIntent)
-        -> core::Result<PlaybackSource>;
-    [[nodiscard]] static auto
-    fromGameplayPacked(std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
-                       const GameplayConfiguration& configuration,
-                       std::vector<PlaybackAssetDescriptor> assets,
-                       std::shared_ptr<content::IContentProvider> provider,
-                       GameplayPrepareIntent intent = GameplayPrepareIntent::Presentation)
-        -> core::Result<PlaybackSource>;
-    [[nodiscard]] static auto
-    fromGameplayGraph(std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
-                      const GameplayConfiguration& configuration, GameplayGraphDecodeBudget budget,
-                      std::vector<PlaybackAssetDescriptor> assets,
-                      std::shared_ptr<content::IContentProvider> provider,
-                      GameplayPrepareIntent intent = GameplayPrepareIntent::Presentation)
-        -> core::Result<PlaybackSource>;
-#endif
-
   private:
     friend class PlaybackSession;
+    friend struct detail::CandidateAccess;
     friend struct detail::SourceCredentialAccess;
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     friend struct detail::AuthorSourceAccess;
     friend struct detail::CompiledSourceAccess;
-#endif
     struct State;
 
     // Build-only reopen seam for the file Project and file CXC carriers. A null locked entry keeps
@@ -164,15 +121,6 @@ class CUEXIS_PLAYBACK_API PlaybackSource final {
     [[nodiscard]] static auto createCxcFileSource(const std::filesystem::path& locator,
                                                   const std::string* lockedEntry)
         -> core::Result<PlaybackSource>;
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    [[nodiscard]] static auto fromGameplayEncoded(
-        std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
-        const GameplayConfiguration& configuration, std::vector<PlaybackAssetDescriptor> assets,
-        std::shared_ptr<content::IContentProvider> provider, GameplayPrepareIntent intent,
-        std::optional<GameplayGraphDecodeBudget> graphBudget,
-        std::optional<std::string_view> expectedCompiledSemanticIdentity = {})
-        -> core::Result<PlaybackSource>;
-#endif
     explicit PlaybackSource(std::unique_ptr<State> state) noexcept;
 
     std::unique_ptr<State> state_;

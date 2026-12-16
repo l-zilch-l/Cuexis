@@ -308,7 +308,12 @@ auto PlayerSmokeBinding::afterTimelineAdvance(PlayerClockContext& context) -> co
         }
         const auto legacyPresentation =
             context.renderer.prepare(*legacyReplacement, {.enableDebugPass = true});
-        if (legacyPresentation || legacyPresentation.error().code() != "host.rpa.context_stale" ||
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        constexpr auto expectedContextError = "host.rpa.context_stale";
+#else
+        constexpr auto expectedContextError = "playback.presentation.invalid_context";
+#endif
+        if (legacyPresentation || legacyPresentation.error().code() != expectedContextError ||
             !backend_.hasActivePresentation()) {
             return core::unexpected(core::Error{
                 "player.smoke_test.legacy_adapter_prepare_accepted",

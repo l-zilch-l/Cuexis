@@ -3596,15 +3596,11 @@ void compareV4SourceDocuments(const ChartV4SourceDocument& source,
 
 } // namespace
 
-auto detail::writeV4Value(json::Value value, const ChartLimits& limits)
-    -> core::Result<std::string> {
-    static_cast<void>(limits);
+auto detail::writeV4Value(json::Value value) -> core::Result<std::string> {
     return serializeCanonical(std::move(value), true);
 }
 
-auto detail::writeCanonicalValue(json::Value value, const ChartLimits& limits)
-    -> core::Result<std::string> {
-    static_cast<void>(limits);
+auto detail::writeCanonicalValue(json::Value value) -> core::Result<std::string> {
     return serializeCanonical(std::move(value));
 }
 
@@ -3628,7 +3624,7 @@ auto ChartWriter::writeCanonicalJson(std::string_view jsonText, const ChartLimit
             core::Error{"chart.writer.source_invalid", "Chart source JSON is invalid"}.withCause(
                 std::move(parsed.error())));
     }
-    return detail::writeCanonicalValue(std::move(*parsed), limits);
+    return detail::writeCanonicalValue(std::move(*parsed));
 }
 
 auto ChartWriter::writeAnimationTemplate(const AnimationTemplateDocument& document,

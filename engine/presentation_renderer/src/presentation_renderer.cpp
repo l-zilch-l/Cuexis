@@ -1,3 +1,4 @@
+#include <cuexis/playback/prepared_presentation_access.hpp>
 #include <cuexis/playback/presentation_candidate.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
 
@@ -253,8 +254,8 @@ auto TestPresentationRenderer::prepare(playback::PreparedPlayback& prepared,
     if (!validation.hasValue()) {
         return core::unexpected(validationError(validation));
     }
-    auto input = prepared.materializePresentation(state_->capabilities, request, state_->instance,
-                                                  state_->generation, 1);
+    auto input = cuexis::playback::detail::PreparedPresentationAccess::build(
+        prepared, state_->capabilities, request, state_->instance, state_->generation, 1);
     if (!input)
         return core::unexpected(input.error());
     return prepareOwned(*input);

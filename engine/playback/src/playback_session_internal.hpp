@@ -18,6 +18,7 @@
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include "compiled_clock_mapping.hpp"
 #include "gameplay_internal.hpp"
+#include "playback_candidate_access.hpp"
 #include "playback_candidate_internal.hpp"
 #include "presentation_projection.hpp"
 #include <cuexis/judgement/advance_kernel.hpp>

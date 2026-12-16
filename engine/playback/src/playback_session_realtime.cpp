@@ -1,3 +1,4 @@
+#include "playback_candidate_access.hpp"
 // PlaybackSession realtime gameplay: the scheduling clock, capture delivery and advance requests.
 
 #include "playback_session_gameplay_hooks.hpp"
@@ -12,26 +13,28 @@
 namespace cuexis::playback {
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-auto PlaybackSession::beginRealtimeGameplay(SchedulingProfile profile,
-                                            ClockMappingConfiguration config,
-                                            GameplayExecutionContext context, std::string domain)
-    -> core::Result<void> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+auto detail::CandidateAccess::beginRealtimeGameplay(PlaybackSession& self,
+                                                    SchedulingProfile profile,
+                                                    ClockMappingConfiguration config,
+                                                    GameplayExecutionContext context,
+                                                    std::string domain) -> core::Result<void> try {
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    SessionOperation operation{state_->operationActive};
-    if (!state_->gameplay || state_->executionScheduler || state_->realtimeWasStarted)
+    SessionOperation operation{self.state_->operationActive};
+    if (!self.state_->gameplay || self.state_->executionScheduler ||
+        self.state_->realtimeWasStarted)
         return core::unexpected(gameplayError("Begin requires a newly prepared realtime session"));
-    if (state_->acceptedHostControl && state_->acceptedHostControl->target.nextContext) {
-        const auto& expected = *state_->acceptedHostControl->target.nextContext;
+    if (self.state_->acceptedHostControl && self.state_->acceptedHostControl->target.nextContext) {
+        const auto& expected = *self.state_->acceptedHostControl->target.nextContext;
         if (context.sessionScope != expected.sessionScope ||
             context.clockSegment != expected.clockSegment || context.runEpoch != expected.runEpoch)
             return core::unexpected(core::Error{"host.rpa.context_stale",
                                                 "Realtime startup differs from accepted context"});
     }
-    if (state_->compiledRealtime) {
+    if (self.state_->compiledRealtime) {
         // The compiled handle is the v3 runtime owner; there is no legacy projection to query.
         // The carrier declaration and the prepared record must agree before either is trusted.
-        const auto& binding = *state_->compiledRealtime;
+        const auto& binding = *self.state_->compiledRealtime;
         const auto& declaredProfile = binding.configuration.engine[4];
         const auto& preparedProfile = binding.prepared.records().executionProfile;
         if (declaredProfile != preparedProfile)
@@ -56,7 +59,7 @@ auto PlaybackSession::beginRealtimeGameplay(SchedulingProfile profile,
             return core::unexpected(
                 gameplayError("Compiled clock mapping identity differs from the prepared run"));
     } else {
-        auto query = state_->gameplay->query();
+        auto query = self.state_->gameplay->query();
         if (!query)
             return core::unexpected(query.error());
         if (!query->kernelView().rpa || context.sessionScope == 0 || context.runEpoch == 0)
@@ -68,13 +71,13 @@ auto PlaybackSession::beginRealtimeGameplay(SchedulingProfile profile,
                                             "Production candidate budgets await F3 acceptance"});
     std::string calibrationToken;
     judgement::TickSpan closeThreshold{};
-    if (state_->compiledRealtime) {
-        calibrationToken = state_->compiledRealtime->configuration.calibration;
-        closeThreshold = judgement::TickSpan{state_->compiledRealtime->prepared.records()
+    if (self.state_->compiledRealtime) {
+        calibrationToken = self.state_->compiledRealtime->configuration.calibration;
+        closeThreshold = judgement::TickSpan{self.state_->compiledRealtime->prepared.records()
                                                  .latePolicy.windowCloseThreshold.measuredValue()
                                                  ->value()};
     } else {
-        const auto* content = detail::GameplayAccess::content(state_->gameplayContent);
+        const auto* content = detail::GameplayAccess::content(self.state_->gameplayContent);
         if (content == nullptr)
             return core::unexpected(
                 gameplayError("Realtime startup requires prepared gameplay content"));
@@ -83,8 +86,8 @@ auto PlaybackSession::beginRealtimeGameplay(SchedulingProfile profile,
     }
     // The W/I inequality is a v3 runtime admission rule; legacy GameplayContent keeps its
     // existing clock mapping path.
-    if (state_->compiledRealtime ||
-        judgement::detail::SessionAccess::runtimeMode(*state_->gameplay)) {
+    if (self.state_->compiledRealtime ||
+        judgement::detail::SessionAccess::runtimeMode(*self.state_->gameplay)) {
         const auto& inputCompensation = config.inputCompensationUs;
         if (inputCompensation.denominator <= 0 ||
             inputCompensation.numerator % inputCompensation.denominator != 0) {
@@ -117,43 +120,44 @@ auto PlaybackSession::beginRealtimeGameplay(SchedulingProfile profile,
             core::Error{"host.rpa.capacity_exceeded", "Capacity not representable"});
     const auto retainedCapacity = static_cast<std::size_t>(*profile.retainedMessageCapacity);
     const auto firstCommand =
-        state_->acceptedHostControl ? state_->acceptedHostControl->commandOrdinal + 1 : 0;
-    const auto firstDecision = state_->acceptedHostControl ? state_->hostDecision : 0;
+        self.state_->acceptedHostControl ? self.state_->acceptedHostControl->commandOrdinal + 1 : 0;
+    const auto firstDecision = self.state_->acceptedHostControl ? self.state_->hostDecision : 0;
     auto scheduler = judgement::ExecutionScheduler::create(
-        *state_->gameplay, internalContext(context), closeThreshold, retainedCapacity, firstCommand,
-        firstDecision, state_->pendingRetiredRequestFloor);
+        *self.state_->gameplay, internalContext(context), closeThreshold, retainedCapacity,
+        firstCommand, firstDecision, self.state_->pendingRetiredRequestFloor);
     if (!scheduler)
         return core::unexpected(scheduler.error());
-    state_->executionScheduler =
+    self.state_->executionScheduler =
         std::make_unique<judgement::ExecutionScheduler>(std::move(*scheduler));
-    state_->tailTransition.reset();
-    state_->executionMapping = config;
-    state_->realtimeClock = std::move(*clock);
-    if (state_->compiledRealtime) {
-        auto clockMapping = state_->compiledRealtime->clockMapping;
+    self.state_->tailTransition.reset();
+    self.state_->executionMapping = config;
+    self.state_->realtimeClock = std::move(*clock);
+    if (self.state_->compiledRealtime) {
+        auto clockMapping = self.state_->compiledRealtime->clockMapping;
         clockMapping.run = detail::RunKey{context.sessionScope, context.runEpoch};
         const auto ratioUs = [](const RealtimeRational& value) -> std::int64_t {
             return value.denominator > 0 ? value.numerator / value.denominator : 0;
         };
         clockMapping.inputCompensationUs = ratioUs(config.inputCompensationUs);
         clockMapping.displayLeadUs = ratioUs(config.displayLeadUs);
-        state_->compiledClockMapping = std::move(clockMapping);
+        self.state_->compiledClockMapping = std::move(clockMapping);
     } else {
-        state_->compiledClockMapping.reset();
+        self.state_->compiledClockMapping.reset();
     }
-    state_->executionContext = context;
-    state_->pendingRetiredRequestFloor.reset();
-    state_->realtimeWasStarted = true;
+    self.state_->executionContext = context;
+    self.state_->pendingRetiredRequestFloor.reset();
+    self.state_->realtimeWasStarted = true;
     return {};
 } catch (...) {
     return core::unexpected(gameplayError("Realtime startup reservation failed"));
 }
-auto PlaybackSession::beginRealtimeTail(const ClockObservation& eof, std::uint64_t segment,
-                                        TailProfile profile, std::int64_t now)
+auto detail::CandidateAccess::beginRealtimeTail(PlaybackSession& self, const ClockObservation& eof,
+                                                std::uint64_t segment, TailProfile profile,
+                                                std::int64_t now)
     -> core::Result<TailClockTransition> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return core::unexpected(guard.error());
-    auto& s = *state_;
+    auto& s = *self.state_;
     if (!s.executionScheduler || !s.realtimeClock || !s.executionContext || s.tailTransition ||
         s.hostFence)
         return core::unexpected(
@@ -221,18 +225,19 @@ auto PlaybackSession::beginRealtimeTail(const ClockObservation& eof, std::uint64
     return core::unexpected(core::Error{"host.rpa.capacity_exceeded", "Tail transition failed"});
 }
 
-auto PlaybackSession::deliverGameplayCapture(const GameplayCaptureDelivery& message,
-                                             const ClockObservation& observation, std::int64_t now)
-    -> core::Result<void> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+auto detail::CandidateAccess::deliverGameplayCapture(PlaybackSession& self,
+                                                     const GameplayCaptureDelivery& message,
+                                                     const ClockObservation& observation,
+                                                     std::int64_t now) -> core::Result<void> try {
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    SessionOperation operation{state_->operationActive};
-    if (!state_->executionScheduler)
+    SessionOperation operation{self.state_->operationActive};
+    if (!self.state_->executionScheduler)
         return core::unexpected(gameplayError("Realtime session not started"));
-    if (!state_->executionContext ||
-        internalContext(message.context) != internalContext(*state_->executionContext))
+    if (!self.state_->executionContext ||
+        internalContext(message.context) != internalContext(*self.state_->executionContext))
         return core::unexpected(core::Error{"host.rpa.context_stale", "Capture context mismatch"});
-    const auto confirmed = state_->executionScheduler->confirmedSequence();
+    const auto confirmed = self.state_->executionScheduler->confirmedSequence();
     if (confirmed && message.deliverySequence <= *confirmed)
         return {};
     judgement::CaptureMessage value{internalContext(message.context), message.deliverySequence,
@@ -247,15 +252,16 @@ auto PlaybackSession::deliverGameplayCapture(const GameplayCaptureDelivery& mess
                                             {},
                                             b->epochTerminated,
                                             b->pauseEpoch};
-        if (state_->compiledRealtime) {
+        if (self.state_->compiledRealtime) {
             for (const auto& member : b->members) {
-                auto input = canonicalOccurrence(member, state_->compiledRealtime->configuration);
+                auto input =
+                    canonicalOccurrence(member, self.state_->compiledRealtime->configuration);
                 if (!input)
                     return core::unexpected(input.error());
                 batch.members.push_back(std::move(*input));
             }
         } else {
-            const auto* content = detail::GameplayAccess::content(state_->gameplayContent);
+            const auto* content = detail::GameplayAccess::content(self.state_->gameplayContent);
             if (content == nullptr)
                 return core::unexpected(
                     gameplayError("Capture requires prepared gameplay content"));
@@ -277,21 +283,21 @@ auto PlaybackSession::deliverGameplayCapture(const GameplayCaptureDelivery& mess
     // A silent start can close its first capture epoch before Play. Validate the frozen
     // observation only for the confirmed Pause cut. It never authorizes an advance.
     const auto* end = std::get_if<GameplayEpochEnd>(&message.payload);
-    const auto& control = state_->acceptedHostControl;
+    const auto& control = self.state_->acceptedHostControl;
     const bool frozenCut = end && control && control->kind == ControlKind::pause &&
                            control->target.pauseEpoch == end->pauseEpoch &&
                            control->target.tick == end->inclusiveTick.value &&
                            observation.playback == ClockPlaybackState::Paused &&
-                           !state_->compiledClockMapping && state_->realtimeClock;
-    auto mapped = state_->tailTransition && observation == state_->tailTransition->eof
-                      ? state_->realtimeClock->sampleTail(now)
-                  : frozenCut ? state_->realtimeClock->observePaused(observation, now)
-                              : state_->sampleClock(observation, now);
+                           !self.state_->compiledClockMapping && self.state_->realtimeClock;
+    auto mapped = self.state_->tailTransition && observation == self.state_->tailTransition->eof
+                      ? self.state_->realtimeClock->sampleTail(now)
+                  : frozenCut ? self.state_->realtimeClock->observePaused(observation, now)
+                              : self.state_->sampleClock(observation, now);
     if (!mapped) {
-        auto invalid = state_->executionScheduler->clockValid(false);
+        auto invalid = self.state_->executionScheduler->clockValid(false);
         if (!invalid)
             return invalid;
-        auto synced = state_->syncExecutionState();
+        auto synced = self.state_->syncExecutionState();
         if (!synced)
             return synced;
         return core::unexpected(mapped.error());
@@ -308,67 +314,69 @@ auto PlaybackSession::deliverGameplayCapture(const GameplayCaptureDelivery& mess
         },
         value.payload);
     if (proofTick > mapped->observationTick) {
-        auto revoked = state_->executionScheduler->clockValid(false);
+        auto revoked = self.state_->executionScheduler->clockValid(false);
         if (!revoked)
             return revoked;
-        auto synced = state_->syncExecutionState();
+        auto synced = self.state_->syncExecutionState();
         if (!synced)
             return synced;
         return core::unexpected(core::Error{"host.rpa.message_conflict",
                                             "Capture closure cannot cite a future observed Tick"});
     }
     std::optional<judgement::Tick> previousH;
-    if (!state_->compiledRealtime) {
-        auto previous = state_->gameplay->query();
+    if (!self.state_->compiledRealtime) {
+        auto previous = self.state_->gameplay->query();
         if (!previous)
             return core::unexpected(previous.error());
         previousH = previous->kernelView().lastAdvanceHorizon;
     }
-    auto delivered = state_->executionScheduler->deliver(value);
-    auto synced = state_->syncExecutionState();
+    auto delivered = self.state_->executionScheduler->deliver(value);
+    auto synced = self.state_->syncExecutionState();
     if (!synced)
         return synced;
     if (!delivered)
         return core::unexpected(detail::projectGameplayError(delivered.error()));
-    if (state_->compiledRealtime) {
-        if (state_->gameplayState != GameplayState::Faulted)
-            state_->gameplayState = GameplayState::Running;
+    if (self.state_->compiledRealtime) {
+        if (self.state_->gameplayState != GameplayState::Faulted)
+            self.state_->gameplayState = GameplayState::Running;
     } else {
-        auto query = state_->gameplay->query();
+        auto query = self.state_->gameplay->query();
         if (query && query->kernelView().state == judgement::KernelSessionState::Faulted)
-            state_->gameplayState = GameplayState::Faulted;
+            self.state_->gameplayState = GameplayState::Faulted;
         else if (query && query->kernelView().lastAdvanceHorizon != previousH)
-            state_->gameplayState = GameplayState::Running;
+            self.state_->gameplayState = GameplayState::Running;
     }
-    state_->bumpGeneration();
+    self.state_->bumpGeneration();
     return {};
 } catch (...) {
     return core::unexpected(gameplayError("Capture delivery reservation failed"));
 }
-auto PlaybackSession::requestGameplayAdvance(GameplayAdvanceRequest r,
-                                             const ClockObservation& observation, std::int64_t now)
+auto detail::CandidateAccess::requestGameplayAdvance(PlaybackSession& self,
+                                                     GameplayAdvanceRequest r,
+                                                     const ClockObservation& observation,
+                                                     std::int64_t now)
     -> core::Result<GameplayAdvanceDecision> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return core::unexpected(guard.error());
-    SessionOperation operation{state_->operationActive};
-    if (!state_->executionScheduler || !state_->realtimeClock)
+    SessionOperation operation{self.state_->operationActive};
+    if (!self.state_->executionScheduler || !self.state_->realtimeClock)
         return core::unexpected(gameplayError("Realtime session not started"));
-    if (!state_->executionContext ||
-        internalContext(r.context) != internalContext(*state_->executionContext))
+    if (!self.state_->executionContext ||
+        internalContext(r.context) != internalContext(*self.state_->executionContext))
         return core::unexpected(core::Error{"host.rpa.context_stale", "Advance context mismatch"});
     // Retransmission is a read of the original operation, including an expired clock sample.
-    auto old = state_->executionScheduler->poll(r.requestId);
+    auto old = self.state_->executionScheduler->poll(r.requestId);
     if (!old && old.error().code() == "host.rpa.request_retired")
         return core::unexpected(old.error());
     if (!old) {
-        auto mapped = state_->tailTransition && observation == state_->tailTransition->eof
-                          ? state_->realtimeClock->sampleTail(now)
-                          : state_->sampleClock(observation, now);
+        auto mapped = self.state_->tailTransition && observation == self.state_->tailTransition->eof
+                          ? self.state_->realtimeClock->sampleTail(now)
+                          : self.state_->sampleClock(observation, now);
         if (!mapped) {
-            auto invalid = state_->executionScheduler->clockValid(false);
+            auto invalid = self.state_->executionScheduler->clockValid(false);
             if (!invalid)
                 return core::unexpected(invalid.error());
-            auto synced = state_->syncExecutionState();
+            auto synced = self.state_->syncExecutionState();
             if (!synced)
                 return core::unexpected(synced.error());
             return core::unexpected(mapped.error());
@@ -377,101 +385,104 @@ auto PlaybackSession::requestGameplayAdvance(GameplayAdvanceRequest r,
             return core::unexpected(
                 gameplayError("Advance H must be derived from the coherent clock observation"));
     }
-    auto result =
-        state_->executionScheduler->request({internalContext(r.context), r.requestId,
-                                             r.commandOrdinal, judgement::Tick{r.horizon.value}});
-    auto synced = state_->syncExecutionState();
+    auto result = self.state_->executionScheduler->request({internalContext(r.context), r.requestId,
+                                                            r.commandOrdinal,
+                                                            judgement::Tick{r.horizon.value}});
+    auto synced = self.state_->syncExecutionState();
     if (!synced)
         return core::unexpected(synced.error());
     if (!result)
         return core::unexpected(detail::projectGameplayError(result.error()));
     if (!old && result->disposition == judgement::AdvanceDisposition::executed) {
-        state_->gameplayState = GameplayState::Running;
-        state_->bumpGeneration();
+        self.state_->gameplayState = GameplayState::Running;
+        self.state_->bumpGeneration();
     }
     if (result->result && result->result->state == judgement::KernelSessionState::Faulted)
-        state_->gameplayState = GameplayState::Faulted;
+        self.state_->gameplayState = GameplayState::Faulted;
     return publicDecision(*result);
 } catch (...) {
     return core::unexpected(gameplayError("Advance decision publication failed"));
 }
-auto PlaybackSession::queryGameplayAdvance(std::uint64_t id) const
+auto detail::CandidateAccess::queryGameplayAdvance(const PlaybackSession& self, std::uint64_t id)
     -> core::Result<GameplayAdvanceDecision> try {
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("query_gameplay_advance"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("query_gameplay_advance"));
-    if (!state_->executionScheduler)
+    if (!self.state_->executionScheduler)
         return core::unexpected(gameplayError("Realtime session not started"));
-    auto result = state_->executionScheduler->poll(id);
+    auto result = self.state_->executionScheduler->poll(id);
     if (!result)
         return core::unexpected(result.error());
     return publicDecision(*result);
 } catch (...) {
     return core::unexpected(gameplayError("Advance query allocation failed"));
 }
-auto PlaybackSession::executionAdvanceRetention(
-    GameplayExecutionContext& identityContext, std::optional<std::uint64_t>& lastAcceptedId,
-    std::optional<std::uint64_t>& reclaimedThrough) const -> core::Result<void> {
-    if (!state_->ownerThread.isCurrent())
+auto detail::CandidateAccess::executionAdvanceRetention(
+    const PlaybackSession& self, GameplayExecutionContext& identityContext,
+    std::optional<std::uint64_t>& lastAcceptedId, std::optional<std::uint64_t>& reclaimedThrough)
+    -> core::Result<void> {
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("advance_retention"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("advance_retention"));
-    if (!state_->executionScheduler)
+    if (!self.state_->executionScheduler)
         return core::unexpected(gameplayError("Realtime session not started"));
-    const auto progress = state_->executionScheduler->retentionProgress();
+    const auto progress = self.state_->executionScheduler->retentionProgress();
     identityContext = {progress.identityContext.sessionScope, progress.identityContext.clockSegment,
                        progress.identityContext.runEpoch};
     lastAcceptedId = progress.lastAcceptedId;
     reclaimedThrough = progress.reclaimedThrough;
     return {};
 }
-auto PlaybackSession::retireGameplayAdvance(std::uint64_t id) -> core::Result<void> {
-    if (auto guard = gameplayWriteGuard(); !guard)
-        return guard;
-    if (!state_->executionScheduler)
-        return core::unexpected(gameplayError("Realtime session not started"));
-    return state_->executionScheduler->retire(id);
-}
-auto PlaybackSession::acceptGameplayControl(GameplayExecutionContext context, std::uint64_t command)
+auto detail::CandidateAccess::retireGameplayAdvance(PlaybackSession& self, std::uint64_t id)
     -> core::Result<void> {
-    if (auto guard = gameplayWriteGuard(); !guard)
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    if (!state_->executionScheduler)
+    if (!self.state_->executionScheduler)
         return core::unexpected(gameplayError("Realtime session not started"));
-    auto result = state_->executionScheduler->acceptControl(internalContext(context), command);
-    auto synced = state_->syncExecutionState();
+    return self.state_->executionScheduler->retire(id);
+}
+auto detail::CandidateAccess::acceptGameplayControl(PlaybackSession& self,
+                                                    GameplayExecutionContext context,
+                                                    std::uint64_t command) -> core::Result<void> {
+    if (auto guard = gameplayWriteGuard(self); !guard)
+        return guard;
+    if (!self.state_->executionScheduler)
+        return core::unexpected(gameplayError("Realtime session not started"));
+    auto result = self.state_->executionScheduler->acceptControl(internalContext(context), command);
+    auto synced = self.state_->syncExecutionState();
     return synced ? result : synced;
 }
-auto PlaybackSession::pauseRealtimeGameplay(std::int64_t now) -> core::Result<void> {
-    if (auto guard = gameplayWriteGuard(); !guard)
+auto detail::CandidateAccess::pauseRealtimeGameplay(PlaybackSession& self, std::int64_t now)
+    -> core::Result<void> {
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    if (!state_->executionScheduler)
+    if (!self.state_->executionScheduler)
         return core::unexpected(gameplayError("Realtime session not started"));
-    auto result = state_->executionScheduler->pause();
-    if (result && state_->tailTransition)
-        result = state_->realtimeClock->adoptTailPause(now);
-    auto synced = state_->syncExecutionState();
+    auto result = self.state_->executionScheduler->pause();
+    if (result && self.state_->tailTransition)
+        result = self.state_->realtimeClock->adoptTailPause(now);
+    auto synced = self.state_->syncExecutionState();
     if (!synced)
         return synced;
     if (result) {
-        state_->gameplayState = GameplayState::Paused;
-        state_->bumpGeneration();
+        self.state_->gameplayState = GameplayState::Paused;
+        self.state_->bumpGeneration();
     }
     return result;
 }
-auto PlaybackSession::resumeRealtimeGameplay(const GameplayReconciliation& r,
-                                             GameplayExecutionContext context,
-                                             const ClockObservation& observation, std::int64_t now,
-                                             bool applied, std::optional<std::int64_t> tailResumeAt)
-    -> core::Result<void> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+auto detail::CandidateAccess::resumeRealtimeGameplay(
+    PlaybackSession& self, const GameplayReconciliation& r, GameplayExecutionContext context,
+    const ClockObservation& observation, std::int64_t now, bool applied,
+    std::optional<std::int64_t> tailResumeAt) -> core::Result<void> try {
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    if (state_->compiledRealtime)
+    if (self.state_->compiledRealtime)
         return core::unexpected(gameplayError("Compiled realtime Resume is not bound yet")
                                     .withContext("reason", "compiled_resume_unsupported"));
-    SessionOperation operation{state_->operationActive};
-    if (!state_->executionScheduler || !state_->realtimeClock)
+    SessionOperation operation{self.state_->operationActive};
+    if (!self.state_->executionScheduler || !self.state_->realtimeClock)
         return core::unexpected(gameplayError("Realtime session not started"));
     judgement::RpaControlRecord value{judgement::RpaControlKind::resume,
                                       judgement::Tick{r.cutTick.value},
@@ -482,48 +493,49 @@ auto PlaybackSession::resumeRealtimeGameplay(const GameplayReconciliation& r,
     bool failed = false;
     for (const auto& transition : r.trace) {
         auto input =
-            state_->compiledRealtime
+            self.state_->compiledRealtime
                 ? canonicalOccurrence(transition.occurrence,
-                                      state_->compiledRealtime->configuration)
+                                      self.state_->compiledRealtime->configuration)
                 : canonicalOccurrence(
                       transition.occurrence,
-                      detail::GameplayAccess::content(state_->gameplayContent)->configuration);
+                      detail::GameplayAccess::content(self.state_->gameplayContent)->configuration);
         if (!input) {
             failed = true;
             break;
         }
         value.trace.push_back({transition.sequence, std::move(input->key)});
     }
-    auto known = state_->executionScheduler->resumeStatus(value, internalContext(context));
-    auto synced = state_->syncExecutionState();
+    auto known = self.state_->executionScheduler->resumeStatus(value, internalContext(context));
+    auto synced = self.state_->syncExecutionState();
     if (!synced)
         return synced;
     if (!known)
         return core::unexpected(known.error());
     if (*known)
         return {};
-    if (state_->gameplayState == GameplayState::ResumeAborted)
+    if (self.state_->gameplayState == GameplayState::ResumeAborted)
         return core::unexpected(
             core::Error{"host.rpa.resume_aborted", "Direct continuation has terminated"});
     // Reject identity and lifecycle mismatches before changing the clock segment.
-    auto current = state_->gameplay->query();
+    auto current = self.state_->gameplay->query();
     if (!current)
         return core::unexpected(current.error());
     const auto& logical = current->kernelView().rpa;
-    if (!state_->executionContext || !logical || !logical->paused ||
-        context.sessionScope != state_->executionContext->sessionScope ||
-        context.runEpoch <= state_->executionContext->runEpoch ||
-        context.clockSegment <= state_->executionContext->clockSegment ||
+    if (!self.state_->executionContext || !logical || !logical->paused ||
+        context.sessionScope != self.state_->executionContext->sessionScope ||
+        context.runEpoch <= self.state_->executionContext->runEpoch ||
+        context.clockSegment <= self.state_->executionContext->clockSegment ||
         logical->cutTick != value.cutTick || logical->pauseEpoch != value.pauseEpoch ||
         logical->nextControlOrdinal != value.controlOrdinal)
         return core::unexpected(core::Error{"host.rpa.context_stale",
                                             "Resume context or paused control identity mismatch"});
     if (!applied || (!failed && value.trace.size() < value.finalTraceCut))
-        return state_->executionScheduler->resume(value, internalContext(context), applied, failed);
+        return self.state_->executionScheduler->resume(value, internalContext(context), applied,
+                                                       failed);
     auto clock = [&]() -> core::Result<ClockTicks> {
-        if (!state_->tailTransition)
-            return state_->realtimeClock->startSegment(context.clockSegment, observation, now);
-        if (observation != state_->tailTransition->eof)
+        if (!self.state_->tailTransition)
+            return self.state_->realtimeClock->startSegment(context.clockSegment, observation, now);
+        if (observation != self.state_->tailTransition->eof)
             return core::unexpected(
                 core::Error{"host.rpa.clock_invalid", "Tail EOF identity changed"});
         if (tailResumeAt && *tailResumeAt > now)
@@ -533,46 +545,48 @@ auto PlaybackSession::resumeRealtimeGameplay(const GameplayReconciliation& r,
             current->kernelView().lastAdvanceHorizon
                 ? std::optional<std::int64_t>{current->kernelView().lastAdvanceHorizon->value()}
                 : std::nullopt;
-        auto resumed = state_->realtimeClock->resumeTail(tailResumeAt.value_or(now),
-                                                         context.clockSegment, minimum);
+        auto resumed = self.state_->realtimeClock->resumeTail(tailResumeAt.value_or(now),
+                                                              context.clockSegment, minimum);
         if (!resumed)
             return core::unexpected(resumed.error());
-        return state_->realtimeClock->sampleTail(now);
+        return self.state_->realtimeClock->sampleTail(now);
     }();
     failed = failed || !clock || (clock && clock->observationTick <= r.cutTick.value);
     auto result =
-        state_->executionScheduler->resume(value, internalContext(context), applied, failed);
+        self.state_->executionScheduler->resume(value, internalContext(context), applied, failed);
     if (result) {
-        state_->executionContext = context;
-        state_->gameplayState = GameplayState::Running;
-        state_->bumpGeneration();
+        self.state_->executionContext = context;
+        self.state_->gameplayState = GameplayState::Running;
+        self.state_->bumpGeneration();
     } else if (result.error().code() != "host.rpa.control_pending") {
-        auto q = state_->gameplay->query();
-        state_->gameplayState = q && q->kernelView().state == judgement::KernelSessionState::Faulted
-                                    ? GameplayState::Faulted
-                                    : GameplayState::ResumeAborted;
+        auto q = self.state_->gameplay->query();
+        self.state_->gameplayState =
+            q && q->kernelView().state == judgement::KernelSessionState::Faulted
+                ? GameplayState::Faulted
+                : GameplayState::ResumeAborted;
     }
     return result;
 } catch (...) {
-    if (applied && state_->executionScheduler) {
-        state_->executionScheduler->abortResume();
-        state_->gameplayState = GameplayState::ResumeAborted;
+    if (applied && self.state_->executionScheduler) {
+        self.state_->executionScheduler->abortResume();
+        self.state_->gameplayState = GameplayState::ResumeAborted;
     }
     return core::unexpected(gameplayError("Resume preparation allocation failed"));
 }
-auto PlaybackSession::gameplayExecutionLag(GameplayTick horizon) const
+auto detail::CandidateAccess::gameplayExecutionLag(const PlaybackSession& self,
+                                                   GameplayTick horizon)
     -> core::Result<GameplayExecutionLag> try {
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("gameplay_execution_lag"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("gameplay_execution_lag"));
-    if (!state_->gameplay)
+    if (!self.state_->gameplay)
         return core::unexpected(gameplayError("Gameplay inactive"));
-    if (state_->compiledRealtime) {
-        auto replay = judgement::detail::SessionAccess::replay(*state_->gameplay);
+    if (self.state_->compiledRealtime) {
+        auto replay = judgement::detail::SessionAccess::replay(*self.state_->gameplay);
         if (!replay)
             return core::unexpected(replay.error());
-        const auto close = state_->compiledRealtime->prepared.records()
+        const auto close = self.state_->compiledRealtime->prepared.records()
                                .latePolicy.windowCloseThreshold.measuredValue()
                                ->value();
         const auto frontier =
@@ -589,11 +603,11 @@ auto PlaybackSession::gameplayExecutionLag(GameplayTick horizon) const
         }
         return result;
     }
-    auto query = state_->gameplay->query();
+    auto query = self.state_->gameplay->query();
     if (!query)
         return core::unexpected(query.error());
     const auto& p = query->kernelView();
-    const auto* content = detail::GameplayAccess::content(state_->gameplayContent);
+    const auto* content = detail::GameplayAccess::content(self.state_->gameplayContent);
     const auto frontier = judgement::offsetTicks(
         judgement::Tick{horizon.value},
         judgement::TickSpan{
@@ -625,69 +639,70 @@ auto PlaybackSession::gameplayExecutionLag(GameplayTick horizon) const
     return core::unexpected(gameplayError("Lag query allocation failed"));
 }
 
-auto PlaybackSession::controlGameplay(GameplayControl control) -> core::Result<void> try {
-    if (!state_->ownerThread.isCurrent())
+auto detail::CandidateAccess::controlGameplay(PlaybackSession& self, GameplayControl control)
+    -> core::Result<void> try {
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("control_gameplay"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("control_gameplay"));
-    SessionOperation operation{state_->operationActive};
-    if (!state_->gameplay)
+    SessionOperation operation{self.state_->operationActive};
+    if (!self.state_->gameplay)
         return core::unexpected(gameplayError("Gameplay inactive"));
-    if (state_->compiledRealtime)
+    if (self.state_->compiledRealtime)
         return core::unexpected(gameplayError("Compiled realtime Stop/Reset is not bound yet")
                                     .withContext("reason", "compiled_control_unsupported"));
-    auto selected = state_->gameplay->query();
+    auto selected = self.state_->gameplay->query();
     if (selected && selected->kernelView().rpa &&
         (control == GameplayControl::Pause || control == GameplayControl::Resume))
         return core::unexpected(gameplayError("Realtime Pause/Resume requires a cut and trace"));
-    if (control == GameplayControl::Stop && state_->gameplayState == GameplayState::Faulted)
+    if (control == GameplayControl::Stop && self.state_->gameplayState == GameplayState::Faulted)
         return core::unexpected(gameplayError("Faulted Gameplay requires Reset or replacement"));
     if (control == GameplayControl::Reset || control == GameplayControl::Stop) {
-        auto mutation = internal::presentation::Mutation::reserve(state_->presentationClock);
+        auto mutation = internal::presentation::Mutation::reserve(self.state_->presentationClock);
         if (!mutation)
             return core::unexpected(std::move(mutation.error()));
-        auto fresh = makeGameplaySession(state_->gameplayContent);
+        auto fresh = makeGameplaySession(self.state_->gameplayContent);
         if (!fresh)
             return core::unexpected(detail::projectGameplayError(std::move(fresh.error())));
         auto replacement = std::make_unique<judgement::JudgementSession>(std::move(*fresh));
-        if (state_->lastFrame && state_->runtimeSession) {
-            auto updated =
-                state_->runtimeSession->updateGameplay(runtimeFrame(*state_->lastFrame), {}, false);
+        if (self.state_->lastFrame && self.state_->runtimeSession) {
+            auto updated = self.state_->runtimeSession->updateGameplay(
+                runtimeFrame(*self.state_->lastFrame), {}, false);
             if (!updated)
                 return updated;
         }
-        if (state_->executionScheduler)
-            state_->pendingRetiredRequestFloor =
-                state_->executionScheduler->retentionProgress().lastAcceptedId;
-        state_->executionScheduler.reset();
-        state_->realtimeClock.reset();
-        state_->executionContext.reset();
-        state_->realtimeWasStarted = false;
-        state_->gameplay.swap(replacement);
-        state_->gameplayState =
+        if (self.state_->executionScheduler)
+            self.state_->pendingRetiredRequestFloor =
+                self.state_->executionScheduler->retentionProgress().lastAcceptedId;
+        self.state_->executionScheduler.reset();
+        self.state_->realtimeClock.reset();
+        self.state_->executionContext.reset();
+        self.state_->realtimeWasStarted = false;
+        self.state_->gameplay.swap(replacement);
+        self.state_->gameplayState =
             control == GameplayControl::Stop ? GameplayState::Paused : GameplayState::Prepared;
-        state_->gameplayReceipt.reset();
-        state_->gameplayProjection = {};
+        self.state_->gameplayReceipt.reset();
+        self.state_->gameplayProjection = {};
         detail::CommittedPresentationState descriptor;
         descriptor.source = internal::presentation::Source::Restore;
-        descriptor.frame = state_->lastFrame;
+        descriptor.frame = self.state_->lastFrame;
         descriptor.activationRevision = mutation->version();
-        state_->publishPresentation(*mutation, descriptor);
+        self.state_->publishPresentation(*mutation, descriptor);
     } else {
-        if (state_->gameplayState == GameplayState::Faulted)
+        if (self.state_->gameplayState == GameplayState::Faulted)
             return core::unexpected(gameplayError("Faulted Gameplay requires reset"));
         if (control == GameplayControl::Pause) {
-            if (state_->gameplayState == GameplayState::Paused)
+            if (self.state_->gameplayState == GameplayState::Paused)
                 return {};
-            state_->gameplayState = GameplayState::Paused;
+            self.state_->gameplayState = GameplayState::Paused;
         } else if (control == GameplayControl::Resume) {
-            if (state_->gameplayState != GameplayState::Paused)
+            if (self.state_->gameplayState != GameplayState::Paused)
                 return {};
-            state_->gameplayState = GameplayState::Running;
+            self.state_->gameplayState = GameplayState::Running;
         } else
             return core::unexpected(gameplayError("Unknown Gameplay control"));
     }
-    state_->bumpGeneration();
+    self.state_->bumpGeneration();
     return {};
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay control allocation failed"));
@@ -726,7 +741,7 @@ auto GameplaySettlementAccess::requestAdvanceSettlement(
     std::int64_t now, GameplaySettlementBuffer& buffer,
     std::optional<GameplaySealedSettlement>* prefix)
     -> core::Result<GameplayAdvanceSettlementReply> try {
-    if (auto guard = session.gameplayWriteGuard(); !guard)
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(session); !guard)
         return core::unexpected(guard.error());
     SessionOperation operation{session.state_->operationActive};
     auto& state = *session.state_;
@@ -795,7 +810,7 @@ auto GameplaySettlementAccess::captureSettlement(
     const ClockObservation& observation, std::int64_t now, GameplaySettlementBuffer& buffer,
     std::optional<GameplaySealedSettlement>* hostPrefix)
     -> core::Result<GameplayCaptureSettlementReply> try {
-    if (auto guard = session.gameplayWriteGuard(); !guard)
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(session); !guard)
         return core::unexpected(guard.error());
     SessionOperation operation{session.state_->operationActive};
     auto& state = *session.state_;
@@ -938,7 +953,7 @@ auto GameplaySettlementAccess::pauseSettlement(PlaybackSession& session, std::in
         }
     } permission{state.hostCommitAuthorized, state.hostCommitAuthorized};
     state.hostCommitAuthorized = true;
-    if (auto guard = session.gameplayWriteGuard(); !guard)
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(session); !guard)
         return core::unexpected(guard.error());
     if (state.compiledClockMapping && state.executionContext &&
         state.compiledClockMapping->run !=
@@ -1018,7 +1033,7 @@ auto GameplaySettlementAccess::resumeSettlement(
         }
     } permission{state.hostCommitAuthorized, state.hostCommitAuthorized};
     state.hostCommitAuthorized = true;
-    if (auto guard = session.gameplayWriteGuard(); !guard)
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(session); !guard)
         return core::unexpected(guard.error());
     SessionOperation operation{session.state_->operationActive};
     if (!state.executionScheduler || !state.realtimeClock)
@@ -1195,28 +1210,31 @@ auto GameplaySettlementAccess::resumeSettlement(
 
 } // namespace detail
 
-// Experimental facade entries. Each one forwards the same-version session member; the old members
-// above keep their declarations, symbols and behavior during the compatibility window.
+// Experimental functions forward to the build-only candidate implementation.
 namespace experimental {
 auto beginRealtimeGameplay(PlaybackSession& session, SchedulingProfile profile,
                            ClockMappingConfiguration mapping, GameplayExecutionContext context,
                            std::string monotonicDomain) -> core::Result<void> {
-    return session.beginRealtimeGameplay(profile, mapping, context, std::move(monotonicDomain));
+    return detail::CandidateAccess::beginRealtimeGameplay(session, profile, mapping, context,
+                                                          std::move(monotonicDomain));
 }
 auto beginRealtimeTail(PlaybackSession& session, const ClockObservation& eof,
                        std::uint64_t tailSegment, TailProfile profile, std::int64_t nowMonotonicUs)
     -> core::Result<TailClockTransition> {
-    return session.beginRealtimeTail(eof, tailSegment, profile, nowMonotonicUs);
+    return detail::CandidateAccess::beginRealtimeTail(session, eof, tailSegment, profile,
+                                                      nowMonotonicUs);
 }
 auto deliverGameplayCapture(PlaybackSession& session, const GameplayCaptureDelivery& delivery,
                             const ClockObservation& clock, std::int64_t monotonicNowUs)
     -> core::Result<void> {
-    return session.deliverGameplayCapture(delivery, clock, monotonicNowUs);
+    return detail::CandidateAccess::deliverGameplayCapture(session, delivery, clock,
+                                                           monotonicNowUs);
 }
 auto requestGameplayAdvance(PlaybackSession& session, GameplayAdvanceRequest request,
                             const ClockObservation& clock, std::int64_t nowMonotonicUs)
     -> core::Result<GameplayAdvanceDecision> {
-    return session.requestGameplayAdvance(std::move(request), clock, nowMonotonicUs);
+    return detail::CandidateAccess::requestGameplayAdvance(session, std::move(request), clock,
+                                                           nowMonotonicUs);
 }
 auto requestGameplayAdvanceSettlement(PlaybackSession& session, GameplayAdvanceRequest request,
                                       const ClockObservation& clock, std::int64_t nowMonotonicUs,
@@ -1248,33 +1266,33 @@ auto resumeRealtimeGameplaySettlement(
 }
 auto queryGameplayAdvance(const PlaybackSession& session, std::uint64_t requestId)
     -> core::Result<GameplayAdvanceDecision> {
-    return session.queryGameplayAdvance(requestId);
+    return detail::CandidateAccess::queryGameplayAdvance(session, requestId);
 }
 auto retireGameplayAdvance(PlaybackSession& session, std::uint64_t requestId)
     -> core::Result<void> {
-    return session.retireGameplayAdvance(requestId);
+    return detail::CandidateAccess::retireGameplayAdvance(session, requestId);
 }
 auto acceptGameplayControl(PlaybackSession& session, GameplayExecutionContext context,
                            std::uint64_t commandOrdinal) -> core::Result<void> {
-    return session.acceptGameplayControl(context, commandOrdinal);
+    return detail::CandidateAccess::acceptGameplayControl(session, context, commandOrdinal);
 }
 auto pauseRealtimeGameplay(PlaybackSession& session, std::int64_t nowMonotonicUs)
     -> core::Result<void> {
-    return session.pauseRealtimeGameplay(nowMonotonicUs);
+    return detail::CandidateAccess::pauseRealtimeGameplay(session, nowMonotonicUs);
 }
 auto resumeRealtimeGameplay(PlaybackSession& session, const GameplayReconciliation& reconciliation,
                             GameplayExecutionContext context, const ClockObservation& clock,
                             std::int64_t nowMonotonicUs, bool finalRouteApplied,
                             std::optional<std::int64_t> tailResumeAt) -> core::Result<void> {
-    return session.resumeRealtimeGameplay(reconciliation, context, clock, nowMonotonicUs,
-                                          finalRouteApplied, tailResumeAt);
+    return detail::CandidateAccess::resumeRealtimeGameplay(
+        session, reconciliation, context, clock, nowMonotonicUs, finalRouteApplied, tailResumeAt);
 }
 auto gameplayExecutionLag(const PlaybackSession& session, GameplayTick clockHorizon)
     -> core::Result<GameplayExecutionLag> {
-    return session.gameplayExecutionLag(clockHorizon);
+    return detail::CandidateAccess::gameplayExecutionLag(session, clockHorizon);
 }
 auto controlGameplay(PlaybackSession& session, GameplayControl control) -> core::Result<void> {
-    return session.controlGameplay(control);
+    return detail::CandidateAccess::controlGameplay(session, control);
 }
 } // namespace experimental
 #endif

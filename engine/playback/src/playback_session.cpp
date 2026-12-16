@@ -128,7 +128,7 @@ auto PlaybackSession::update(const RuntimeFrame& frame) -> core::Result<void> tr
             core::Error{"host.rpa.control_pending", "Commit fence blocks update"});
 #endif
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    if (auto guard = gameplayWriteGuard(); !guard)
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(*this); !guard)
         return guard;
     if (state_->gameplayState == GameplayState::Paused)
         return core::unexpected(gameplayError("Paused Gameplay preserves the published frame"));
@@ -623,7 +623,7 @@ auto PlaybackSession::acquireHostOverride(std::string_view ownerId, std::int64_t
             core::Error{"host.rpa.control_pending", "Commit fence blocks override"});
 #endif
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    if (auto guard = gameplayWriteGuard(); !guard)
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(*this); !guard)
         return core::unexpected(std::move(guard.error()));
 #endif
     if (!state_->ownerThread.isCurrent()) {
@@ -696,7 +696,7 @@ auto PlaybackSession::releaseHostOverride(HostOverrideToken token) -> core::Resu
             core::Error{"host.rpa.control_pending", "Commit fence blocks override"});
 #endif
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    if (auto guard = gameplayWriteGuard(); !guard)
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(*this); !guard)
         return guard;
 #endif
     if (!state_->ownerThread.isCurrent()) {

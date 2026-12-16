@@ -628,7 +628,6 @@ TEST_CASE("Parameterized preflight order is parse, playback capability, then pre
 
     auto openglLike = unlitPresentationCapabilities();
     openglLike.version = 2;
-    openglLike.builtInRendererProfileVersion = 1;
     const auto missingParameterized = prepared->validatePresentation(openglLike, {});
     CHECK_FALSE(missingParameterized.hasValue());
     CHECK(diagnosticContext(missingParameterized.diagnostics,
@@ -644,7 +643,6 @@ TEST_CASE("Parameterized preflight order is parse, playback capability, then pre
                             "max_shader_source_bytes"));
 
     auto headless = parameterizedPresentationCapabilities();
-    CHECK(headless.builtInRendererProfileVersion == 0);
     const auto accepted = prepared->validatePresentation(headless, {});
     REQUIRE(accepted.hasValue());
     CHECK(accepted.settings->version == 1);

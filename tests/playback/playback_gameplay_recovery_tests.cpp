@@ -1,4 +1,6 @@
 #include "playback_gameplay_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 using namespace playback_gameplay_fixture;
 
@@ -20,23 +22,23 @@ TEST_CASE("Candidate public actual Ruleset registry and Hook use original finite
     playback::PlaybackSession s;
     f.load(s);
     const auto event = input();
-    REQUIRE(s.submitGameplay(std::span{&event, 1}));
-    REQUIRE(s.advanceGameplay({8}, {8}, {8, 0, 0}));
-    auto q = s.queryGameplay();
+    REQUIRE(cuexis::playback::experimental::submitGameplay(s, std::span{&event, 1}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(s, {8}, {8}, {8, 0, 0}));
+    auto q = cuexis::playback::experimental::queryGameplay(s);
     REQUIRE(q);
     const auto& k = playback::detail::GameplayAccess::result(*q)->kernel;
     REQUIRE(k.fold);
     CHECK(k.fold->produced.size() == 1);
     CHECK(k.fold->bonus == 0);
-    REQUIRE(s.advanceGameplay({9}, {9}, {9, 1, 0}));
-    auto next = s.queryGameplay();
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(s, {9}, {9}, {9, 1, 0}));
+    auto next = cuexis::playback::experimental::queryGameplay(s);
     REQUIRE(next);
     const auto& folded = playback::detail::GameplayAccess::result(*next)->kernel;
     REQUIRE(folded.fold);
     CHECK(folded.fold->bonus == 3);
-    auto archive = s.archiveGameplay();
+    auto archive = cuexis::playback::experimental::archiveGameplay(s);
     REQUIRE(archive);
-    auto replay = s.evaluateGameplayReplay(*archive);
+    auto replay = cuexis::playback::experimental::evaluateGameplayReplay(s, *archive);
     REQUIRE(replay);
     CHECK(*next->sameResult(replay->result));
     f.config.hooks[0].consumer = playback::GameplayHookConsumer::Kernel;
@@ -51,7 +53,7 @@ TEST_CASE("Explicit GameplayOnly uses identical kernel without a World",
     TestContent f;
     auto provider = content::MemoryContentProvider::create({});
     REQUIRE(provider);
-    auto source = playback::PlaybackSource::fromGameplayPacked(
+    auto source = cuexis::playback::experimental::fromGameplayPacked(
         "headless", "compiled/main.packed", f.packed(), f.config, {}, *provider,
         playback::GameplayPrepareIntent::GameplayOnly);
     REQUIRE(source);
@@ -60,20 +62,21 @@ TEST_CASE("Explicit GameplayOnly uses identical kernel without a World",
     auto p = only.prepareLoad(std::move(*source), playback::PlaybackMode::ChartClock);
     REQUIRE(p);
     REQUIRE(only.commit(std::move(*p)));
-    REQUIRE(only.advanceGameplay({20}, {20}, {20, 0, 0}));
-    REQUIRE(visual.advanceGameplay({20}, {20}, {20, 0, 0}));
-    auto query = only.queryGameplay();
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(only, {20}, {20}, {20, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(visual, {20}, {20}, {20, 0, 0}));
+    auto query = cuexis::playback::experimental::queryGameplay(only);
     REQUIRE(query);
-    CHECK(*query->sameResult(*visual.queryGameplay()));
+    CHECK(*query->sameResult(*cuexis::playback::experimental::queryGameplay(visual)));
     CHECK_FALSE(only.extractFrame({640, 480}));
     CHECK_FALSE(only.update({21, 1, 0}));
-    CHECK_FALSE(only.gameplayAdvanceReceipt()->runtimeUpdated);
-    auto archive = only.archiveGameplay();
+    CHECK_FALSE(cuexis::playback::experimental::gameplayAdvanceReceipt(only)->runtimeUpdated);
+    auto archive = cuexis::playback::experimental::archiveGameplay(only);
     REQUIRE(archive);
-    REQUIRE(only.seekGameplay(*archive, {20}, {20}, {20, 0, 1}));
-    CHECK(*query->sameResult(*only.queryGameplay()));
-    REQUIRE(only.controlGameplay(playback::GameplayControl::Reset));
-    CHECK(*only.queryGameplay()->factCount() == 0);
+    REQUIRE(cuexis::playback::experimental::seekGameplay(only, *archive, {20}, {20}, {20, 0, 1}));
+    CHECK(*query->sameResult(*cuexis::playback::experimental::queryGameplay(only)));
+    REQUIRE(
+        cuexis::playback::experimental::controlGameplay(only, playback::GameplayControl::Reset));
+    CHECK(*cuexis::playback::experimental::queryGameplay(only)->factCount() == 0);
 }
 
 TEST_CASE("Candidate Stop discards pending and contacts without invented Facts",
@@ -82,17 +85,17 @@ TEST_CASE("Candidate Stop discards pending and contacts without invented Facts",
     playback::PlaybackSession s;
     f.load(s);
     auto event = input();
-    REQUIRE(s.submitGameplay(std::span{&event, 1}));
-    auto old = s.archiveGameplay();
+    REQUIRE(cuexis::playback::experimental::submitGameplay(s, std::span{&event, 1}));
+    auto old = cuexis::playback::experimental::archiveGameplay(s);
     REQUIRE(old);
-    REQUIRE(s.controlGameplay(playback::GameplayControl::Stop));
-    CHECK(*s.gameplayState() == playback::GameplayState::Paused);
-    CHECK(*s.queryGameplay()->factCount() == 0);
-    CHECK_FALSE(s.advanceGameplay({20}, {20}, {20, 0, 0}));
-    REQUIRE(s.controlGameplay(playback::GameplayControl::Resume));
-    REQUIRE(s.advanceGameplay({20}, {20}, {20, 0, 0}));
-    CHECK(s.queryGameplay()->score()->misses == 1);
-    auto historical = s.evaluateGameplayReplay(*old);
+    REQUIRE(cuexis::playback::experimental::controlGameplay(s, playback::GameplayControl::Stop));
+    CHECK(*cuexis::playback::experimental::gameplayState(s) == playback::GameplayState::Paused);
+    CHECK(*cuexis::playback::experimental::queryGameplay(s)->factCount() == 0);
+    CHECK_FALSE(cuexis::playback::experimental::advanceGameplay(s, {20}, {20}, {20, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::controlGameplay(s, playback::GameplayControl::Resume));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(s, {20}, {20}, {20, 0, 0}));
+    CHECK(cuexis::playback::experimental::queryGameplay(s)->score()->misses == 1);
+    auto historical = cuexis::playback::experimental::evaluateGameplayReplay(s, *old);
     REQUIRE(historical);
     CHECK(historical->evidenceValid);
     CHECK(*historical->result.factCount() == 0);
@@ -106,11 +109,12 @@ TEST_CASE("Candidate input retains provenance without moving logical observation
     f.load(b);
     auto first = input(), second = input();
     second.rawTimestamps = {INT64_MIN, INT64_MAX, -7, 123};
-    REQUIRE(a.submitGameplay(std::span{&first, 1}));
-    REQUIRE(b.submitGameplay(std::span{&second, 1}));
-    REQUIRE(a.advanceGameplay({20}, {20}, {20, 0, 0}));
-    REQUIRE(b.advanceGameplay({20}, {20}, {20, 0, 0}));
-    CHECK(*a.queryGameplay()->sameResult(*b.queryGameplay()));
+    REQUIRE(cuexis::playback::experimental::submitGameplay(a, std::span{&first, 1}));
+    REQUIRE(cuexis::playback::experimental::submitGameplay(b, std::span{&second, 1}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(a, {20}, {20}, {20, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(b, {20}, {20}, {20, 0, 0}));
+    CHECK(*cuexis::playback::experimental::queryGameplay(a)->sameResult(
+        *cuexis::playback::experimental::queryGameplay(b)));
     TestContent missing;
     missing.config.enabledCapabilities = {"unregistered"};
     auto unknown = playback::GameplayContent::fromPacked(missing.packed(), missing.config);
@@ -119,10 +123,11 @@ TEST_CASE("Candidate input retains provenance without moving logical observation
     second.sequence = 2;
     second.observationTick = {21};
     second.crossedSamplingGap = true;
-    auto rejected = b.submitGameplay(std::span{&second, 1});
+    auto rejected = cuexis::playback::experimental::submitGameplay(b, std::span{&second, 1});
     REQUIRE_FALSE(rejected);
     CHECK(rejected.error().code() == "input.continuous_unsupported");
-    CHECK(*a.queryGameplay()->sameResult(*b.queryGameplay()));
+    CHECK(*cuexis::playback::experimental::queryGameplay(a)->sameResult(
+        *cuexis::playback::experimental::queryGameplay(b)));
 }
 
 TEST_CASE("Candidate capability machine description matches actual seven-field registry",
@@ -195,17 +200,19 @@ TEST_CASE(
     f.load(missing);
     plain.load(control);
     const auto event = input();
-    REQUIRE(missing.submitGameplay(std::span{&event, 1}));
-    REQUIRE(control.submitGameplay(std::span{&event, 1}));
-    REQUIRE(missing.advanceGameplay({20}, {20}, {20, 0, 0}));
-    REQUIRE(control.advanceGameplay({20}, {20}, {20, 0, 0}));
-    CHECK(*missing.queryGameplay()->sameResult(*control.queryGameplay()));
+    REQUIRE(cuexis::playback::experimental::submitGameplay(missing, std::span{&event, 1}));
+    REQUIRE(cuexis::playback::experimental::submitGameplay(control, std::span{&event, 1}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(missing, {20}, {20}, {20, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(control, {20}, {20}, {20, 0, 0}));
+    CHECK(*cuexis::playback::experimental::queryGameplay(missing)->sameResult(
+        *cuexis::playback::experimental::queryGameplay(control)));
     auto diagnostics = missing.lastOperationDiagnostics();
     REQUIRE(diagnostics);
     REQUIRE(diagnostics->items().size() == 1);
     CHECK(diagnostics->items()[0].code() == "presentation-target-missing");
     CHECK(diagnostics->items()[0].severity() == core::DiagnosticSeverity::Error);
-    CHECK(*missing.gameplayState() == playback::GameplayState::Running);
+    CHECK(*cuexis::playback::experimental::gameplayState(missing) ==
+          playback::GameplayState::Running);
     auto frame = missing.extractFrame({640, 480});
     REQUIRE(frame);
     CHECK(frame->objects[0].visible);
@@ -278,8 +285,8 @@ TEST_CASE("Candidate typed lifetime is independent of presentation frame cadence
     for (auto* session : {&dense, &sparse, &skipped}) {
         f.load(*session);
         const auto event = input();
-        REQUIRE(session->submitGameplay(std::span{&event, 1}));
-        REQUIRE(session->advanceGameplay({20}, {8}, {8, 0, 0}));
+        REQUIRE(cuexis::playback::experimental::submitGameplay(*session, std::span{&event, 1}));
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(*session, {20}, {8}, {8, 0, 0}));
     }
     const auto visible = [](playback::PlaybackSession& session) {
         auto frame = session.extractFrame({640, 480});
@@ -289,25 +296,27 @@ TEST_CASE("Candidate typed lifetime is independent of presentation frame cadence
     };
     CHECK(visible(dense));
     CHECK(visible(sparse));
-    REQUIRE(dense.advanceGameplay({20}, {9}, {9, 1, 0}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(dense, {20}, {9}, {9, 1, 0}));
     for (auto* session : {&dense, &sparse}) {
-        REQUIRE(session->advanceGameplay({20}, {10}, {10, 0, 0}));
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(*session, {20}, {10}, {10, 0, 0}));
         CHECK_FALSE(visible(*session));
     }
     for (std::int64_t t : {11, 15, 19}) {
-        REQUIRE(dense.advanceGameplay({20}, {t}, {static_cast<double>(t), 0, 0}));
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(dense, {20}, {t},
+                                                                {static_cast<double>(t), 0, 0}));
         CHECK_FALSE(visible(dense));
     }
     for (auto* session : {&dense, &sparse, &skipped}) {
-        REQUIRE(session->advanceGameplay({20}, {20}, {20, 0, 0}));
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(*session, {20}, {20}, {20, 0, 0}));
         CHECK(visible(*session));
-        CHECK_FALSE(session->gameplayAdvanceReceipt()->publicationFailureStage);
+        CHECK_FALSE(cuexis::playback::experimental::gameplayAdvanceReceipt(*session)
+                        ->publicationFailureStage);
     }
     // Sparse and skipped render calls do not re-admit input or change the actual kernel/Fold.
-    const auto result = dense.queryGameplay();
+    const auto result = cuexis::playback::experimental::queryGameplay(dense);
     REQUIRE(result);
     for (auto* session : {&sparse, &skipped}) {
-        const auto other = session->queryGameplay();
+        const auto other = cuexis::playback::experimental::queryGameplay(*session);
         REQUIRE(other);
         CHECK(*result->sameResult(*other));
     }
@@ -357,10 +366,11 @@ TEST_CASE("Candidate timing and Miss projection follow manual phase-local golden
             if (golden.observation) {
                 auto event = input();
                 event.observationTick.value = *golden.observation;
-                REQUIRE(session.submitGameplay(std::span{&event, 1}));
+                REQUIRE(
+                    cuexis::playback::experimental::submitGameplay(session, std::span{&event, 1}));
             }
-            REQUIRE(session.advanceGameplay({20}, {0}, {0, 0, 0}));
-            const auto result = session.queryGameplay();
+            REQUIRE(cuexis::playback::experimental::advanceGameplay(session, {20}, {0}, {0, 0, 0}));
+            const auto result = cuexis::playback::experimental::queryGameplay(session);
             REQUIRE(result);
             REQUIRE(*result->factCount() == 1);
             const auto& fact = std::get<PhaseOutcomeFact>(
@@ -373,9 +383,10 @@ TEST_CASE("Candidate timing and Miss projection follow manual phase-local golden
             REQUIRE(frame);
             REQUIRE(frame->objects.size() == 1);
             CHECK(frame->objects[0].visible == !matches);
-            auto replay = session.archiveGameplay();
+            auto replay = cuexis::playback::experimental::archiveGameplay(session);
             REQUIRE(replay);
-            auto evaluated = session.evaluateGameplayReplay(*replay);
+            auto evaluated =
+                cuexis::playback::experimental::evaluateGameplayReplay(session, *replay);
             REQUIRE(evaluated);
             CHECK(evaluated->evidenceValid);
             CHECK(*result->sameResult(evaluated->result));
@@ -405,52 +416,62 @@ TEST_CASE("Candidate typed Graph source uses the same actual prepare kernel Fold
     REQUIRE(provider);
     for (const auto intent : {playback::GameplayPrepareIntent::Presentation,
                               playback::GameplayPrepareIntent::GameplayOnly}) {
-        auto graphSource = playback::PlaybackSource::fromGameplayGraph(
+        auto graphSource = cuexis::playback::experimental::fromGameplayGraph(
             "typed-graph", "compiled/main.graph", bytes, f.config, budget, {}, *provider, intent);
         REQUIRE(graphSource);
-        auto packedSource = playback::PlaybackSource::fromGameplayPacked(
+        auto packedSource = cuexis::playback::experimental::fromGameplayPacked(
             "typed-packed", "compiled/main.packed", f.packed(), f.config, {}, *provider, intent);
         REQUIRE(packedSource);
         playback::PlaybackSession graphSession, packedSession;
         auto graphCandidate =
             graphSession.prepareLoad(std::move(*graphSource), playback::PlaybackMode::ChartClock);
         REQUIRE(graphCandidate);
-        CHECK_FALSE(graphSession.queryGameplay());
+        CHECK_FALSE(cuexis::playback::experimental::queryGameplay(graphSession));
         REQUIRE(graphSession.commit(std::move(*graphCandidate)));
         REQUIRE(packedSession.load(std::move(*packedSource), playback::PlaybackMode::ChartClock));
         const auto event = input();
-        REQUIRE(graphSession.submitGameplay(std::span{&event, 1}));
-        REQUIRE(packedSession.submitGameplay(std::span{&event, 1}));
+        REQUIRE(cuexis::playback::experimental::submitGameplay(graphSession, std::span{&event, 1}));
+        REQUIRE(
+            cuexis::playback::experimental::submitGameplay(packedSession, std::span{&event, 1}));
         for (const std::int64_t h : {4, 5, 20}) {
-            REQUIRE(graphSession.advanceGameplay({h}, {h}, {static_cast<double>(h), 0, 0}));
-            REQUIRE(packedSession.advanceGameplay({h}, {h}, {static_cast<double>(h), 0, 0}));
-            CHECK(*graphSession.queryGameplay()->sameResult(*packedSession.queryGameplay()));
+            REQUIRE(cuexis::playback::experimental::advanceGameplay(
+                graphSession, {h}, {h}, {static_cast<double>(h), 0, 0}));
+            REQUIRE(cuexis::playback::experimental::advanceGameplay(
+                packedSession, {h}, {h}, {static_cast<double>(h), 0, 0}));
+            CHECK(*cuexis::playback::experimental::queryGameplay(graphSession)
+                       ->sameResult(*cuexis::playback::experimental::queryGameplay(packedSession)));
         }
-        const auto result = graphSession.queryGameplay();
+        const auto result = cuexis::playback::experimental::queryGameplay(graphSession);
         REQUIRE(result);
         CHECK(result->score()->score == 2);
         CHECK(result->score()->hits == 1);
-        auto archive = graphSession.archiveGameplay();
+        auto archive = cuexis::playback::experimental::archiveGameplay(graphSession);
         REQUIRE(archive);
-        const auto replay = graphSession.evaluateGameplayReplay(*archive);
+        const auto replay =
+            cuexis::playback::experimental::evaluateGameplayReplay(graphSession, *archive);
         REQUIRE(replay);
         CHECK(replay->evidenceValid);
         CHECK(*replay->result.sameResult(*result));
-        const auto snapshot = graphSession.snapshotGameplay();
+        const auto snapshot = cuexis::playback::experimental::snapshotGameplay(graphSession);
         REQUIRE(snapshot);
-        REQUIRE(graphSession.controlGameplay(playback::GameplayControl::Pause));
-        REQUIRE(graphSession.restoreGameplay(*snapshot, {20}, {20, 0, 0}));
-        CHECK(*graphSession.queryGameplay()->sameResult(*result));
-        auto checkpoint = graphSession.checkpointGameplay(*archive, {20});
+        REQUIRE(cuexis::playback::experimental::controlGameplay(graphSession,
+                                                                playback::GameplayControl::Pause));
+        REQUIRE(cuexis::playback::experimental::restoreGameplay(graphSession, *snapshot, {20},
+                                                                {20, 0, 0}));
+        CHECK(*cuexis::playback::experimental::queryGameplay(graphSession)->sameResult(*result));
+        auto checkpoint =
+            cuexis::playback::experimental::checkpointGameplay(graphSession, *archive, {20});
         REQUIRE(checkpoint);
         const auto cut = archive->cutAt({20});
         REQUIRE(cut);
-        REQUIRE(graphSession.seekGameplay(*archive, {20}, *cut, std::span{&*checkpoint, 1}, {20},
-                                          {20, 0, 0}));
-        CHECK(*graphSession.queryGameplay()->sameResult(*result));
-        REQUIRE(graphSession.controlGameplay(playback::GameplayControl::Reset));
-        REQUIRE(graphSession.advanceGameplay({20}, {20}, {20, 0, 0}));
-        CHECK(graphSession.queryGameplay()->score()->misses == 1);
+        REQUIRE(cuexis::playback::experimental::seekGameplay(
+            graphSession, *archive, {20}, *cut, std::span{&*checkpoint, 1}, {20}, {20, 0, 0}));
+        CHECK(*cuexis::playback::experimental::queryGameplay(graphSession)->sameResult(*result));
+        REQUIRE(cuexis::playback::experimental::controlGameplay(graphSession,
+                                                                playback::GameplayControl::Reset));
+        REQUIRE(
+            cuexis::playback::experimental::advanceGameplay(graphSession, {20}, {20}, {20, 0, 0}));
+        CHECK(cuexis::playback::experimental::queryGameplay(graphSession)->score()->misses == 1);
     }
     auto rejected = playback::GameplayContent::fromGraph(R"({"GPR0":[invalid)", f.config, budget);
     REQUIRE_FALSE(rejected);

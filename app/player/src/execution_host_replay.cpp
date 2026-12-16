@@ -411,7 +411,12 @@ void ExecutionHost::cleanup() {
         if (aborted && capture_)
             capture_->abortResume();
     }
-    audioStep(AudioWorkerCommandKind::stop, StepPhase::stop);
+    // A1 may already have stopped the device, including via the reply drained above.
+    // Reuse that same Resume receipt; the new Close operation still owns its own fence.
+    const auto& stop = original.steps[static_cast<unsigned>(Participant::audio)]
+                                     [static_cast<unsigned>(StepPhase::stop)];
+    if (control_.kind != ControlKind::resume || !stop || stop->status != StepStatus::applied)
+        audioStep(AudioWorkerCommandKind::stop, StepPhase::stop);
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     rpaMark(rpa::CloseStage::cleanupAudioStop);
 #endif

@@ -1,4 +1,6 @@
 #include "player_realtime_owner.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 #include "../audio/fake_audio_transport.hpp"
 #include "../rpa/compiled_realtime_fixture.hpp"
@@ -285,7 +287,7 @@ TEST_CASE("t14_s1_realtime_owner_stop_keeps_window_and_delivers_once",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.stop", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -360,7 +362,7 @@ TEST_CASE("t14_realtime_owner_pause_seals_score_until_outer_completion",
         completed = std::move(run);
     };
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    REQUIRE(owner.start(ok(PlaybackSource::fromGameplayPacked(
+    REQUIRE(owner.start(ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.pause-terminal", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation))));
     auto& host = owner.host();
@@ -484,7 +486,7 @@ TEST_CASE("t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    REQUIRE(owner.start(ok(PlaybackSource::fromGameplayPacked(
+    REQUIRE(owner.start(ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.silent-end", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation))));
     auto& host = owner.host();
@@ -609,7 +611,7 @@ TEST_CASE("t14_s1_realtime_owner_close_without_stop_has_zero_result",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.close-no-stop", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -634,7 +636,7 @@ TEST_CASE("t14_s1_realtime_owner_rejected_stop_is_terminal",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.stop-fail", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -664,7 +666,7 @@ TEST_CASE("t14_s1_realtime_owner_close_first_error_latches_nonzero",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.close-error", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -707,7 +709,7 @@ TEST_CASE("t14_s1_realtime_owner_close_exhausts_bounded_retry_nonzero",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.close-exhaust", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -745,7 +747,7 @@ TEST_CASE("t14_s1_realtime_owner_close_budget_is_lifetime_scoped",
     std::uint32_t attemptCalls = 0;
     {
         player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-        auto source = ok(PlaybackSource::fromGameplayPacked(
+        auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
             "owner.close-budget", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
             fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
         REQUIRE(owner.start(std::move(source)));
@@ -793,7 +795,7 @@ TEST_CASE("t14_s1_realtime_owner_advance_failure_sets_exit_predicate",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.advance-fail", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -823,7 +825,7 @@ TEST_CASE("t14_s2_control_pending_with_real_pending_job_then_progress_does_not_l
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.control-pending-progress", "gameplay/realtime", fixture.realtimeBytes,
         fixture.configuration, fixture.descriptors, fixture.provider,
         GameplayPrepareIntent::Presentation));
@@ -875,7 +877,7 @@ TEST_CASE("t14_s2_control_pending_with_stuck_job_ends_with_explicit_terminal_err
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.control-pending-stuck", "gameplay/realtime", fixture.realtimeBytes,
         fixture.configuration, fixture.descriptors, fixture.provider,
         GameplayPrepareIntent::Presentation));
@@ -921,7 +923,7 @@ TEST_CASE("t14_s2_control_pending_drain_reply_failure_after_ack_does_not_latch_o
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.control-pending-drain-failure", "gameplay/realtime", fixture.realtimeBytes,
         fixture.configuration, fixture.descriptors, fixture.provider,
         GameplayPrepareIntent::Presentation));
@@ -968,7 +970,7 @@ TEST_CASE("t14_r13_realtime_owner_p_slot_round_trip_relinquishes_on_close",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.p-slot", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -1036,7 +1038,7 @@ TEST_CASE("t14_r13_realtime_owner_stop_returns_p_slot_and_quit_delivers_no_secon
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.p-slot-quit", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -1109,7 +1111,7 @@ TEST_CASE("t14_r13_realtime_owner_full_session_capacity_keeps_p_slot",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto source = ok(PlaybackSource::fromGameplayPacked(
+    auto source = ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.p-slot-full", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation));
     REQUIRE(owner.start(std::move(source)));
@@ -1235,7 +1237,7 @@ TEST_CASE("t14_t15_compiled_realtime_retry_reuses_A_and_starts_a_fresh_run",
                                                      GameplayExecutionContext{1, 1, 1},
                                                      "test.clock"};
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    auto started = owner.start(ok(PlaybackSource::fromGameplayPacked(
+    auto started = owner.start(ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.retry", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, provider, GameplayPrepareIntent::Presentation)));
     if (!started) {
@@ -1382,7 +1384,7 @@ TEST_CASE("t15_window_pause_polls_original_audio_fence_before_retry",
     };
 #endif
     player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
-    REQUIRE(owner.start(ok(PlaybackSource::fromGameplayPacked(
+    REQUIRE(owner.start(ok(cuexis::playback::experimental::fromGameplayPacked(
         "owner.window-pause", "gameplay/realtime", fixture.realtimeBytes, fixture.configuration,
         fixture.descriptors, fixture.provider, GameplayPrepareIntent::Presentation))));
     auto& host = owner.host();
@@ -1688,7 +1690,7 @@ TEST_CASE("t15_f525_close_budget_exhausted_before_late_audio_fence",
 
         player::PlayerRealtimeOwner owner(renderer, settings, std::move(wired));
         GateRelease gateRelease{gate};
-        auto started = owner.start(ok(PlaybackSource::fromGameplayPacked(
+        auto started = owner.start(ok(cuexis::playback::experimental::fromGameplayPacked(
             "owner.f525-close-budget", "gameplay/realtime", fixture.realtimeBytes,
             fixture.configuration, fixture.descriptors, fixture.provider,
             GameplayPrepareIntent::Presentation)));

@@ -1,4 +1,5 @@
 #include "presentation_fixture.hpp"
+#include <cuexis/playback/prepared_presentation_access.hpp>
 
 #include "frame_layout_internal.hpp"
 #include <cuexis/playback/frame_layout_access.hpp>
@@ -102,7 +103,8 @@ TEST_CASE("rr_laid_out_frame", "[playback][presentation][frame-layout][bridge]")
         auto validation = prepared.validatePresentation(portable, {});
         CHECK_FALSE(validation.hasValue());
         CHECK(hasDiagnostic(validation.diagnostics, "playback.presentation.layout.unsupported"));
-        auto rejectedCandidate = prepared.materializePresentation(portable, {}, 1, 1, 1);
+        auto rejectedCandidate = cuexis::playback::detail::PreparedPresentationAccess::build(
+            prepared, portable, {}, 1, 1, 1);
         REQUIRE_FALSE(rejectedCandidate.has_value());
         CHECK(rejectedCandidate.error().code() == "playback.presentation.layout.unsupported");
 

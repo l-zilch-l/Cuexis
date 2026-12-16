@@ -57,7 +57,7 @@ encoded/decoded byte count 与依赖列表。
 | texture | linear、sRGB、最大尺寸 |
 | mesh | 最大 vertex/index 数量 |
 | 内存预算 | 单资源与总 decoded bytes |
-| shader profile | GLSL 450、SPIR-V、GLSL 330、GLSL ES 300 |
+| shader profile | GLSL 450、SPIR-V、GLSL 330；GLSL ES 300 仅为离线编译输出 |
 | material | parameterized material、variant、parameter、texture binding 上限 |
 | host extension | `hostExtensionIds` |
 

@@ -12,6 +12,7 @@ target_sources(cuexis_judgement_compile
         src/beat_us_compile.cpp
         src/compiled_gameplay_row_writer.cpp
         src/compiled_gameplay_rows_builder.cpp
+        src/legacy_beat_mapping.cpp
         src/legacy_prepared_view.cpp
         src/legacy_runtime_identity.cpp
 )

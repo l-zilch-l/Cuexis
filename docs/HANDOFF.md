@@ -12,6 +12,10 @@ authority: owns
 
 ## 当前阶段与工作项
 
+2026-12-16，Stage 7-RR 仍为 active。仓内宿主、参考示例与安装消费者已直接迁移。重开首帧恢复、普通启动静音恢复、渲染资源清理及线程边界已做自动验证。[逐项复核](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/review.json)、[验证矩阵](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/matrix.json)。实机任务见[六项清单](stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)。
+
+### 直接迁移前的当前阶段与工作项记录
+
 2026-12-16，受验源码 `e98ea2b9355d99e5e55c0411957d137eb40b35a1`。F305、F312、F314、F403、F504 已按新源码核对。登记册保留 10 项开放，涉及原有保护边界的决定沿用原范围。F506 已补关闭诊断并隔离换包准备时间，旧版关闭失败的首因未证实。阶段仍 active，待 owner 最终裁定。 [验收报告](stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md#结论)。
 
 ### 修复前的交接快照（`9f8fffd0`）
@@ -41,6 +45,10 @@ F305、F312、F314、F403、F504 仍需逐项处置，见[复核记录](stage_re
 PR #47 更早的产品版本交付 head `c36d01d4`（tree `c3acf7a7`，审批评论 `7596138225`，Version Gate `48615870025` success，UTC 2026-12-10 的日期构建 `26.12.10-1`）；上一交付 docs 提交 `1b1fcd89`（tree `ef6dda50`，审批评论 `7620636773`，Version Gate `48783998589` success）；最新交付 docs 提交 `28d17d77`（tree `cb8246bb`，审批评论 `7623080253`，Version Gate `48799684045` success）已推送到 `stage-7-rr`（PR head 以 git 为准）。`204a30a0` 的 MinGW Release push 和 PR 构建报告普通 Player 可选 target reader 缺少显式初始化。后续为普通 Player 与 worker 的新可选 reader 写明空默认值，保留原调用语义。复验见 `E:/cx13-evidence/option-a-r5/delivery-mingw-followup-r5/`，最新 commit、tree、审批及线上状态见 `E:/cx13-evidence/option-a-r5/remote-mingw-followup/remote-delivery.json`。首轮推送的原始回执见 `E:/cx13-evidence/option-a-r5/remote/remote-delivery.json`。前一轮回执保留于 `E:/cx13-evidence/option1-takeover/remote-delivery.json`。
 
 ## 当前任务
+
+原 10 项开放记录与 75 项既有处置的变更影响已复核。登记册末尾列明直接迁移范围和失败复验。候选 Player 已补测恢复失败停音与重开期间退出。
+
+### 直接迁移前的当前任务记录
 
 2026-12-16，受验源码 `e98ea2b9355d99e5e55c0411957d137eb40b35a1`。F305、F312、F314、F403、F504 已按新源码核对。登记册保留 10 项开放，涉及原有保护边界的决定沿用原范围。F506 已补关闭诊断并隔离换包准备时间，旧版关闭失败的首因未证实。阶段仍 active，待 owner 最终裁定。 [A-01 至 A-10](stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md#结论)、[新矩阵](stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json)。
 
@@ -124,6 +132,14 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 
 ## 下一步
 
+owner 按[设备清单](stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)记录结果，异常在 RR 内复现并修复。阶段接受另行裁定。
+
+### 本轮复验前的下一步记录
+
+迁移仓内调用，补行为回归，再对变更后的源码重新验收。
+
+### 直接迁移前的下一步记录
+
 按修复后的验收表由 owner 最终裁定。下列旧版本待办按时间保留。
 
 1. 对照 T-09 和发现索引处置五项技术遗留。保留缺证和受保护项。若改动构建输入，重新冻结并复验受影响配置。
@@ -140,6 +156,14 @@ T-01 证据在 [基线与派单报告](stage_reports/stages/stage-07-rr/readines
 6. T-13/T-09：T-13 补 A/B/C、installed facade、R5/hosted/Release 与最终接受；T-09 逐项核实 T-07 20 个 ID，执行阴性复核与最终门禁，退场仍不成立；清 T-06/T-08/T-17 残项。设备/发布按 `device-verification-checklist.md` 取得 R5/GL、Darwin、音频、实体设备/GPU 证据；owner 裁定 hosted/WSL、candidate Release、F306/F405/F510、D-02/D-06/A-01；最后请求阶段接受。
 
 ## 阻塞与待决
+
+实际设备、听感和显示效果待 owner 验证。判定 Seek 保持实验准入，未改变格式和计分。SDK 发布及阶段退出仍由 owner 决定。
+
+### 本轮复验前的阻塞与待决记录
+
+旧接口迁移已获授权。F506 旧版关闭首因仍缺直接证据；正式容量和发行设备验证沿用已批准范围。
+
+### 直接迁移前的阻塞与待决记录
 
 2026-12-16，五项登记册修复已有复验记录。F506 旧版自发关闭失败首因未证实，保留为 A-08 的复核限制。开放项 10 项，范围见[登记册](stage_plans/active/stage-07-rr/findings.md)。推送、SDK 审批、阶段退出、Stage 7.5 入场由 owner 决定。以下为历史记录。
 
@@ -166,6 +190,16 @@ F135 会让 SDK 公共布局变化，按 0.10.0 处理；F132 的旧身份字节
 [RR-F550](stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 2026-12-11 全量验收后更新为已修，覆盖两 Reader 的既有结构诊断上下文。RR-F549 的完整修复须同时核对结构先于预算、预算先于关系与摘要，避免提前单项限额时掩盖其他结构错误。
 
 ## 验证状态
+
+Windows MSVC，旧拍位映射分层后用同一份源码运行的选定回归：`debug` 272/272、`candidate-debug` 454/454、`shared-debug` 12/12、`candidate-shared-debug` 18/18、`candidate-headless-debug` 9/9。所有受验运行库均无旧映射符号，编译库各保留一个定义。较早的 Release 线程回归 66/66。失败、跳过和复验按各自源码分列，见[逐项复核](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/review.json)、[验证矩阵](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/matrix.json)。
+
+五配置基线之后补测候选 Player：`candidate-debug` 32/32、`candidate-shared-debug` 31/31、`candidate-headless-debug` 22/22。实时恢复激活音频后失败，模拟设备在 Close 前已停止；重开首帧的暂停等待复用可轮询的音频请求，退出时由 Close 接管。三套增量复验按独立源码摘要记录。两个测试初次在载体加载处失败，改用测试音轨后验证到停音断言。详见验证矩阵的 `player_followup`。
+
+### 本轮复验前的验证状态记录
+
+当前维护改动待独立复验。下方仅为此前各版本的结果。
+
+### 直接迁移前的验证状态记录
 
 candidate-debug 通过 1850/1851，跳过 1；candidate-shared-debug 通过 1827/1833，跳过 6；candidate-headless-debug 通过 121/121，跳过 0；shared-debug 通过 164/165，跳过 1；debug 通过 164/164，跳过 0。该源码五套均无失败。前一版 `dd910547` 的 F506 首次关闭故障曾复发，首因未证实。 [修复后证据](stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json)。以下为历史记录。
 
@@ -274,15 +308,17 @@ CMake target 事实已可检查：`debug` 预设 fresh configure 生成的 `cuex
 
 - 2026-11-25 选定二维遮罩排期。[Stage 9](stage_plans/future/stage-09/plan.md) 在 Chart v6 引入渲染遮罩，[Stage 11](stage_plans/future/stage-11/plan.md) 在 Chart v7 引入独立的基础判定域裁切。三维遮罩搁置。
 - 当前采用 ADR 0048：仅维护选定的最新 Chart 与 Gameplay；当前目标为 Chart v5＋Gameplay v3。测试、构建、阶段交接与发行约束保持；省去旧代码实际退役后的维护负担，不凭文档撤掉在役检查。
-- 2026-11-29 owner 补充：先保留旧代码，下一次继续 RR 剩余任务；不把删除旧代码作为当前工作。候选入口的显式开关不代表全部旧路径已隔离。
+- 2026-11-29 的暂缓清理决定已被 2026-12-16 的[直接迁移规则](stage_plans/active/stage-07-rr/acceptance.md#发布与迁移门禁)取代。候选入口的显式开关不代表全部旧路径已隔离。
 - 2026-12-03 T-14 owner 已采纳 Playback 重开凭据方案：Playback 在首次实际解析时记录实际 carrier 与 entry，当前会话持有内部重开凭据；Retry 复用 A，Reload 使用同一 carrier、同一 entry path 读取新字节。该决定不等于实施或验收完成，T-14 仍为部分成立。
 - v5 保持 CXT2、Clip2、Behavior Event2 和整数 render.alpha 的原设计，拒绝旧作者动画语法。
 - 设备等待的计时、超时判断和处置归 Player，SDK 不实现该机制；取消/清理及终态须真实发生。
 - F501 的内容有效性与独立提交门禁、F135 的分配失败/容量/观测缺失分类、F203 的整批登记验证按已接受合同执行。
-- 全面结构清理及逐组 API 过渡沿[登记册裁定](stage_plans/active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)，实际过渡发布、替代稳定和消费者证据满足后才能裁定旧入口退出。
+- 全面结构清理及逐组 API 过渡沿[登记册裁定](stage_plans/active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)，本轮公开接口按[直接迁移规则](stage_plans/active/stage-07-rr/acceptance.md#发布与迁移门禁)核验，清理仓内调用和旧符号，不要求未知消费者的过渡发布。
 - 生产源、安装头与构建系统文件名不得带阶段/任务编号，测试与工具可以；遗留路径按 `docs/governance_rules.json` 逐路径豁免。
 
 ## 最近改动
+
+2026-12-16，完成本轮直接迁移复核，旧区间 Stop 映射移至非安装编译侧。
 
 2026-12-16，复核五项修复并单独订正 Writer 深度样本。另见 [F506 旧版失败与复验](stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/f506-recheck.json)。
 

@@ -1,3 +1,8 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "../rpa/execution_fixture.hpp"
 #include "../support/environment.hpp"
 #include "measurement_clocks.hpp"
@@ -96,18 +101,20 @@ auto prepare(const GameplayContent& content, bool realtime) -> std::unique_ptr<P
     pd_allocation::tracking = true;
 #endif
     auto session = std::make_unique<PlaybackSession>();
-    auto prepared = take(session->prepareGameplayLoad(test_support::presentation(),
-                                                      PlaybackMode::ChartClock, content));
+    auto prepared = take(cuexis::playback::experimental::prepareGameplayLoad(
+        *session, test_support::presentation(), PlaybackMode::ChartClock, content));
     take(session->commit(std::move(prepared)));
     if (realtime) {
-        take(session->beginRealtimeGameplay({1000000, 100, 4096, "pd-fixed-rpa-v1", true}, mapping,
-                                            context, "pd.synthetic"));
-        take(session->deliverGameplayCapture(
+        take(cuexis::playback::experimental::beginRealtimeGameplay(
+            *session, {1000000, 100, 4096, "pd-fixed-rpa-v1", true}, mapping, context,
+            "pd.synthetic"));
+        take(cuexis::playback::experimental::deliverGameplayCapture(
+            *session,
             {context, 0, GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{test_support::input(), 0}}}},
             observation(0), 11));
     } else {
         const auto event = test_support::input();
-        take(session->submitGameplay(std::span{&event, 1}));
+        take(cuexis::playback::experimental::submitGameplay(*session, std::span{&event, 1}));
     }
 #if defined(CUEXIS_PD_ALLOCATION_OBSERVER)
     pd_allocation::tracking = false;
@@ -133,16 +140,16 @@ void playbackStep(PlaybackSession& session, bool realtime, std::size_t i) {
                              realtime ? 0.01 : 10, 0};
     if (realtime) {
         const auto clock = observation(i);
-        take(session.deliverGameplayCapture({context, i + 1, GameplayCapturePrefix{{tick}}}, clock,
-                                            tick + 1));
-        const auto decision =
-            take(session.requestGameplayAdvance({context, i + 1, i, {tick}}, clock, tick + 1));
+        take(cuexis::playback::experimental::deliverGameplayCapture(
+            session, {context, i + 1, GameplayCapturePrefix{{tick}}}, clock, tick + 1));
+        const auto decision = take(cuexis::playback::experimental::requestGameplayAdvance(
+            session, {context, i + 1, i, {tick}}, clock, tick + 1));
         verify(decision.disposition == GameplayAdvanceDisposition::Executed,
                "RPA fixed trace did not execute");
-        take(session.sampleGameplayPresentation({tick}, frame));
-        take(session.retireGameplayAdvance(i + 1));
+        take(cuexis::playback::experimental::sampleGameplayPresentation(session, {tick}, frame));
+        take(cuexis::playback::experimental::retireGameplayAdvance(session, i + 1));
     } else {
-        take(session.advanceGameplay({tick}, {tick}, frame));
+        take(cuexis::playback::experimental::advanceGameplay(session, {tick}, {tick}, frame));
     }
 }
 auto checkedStep(PlaybackSession& session, bool realtime, std::size_t i, FrameSnapshot& snapshot)
@@ -167,7 +174,7 @@ auto trace(PlaybackSession& session, bool realtime, bool recording,
     internal::pd::setRecording(recording);
     {
         // Observe the active binding window separately from the fixed timed trace.
-        const auto feedback = take(session.gameplayFeedback(1));
+        const auto feedback = take(cuexis::playback::experimental::gameplayFeedback(session, 1));
         verify(feedback.size() == 1, "fixed trace feedback window differs from oracle");
     }
 #if defined(CUEXIS_PD_ALLOCATION_OBSERVER)
@@ -202,17 +209,19 @@ auto trace(PlaybackSession& session, bool realtime, bool recording,
               << ",\"live_after\":" << liveAfter << ",\"peak_live\":" << high << "}\n";
 #endif
     internal::pd::setRecording(false);
-    const auto query = take(session.queryGameplay());
+    const auto query = take(cuexis::playback::experimental::queryGameplay(session));
     const auto score = take(query.score());
     verify(score.hits == 1 && score.score == 2 && take(query.factCount()) == 1 &&
                take(query.publishableFactCount()) == 1,
            "fixed trace Gameplay result differs from oracle");
-    auto archive = take(session.archiveGameplay());
-    const auto replay = take(session.evaluateGameplayReplay(archive));
+    auto archive = take(cuexis::playback::experimental::archiveGameplay(session));
+    const auto replay =
+        take(cuexis::playback::experimental::evaluateGameplayReplay(session, archive));
     verify(replay.evidenceValid && take(query.sameResult(replay.result)),
            "fixed trace complete Replay differs");
     result.replay = core::detail::sha256Hex(take(archive.toBytes()));
-    result.snapshot = core::detail::sha256Hex(take(take(session.snapshotGameplay()).toBytes()));
+    result.snapshot = core::detail::sha256Hex(
+        take(take(cuexis::playback::experimental::snapshotGameplay(session)).toBytes()));
     if (!realtime)
         verify(result.digest == 17504891284788938091ULL, "legacy trajectory digest changed");
     return result;
@@ -278,9 +287,11 @@ TEST_CASE("PD fixed trajectory measurement", "[.][pd][method]") {
         REQUIRE(take(computeFrameDigest(frame, snapshot)).value == readDigest);
     }
     // Read-only block must not mutate the semantic snapshot or Replay.
-    REQUIRE(core::detail::sha256Hex(take(take(last->archiveGameplay()).toBytes())) ==
+    REQUIRE(core::detail::sha256Hex(
+                take(take(cuexis::playback::experimental::archiveGameplay(*last)).toBytes())) ==
             golden.replay);
-    REQUIRE(core::detail::sha256Hex(take(take(last->snapshotGameplay()).toBytes())) ==
+    REQUIRE(core::detail::sha256Hex(
+                take(take(cuexis::playback::experimental::snapshotGameplay(*last)).toBytes())) ==
             golden.snapshot);
     const auto configurationText = take(encodeGameplayConfiguration(fixture.config));
     std::cout << std::setprecision(17) << "PD_METHOD {\"profile\":\"" << profile
@@ -443,9 +454,11 @@ TEST_CASE("PD interleaved scheduling measurement", "[.][pd][method-v2]") {
             row(large ? "read_long" : "read_short", block, false, count, sample);
         }
     }
-    REQUIRE(core::detail::sha256Hex(take(take(last->archiveGameplay()).toBytes())) ==
+    REQUIRE(core::detail::sha256Hex(
+                take(take(cuexis::playback::experimental::archiveGameplay(*last)).toBytes())) ==
             golden.replay);
-    REQUIRE(core::detail::sha256Hex(take(take(last->snapshotGameplay()).toBytes())) ==
+    REQUIRE(core::detail::sha256Hex(
+                take(take(cuexis::playback::experimental::snapshotGameplay(*last)).toBytes())) ==
             golden.snapshot);
     std::cout << "PD_V2_ID {\"profile\":\"" << profile << "\",\"phase\":\"" << phase
               << "\",\"seed\":" << seed << ",\"reads\":" << reads << ",\"digest\":" << golden.digest

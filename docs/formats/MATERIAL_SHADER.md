@@ -71,11 +71,6 @@ enum class PresentationResourceType : std::uint8_t {
     ParameterizedMaterial = 5,
 };
 
-enum class ShaderStage : std::uint8_t {
-    Vertex = 1,
-    Fragment = 2,
-};
-
 enum class ShaderParameterType : std::uint8_t {
     Float = 1,
     Vec2 = 2,
@@ -484,12 +479,10 @@ cuexis.material.parameterized.v1
 默认全 false / 0：
 
 ```text
-builtInRendererProfileVersion     0 = none, 1 = builtin.v1
 parameterizedMaterial
 shaderGlsl450Source
 shaderSpirv
 shaderGlsl330
-shaderGlslEs300
 declaredVariants
 maxShaderSourceBytes
 maxSpirvBytes
@@ -503,8 +496,9 @@ hostExtensionIds                  owning ASCII IDs, sorted unique
 Portable-only adapter 保持 version 1。ParameterizedMaterial 候选在 version < 2 或
 `parameterizedMaterial == false` 或缺少声明的 host extension 时失败，诊断
 `playback.presentation.capability.required_missing`。自定义 profile 受同一扩展检查约束。
-内置 profile 的 ID 在解析时检查。`builtInRendererProfileVersion` 是保留字段，当前预检不按该字段拒绝，
-headless 可在值为 0 时校验内容。校验成功不证明能在具体后端编译或渲染。
+内置 profile 的 ID 在解析时检查。预检按实际能力、资源限额和声明的扩展检查，headless 可据此校验内容。
+着色器使用固定的顶点和片段阶段。GLSL ES 300 是离线编译器输出，不作为适配器能力声明。
+校验成功不证明能在具体后端编译或渲染。
 
 `PresentationRequest` version 2 增加：
 
@@ -608,7 +602,6 @@ Portable v1 已有 presentation code 保持含义。Stage 5 新增 code 不得�
 | Code | Meaning |
 | --- | --- |
 | `playback.presentation.shader.source_encoding_invalid` | BOM, CR, or non-UTF-8 shader source |
-| `playback.presentation.shader.stage_unsupported` | Stage other than vertex/fragment（当前实现尚未产出该码：v1 没有 stage 选择器，见 Stage 7-RR RR-F210） |
 | `playback.presentation.shader.subset_invalid` | 读取或编译前预检能识别的子集错误，例如首行版本错误或 `#include`。其余由工具链检出的编译错误走 `shader.compile.failed` |
 | `playback.presentation.shader.entry_invalid` | Entry name empty, too long, or not ASCII identifier |
 | `playback.presentation.shader.keyword_invalid` | Duplicate, too many, or illegal keyword |

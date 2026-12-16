@@ -113,6 +113,34 @@ else()
     set(presentation_end_pattern "^_ZN6cuexis8playback6detail17FrameLayoutAccess17presentationEndMsE")
 endif()
 set(presentation_end_exports "")
+# This single build-only bridge is shared by renderer adapters in both flavors.
+# Class exports are normally admitted by prefix. Deny removed members first, including
+# private members exported by MSVC's class-level dllexport. Free experimental functions
+# and the build-only access structs have a different qualified owner.
+set(retired_playback_names
+    acceptExecutionControl acceptGameplayControl advanceGameplay archiveGameplay attachGameplay
+    beginRealtimeGameplay beginRealtimeTail checkpointGameplay commitExecutionCandidate completeExecutionClose
+    controlGameplay deliverGameplayCapture enterExecutionFence evaluateGameplayReplay executionAdvanceRetention
+    executionFence executionOwnerState executionStepEffects fromCxcFileGameplayEntry fromCxcMemoryGameplayEntry
+    fromFilesystemGameplayEntry fromGameplayEncoded fromGameplayEntry fromGameplayGraph fromGameplayPacked
+    gameplayAdvanceReceipt gameplayExecutionLag gameplayFeedback gameplayReplayCut gameplayState
+    gameplayWriteGuard invalidateGameplayClock mapGameplayClock materializePresentation pauseExecutionStep
+    pauseRealtimeGameplay prepareGameplayLoad prepareGameplayReload queryGameplay queryGameplayAdvance
+    queryGameplayCapability queryGameplayPresentation releaseExecutionFence requestGameplayAdvance restoreGameplay
+    resumeExecutionStep resumeRealtimeGameplay retireExecutionStep retireGameplayAdvance sampleGameplayPresentation
+    seekExecutionStep seekGameplay snapshotGameplay submitGameplay validateExecutionControlBinding
+    validateExecutionControlProof validateExecutionFrameContext
+)
+list(JOIN retired_playback_names "|" retired_playback_member)
+set(retired_playback_member "(${retired_playback_member})")
+set(retired_playback_owner "(PlaybackSession|PlaybackSource|PreparedPlayback)")
+
+if(CUEXIS_SYMBOL_TOOL_KIND STREQUAL "dumpbin")
+    set(prepared_bridge_pattern "^\\?build@PreparedPresentationAccess@detail@playback@cuexis@@SA")
+else()
+    set(prepared_bridge_pattern "^_ZN6cuexis8playback6detail26PreparedPresentationAccess5buildE")
+endif()
+set(prepared_bridge_exports "")
 # T-13/T-14 build-only `PlaybackSource` factories are class-level exports caused by the
 # public-class dllexport annotation. They are registered here as known internal ABI, not as
 # stable SDK API; the follow-up is to narrow the export to explicit members. The pattern and
@@ -386,6 +414,14 @@ foreach(symbol_line IN LISTS symbol_lines)
             list(APPEND presentation_end_exports "${exported_symbol}")
             continue()
         endif()
+        if(exported_symbol MATCHES "^\\?${retired_playback_member}@${retired_playback_owner}@playback@cuexis@@" OR
+           exported_symbol MATCHES "^_ZNK?6cuexis8playback[0-9]+${retired_playback_owner}[0-9]+${retired_playback_member}E")
+            message(FATAL_ERROR "Retired Playback member is still exported: ${exported_symbol}")
+        endif()
+        if(exported_symbol MATCHES "${prepared_bridge_pattern}")
+            list(APPEND prepared_bridge_exports "${exported_symbol}")
+            continue()
+        endif()
         if(exported_symbol MATCHES "${source_credential_pattern}")
             list(APPEND source_credential_exports "${exported_symbol}")
             continue()
@@ -444,6 +480,14 @@ foreach(symbol_line IN LISTS symbol_lines)
             list(APPEND presentation_end_exports "${exported_symbol}")
             continue()
         endif()
+        if(exported_symbol MATCHES "^\\?${retired_playback_member}@${retired_playback_owner}@playback@cuexis@@" OR
+           exported_symbol MATCHES "^_ZNK?6cuexis8playback[0-9]+${retired_playback_owner}[0-9]+${retired_playback_member}E")
+            message(FATAL_ERROR "Retired Playback member is still exported: ${exported_symbol}")
+        endif()
+        if(exported_symbol MATCHES "${prepared_bridge_pattern}")
+            list(APPEND prepared_bridge_exports "${exported_symbol}")
+            continue()
+        endif()
         if(exported_symbol MATCHES "${source_credential_pattern}")
             list(APPEND source_credential_exports "${exported_symbol}")
             continue()
@@ -484,6 +528,8 @@ if(export_count EQUAL 0)
 endif()
 cuexis_verify_candidate_symbol_pattern("${presentation_end_exports}"
     "${presentation_end_pattern}" 1 "cuexis::playback::detail::FrameLayoutAccess::presentationEndMs")
+cuexis_verify_candidate_symbol_pattern("${prepared_bridge_exports}"
+    "${prepared_bridge_pattern}" 1 "cuexis::playback::detail::PreparedPresentationAccess::build")
 foreach(member IN LISTS source_credential_members)
     cuexis_verify_candidate_symbol_pattern("${source_credential_exports}"
         "${source_credential_pattern_${member}}" 1

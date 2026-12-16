@@ -20,12 +20,6 @@
 #include <cuexis/playback/playback_source.hpp>
 #include <cuexis/playback/playback_types.hpp>
 #include <cuexis/playback/presentation.hpp>
-#include <cuexis/playback/presentation_candidate.hpp>
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-#include <cuexis/playback/execution_control.hpp>
-#include <cuexis/playback/execution_coordination.hpp>
-#include <cuexis/playback/gameplay_candidate.hpp>
-#endif
 
 #include <array>
 #include <cstddef>
@@ -46,8 +40,9 @@ struct FrameLayoutAccess;
 // Build-only v3 settlement seam. It is declared here so the owning settlement buffer can be
 // constructed and projected without exporting the private state; the unit itself is not installed.
 struct GameplaySettlementAccess;
-// Build-only execution-host coordination entry. It is declared, never installed, and forwards
-// to the same-version candidate members without changing any class layout.
+// Only the bridge declarations are visible here. Their definitions are build-only.
+struct CandidateAccess;
+struct PreparedPresentationAccess;
 struct ExecutionHostAccess;
 } // namespace detail
 
@@ -178,7 +173,6 @@ enum class SessionState {
     Empty,
     Ready,
     Running,
-    Failed,
 };
 
 enum class HostPropertyId : std::uint8_t {
@@ -253,11 +247,6 @@ class CUEXIS_PLAYBACK_API PreparedPlayback final {
     PreparedPlayback(PreparedPlayback&& other) noexcept;
     auto operator=(PreparedPlayback&& other) noexcept -> PreparedPlayback&;
 
-    [[nodiscard]] auto
-    materializePresentation(const PresentationCapabilities&, const PresentationRequest&,
-                            std::uint64_t rendererInstance, std::uint64_t rendererGeneration,
-                            std::uint64_t controlSequence)
-        -> core::Result<PresentationCandidateInput>;
     [[nodiscard]] bool valid() const noexcept;
     [[nodiscard]] const PlaybackContentInfo* contentInfo() const noexcept;
     [[nodiscard]] std::optional<MainMusicSourceView> mainMusicSource() const noexcept;
@@ -275,6 +264,8 @@ class CUEXIS_PLAYBACK_API PreparedPlayback final {
     friend class PlaybackSession;
     friend struct detail::CandidateMetadataAccess;
     friend struct detail::FrameLayoutAccess;
+    friend struct detail::CandidateAccess;
+    friend struct detail::PreparedPresentationAccess;
     friend struct detail::ExecutionHostAccess;
     struct State;
     explicit PreparedPlayback(std::unique_ptr<State> state) noexcept;
@@ -284,109 +275,6 @@ class CUEXIS_PLAYBACK_API PreparedPlayback final {
 
 class CUEXIS_PLAYBACK_API PlaybackSession final {
   public:
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    // Synchronous owner capabilities; the host owns threads, devices and step ledgers.
-
-    [[nodiscard]] auto enterExecutionFence(const PresentationCandidateInput& input)
-        -> core::Result<ExecutionFence>;
-    [[nodiscard]] auto commitExecutionCandidate(PreparedPlayback&& prepared, ExecutionFence fence,
-                                                const ControlReceipt& ready) -> core::Result<void>;
-    [[nodiscard]] auto releaseExecutionFence(ExecutionFence fence, const ControlReceipt& confirmed)
-        -> core::Result<void>;
-    [[nodiscard]] auto validateExecutionControlBinding(const StepRequest& request) const
-        -> core::Result<void>;
-    [[nodiscard]] auto validateExecutionFrameContext(const HostContext& context) const
-        -> core::Result<void>;
-    [[nodiscard]] auto acceptExecutionControl(const ControlRequest& request)
-        -> core::Result<std::uint64_t>;
-    [[nodiscard]] auto enterExecutionFence(const ControlReceipt& proof)
-        -> core::Result<ExecutionFence>;
-    [[nodiscard]] auto executionFence() const -> core::Result<ExecutionFence>;
-    [[nodiscard]] auto completeExecutionClose(ExecutionFence fence, const ControlReceipt& proof)
-        -> core::Result<void>;
-    [[nodiscard]] auto invalidateGameplayClock() -> core::Result<void>;
-    [[nodiscard]] auto mapGameplayClock(const ClockObservation& clock, std::int64_t now)
-        -> core::Result<ClockTicks>;
-    [[nodiscard]] auto gameplayReplayCut(const GameplayReplay& replay, GameplayTick horizon) const
-        -> core::Result<GameplayReplayCut>;
-    [[nodiscard]] auto gameplayFeedback(const std::uint64_t scope) const
-        -> core::Result<std::vector<FeedbackObservation>>;
-    [[nodiscard]] auto sampleGameplayPresentation(GameplayPresentationTick tick,
-                                                  const RuntimeFrame& frame) -> core::Result<void>;
-    [[nodiscard]] auto executionOwnerState() const -> core::Result<ExecutionOwnerState>;
-    [[nodiscard]] auto executionStepEffects() const -> core::Result<StepEffects>;
-    [[nodiscard]] auto retireExecutionStep(const StepRequest& request, const ControlReceipt& proof)
-        -> core::Result<void>;
-    [[nodiscard]] auto pauseExecutionStep(const StepRequest& request, std::int64_t now)
-        -> core::Result<void>;
-    [[nodiscard]] auto resumeExecutionStep(const StepRequest& request,
-                                           const GameplayReconciliation& reconciliation,
-                                           GameplayExecutionContext context,
-                                           const ClockObservation& clock, std::int64_t now,
-                                           const StepReceipt* routeReceipt) -> core::Result<void>;
-    [[nodiscard]] auto seekExecutionStep(const StepRequest& request, const ControlReceipt& proof,
-                                         const GameplayReplay& archive, GameplayTick horizon,
-                                         const GameplayReplayCut& cut,
-                                         std::span<const GameplayCheckpoint> checkpoints,
-                                         GameplayPresentationTick tick, const RuntimeFrame& frame,
-                                         SchedulingProfile profile,
-                                         ClockMappingConfiguration mapping,
-                                         const std::string& domain) -> core::Result<void>;
-
-    [[nodiscard]] auto prepareGameplayLoad(PlaybackSource&&, PlaybackMode, const GameplayContent&)
-        -> core::Result<PreparedPlayback>;
-    [[nodiscard]] auto prepareGameplayReload(PlaybackSource&&, const GameplayContent&, ReloadPolicy)
-        -> core::Result<PreparedPlayback>;
-    [[nodiscard]] auto submitGameplay(std::span<const GameplayInput>) -> core::Result<void>;
-    [[nodiscard]] auto advanceGameplay(GameplayTick, GameplayPresentationTick, const RuntimeFrame&)
-        -> core::Result<void>;
-    [[nodiscard]] auto gameplayState() const -> core::Result<GameplayState>;
-    [[nodiscard]] auto queryGameplayCapability(std::string_view id, std::string_view revision,
-                                               const GameplayConfiguration* pending = nullptr) const
-        -> core::Result<GameplayCapabilityQuery>;
-    [[nodiscard]] auto queryGameplay() const -> core::Result<GameplayResult>;
-    [[nodiscard]] auto queryGameplayPresentation() const -> core::Result<GameplayPresentationMap>;
-    [[nodiscard]] auto gameplayAdvanceReceipt() const -> core::Result<GameplayAdvanceReceipt>;
-    [[nodiscard]] auto archiveGameplay() const -> core::Result<GameplayReplay>;
-    [[nodiscard]] auto snapshotGameplay() const -> core::Result<GameplaySnapshot>;
-    [[nodiscard]] auto evaluateGameplayReplay(const GameplayReplay&) const
-        -> core::Result<GameplayReplayEvaluation>;
-    [[nodiscard]] auto restoreGameplay(const GameplaySnapshot&, GameplayPresentationTick,
-                                       const RuntimeFrame&) -> core::Result<void>;
-    [[nodiscard]] auto seekGameplay(const GameplayReplay&, GameplayTick, GameplayPresentationTick,
-                                    const RuntimeFrame&) -> core::Result<void>;
-    [[nodiscard]] auto checkpointGameplay(const GameplayReplay&, GameplayTick) const
-        -> core::Result<GameplayCheckpoint>;
-    [[nodiscard]] auto seekGameplay(const GameplayReplay&, GameplayTick, const GameplayReplayCut&,
-                                    std::span<const GameplayCheckpoint>, GameplayPresentationTick,
-                                    const RuntimeFrame&) -> core::Result<void>;
-    [[nodiscard]] auto controlGameplay(GameplayControl) -> core::Result<void>;
-    [[nodiscard]] auto beginRealtimeGameplay(SchedulingProfile, ClockMappingConfiguration,
-                                             GameplayExecutionContext, std::string monotonicDomain)
-        -> core::Result<void>;
-    [[nodiscard]] auto beginRealtimeTail(const ClockObservation&, std::uint64_t tailSegment,
-                                         TailProfile, std::int64_t nowMonotonicUs)
-        -> core::Result<TailClockTransition>;
-    [[nodiscard]] auto deliverGameplayCapture(const GameplayCaptureDelivery&,
-                                              const ClockObservation&, std::int64_t monotonicNowUs)
-        -> core::Result<void>;
-    [[nodiscard]] auto requestGameplayAdvance(GameplayAdvanceRequest, const ClockObservation&,
-                                              std::int64_t nowMonotonicUs)
-        -> core::Result<GameplayAdvanceDecision>;
-    [[nodiscard]] auto queryGameplayAdvance(std::uint64_t requestId) const
-        -> core::Result<GameplayAdvanceDecision>;
-    [[nodiscard]] auto retireGameplayAdvance(std::uint64_t requestId) -> core::Result<void>;
-    [[nodiscard]] auto acceptGameplayControl(GameplayExecutionContext, std::uint64_t commandOrdinal)
-        -> core::Result<void>;
-    [[nodiscard]] auto pauseRealtimeGameplay(std::int64_t nowMonotonicUs = 0) -> core::Result<void>;
-    [[nodiscard]] auto resumeRealtimeGameplay(const GameplayReconciliation&,
-                                              GameplayExecutionContext, const ClockObservation&,
-                                              std::int64_t nowMonotonicUs, bool finalRouteApplied,
-                                              std::optional<std::int64_t> tailResumeAt = {})
-        -> core::Result<void>;
-    [[nodiscard]] auto gameplayExecutionLag(GameplayTick clockHorizon) const
-        -> core::Result<GameplayExecutionLag>;
-#endif
     PlaybackSession() noexcept;
     explicit PlaybackSession(PlaybackCapabilitySet capabilities) noexcept;
     ~PlaybackSession();
@@ -471,19 +359,10 @@ class CUEXIS_PLAYBACK_API PlaybackSession final {
     friend struct detail::GameplayPublicationAccess;
     friend struct detail::HostCoordinationAccess;
     friend struct detail::FrameLayoutAccess;
+    friend struct detail::CandidateAccess;
+    friend struct detail::PreparedPresentationAccess;
     friend struct detail::ExecutionHostAccess;
     friend struct detail::GameplaySettlementAccess;
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    [[nodiscard]] auto validateExecutionControlProof(const StepRequest&,
-                                                     const ControlReceipt&) const
-        -> core::Result<void>;
-    [[nodiscard]] auto executionAdvanceRetention(
-        GameplayExecutionContext& identityContext, std::optional<std::uint64_t>& lastAcceptedId,
-        std::optional<std::uint64_t>& reclaimedThrough) const -> core::Result<void>;
-    [[nodiscard]] auto gameplayWriteGuard() const -> core::Result<void>;
-    [[nodiscard]] auto attachGameplay(PreparedPlayback&, const GameplayContent&)
-        -> core::Result<void>;
-#endif
 
     [[nodiscard]] auto prepare(PlaybackSource&& source, PlaybackMode mode,
                                const RuntimeFrame* targetFrame, ReloadPolicy policy,

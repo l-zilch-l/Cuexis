@@ -2,6 +2,7 @@
 #include "player_options.hpp"
 #include "player_surface.hpp"
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/gameplay_candidate.hpp>
 #include <cuexis/playback/playback_session.hpp>
 namespace cuexis::player {
 struct PlayerGameplayProfile final {

@@ -8,6 +8,7 @@
 #include <cuexis/playback/playback_session.hpp>
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include <cuexis/chart/candidate_lowering.hpp>
+#include <cuexis/playback/execution_control.hpp>
 #endif
 
 namespace cuexis::playback::detail {

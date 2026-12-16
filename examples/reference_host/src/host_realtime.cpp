@@ -1,3 +1,8 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "host_realtime.hpp"
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include <charconv>
@@ -31,19 +36,19 @@ auto runRealtimeHost(const HostOptions& options, HostReport& report) -> int try 
         4U * 1024U * 1024U, 64, 16384, 1000000, 100000, 100000, 4U * 1024U * 1024U};
     auto source =
         options.packageFile
-            ? PlaybackSource::fromCxcFileGameplayEntry(
+            ? cuexis::playback::experimental::fromCxcFileGameplayEntry(
                   *options.packageFile, *options.candidateEntry, gameplay.configuration,
                   gameplay.budget, graphBudget, GameplayPrepareIntent::GameplayOnly)
-            : PlaybackSource::fromFilesystemGameplayEntry(
+            : cuexis::playback::experimental::fromFilesystemGameplayEntry(
                   options.contentDirectory, *options.candidateEntry, gameplay.configuration,
                   gameplay.budget, graphBudget, GameplayPrepareIntent::GameplayOnly);
     PlaybackSession session;
     take(session.load(take(std::move(source)), PlaybackMode::ChartClock));
     const ClockMappingConfiguration mapping{{0, 1}, {0, 1}, {0, 1}, {1, 1}};
     const GameplayExecutionContext initial{1, 1, 1};
-    take(session.beginRealtimeGameplay(
-        {1000000, 0, gameplay.budget.maxContainerElements, "reference.fixture.v1", true}, mapping,
-        initial, "reference.fake.us"));
+    take(cuexis::playback::experimental::beginRealtimeGameplay(
+        session, {1000000, 0, gameplay.budget.maxContainerElements, "reference.fixture.v1", true},
+        mapping, initial, "reference.fake.us"));
     const auto clock = [](std::int64_t tick, std::uint64_t publication, ClockPlaybackState state) {
         ClockObservation result{};
         result.monotonicDomain = "reference.fake.us";
@@ -73,30 +78,32 @@ auto runRealtimeHost(const HostOptions& options, HostReport& report) -> int try 
         }
         eofTick = tick + 1;
         auto sample = clock(eofTick, ++publication, ClockPlaybackState::Playing);
-        take(session.deliverGameplayCapture(
+        take(cuexis::playback::experimental::deliverGameplayCapture(
+            session,
             {initial, sequence++,
              GameplayClosedBatch{
                  {tick}, {eofTick}, batch++, 0, 1, members.size(), std::move(members)}},
             sample, eofTick));
-        take(session.deliverGameplayCapture({initial, sequence++, GameplayCapturePrefix{{eofTick}}},
-                                            sample, eofTick));
+        take(cuexis::playback::experimental::deliverGameplayCapture(
+            session, {initial, sequence++, GameplayCapturePrefix{{eofTick}}}, sample, eofTick));
     }
     const auto eof = clock(eofTick, ++publication, ClockPlaybackState::EndOfStream);
-    auto transition = take(session.beginRealtimeTail(
-        eof, 2, {{1, 1}, deadline, 0, "reference.declared.test-only", true}, eofTick));
+    auto transition = take(cuexis::playback::experimental::beginRealtimeTail(
+        session, eof, 2, {{1, 1}, deadline, 0, "reference.declared.test-only", true}, eofTick));
     if (transition.terminalHorizon < eofTick)
         throw std::runtime_error{"host.rpa.clock_invalid"};
     const GameplayExecutionContext tail{1, 2, 1};
     const auto tailNow = transition.terminalHorizon;
     // The fixture clock is explicitly driven; no device or wall clock is impersonated.
-    take(session.deliverGameplayCapture(
-        {tail, sequence++, GameplayCapturePrefix{{transition.terminalHorizon}}}, eof, tailNow));
-    auto decision = take(
-        session.requestGameplayAdvance({tail, 1, 0, {transition.terminalHorizon}}, eof, tailNow));
+    take(cuexis::playback::experimental::deliverGameplayCapture(
+        session, {tail, sequence++, GameplayCapturePrefix{{transition.terminalHorizon}}}, eof,
+        tailNow));
+    auto decision = take(cuexis::playback::experimental::requestGameplayAdvance(
+        session, {tail, 1, 0, {transition.terminalHorizon}}, eof, tailNow));
     if (decision.disposition != GameplayAdvanceDisposition::Executed)
         throw std::runtime_error{"host.rpa.control_pending"};
-    auto replay = take(session.archiveGameplay());
-    auto evaluation = take(session.evaluateGameplayReplay(replay));
+    auto replay = take(cuexis::playback::experimental::archiveGameplay(session));
+    auto evaluation = take(cuexis::playback::experimental::evaluateGameplayReplay(session, replay));
     if (!evaluation.evidenceValid || !take(decision.result.sameResult(evaluation.result)))
         throw std::runtime_error{"reference.replay_mismatch"};
     take(session.unload());

@@ -2,6 +2,7 @@
 
 #include "playback_session_internal.hpp"
 #include "playback_session_prepare_internal.hpp"
+#include <cuexis/playback/prepared_presentation_access.hpp>
 
 namespace cuexis::playback {
 
@@ -9,6 +10,15 @@ using namespace prepare_detail;
 
 namespace {
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+constexpr auto contextStaleCode = "host.rpa.context_stale";
+constexpr auto deviceFailedCode = "host.rpa.device_failed";
+constexpr auto capacityExceededCode = "host.rpa.capacity_exceeded";
+#else
+constexpr auto contextStaleCode = "playback.presentation.invalid_context";
+constexpr auto deviceFailedCode = "playback.presentation.unsupported";
+constexpr auto capacityExceededCode = "playback.presentation.capacity_exceeded";
+#endif
 constexpr std::string_view frameLayoutCapability = "cuexis.presentation.frame-layout.v1";
 
 [[nodiscard]] auto declaresFrameLayout(const PresentationCapabilities& capabilities) -> bool {
@@ -18,16 +28,15 @@ constexpr std::string_view frameLayoutCapability = "cuexis.presentation.frame-la
 
 } // namespace
 
-auto PreparedPlayback::materializePresentation(const PresentationCapabilities& capabilities,
+auto detail::PreparedPresentationAccess::build(PreparedPlayback& prepared,
+                                               const PresentationCapabilities& capabilities,
                                                const PresentationRequest& request,
                                                std::uint64_t rendererInstance,
                                                std::uint64_t rendererGeneration,
                                                std::uint64_t sequence)
     -> core::Result<PresentationCandidateInput> try {
-    auto& prepared = *this;
     if (!prepared.valid() || !rendererInstance || !rendererGeneration || !sequence)
-        return core::unexpected(
-            core::Error{"host.rpa.context_stale", "Invalid owning candidate context"});
+        return core::unexpected(core::Error{contextStaleCode, "Invalid owning candidate context"});
     if (!prepared.state_->framings.empty() && !declaresFrameLayout(capabilities)) {
         // The adapter must consume the same-frame layout and the rotated projection. An adapter
         // that only runs the legacy submit cannot declare this capability.
@@ -38,18 +47,15 @@ auto PreparedPlayback::materializePresentation(const PresentationCapabilities& c
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
     auto ownerLease = prepared.state_->ownerLease.lock();
     if (!ownerLease || ownerLease->token != prepared.state_->ownerToken)
-        return core::unexpected(
-            core::Error{"host.rpa.context_stale", "Invalid owning candidate context"});
+        return core::unexpected(core::Error{contextStaleCode, "Invalid owning candidate context"});
 #endif
     auto validation = prepared.validatePresentation(capabilities, request);
     if (!validation.hasValue())
-        return core::unexpected(
-            core::Error{"host.rpa.device_failed", "Candidate capabilities rejected"});
+        return core::unexpected(core::Error{deviceFailedCode, "Candidate capabilities rejected"});
     const auto* manifest = prepared.presentationManifest();
     auto token = prepared.presentationCandidateToken();
     if (!manifest || !token)
-        return core::unexpected(
-            core::Error{"host.rpa.context_stale", "Portable candidate missing"});
+        return core::unexpected(core::Error{contextStaleCode, "Portable candidate missing"});
     const auto& p = *prepared.state_;
     PresentationCandidateInput value;
     value.context = {p.ownerToken,      1, 1, sequence, p.candidateGeneration, rendererGeneration,
@@ -86,7 +92,7 @@ auto PreparedPlayback::materializePresentation(const PresentationCapabilities& c
     return value;
 } catch (...) {
     return core::unexpected(
-        core::Error{"host.rpa.capacity_exceeded", "Owning candidate reservation failed"});
+        core::Error{capacityExceededCode, "Owning candidate reservation failed"});
 }
 
 static_assert(std::is_nothrow_move_assignable_v<core::Diagnostics>);

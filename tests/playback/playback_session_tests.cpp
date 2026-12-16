@@ -1,6 +1,7 @@
 #include <cuexis/content/content_provider.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/playback_source.hpp>
+#include <cuexis/playback/prepared_presentation_access.hpp>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -695,3 +696,17 @@ TEST_CASE("PlaybackSession capability preflight is explicit, deterministic, and 
 }
 
 } // namespace
+
+TEST_CASE("prepared_bridge_invalid_context", "[playback][presentation]") {
+    namespace pb = cuexis::playback;
+    pb::PreparedPlayback empty;
+    const auto rejected = pb::detail::PreparedPresentationAccess::build(
+        empty, pb::PresentationCapabilities{}, pb::PresentationRequest{}, 1, 1, 1);
+    REQUIRE_FALSE(rejected.has_value());
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+    CHECK(rejected.error().code() == "host.rpa.context_stale");
+#else
+    CHECK(rejected.error().code() == "playback.presentation.invalid_context");
+#endif
+    CHECK_FALSE(empty.valid());
+}

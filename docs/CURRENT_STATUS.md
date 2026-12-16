@@ -19,6 +19,10 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
+2026-12-16，Stage 7-RR 仍为 active。仓内宿主、参考示例与安装消费者已直接迁移。重开首帧恢复、普通启动静音恢复、渲染资源清理及线程边界已做自动验证。[逐项复核](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/review.json)、[验证矩阵](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/matrix.json)。实机任务见[六项清单](stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)。
+
+### 直接迁移前的当前任务记录
+
 2026-12-16，受验源码 `e98ea2b9355d99e5e55c0411957d137eb40b35a1`。F305、F312、F314、F403、F504 已按新源码核对。登记册保留 10 项开放，涉及原有保护边界的决定沿用原范围。F506 已补关闭诊断并隔离换包准备时间，旧版关闭失败的首因未证实。阶段仍 active，待 owner 最终裁定。 [A-01 至 A-10](stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md#结论)、[新矩阵](stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json)。
 
 ### 修复前的验收记录（`9f8fffd0`）

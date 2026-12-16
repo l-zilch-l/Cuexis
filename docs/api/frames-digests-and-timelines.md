@@ -39,7 +39,7 @@ candidate 实施；它不改变本页 active API，owning FrameSnapshot可独立
 | 字段 | 含义 |
 | --- | --- |
 | `chartTimeMs` | 当前 chart-local 时间。 |
-| `simulationDeltaTimeMs` | 当前模拟帧的增量。 |
+| `simulationDeltaTimeMs` | 有限、非负的模拟增量，单位为毫秒。发生时间跳变时必须为零；它参与帧摘要，不能由采样间隔或音频回调间隔代替。 |
 | `timeDiscontinuityId` | seek、stop、reset 或 clock jump 的单调标识。 |
 
 时间发生非连续变化时必须提升 discontinuity ID，不能只修改 `chartTimeMs`。
@@ -97,6 +97,8 @@ SDL 音频传输的 `snapshot()` 和 `effectiveSettings()` 可并发读取。发
 
 - NaN、无穷值、负 viewport 或无效 timing offset 必须通过 Result/diagnostics 拒绝。
 - seek/stop 后必须显式表达 discontinuity。
+- 两类逆向映射使用不同输入。普通 Player 音频定位把目标和谱面偏移分别从毫秒舍入到整数微秒，恰好一半时远离零，再检查加法和输出校正。实时映射按时钟段和有理数比例反解源位置；输入和显示投影采用半偶舍入。不能把两次舍入改成相加后一次舍入。
+- 同一连续运行段内，位置回退必须先声明跳变。跳变后的首帧和从暂停恢复的首帧，模拟增量均为零。
 - snapshot 对象顺序和 digest canonical order 不得依赖 unordered traversal。
 - 帧 API 不暴露 renderer backend 或内部 World 生命周期。
 

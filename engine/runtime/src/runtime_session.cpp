@@ -728,7 +728,7 @@ auto RuntimeSession::update(const RuntimeFrame& frame) -> core::Result<void> try
     publishPresentation(*mutation, internal::presentation::Source::RuntimeUpdate, frame);
     return {};
 } catch (...) {
-    if (transformUpdate_)
+    if (threadChecker_.isCurrent() && transformUpdate_)
         transformUpdate_->cancel();
     return core::unexpected(
         core::Error{"runtime.session.update_exception", "Runtime preparation failed"});

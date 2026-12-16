@@ -228,9 +228,9 @@ class RuntimeSession final {
                                          world::PropertyId property, world::PropertyValue value)
         -> core::Result<void>;
     [[nodiscard]] auto applyBaseProperty(const BasePropertyCommand& command) -> core::Result<void>;
-    //  The read-only observers below are owner-thread only: they call
-    //  ThreadChecker::assertCurrent(), which is a Debug assert. Release builds add no
-    //  cross-thread safety and must not be used from another thread.
+    // Session data is owner-only. A wrong-thread observation asserts in Debug; Release
+    // reports an empty session (zero counts/revision and no diagnostics) without reading
+    // mutable storage. kind() is immutable and only requires a live session.
     [[nodiscard]] auto baseRevision() const noexcept -> std::uint64_t;
 
     [[nodiscard]] auto kind() const noexcept -> RuntimeSessionKind {
@@ -329,7 +329,7 @@ class RuntimeSession final {
                                     std::vector<RuntimeDebugRecord>& records, bool& truncated) const
         -> core::Result<void>;
 
-    RuntimeSessionKind sessionKind_{RuntimeSessionKind::Playback};
+    const RuntimeSessionKind sessionKind_{RuntimeSessionKind::Playback};
     std::optional<chart::ChartRuntime> chartRuntime_;
     ObjectEntityMap objects_;
     assets::ResourceManager* resourceManager_{};

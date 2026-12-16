@@ -11,6 +11,8 @@
 #include "../rpa/compiled_realtime_fixture.hpp"
 #include "../rpa/rpa_b5_host_fixture.hpp"
 #include "rr_host_settlement_test_access.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -114,7 +116,7 @@ auto compiledOptions(const CompiledRealtimeFixture& fixture) -> player::Executio
 
 auto compiledSource(const CompiledRealtimeFixture& fixture, const char* id)
     -> core::Result<PlaybackSource> {
-    return PlaybackSource::fromGameplayPacked(
+    return cuexis::playback::experimental::fromGameplayPacked(
         id, "gameplay/realtime", fixture.realtimeBytes, fixture.configuration, fixture.descriptors,
         fixture.provider, GameplayPrepareIntent::Presentation);
 }
@@ -320,29 +322,53 @@ TEST_CASE("t14_d14_resume_wait_deadline_is_a_fault_not_a_silent_pause",
     auto settings = compiledOptions(fixture);
     settings.replyDeadline = std::chrono::milliseconds{150};
     auto wired = ports(pumps);
+#if !defined(NDEBUG)
+    wired.testAudioTrack.resize(1);
+#endif
     wired.now = [] { return std::chrono::steady_clock::now(); };
     wired.onSettlement = [&](GameplayRunKey, GameplaySettlementEvent,
                              const GameplaySettlementDictionary&) { ++events; };
     auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(created);
     auto host = std::move(*created);
-    REQUIRE(host->load(ok(compiledSource(fixture, "host.d14.deadline"))));
+    auto loaded = host->load(ok(compiledSource(fixture, "host.d14.deadline")));
+    if (!loaded)
+        UNSCOPED_INFO(loaded.error().code() << ": " << loaded.error().message());
+    REQUIRE(loaded);
     REQUIRE(player::HostSettlementTestAccess::owns(*host));
 
+#if !defined(NDEBUG)
+    REQUIRE(host->hasAudio());
+#endif
     const auto frozen = pauseCompiledRun(*host, fixture);
+    if (host->hasAudio())
+        REQUIRE(ok(host->audioPublication()).clock.source.state == audio::PlaybackState::Paused);
     const auto eventsAfterPause = events.load();
     const auto waitClock = frozenWaitClock(frozen);
     // The Player's bounded device-wait: the clock never passes the cut, so the confirmation never
     // arrives. This is the "proof insufficient" class and must end in the existing failure/fault
     // path, not in a silently Paused run.
+    bool sawPlaying = false;
     auto resumed = host->resume(player::ExecutionHost::ClockSource{
-        [&](const HostContext&) -> core::Result<ClockObservation> { return waitClock; }});
+        [&](const HostContext&) -> core::Result<ClockObservation> {
+            if (host->hasAudio() && !sawPlaying) {
+                auto publication = host->audioPublication();
+                sawPlaying =
+                    publication && publication->clock.source.state == audio::PlaybackState::Playing;
+            }
+            return waitClock;
+        }});
+    if (host->hasAudio())
+        CHECK(sawPlaying);
     if (!resumed) {
         UNSCOPED_INFO(resumed.error().code() << ": " << resumed.error().message());
         for (const auto& entry : resumed.error().context())
             UNSCOPED_INFO(entry.key << "=" << entry.value);
     }
     REQUIRE_FALSE(resumed);
+    // Check the actual device publication before either a second command or Close.
+    if (host->hasAudio())
+        CHECK(ok(host->audioPublication()).clock.source.state == audio::PlaybackState::Stopped);
     CHECK(resumed.error().code() == "host.rpa.clock_invalid");
     CHECK(host->failedUnrecovered());
     CHECK(host->state() == detail::HostState::suspended);
@@ -382,16 +408,27 @@ TEST_CASE("t14_r14_compiled_frozen_source_class_conflict_aborts_resume",
             resumeTraceSize = resume->reconciliation.trace.size();
     };
     auto wired = ports(pumps);
+#if !defined(NDEBUG)
+    wired.testAudioTrack.resize(1);
+#endif
     wired.now = [] { return std::chrono::steady_clock::now(); };
     wired.onSettlement = [&](GameplayRunKey, GameplaySettlementEvent,
                              const GameplaySettlementDictionary&) { ++events; };
     auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(created);
     auto host = std::move(*created);
-    REQUIRE(host->load(ok(compiledSource(fixture, "host.r14.conflict"))));
+    auto loaded = host->load(ok(compiledSource(fixture, "host.r14.conflict")));
+    if (!loaded)
+        UNSCOPED_INFO(loaded.error().code() << ": " << loaded.error().message());
+    REQUIRE(loaded);
     REQUIRE(player::HostSettlementTestAccess::owns(*host));
 
+#if !defined(NDEBUG)
+    REQUIRE(host->hasAudio());
+#endif
     const auto frozen = pauseCompiledRun(*host, fixture);
+    if (host->hasAudio())
+        REQUIRE(ok(host->audioPublication()).clock.source.state == audio::PlaybackState::Paused);
     const auto eventsAfterPause = events.load();
     auto conflict = input();
     conflict.action = GameplayInputAction::Release;
@@ -412,6 +449,9 @@ TEST_CASE("t14_r14_compiled_frozen_source_class_conflict_aborts_resume",
             UNSCOPED_INFO(entry.key << "=" << entry.value);
     }
     REQUIRE_FALSE(resumed);
+    // Check the actual device publication before either a second command or Close.
+    if (host->hasAudio())
+        CHECK(ok(host->audioPublication()).clock.source.state == audio::PlaybackState::Stopped);
     CHECK(resumeTraceSize.load() == 1);
     CHECK(resumed.error().code() == "host.rpa.resume_aborted");
     CHECK(host->failedUnrecovered());

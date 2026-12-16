@@ -1,3 +1,6 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#endif
 #include "beat_us_internal.hpp"
 #include "gameplay_entry_internal.hpp"
 #include <charconv>
@@ -323,14 +326,14 @@ int run(int argc, char** argv) {
     for (const auto path : {packedPath, graphPath})
         for (const auto intent : {playback::GameplayPrepareIntent::Presentation,
                                   playback::GameplayPrepareIntent::GameplayOnly}) {
-            auto source = checked(playback::PlaybackSource::fromCxcMemoryGameplayEntry(
+            auto source = checked(cuexis::playback::experimental::fromCxcMemoryGameplayEntry(
                 *candidate.bytes, path, configuration, configBudget, graphBudget, intent));
             playback::PlaybackSession consumer;
             auto prepared = checked(consumer.prepareLoad(
                 std::move(source), artifact.chart.mainMusic ? playback::PlaybackMode::HostClock
                                                             : playback::PlaybackMode::ChartClock));
             checked(consumer.commit(std::move(prepared)));
-            auto result = checked(consumer.queryGameplay());
+            auto result = checked(cuexis::playback::experimental::queryGameplay(consumer));
             require(checked(result.factCount()) == 0, "Prepare must not emit a Fact");
         }
     const auto reportText = checked(json::serialize(report));

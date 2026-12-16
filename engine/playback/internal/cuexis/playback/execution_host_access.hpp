@@ -1,10 +1,9 @@
 #pragma once
 
 // Build-only execution-host coordination entry points. This header is not installed and carries no
-// SDK stability promise. Each function forwards to the same-version candidate PlaybackSession
-// member named by the RR-4 compatibility table; the declarations in the installed public header
-// keep their own compatibility windows. Only named in-repo host and test targets receive the
-// private include root that exposes this file.
+// SDK stability promise. Repository hosts and tests use this private include root to reach
+// the same candidate implementation as the experimental free functions without adding host
+// coordination members to the installed PlaybackSession class.
 #include <cuexis/core/result.hpp>
 #include <cuexis/playback/execution_control.hpp>
 #include <cuexis/playback/execution_coordination.hpp>

@@ -16,7 +16,7 @@
 
 #include <cuexis/audio/audio_transport.hpp>
 #include <cuexis/player_support/config_location.hpp>
-#include <cuexis/render/render_backend.hpp>
+#include <cuexis/render/render_scene.hpp>
 #include <cuexis/version.hpp>
 
 #include <algorithm>
@@ -647,13 +647,11 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
         if (auto opened = openDevices(); !opened) {
             return core::unexpected(std::move(opened.error()));
         }
-        render::RenderFrame still{};
-        still.clearColor = stillClearColor;
-        if (auto size = surfaceHolder->drawableSize(); size) {
-            still.extent.width = static_cast<std::uint32_t>(std::max(size->width, 0));
-            still.extent.height = static_cast<std::uint32_t>(std::max(size->height, 0));
-        }
-        if (auto presented = backendHolder->renderFrame(still); !presented) {
+        const auto size = surfaceHolder->drawableSize();
+        const auto width = size ? static_cast<std::uint32_t>(std::max(size->width, 0)) : 0U;
+        const auto height = size ? static_cast<std::uint32_t>(std::max(size->height, 0)) : 0U;
+        if (auto presented = backendHolder->presentStartupClear(stillClearColor, width, height);
+            !presented) {
             logger.warn("player.startup_still_frame",
                         std::string{"The startup still frame failed: "} +
                             std::string{presented.error().message()});
@@ -861,7 +859,7 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
     // The bundle prepared before the device existed becomes the active bundle. Only the part of the
     // Load transaction that needs a renderer, an audio device, and a published state runs here.
     bool quitBeforeFrameLoop = false;
-    auto adopted = controller.adoptStartupLoad(std::move(*startupLoad));
+    auto adopted = controller.adoptStartupLoad(std::move(*startupLoad), recoveredAtStartup);
     if (!adopted) {
         if (waitingInput && waitingInput->quitRequested()) {
             quitBeforeFrameLoop = true;
@@ -881,37 +879,10 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
             !recorded) {
             return core::unexpected(std::move(recorded.error()));
         }
-        // A Retry observed while the startup device waited becomes one ordinary Retry after the
-        // adoption transaction has settled; it replaces the initial Play instead of
-        // double-starting.
-        const bool pendingRetry = waitingInput && waitingInput->beginPendingRetry();
-        auto started = controller.apply(
-            PlayerCommand{.kind = pendingRetry ? player_support::PlayerCommandKind::Retry
-                                               : player_support::PlayerCommandKind::Play});
-        if (waitingInput && pendingRetry) {
-            waitingInput->endRetryHandling();
-            if (waitingInput->takeRetryRejection()) {
-                logger.warn("player.command",
-                            "Input action rejected: player.command.transaction_in_progress");
-            }
-        }
-        if (waitingInput && waitingInput->quitRequested()) {
-            quitBeforeFrameLoop = true;
-        } else if (!started) {
-            return core::unexpected(std::move(started.error()));
-        } else {
-            startup.mark("transport_playing");
-        }
     }
-    if (!quitBeforeFrameLoop && recoveredAtStartup) {
-        // A recovered source starts paused at zero and silent, waiting for an explicit Play.
-        auto paused =
-            controller.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Pause});
-        if (waitingInput && waitingInput->quitRequested()) {
-            quitBeforeFrameLoop = true;
-        } else if (!paused) {
-            return core::unexpected(std::move(paused.error()));
-        } else {
+    if (!quitBeforeFrameLoop) {
+        if (recoveredAtStartup) {
+            // An explicit Retry collected during F5 adoption stays with the normal window pump.
             logger.info("player.startup.recovered_paused",
                         std::string{"State id: "} +
                             std::to_string(static_cast<std::uint32_t>(controller.state())) +
@@ -927,6 +898,28 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
                             "Test automation closed the recovered window");
                 return {};
             }
+        } else {
+            // A Retry observed while the startup device waited becomes one ordinary Retry after the
+            // adoption transaction has settled; it replaces the initial Play instead of
+            // double-starting.
+            const bool pendingRetry = waitingInput && waitingInput->beginPendingRetry();
+            auto started = controller.apply(
+                PlayerCommand{.kind = pendingRetry ? player_support::PlayerCommandKind::Retry
+                                                   : player_support::PlayerCommandKind::Play});
+            if (waitingInput && pendingRetry) {
+                waitingInput->endRetryHandling();
+                if (waitingInput->takeRetryRejection()) {
+                    logger.warn("player.command",
+                                "Input action rejected: player.command.transaction_in_progress");
+                }
+            }
+            if (waitingInput && waitingInput->quitRequested()) {
+                quitBeforeFrameLoop = true;
+            } else if (!started) {
+                return core::unexpected(std::move(started.error()));
+            } else {
+                startup.mark("transport_playing");
+            }
         }
     }
 
@@ -939,7 +932,6 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
             [](std::string_view directory) { return playerProjectDirectory(directory); });
         hooks = smokeBinding->hooks();
     }
-    bool reloadFailureScenarioActive = false;
 #if defined(CUEXIS_PLAYER_TEST_HOOKS)
     if (testHooks.failRuntimeAfterFrames) {
         auto inner = std::move(hooks.validatePresented);
@@ -963,7 +955,6 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
         const auto sourcePath = options.chartPath     ? *options.chartPath
                                 : options.projectPath ? *options.projectPath
                                                       : *options.cxcPath;
-        reloadFailureScenarioActive = true;
         auto inner = std::move(hooks.validatePresented);
         hooks.validatePresented =
             [inner = std::move(inner), limit = *testHooks.reloadAfterFrames,
@@ -1085,14 +1076,9 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
         if (auto ran = runPlayerFrameLoop(loop); !ran) {
             return core::unexpected(std::move(ran.error()));
         }
-        if (reloadFailureScenarioActive &&
-            controller.state() == player_support::PlayerAppState::Failed) {
-            return core::unexpected(
-                core::Error{"player.session.failure_unresolved",
-                            "Closing after a successful load with an unresolved "
-                            "reload failure"});
-        }
     }
+    // Shutdown resets the controller to Empty. Preserve the actual exit predicate across cleanup.
+    const bool unresolvedFailure = controller.state() == player_support::PlayerAppState::Failed;
 
     if (auto* audio = controller.audio(); audio != nullptr) {
         const auto finalClock = audio->transport().snapshot();
@@ -1125,6 +1111,10 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
     measurementTrace.finish(measuredHasAudio, true, false);
 #endif
+    if (unresolvedFailure) {
+        return core::unexpected(core::Error{"player.session.failure_unresolved",
+                                            "Closing with an unresolved playback failure"});
+    }
     return {};
 }
 

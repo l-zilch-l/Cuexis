@@ -100,7 +100,7 @@ Packed 的离线读写和工具校验在 candidate=OFF 时仍有消费者，不�
 | `playback_session_gameplay.cpp` | 无；普通 guard 调第一行 hook。 | 全文件，attach/prepare、submit/advance/query 和回放。 |
 | `playback_session_gameplay_seek.cpp` | 无。 | 全文件。 |
 | `playback_session_prepare.cpp` | 普通 prepare/load/reload/commit 编排和发布；候选无效时保留原拒绝。 | `playback_session_prepare_gameplay.cpp`：意图与判定构造、绑定检查、commit 转移。 |
-| `playback_session_prepared.cpp` | 正式资源树、元数据、`materializePresentation`；默认不返回 gameplay publication。 | `playback_session_prepared_gameplay.cpp`：私有 publication selection hook。 |
+| `playback_session_prepared.cpp` | 正式资源树、元数据、内部 `PreparedPresentationAccess::build`；默认不返回 gameplay publication。 | `playback_session_prepared_gameplay.cpp`：私有 publication selection hook。 |
 | `playback_session_realtime.cpp` | 无。 | 全文件，capture、advance、收据、pause/resume、tail 与 control。 |
 | `playback_source_gameplay.cpp` | 无。 | 全文件，具名来源、Graph/Packed codec dispatch。 |
 
@@ -108,7 +108,7 @@ Packed 的离线读写和工具校验在 candidate=OFF 时仍有消费者，不�
 
 ### Judgement 运行与旧作者头链
 
-运行侧保留 `timebase_tick.hpp`（`Tick`、`TickSpan` 与域包装）；实现移 `src/timebase_tick.cpp`。`timebase.cpp` 余下旧有理运算、profile validation 和 `mapBeatToTick`、`timebase_{rational,profile}.hpp`、`timebase.hpp` 移编译侧，保留旧 include 拼写。`input_boundary{,_amount,_mapping}.hpp` 和 `ruleset.hpp` 改直接依赖 tick、`phase_types.hpp` 和各自运行依赖；旧作者转换若接收有理时长，移至编译侧 `legacy_input_conversion.hpp/.cpp`。`Outcome`、`PhaseKind`、`FactCategory`、phase/requirement 稳定标识与对应文本 token 设施移入运行 `phase_types.hpp/.cpp`。
+运行库保留 `timebase_tick.hpp` 的 Tick 域、受检算术和旧 profile 验证，供内核、身份投影及已有载体使用。`timebase_detail.hpp` 共享受检有理数运算和 profile 校验声明。旧区间 Stop 映射 `mapBeatToTick` 仅在编译侧 `compile/legacy_beat_mapping.hpp` 声明，由 `cuexis_judgement_compile` 的 `legacy_beat_mapping.cpp` 实现，不加入 SDK 头或 Shared 导出。它在 `[startBeat,endBeat)` 冻结，终点累加一次时长；新 `TimingMap` 的单拍 Stop 不能替代该语义。`input_boundary{,_amount,_mapping}.hpp` 和 `ruleset.hpp` 改直接依赖 tick、`phase_types.hpp` 和各自运行依赖；旧作者转换若接收有理时长，移至编译侧 `legacy_input_conversion.hpp/.cpp`。`Outcome`、`PhaseKind`、`FactCategory`、phase/requirement 稳定标识与对应文本 token 设施移入运行 `phase_types.hpp/.cpp`。
 
 **T-10 首创的运行纯值头。** `engine/judgement/include/cuexis/judgement/prepared_identity.hpp` 原样定义 `EngineIdentityDeclaration`、`RulesetIdentityDeclaration`、`SessionIdentityDeclaration`、`PreparedIdentityDeclarations`；从现有 `gameplay_assembler_identity.hpp` 移出，保留命名空间、成员名/顺序、默认比较与布局。它仅需 `<optional>`、`<string>`、`<vector>`：Engine 为原六个 token（含可选 execution/late），Ruleset 为 interface token、moduleOrder、buildHash，Session 为原四个 token，Prepared 按值持三者；不含生成器、Graph 或编译上下文。`prepared_gameplay_records.hpp`、`prepared_gameplay.hpp` 与 `kernel_types.hpp` 直接包含此头，`CompiledGameplayView::identities` 可由独立运行消费者自行构造，prepare 拷贝进不可变 storage；`SessionConfiguration::identityDeclarations` 继续按值拥有，不为头隔离改成不透明指针。旧作者身份头转引此唯一完整定义。
 
@@ -123,22 +123,22 @@ Packed 的离线读写和工具校验在 candidate=OFF 时仍有消费者，不�
 | 组合 | 消费契约 |
 | --- | --- |
 | R1 默认 static/shared | 普通 Playback 不连候选，static 保留当前 `Cuexis::InternalJudgement`，shared 导出及安装头保持 R1 当时的基线。 |
-| R5（T-06）后默认/实验 shared | 两种 Playback 库均精确导出 `computeContentRect`、`computeFrameLayout`、`preparedFramings`、`extractLaidOutFrame`、`relayoutRetainedFrame`；另仅为仓内 app/worker 导出 build-private `FrameLayoutAccess::presentationEndMs`（其 internal 头不安装）；`LaidOutFrame` 跨库所需的移动、析构及只读访问成员，具体签名及白名单依[帧布局合同](render-player-writer.md)。声明只维护在 `engine/playback/experimental_include/cuexis/playback/experimental/frame_layout.hpp`；默认源码构建仅向实际仓内消费者提供 PRIVATE include，不安装该头；实验 SDK 经 `FILE_SET HEADERS` 安装。默认不增加候选 Reader/Gameplay 依赖，既有公共类布局不变。 |
+| R5（T-06）后默认/实验 shared | 两种 Playback 库均精确导出 `computeContentRect`、`computeFrameLayout`、`preparedFramings`、`extractLaidOutFrame`、`relayoutRetainedFrame`；另为仓内渲染器和 app/worker 导出 build-private `PreparedPresentationAccess::build` 和 `FrameLayoutAccess::presentationEndMs`（其 internal 头不安装）；`LaidOutFrame` 跨库所需的移动、析构及只读访问成员，具体签名及白名单依[帧布局合同](render-player-writer.md)。声明只维护在 `engine/playback/experimental_include/cuexis/playback/experimental/frame_layout.hpp`；默认源码构建仅向实际仓内消费者提供 PRIVATE include，不安装该头；实验 SDK 经 `FILE_SET HEADERS` 安装。默认不增加候选 Reader/Gameplay 依赖，既有公共类布局不变。 |
 | ABI 收口后默认 | `Cuexis::Playback` 和原组件，static 随装所需内部归档（含 `InternalTiming`），无候选头和候选 archive；shared 只从公共库消费。 |
-| 实验 static/shared | 独立前缀，`Cuexis_ALLOW_EXPERIMENTAL=ON`。消费者链接 `Cuexis::Playback`；static 私有链接归档随装，shared 保留旧符号并新增下文精确表列的实验 facade 与仓内符号。内部头不安装，内部符号无 SDK 承诺；CLI 仅源码树消费。 |
+| 实验 static/shared | 独立前缀，`Cuexis_ALLOW_EXPERIMENTAL=ON`。消费者链接 `Cuexis::Playback`；static 私有链接归档随装，shared 导出当前实验 facade 和已列明的仓内符号。内部头不安装，内部符号无 SDK 承诺；CLI 仅源码树消费。 |
 | D-19 通过后 | 候选组件 `Judgement`、导出 `Cuexis::Judgement`；安装 `judgement_session.hpp`、`timebase_tick.hpp`、`phase_types.hpp`、`prepared_identity.hpp`、`prepared_gameplay{,_records}.hpp`、`advance.hpp` 及直接运行依赖头与 `judgement_export.hpp`，不装作者头。 |
 
 **无音轨表现尾的内部 access（接线事实，未验收）。** `CompiledSamplingAccess::presentationEndMs(const PreparedRuntimeSession&)` 位于 `engine/runtime/internal/cuexis/runtime/compiled_sampling.hpp`，是 `prepareRuntimeStage` 在 bind 后为无音轨 artifact 调用的 build-private runtime 辅助，返回 `core::Result<std::optional<double>>`；该值随 prepared/committed Playback 状态保存。其 include 根为 PRIVATE，`cuexis_runtime` 当前为 static，该头不安装，也不承诺 SDK/ABI。提交后 `FrameLayoutAccess::presentationEndMs(const PlaybackSession&)` 位于 `engine/playback/internal/cuexis/playback/frame_layout_access.hpp`，只读取这一已提交值；该 internal 头同样不安装。shared Playback 仅让该 accessor 带 `CUEXIS_PLAYBACK_API` 作为仓内 session worker/Player 的跨 DLL build seam，它不是公共 API，其他 access 不因该方法获得导出承诺。该接线不替代合同验收或 `Completed` settlement 的独立事实。
 
-按 [D-19 分组迁移共识](../architecture-design.md#d-19-sdk-示例与宿主试用)逐组执行兼容新增和稳定后退出。兼容新增阶段提供 `cuexis/playback/experimental/{gameplay,gameplay_realtime,gameplay_replay}.hpp`，命名空间 `cuexis::playback::experimental`；保留对应旧成员与符号并公告弃用。每组至少经历一个实际发布的过渡版本，旧入口持续保留至替代入口稳定、适用迁移证据通过并获准退出。具体发布版本逐组裁定，不预排统一删除版本。
+本轮按[直接迁移规则](../acceptance.md#发布与迁移门禁)执行。候选自由函数位于 `cuexis/playback/experimental/{gameplay,gameplay_realtime,gameplay_replay}.hpp`，命名空间 `cuexis::playback::experimental`。来源和会话不再按候选宏增删成员。
 
-过渡期用同一宿主对照旧调用和新自由函数；替代入口须已实际接入参考应用与独立安装消费者，覆盖承诺场景和错误行为，无未解决的阻断迁移问题。删除阶段只针对本次获准组验证旧声明/符号退出和新消费者正常工作；其他旧组继续可用。共享 DTO、头和实现由仍受支持的入口决定保留范围，不随某一组提前清理。各组的替代发布、弃用、稳定性证据及删除裁定附在下表对应行和计划采用记录中，未满足条件的组顺延。
+参考宿主和安装消费者使用新入口。用编译期否定断言与 Shared 修饰名检查验证旧成员退出；默认安装面不提供实验头。保留仍在使用的数据类型和显式的跨模块调用。
 
-`PreparedPlayback::materializePresentation` 不在 RR-4 窄迁移范围，须单独满足替代稳定及批准条件。`execution_host_support` 消费 Playback 实验库的窄仓内协调接线；涉及已安装公共类的变化仍按源码和 ABI 门禁处理。Judgement 经 D-19 独立成熟度评审后再裁定晋升版本，格式晋升由发行矩阵批准。公共变更同期更新 ABI、安装和发行说明；安装头为 ASCII。
+渲染器与执行宿主通过不安装的 `prepared_presentation_access.hpp` 构造自持有的表现输入。`execution_host_support` 消费 Playback 实验库的窄仓内协调接线；涉及已安装公共类的变化仍按源码和 ABI 门禁处理。Judgement 经 D-19 独立成熟度评审后再裁定晋升版本，格式晋升由发行矩阵批准。公共变更同期更新 ABI、安装和发行说明；安装头为 ASCII。
 
 ### RR-4 逐符号兼容迁移
 
-每组兼容新增时，自由函数沿用表列成员的**原名、所有重载、参数类型/顺序/默认值、返回类型、nodiscard 与异常约束**，只对非静态成员在最前加一个 `PlaybackSession&`（原 const 成员加 `const PlaybackSession&`），并移除尾部成员 `const`。静态 `PlaybackSource` 工厂不加参数；已有自由函数例外见表。参照 [Session 声明](../../../../../engine/playback/include/cuexis/playback/playback_session.hpp)和 [Source 声明](../../../../../engine/playback/include/cuexis/playback/playback_source.hpp)。兼容新增直接转发同版已装入口，保留原 move/borrow，避免二次校验；除仓内执行协调入口使用下表专有 TU 外，与原入口同 TU。替代稳定并获准退出后，只移除批准组旧成员；公开实验组用无条件声明的 `detail::ExperimentalGameplayAccess` 访问原实现，仓内协调组按下表的 `detail::ExecutionHostAccess` 接线。共享候选宏按仍受支持成员保留或清理。`gameplay_candidate.hpp` 继续提供原 DTO，退出后保留实验类型转发，不复制 DTO。本表不依赖 T-10 至 T-14 或新 format。
+按[直接迁移规则](../acceptance.md#发布与迁移门禁)，实验自由函数保留对应调用的参数顺序、默认值、返回值、所有权和异常约束。原会话成员的首参为 `PlaybackSession&` 或 `const PlaybackSession&`，静态来源工厂不加会话参数。实验函数调用内部实现，执行宿主协调通过 `detail::ExecutionHostAccess`。默认和候选安装头中的公共类定义一致；候选宏只决定实验能力与独立实验头的可用性。见 [Session 声明](../../../../../engine/playback/include/cuexis/playback/playback_session.hpp)及 [Source 声明](../../../../../engine/playback/include/cuexis/playback/playback_source.hpp)。
 
 | 旧头 / 成员 | 新入口（根为 `cuexis/playback`） |
 | --- | --- |
@@ -148,16 +148,16 @@ Packed 的离线读写和工具校验在 candidate=OFF 时仍有消费者，不�
 | `playback_session.hpp`：`invalidateGameplayClock`、`mapGameplayClock`、`beginRealtimeGameplay`、`beginRealtimeTail`、`deliverGameplayCapture`、`requestGameplayAdvance`、`queryGameplayAdvance`、`retireGameplayAdvance`、`gameplayAdvanceReceipt`、`acceptGameplayControl`、`pauseRealtimeGameplay`、`resumeRealtimeGameplay`、`gameplayExecutionLag` | `experimental/gameplay_realtime.hpp`，同命名空间 |
 | `execution_control.hpp`：已装自由函数 `cuexis::playback::computeGameplayReconciliationIdentity(const GameplayReconciliation&) -> core::Result<PreparedSemanticIdentity>` | `experimental/gameplay_realtime.hpp` 添加 `[[nodiscard]] CUEXIS_PLAYBACK_API` 的 `cuexis::playback::experimental::computeGameplayReconciliationIdentity`，不加 session 参数。兼容新增阶段的新入口转发原 `playback_session_execution.cpp` 实现，保留旧声明和导出；该组替代稳定并获准退出后废止旧声明和符号，把同一算法入口移至 `experimental`，仓内 Resume/捕获路由调用同一实现。保留 `execution_coordination.hpp` 中 `GameplayReconciliation`、`GameplayPauseTransition` 与其签名所需 DTO，实验 realtime 头直接提供这条窄类型链，不引入私有 owner 控制头。 |
 | `playback_session.hpp`：`enterExecutionFence`（两个重载）、`commitExecutionCandidate`、`releaseExecutionFence`、`validateExecutionControlBinding`、`validateExecutionControlProof`、`validateExecutionFrameContext`、`acceptExecutionControl`、`executionFence`、`completeExecutionClose`、`executionOwnerState`、`executionStepEffects`、`executionAdvanceRetention`、`retireExecutionStep`、`pauseExecutionStep`、`resumeExecutionStep`、`seekExecutionStep` | 保持逐函数原名、重载、参数与返回类型，新增首参 `PlaybackSession&` 或 `const PlaybackSession&`（随原 const），置于 `cuexis::playback::detail`。build-only `engine/playback/internal/cuexis/playback/execution_host_access.hpp` 声明各入口，`engine/playback/src/playback_session_execution_host_access.cpp` 定义并编入实验 `cuexis_playback`，同版 `execution_host_support` 与指定测试消费。安装例 owner/步骤探针移仓内测试。旧安装头中的 DTO 若仍被公开签名引用则保留窄声明。 |
-| 候选 private `gameplayWriteGuard`、`attachGameplay`、`fromGameplayEncoded` | 不提供自由公开函数；随相关组兼容裁定从共享类移入原 TU 或相应 access 实现；private 名称不豁免已安装公共类的源码、布局及 ABI 门禁。 |
-| `PreparedPlayback::materializePresentation` | RR-4 内不变；另行获准后迁同一 `execution_host_access.hpp`，按同一 ABI 窗口检查。 |
+| 候选 private `gameplayWriteGuard`、`attachGameplay`、`fromGameplayEncoded` | 非安装实现由 `detail::CandidateAccess` 访问，不再作为公共类的条件成员。 |
+| 表现输入构造 | 原公共成员已删除。使用 `detail::PreparedPresentationAccess::build`。Shared 允许该桥接的唯一具名导出；安装消费者不能包含内部头。 |
 
-**shared 内接线与退出。** 上表所有自由 facade 及 `detail` 入口的声明与定义均使用 `CUEXIS_PLAYBACK_API`，`cmake/VerifySharedExports.cmake` 精确允许表列限定名及其合法重载，只放行实验库。`validateExecutionControlProof` 与 `executionAdvanceRetention` 同表迁移，`host_candidate.cpp` 的两处消费者改用仓内入口。实验 DLL 逐函数导出内部符号；头不安装，符号无 SDK 稳定承诺。`PlaybackSession`、`PreparedPlayback`、`ExecutionFence` 无条件 friend 同一前置声明的 `detail::ExecutionHostAccess`，不变更任何布局。过渡期自由函数转发旧成员，保留全部旧导出。另获退出批准后，把原函数体移入同一 Playback TU 的 `ExecutionHostAccess` 静态成员，按原顺序检查并访问三个友元的数据；自由函数只转入这些成员。旧声明和符号仅在这一步移除。`execution_host_support` 继续单独 STATIC，按同版重编；RR-4 以 R5 的具名帧布局增量为默认导出基线，不向默认库追加本表的 Gameplay 或仓内协调符号，候选安装沿既有候选配置。
+**Shared 接线。** 公开实验自由函数与跨模块内部桥接的导出以 `cmake/VerifySharedExports.cmake` 为准。`detail::CandidateAccess` 只在实现中可见。两种库均检查 `PreparedPresentationAccess::build` 的唯一具名导出；不安装内部头。安装消费者核对旧成员不可用、实验开关与现行调用。
 
-T-08 安装消费者以现有 [Resume 对照](../../../../../tests/playback/playback_gameplay_execution_tests.cpp) 建两次独立 legacy 实验局：送 `GameplayEpochEnd{{21},1}` 并 Pause；以 `GameplayReconciliation{{21},0,1,0,{}}` 分别走旧、新身份函数和 Resume 入口，新 context `{1,2,2}`、segment `2`、首样本 `22` µs、`finalRouteApplied=true`，结果相同。篡改 `pauseEpoch=2` 后身份变化且提交拒绝，局保留 Paused。实验 shared Player/host 测试以实际库和 `execution_host_support` 驱动 fence、Pause、Resume、close；默认安装探针包含实验头及私有头分别失败，候选安装也不得包含私有头。退出验证重跑同一 shared Player/host 路径并核对只有该组批准移除的旧符号消失；保留组旧消费者仍通过。
+T-08 安装消费者用实验自由函数验证 Pause、Resume 与身份核对，覆盖错误暂停序号拒绝和已暂停状态保留。历史双入口对照仅对应迁移前版本。
 
 ### 公共类型分类与兼容清理（F310）
 
-2026-11-23 owner 已选择本轮完成公共面分类与清理，尚未实施；D-19 的实际过渡发布与逐组退出条件继续有效。T-08 以本轮默认/实验、static/shared 的实际安装文件集及其可达声明为全集，包含类、枚举、别名、前置声明、成员和签名依赖；旧“约 96 个类型”只是调查线索，不是删除清单或验收总数。证据放入 T-08 现有目录，每项记录声明位置、安装配置、公开签名/字段依赖、仓内/独立宿主消费、下表分类、动作与阻塞条件；声明仅一次归类，所有安装声明均须有落点。没有仓内调用不证明没有外部消费者。
+分类依据是默认与候选、Static 与 Shared 的安装清单及可达声明。本轮按[直接迁移规则](../acceptance.md#发布与迁移门禁)清理旧成员，保留仍有实际消费者的类型。实验能力的正式准入与 SDK 发布仍需单独裁定。
 
 | 分类及具名锚点 | 本轮决定与兼容边界 |
 | --- | --- |
@@ -165,10 +165,10 @@ T-08 安装消费者以现有 [Resume 对照](../../../../../tests/playback/play
 | 候选宿主能力：`gameplay_candidate.hpp` 的配置/内容/结果/恢复类型、`execution_coordination.hpp` 的 capture/推进/Resume DTO 及 realtime 类型 | 新 facade 使用同一份原类型定义；保留旧头拼写、命名空间、类型身份和旧宏消费。按用途组织实验入口的窄 include 链，不复制 DTO 或以外观相同的新类型代替。 |
 | 仓内协调：`execution_control.hpp` 的 owner/步骤/控制 proof 与 `presentation_candidate.hpp` 的候选交付类型 | 仓内调用转入既定内部桥；被任何仍受支持公开签名、成员或 inline 代码依赖的类型继续保留所需公开定义。全部公开依赖退出后才可搬完整定义到内部根，不能先搬头使旧消费者失效。 |
 | 共享身份/资源：`PreparedSemanticIdentity`、`PresentationResourceRef`、manifest、portable 资源及 `ReplaySourceIdentity` 等跨入口值 | 沿各自合同保留唯一完整定义及必要前置声明；内部 identity access 的迁移不带走公开值类型。不以 private/friend 名称或无直接宿主调用绕开已安装类的源码/布局检查。 |
-| 休眠或待退役：`ShaderStage`、`shaderGlslEs300`、`builtInRendererProfileVersion`、`SessionState::Failed` 等 | F210/F408/F412 记录真实生产/消费及当前无效或保留语义；不激活新功能，不重排枚举，不删字段或改变布局。弃用与移除跟随所属接口组及 D-19，未满足条件时明确保留，不以“全面清理”批准破坏兼容。 |
+| 已移除的休眠声明 | F209/F210/F408/F412：仓内消费者已迁移，无读取的着色器能力字段与无写入的会话失败值已删除。F410：内核投影只保留 Prepared=2、Faulted=3。适用[直接迁移规则](../acceptance.md#发布与迁移门禁)，不改变计分或格式。 |
 | 确认未安装且无公开依赖的实现声明 | 具名迁移到既有内部根，或在仓内全调用/构建闭包证明无用后删除；先迁移真实消费者。仍有任何公开引用、安装可达性或证据不明时转回相应保留类，禁止自动删除。 |
 
-本轮完成要求是全集无漏项、每项有决定、可兼容动作已落实；公共退出条件未满足的项保持原面并具名列出发布/替代/消费者门槛，不能标为已删除。T-08 复用四配置安装消费者与导出门禁，检查旧头独立可编译、同一类型身份和受影响类布局/枚举值不变；新 facade 可调用，内部头在安装树不可见。只移除经证实无用的传递 include 时，须核对既有独立消费者是否依赖该可见性，有破坏则保留至对应窗口。每类的适用编译/运行对照与清单关联，不另建治理框架；缺项、未分类或旧消费者破坏均不得关闭 F310。
+T-08 复核默认和候选、Static 和 Shared 的安装清单与实际消费者。删除不再使用的声明时同步迁移调用点，检查新函数、类型身份、约定数值、内部头隔离和旧成员缺席。已删除字段的消费者必须重新编译。
 
 ## Prepared 与当次推进
 

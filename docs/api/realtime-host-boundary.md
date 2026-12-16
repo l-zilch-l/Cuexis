@@ -186,7 +186,7 @@ P-B 中 Session owner 是 Playback worker，GL renderer owner 是主线程。
    CPU owning 值析构不能调用 GL/SDL；需要设备析构的资源由所属 owner 排队回收。
 
 P3-a 不新增公共可共享 Prepared 类型，也不意味所有 RPA 公共 API 无变化。
-CPU owning 候选由公开的 `PreparedPlayback::materializePresentation` 产生，renderer adapter
+CPU owning 候选由仓内 `detail::PreparedPresentationAccess::build` 产生，renderer adapter
 仅消费安装的 `PresentationCandidateInput` 值；不再包含 Playback 私有宿主头文件。保持 target
 allowlist、无 backend 反向依赖。此同步物化入口不改变 Prepared 的 owner 或 GPU 线程约束。
 现有 renderer.prepare(Prepared&) 仍作为同 owner 兼容入口；跨 owner 仅传 owning 候选，
@@ -293,7 +293,7 @@ Resume 传最终 route 回执并校验同一 trace identity；Seek 校验 owning
 Prepared、provider 回调或设备句柄。其物化使用原有 acquire 路径，没有新增深拷贝资源策略。
 
 candidate OFF 不构建宿主支持模块、不安装 execution control，不保存 RPA 控制/fence 状态。
-ADR 0033 禁止私有导出的规则保留；共享库白名单仅登记实际公共类型/函数，不能放行 detail。
+共享库只允许逐项列出的跨模块内部桥接，例如 `detail::PreparedPresentationAccess::build`。不得按 `detail` 命名空间整体放行。内部头不安装，具名桥接不构成 SDK 能力。
 上述接口属于 SDK 0.10.0 preview；版本政策见
 [版本政策](../guides/VERSIONING.md)。本页不宣布生产 profile、设备验收或 Stage 7 关闭。
 

@@ -3,6 +3,7 @@
 // Shared timebase fixture for the S7A-2 case units.
 
 #include <catch2/catch_test_macros.hpp>
+#include <cuexis/judgement/compile/legacy_beat_mapping.hpp>
 
 #include <cuexis/core/error.hpp>
 #include <cuexis/judgement/timebase.hpp>

@@ -141,7 +141,7 @@ $hooks = @{
     close_budget_exhausted = @{ S = $null; R = $null; Escape = '200'; CloseFail = '2' }
     frozen_resume       = @{ FrozenResume = '1' }
     audio_wait_unbounded_retry = @{ WaitMs = '0'; WaitAction = '1' }
-    audio_wait_unbounded_quit  = @{ WaitMs = '0'; WaitAction = '2' }
+    audio_wait_unbounded_quit  = @{ WaitMs = '0'; WaitAction = '3' }
     audio_wait_short_retry     = @{ WaitMs = '150'; WaitAction = '1' }
     audio_wait_short_quit      = @{ WaitMs = '150'; WaitAction = '2' }
     audio_wait_long_retry      = @{ WaitMs = '2000'; WaitAction = '1' }
@@ -457,8 +457,15 @@ if ($hooks.WaitAction) {
     }
     $job = $pending.Groups[1].Value
     $epoch = [uint64]$pending.Groups[3].Value
-    $quit = $hooks.WaitAction -eq '2'
+    $quit = $hooks.WaitAction -ne '1'
     $expected = @()
+    if ($hooks.WaitAction -eq '3') {
+        $expected += 'player\.execution\.visual_retry_sampled\b'
+        $expected += "player\.execution\.visual_retry_wait[^\r\n]*Discarded old Space before waiting job=$job\b"
+        if ($text -match 'player\.execution\.(visual_retry_restored|control[^\r\n]*(Paused at cut=|Resumed segment=))') {
+            Stop-With-Failure 'Quit during the first Pause fence published a completed transition'
+        }
+    }
     if ($hooks.WaitMs -eq '150') {
         $expected += "player\.execution\.wait_timeout[^\r\n]*job=$job\b"
     } elseif ($text.Contains('player.execution.wait_timeout')) {
@@ -499,15 +506,23 @@ if ($Case -eq 'frozen_resume') {
         'player\.execution\.visual_resume_confirmed[^\r\n]*Same run resumed after the second Space',
         'player\.execution\.visual_resume_capture[^\r\n]*Captured one Press and one Release',
         'player\.execution\.visual_retry_deferred[^\r\n]*Retry held on the paused run',
-        'player\.execution\.retry[^\r\n]*Prepared run restarted at zero; runEpoch='
+        'player\.execution\.visual_retry_sampled\b',
+        'player\.execution\.visual_retry_restored[^\r\n]*Retried run presented its first frame while paused',
+        'player\.execution\.retry[^\r\n]*Prepared run restarted at zero; runEpoch=',
+        'player\.execution\.control[^\r\n]*Resumed segment=',
+        'player\.execution\.visual_retry_resumed[^\r\n]*Fresh Space resumed the restored run'
     )
     $previous = -1
+    $seen = @{}
     foreach ($marker in $expected) {
-        $matches = [regex]::Matches($text, $marker)
-        if ($matches.Count -ne 1 -or $matches[0].Index -le $previous) {
-            Stop-With-Failure "D-14 expected one ordered marker matching $marker"
+        $hits = [regex]::Matches($text, $marker)
+        $index = [int]$seen[$marker]
+        $count = @($expected | Where-Object { $_ -eq $marker }).Count
+        if ($hits.Count -ne $count -or $hits[$index].Index -le $previous) {
+            Stop-With-Failure "D-14 expected $count ordered occurrence(s) of $marker"
         }
-        $previous = $matches[0].Index
+        $previous = $hits[$index].Index
+        $seen[$marker] = $index + 1
     }
     Write-Output "PASS $Case frozen draw, explicit Resume, mapped Press/Release, and Retry deferred until restore"
     exit 0

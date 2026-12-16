@@ -1,3 +1,8 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "../rpa/execution_fixture.hpp"
 #include <cuexis/playback/frame_digest.hpp>
 
@@ -83,8 +88,9 @@ TEST_CASE("PD3a derived World failure retains sealed prefix and projection until
                                 {}}};
     playback::PlaybackSession retry, control;
     for (auto* session : {&retry, &control}) {
-        auto prepared = session->prepareGameplayLoad(
-            hierarchyPresentation(), playback::PlaybackMode::ChartClock, content.content());
+        auto prepared = cuexis::playback::experimental::prepareGameplayLoad(
+            *session, hierarchyPresentation(), playback::PlaybackMode::ChartClock,
+            content.content());
         if (!prepared) {
             auto diagnostics = session->lastOperationDiagnostics();
             REQUIRE(diagnostics);
@@ -96,19 +102,19 @@ TEST_CASE("PD3a derived World failure retains sealed prefix and projection until
         REQUIRE(session->commit(std::move(*prepared)));
         REQUIRE(session->update({0, 0, 0}));
         const auto input = test_support::input();
-        REQUIRE(session->submitGameplay(std::span{&input, 1}));
+        REQUIRE(cuexis::playback::experimental::submitGameplay(*session, std::span{&input, 1}));
     }
     const auto before = digest(retry, {0, 0, 0});
-    auto failed = retry.advanceGameplay({20}, {20}, {500, 500, 0});
+    auto failed = cuexis::playback::experimental::advanceGameplay(retry, {20}, {20}, {500, 500, 0});
     REQUIRE_FALSE(failed);
-    auto receipt = retry.gameplayAdvanceReceipt();
+    auto receipt = cuexis::playback::experimental::gameplayAdvanceReceipt(retry);
     REQUIRE(receipt);
     CHECK(receipt->admitted);
     CHECK_FALSE(receipt->runtimeUpdated);
     CHECK(receipt->publicationFailureStage == playback::GameplayPublicationFailureStage::Runtime);
     CHECK(receipt->publishableFacts == 1);
-    CHECK(retry.queryGameplayPresentation()->projectionScope == 0);
-    CHECK(retry.queryGameplayPresentation()->sources.empty());
+    CHECK(cuexis::playback::experimental::queryGameplayPresentation(retry)->projectionScope == 0);
+    CHECK(cuexis::playback::experimental::queryGameplayPresentation(retry)->sources.empty());
     CHECK(digest(retry, {0, 0, 0}) == before);
     const auto repair = [](playback::PlaybackSession& session) {
         const std::array writes{playback::HostOverrideWrite{
@@ -121,17 +127,18 @@ TEST_CASE("PD3a derived World failure retains sealed prefix and projection until
     repair(retry);
     repair(control);
     // The admitted input and sealed Fact are reused without another submit or kernel advance.
-    REQUIRE(retry.sampleGameplayPresentation({20}, {500, 500, 0}));
-    REQUIRE(control.advanceGameplay({20}, {20}, {500, 500, 0}));
-    CHECK(retry.queryGameplayPresentation()->sources.size() == 1);
+    REQUIRE(cuexis::playback::experimental::sampleGameplayPresentation(retry, {20}, {500, 500, 0}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(control, {20}, {20}, {500, 500, 0}));
+    CHECK(cuexis::playback::experimental::queryGameplayPresentation(retry)->sources.size() == 1);
     CHECK(digest(retry, {500, 500, 0}) == digest(control, {500, 500, 0}));
-    CHECK(*retry.queryGameplay()->sameResult(*control.queryGameplay()));
-    auto archive = retry.archiveGameplay();
+    CHECK(*cuexis::playback::experimental::queryGameplay(retry)->sameResult(
+        *cuexis::playback::experimental::queryGameplay(control)));
+    auto archive = cuexis::playback::experimental::archiveGameplay(retry);
     REQUIRE(archive);
-    auto replay = retry.evaluateGameplayReplay(*archive);
+    auto replay = cuexis::playback::experimental::evaluateGameplayReplay(retry, *archive);
     REQUIRE(replay);
-    CHECK(*retry.queryGameplay()->sameResult(replay->result));
-    REQUIRE(retry.sampleGameplayPresentation({21}, {500, 0, 0}));
-    REQUIRE(control.sampleGameplayPresentation({21}, {500, 0, 0}));
+    CHECK(*cuexis::playback::experimental::queryGameplay(retry)->sameResult(replay->result));
+    REQUIRE(cuexis::playback::experimental::sampleGameplayPresentation(retry, {21}, {500, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::sampleGameplayPresentation(control, {21}, {500, 0, 0}));
     CHECK(digest(retry, {500, 0, 0}) == digest(control, {500, 0, 0}));
 }

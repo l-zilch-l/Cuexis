@@ -4,6 +4,7 @@
 //  values and the compile-side compiler header, neither of which exists in the default build.
 
 #include <catch2/catch_test_macros.hpp>
+#include <cuexis/judgement/compile/legacy_beat_mapping.hpp>
 
 #include "advance_testing.hpp"
 

@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cuexis/player_support/audio_device_profile.hpp>
 
 #include "config_json.hpp"
@@ -193,9 +194,26 @@ auto correctedAudioPositionUs(std::int64_t rawAudioPositionUs, std::int64_t corr
     return *delta < 0 ? 0 : *delta;
 }
 
-auto reverseSeekSourcePositionUs(std::int64_t targetChartTimeUs, std::int64_t timingOffsetUs,
-                                 std::int64_t correctionUs) -> core::Result<std::int64_t> {
-    auto withOffset = checkedAdd(targetChartTimeUs, timingOffsetUs);
+// The ordinary audio transport uses two independent millisecond inputs. Keep ties away
+// from zero for each input and reject values outside the signed microsecond domain.
+auto reverseSeekSourcePositionFromMs(double targetMs, double offsetMs, std::int64_t correctionUs)
+    -> core::Result<std::int64_t> {
+    const auto toMicroseconds = [](double ms) -> core::Result<std::int64_t> {
+        const double scaled = ms * 1000.0;
+        // INT64_MAX converts to 2^63 in binary64, so the upper bound must be exclusive.
+        if (!std::isfinite(scaled) || scaled < -0x1p63 || scaled >= 0x1p63) {
+            return core::unexpected(core::Error{"player.command.seek_outside",
+                                                "Seek input exceeds the microsecond range"});
+        }
+        return static_cast<std::int64_t>(std::llround(scaled));
+    };
+    const auto target = toMicroseconds(targetMs);
+    if (!target)
+        return core::unexpected(target.error());
+    const auto offset = toMicroseconds(offsetMs);
+    if (!offset)
+        return core::unexpected(offset.error());
+    auto withOffset = checkedAdd(*target, *offset);
     if (!withOffset) {
         return core::unexpected(std::move(withOffset.error()));
     }

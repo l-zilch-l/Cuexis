@@ -31,6 +31,8 @@ struct BorrowedProbeHooks final {
 };
 // Owner-thread diagnostics only. Ordinary rendering never requests synchronous pixel readback.
 struct OpenGlDiagnosticsAccess final {
+    // Exercise the context-unavailable cleanup path without relying on a driver failure.
+    [[nodiscard]] static auto releaseWithoutCurrentContext(OpenGlBackend&) noexcept -> bool;
     static auto setPixelReadback(OpenGlBackend&, bool enabled) -> core::Result<void>;
     [[nodiscard]] static auto hasPendingPresent(const OpenGlBackend&) noexcept -> bool;
     [[nodiscard]] static auto probeBorrowedFramePair(OpenGlBackend&,

@@ -24,6 +24,7 @@ target_include_directories(
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/experimental_include>
     PRIVATE
         ${PROJECT_SOURCE_DIR}/engine/playback/experimental_include
+        ${PROJECT_SOURCE_DIR}/engine/playback/internal
 )
 
 target_compile_features(cuexis_render_opengl PUBLIC cxx_std_20)

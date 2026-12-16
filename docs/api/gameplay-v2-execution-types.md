@@ -97,8 +97,9 @@ prepare 要求 configuration 与 prepared 的全部 engine/ruleset/session 声�
 完整规范化 InputMapping、完整 late parameters 和 calibrationIdentityToken，不以 opaque
 judgementConfigToken 替代实际数值。query 持有这个运行身份；它不回写 chart 或 Capsule hash。
 配置 mapping 变化时原 PreparedIdentity 的静态比较值可保持，但运行 JudgementIdentity 必须改变。
-KernelSessionState 是内部 uint8_t 枚举 Created/Configured/Prepared/Faulted，序 0/1/2/3，
-不暴露新宿主 lifecycle；新 runScope anchor 每次成功 prepare 建立，reset 后旧 projection 仍可读。
+`KernelSessionState` 仅表示可查询的内核投影：`Prepared = 2`、`Faulted = 3`，底层类型为 `uint8_t`。
+下表中的 Created 和 Configured 描述宿主配置流程。成功 prepare 之前没有投影，query 拒绝。
+每次成功 prepare 建立新的 runScope anchor，reset 后旧 projection 仍可读。
 KernelProjection 是内部只读数据；现有 JudgementProjection 增加 kernelView() const accessor
 返回 const KernelProjection&，由该 JudgementProjection 保活。query() 的已有签名保持。
 不提供业务数值默认 constructor；optional/pending 保持可诊断，configure/prepare 不能接受执行缺口。

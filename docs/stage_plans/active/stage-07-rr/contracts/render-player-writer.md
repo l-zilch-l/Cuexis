@@ -160,11 +160,11 @@ Player assembly 在 `player_app.cpp` / `player_execution.cpp` 完成 backend hol
 
 ### 兼容目标及向量
 
-按 [D-19 分组迁移共识](../architecture-design.md#d-19-sdk-示例与宿主试用)和 [P1 安装窗口](runtime-timing.md#安装与窗口)逐组安排。兼容新增阶段保留旧签名，交付替代与迁移说明；`RenderFrame/renderFrame` 等保护入口至少经历一个实际发布的过渡版本，并持续保留至对应替代入口稳定、适用证据通过后，再裁定删除版本。T-05/T-06 只提供 R5 证据；RR-4/T-08 只迁自身列明的实验入口，不授权删除渲染符号或 `PreparedPlayback::materializePresentation`。各组分别判断稳定性和批准退出，不以其他组的发布或删除代替本组裁定。
+OpenGL 关闭在创建线程执行。不能切换到原上下文时，放弃该上下文的句柄、清除显存记账并释放 CPU 资源，不向其他上下文发出删除命令。显式跨线程关闭拒绝且保持所有权，关闭后重复调用不再次释放。
 
-实施核对历史 tag 的导出、实际安装/分发工件和当时合同；曾承诺安装消费则用具名仓外宿主提供 hosted 迁移证据，只承诺源码消费则留安装门禁不适用凭据并验证独立源码消费者。未核实历史、替代尚未稳定，或 [ADR 0041](../../../../adr/0041-legacy-format-exit-policy.md) 的 characterization、诊断、identity/digest/canonical parity、Debug/Shared/Release 未通过，均保留旧入口。`renderPresentationFrame` 经核查证明纯仓内且不影响公开类或导出兼容后，可在调用迁移和验证完成后清理；否则同样执行保护窗口。共享类型待仍受支持的组不再依赖后清理，具体版本随发布裁定。
+本轮按[直接迁移规则](../acceptance.md#发布与迁移门禁)处理仓内接口。正式内容经布局、校验、`submit`、`present`。删除可绕过校验的 `renderPresentationFrame` 和旧场景帧入口。诊断轴使用同一正式提交。
 
-`player_app.cpp` 的 `RenderFrame` 启动占位迁到窗口外壳清屏/交换，无快照或正式 receipt。
+`player_app.cpp` 仅在启动阶段通过 `presentStartupClear` 清屏并交换窗口，无快照或正式 receipt。保留原清屏色、drawable 尺寸、清屏失败告警与退出请求处理。待提交帧、未激活候选或活动表现存在时，不得用启动清屏替代正式呈现。
 
 **Smoke 借用探针。** 在私有 `PlayerHooks` 增 `beforeLaidOutSubmit(const LaidOutFrame&, const FrameTarget& currentTarget, std::uint32_t renderedFrames) -> core::Result<void>`。仅 `PlayerSmokeBinding::hooks()` 的 `--smoke-test` 绑定该 hook，旧 `beforeSubmit(FrameSnapshot,...)` 留给计时。`player_control_frame_loop.cpp` 在非空布局帧及 debug/FPS scene 就绪后、正式窗口 submit 前调用；传入正式 submit 将借用的同一个 `LaidOutFrame` 实例（现行无固定比例的 smoke fixture 也走布局路径），同时传 owner 本次完整 currentTarget，同步借用、不复制、重采或延长生命周期。每轮清空上一轮借用结果；保留原正式 pixel readback 启用路径，仍只在 `renderedFrames == 1` 运行双探针。仅在双探针均成功时保存本轮按值结果，`notePresented` 在同轮正式交换成功后比较三个摘要并消费，`validatePresented` 继续从正式帧取 digest 和正式 pixel probe。
 

@@ -154,6 +154,10 @@ class ExecutionHost final {
 #endif
     [[nodiscard]] auto pause(const playback::ClockObservation&) -> core::Result<void>;
     [[nodiscard]] auto pause(const ClockSource&) -> core::Result<void>;
+    // Returns the tick published before the fence. As with beginWindowPause, if
+    // windowPauseJob() is set, pollWindowPause() must complete before presenting it.
+    [[nodiscard]] auto pauseForInitialPresentation(const ClockSource& source)
+        -> core::Result<std::int64_t>;
     // The window returns to the SDL loop while the Pause fence is outstanding. Only a
     // successful poll completes the same control operation and releases its deferred input.
     [[nodiscard]] auto beginWindowPause(const ClockSource&) -> core::Result<void>;
@@ -369,7 +373,9 @@ class ExecutionHost final {
     [[nodiscard]] auto closeSession(Command&& command) -> playback::detail::SessionReply {
         return sessionJob_ ? awaitSession() : session(std::forward<Command>(command));
     }
-    [[nodiscard]] auto pauseImpl(const ClockSource&, bool deferAudio) -> core::Result<void>;
+    [[nodiscard]] auto pauseImpl(const ClockSource& source, bool deferAudio,
+                                 std::optional<std::int64_t>* initialTick = nullptr)
+        -> core::Result<void>;
     void finishPause();
     void postAudio(playback::detail::AudioWorkerCommand);
     void acknowledgeAudio();

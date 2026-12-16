@@ -2,7 +2,7 @@
 
 状态：阶段 1C/1D 会话合同、阶段 2 Timing/Behavior/表现属性、阶段 3C portable Snapshot 与 F203 临时覆盖登记修订均已实现
 
-更新日期：2026-12-05
+更新日期：2026-12-16
 
 <!-- cuexis-meta
 id: ARCH-RUNTIME_SESSION
@@ -12,6 +12,12 @@ topics: runtime.override-registration
 -->
 
 ## 职责与所有权
+
+`RuntimeSession` 的可变数据只由创建线程读取。跨线程调用 `empty`、`objectCount`、`resourceCount`、`baseRevision` 和 `activeDiagnostics` 时，Debug 断言，Release 报告空会话、零计数和版本、独立空诊断，不读取原会话数据。
+
+`kind()` 只读取构造时固定的会话类型，可跨线程调用。调用方须在构造完成后将对象安全发布给读取线程，并保证所有读取结束后才开始析构。
+
+两种 `reload` 在读取上一帧或替换内容之前先拒绝错误线程，并返回 `runtime.session.not_owner_thread`。
 
 一次 RuntimeSession 对应一次播放、Studio 预览或 headless SDK 会话的内部 Runtime 实例。它不是宿主直接集成的公共门面；ADR 0027 规定宿主、Player 和 Studio 统一通过 PlaybackSession 使用它。
 

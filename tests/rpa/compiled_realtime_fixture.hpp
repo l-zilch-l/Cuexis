@@ -10,6 +10,8 @@
 #include <cuexis/gameplay_packed/compiled_writer.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/project/asset_index_reader.hpp>
 #include <cuexis_internal/sha256.hpp>
@@ -190,7 +192,7 @@ struct CompiledRealtimeFixture final {
         return value;
     }
     auto load(pb::PlaybackSession& session, std::string id = "compiled.realtime") const -> void {
-        auto entry = ok(pb::PlaybackSource::fromGameplayPacked(
+        auto entry = ok(cuexis::playback::experimental::fromGameplayPacked(
             std::move(id), "gameplay/realtime", realtimeBytes, configuration, descriptors, provider,
             pb::GameplayPrepareIntent::Presentation));
         auto pending = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
@@ -221,8 +223,8 @@ struct CompiledRealtimeFixture final {
 void startSession(pb::PlaybackSession& session, const CompiledRealtimeFixture& fixture) {
     fixture.load(session);
     const pb::GameplayExecutionContext execution{1, 1, 1};
-    REQUIRE(session.beginRealtimeGameplay({1000, 100, 64, "", true}, fixture.mapping(), execution,
-                                          "test.clock"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+        session, {1000, 100, 64, "", true}, fixture.mapping(), execution, "test.clock"));
 }
 
 auto closedBatch() -> pb::GameplayClosedBatch {

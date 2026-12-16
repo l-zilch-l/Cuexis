@@ -49,6 +49,8 @@ foreach(experimental_header IN ITEMS
 endforeach()
 foreach(internal_header IN ITEMS
         include/cuexis/playback/execution_host_access.hpp
+        include/cuexis/playback/prepared_presentation_access.hpp
+        include/cuexis/playback/playback_candidate_access.hpp
         include/cuexis/playback/replay_identity.hpp
         include/cuexis/playback/frame_layout_access.hpp
         include/cuexis/playback/source_credential_access.hpp

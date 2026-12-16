@@ -1,3 +1,7 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "../rpa/execution_fixture.hpp"
 #include <cstdint>
 #include <cuexis/playback/frame_digest.hpp>
@@ -25,13 +29,13 @@ TEST_CASE("PD deterministic presentation baseline", "[.][pd][baseline]") {
     playback::PlaybackSession session;
     f.load(session);
     const auto event = cuexis::test_support::input();
-    REQUIRE(session.submitGameplay(std::span{&event, 1}));
+    REQUIRE(cuexis::playback::experimental::submitGameplay(session, std::span{&event, 1}));
     std::uint64_t digest = 14695981039346656037ULL;
     playback::FrameSnapshot snapshot;
     for (std::size_t i = 0; i < 1088; ++i) {
         const auto time = static_cast<std::int64_t>(i + 1) * 10;
         const playback::RuntimeFrame frame{static_cast<double>(time), 10, 0};
-        REQUIRE(session.advanceGameplay({time}, {time}, frame));
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(session, {time}, {time}, frame));
         REQUIRE(session.extractFrame({1280, 720}, snapshot));
         REQUIRE(snapshot.objects.size() == 1);
         CHECK(snapshot.objects[0].visible == (time >= 1000));
@@ -40,14 +44,14 @@ TEST_CASE("PD deterministic presentation baseline", "[.][pd][baseline]") {
         if (i >= 64)
             digest = (digest ^ result->value) * 1099511628211ULL;
     }
-    const auto query = session.queryGameplay();
+    const auto query = cuexis::playback::experimental::queryGameplay(session);
     REQUIRE(query);
     REQUIRE(query->score());
     CHECK(query->score()->hits == 1);
     CHECK(query->score()->score == 2);
-    auto archive = session.archiveGameplay();
+    auto archive = cuexis::playback::experimental::archiveGameplay(session);
     REQUIRE(archive);
-    auto replay = session.evaluateGameplayReplay(*archive);
+    auto replay = cuexis::playback::experimental::evaluateGameplayReplay(session, *archive);
     REQUIRE(replay);
     CHECK(replay->evidenceValid);
     REQUIRE(query->sameResult(replay->result));

@@ -1,3 +1,4 @@
+#include "playback_candidate_access.hpp"
 #include "playback_source_internal.hpp"
 
 #include <cuexis/playback/experimental/gameplay.hpp>
@@ -248,10 +249,10 @@ auto cxcGameplaySource(const cxc::CxcPackage& package, std::string_view entryPat
     auto database = convertCxcAssets(package);
     if (!database)
         return core::unexpected(std::move(database.error()));
-    return PlaybackSource::fromGameplayEntry(package.project().projectId, std::move(*metadata),
-                                             {bytes->begin(), bytes->end()}, configuration,
-                                             metadataBudget, graphBudget, descriptors(&*database),
-                                             package.contentProvider(), intent);
+    return detail::CandidateAccess::fromGameplayEntry(
+        package.project().projectId, std::move(*metadata), {bytes->begin(), bytes->end()},
+        configuration, metadataBudget, graphBudget, descriptors(&*database),
+        package.contentProvider(), intent);
 }
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
 auto cxcGameplaySource(const cxc::GameplayPackage& selectedPackage, std::string_view entryPath,
@@ -434,12 +435,10 @@ auto detail::SourceCredentialAccess::resolveCxcFileCandidate(
 }
 #endif
 
-auto PlaybackSource::fromCxcFileGameplayEntry(const std::filesystem::path& locator,
-                                              std::string entryPath,
-                                              const GameplayConfiguration& configuration,
-                                              GameplayConfigurationDecodeBudget metadataBudget,
-                                              GameplayGraphDecodeBudget graphBudget,
-                                              GameplayPrepareIntent intent)
+auto detail::CandidateAccess::fromCxcFileGameplayEntry(
+    const std::filesystem::path& locator, std::string entryPath,
+    const GameplayConfiguration& configuration, GameplayConfigurationDecodeBudget metadataBudget,
+    GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> try {
     auto loaded = cxc::loadGameplayPackageFile(locator);
     if (!loaded.package || loaded.diagnostics.hasErrors())
@@ -455,12 +454,10 @@ auto PlaybackSource::fromCxcFileGameplayEntry(const std::filesystem::path& locat
     return core::unexpected(sourceAllocationFailure("cxc_gameplay_file"));
 }
 
-auto PlaybackSource::fromCxcMemoryGameplayEntry(std::vector<std::byte> bytes, std::string entryPath,
-                                                const GameplayConfiguration& configuration,
-                                                GameplayConfigurationDecodeBudget metadataBudget,
-                                                GameplayGraphDecodeBudget graphBudget,
-                                                GameplayPrepareIntent intent)
-    -> core::Result<PlaybackSource> try {
+auto detail::CandidateAccess::fromCxcMemoryGameplayEntry(
+    std::vector<std::byte> bytes, std::string entryPath, const GameplayConfiguration& configuration,
+    GameplayConfigurationDecodeBudget metadataBudget, GameplayGraphDecodeBudget graphBudget,
+    GameplayPrepareIntent intent) -> core::Result<PlaybackSource> try {
     auto loaded = cxc::loadGameplayPackage(std::move(bytes));
     if (!loaded.package || loaded.diagnostics.hasErrors())
         return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
@@ -475,12 +472,10 @@ auto PlaybackSource::fromCxcMemoryGameplayEntry(std::vector<std::byte> bytes, st
     return core::unexpected(sourceAllocationFailure("cxc_gameplay_memory"));
 }
 
-auto PlaybackSource::fromFilesystemGameplayEntry(const std::filesystem::path& locator,
-                                                 std::string entryPath,
-                                                 const GameplayConfiguration& configuration,
-                                                 GameplayConfigurationDecodeBudget metadataBudget,
-                                                 GameplayGraphDecodeBudget graphBudget,
-                                                 GameplayPrepareIntent intent)
+auto detail::CandidateAccess::fromFilesystemGameplayEntry(
+    const std::filesystem::path& locator, std::string entryPath,
+    const GameplayConfiguration& configuration, GameplayConfigurationDecodeBudget metadataBudget,
+    GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> try {
     auto project = project::ProjectLoader::load(locator);
     if (!project.hasValue())
@@ -514,7 +509,7 @@ auto PlaybackSource::fromFilesystemGameplayEntry(const std::filesystem::path& lo
     if (!isPortableProjectPath(entryPath))
         return core::unexpected(
             core::Error{"playback.gameplay.invalid", "Gameplay entry path invalid"});
-    auto base = fromFilesystemProject(locator);
+    auto base = PlaybackSource::fromFilesystemProject(locator);
     if (!base)
         return core::unexpected(std::move(base.error()));
     auto bytes = filesystem::readBoundedFile(
@@ -540,7 +535,7 @@ auto PlaybackSource::fromFilesystemGameplayEntry(const std::filesystem::path& lo
     return core::unexpected(sourceAllocationFailure("filesystem_gameplay_entry"));
 }
 
-auto PlaybackSource::fromGameplayEntry(
+auto detail::CandidateAccess::fromGameplayEntry(
     std::string sourceId, std::string metadataJson, std::vector<std::byte> entryBytes,
     const GameplayConfiguration& configuration, GameplayConfigurationDecodeBudget metadataBudget,
     GameplayGraphDecodeBudget graphBudget, std::vector<PlaybackAssetDescriptor> assets,
@@ -597,7 +592,7 @@ auto PlaybackSource::fromGameplayEntry(
     return core::unexpected(sourceAllocationFailure("gameplay_entry"));
 }
 
-auto PlaybackSource::fromGameplayEncoded(
+auto detail::CandidateAccess::fromGameplayEncoded(
     std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
     const GameplayConfiguration& configuration, std::vector<PlaybackAssetDescriptor> assets,
     std::shared_ptr<content::IContentProvider> provider, GameplayPrepareIntent intent,
@@ -647,7 +642,7 @@ auto PlaybackSource::fromGameplayEncoded(
     auto identity = chart::packed::semanticIdentity(typed->capsule.chart);
     if (!identity)
         return core::unexpected(std::move(identity.error()));
-    auto state = std::make_unique<State>();
+    auto state = std::make_unique<PlaybackSource::State>();
     state->sourceId = std::move(sourceId);
     state->entryChartPath = entryPath;
     state->database = std::move(database);
@@ -669,24 +664,22 @@ auto PlaybackSource::fromGameplayEncoded(
     return core::unexpected(sourceAllocationFailure("gameplay_packed"));
 }
 
-auto PlaybackSource::fromGameplayPacked(std::string sourceId, std::string entryPath,
-                                        std::vector<std::byte> bytes,
-                                        const GameplayConfiguration& configuration,
-                                        std::vector<PlaybackAssetDescriptor> assets,
-                                        std::shared_ptr<content::IContentProvider> provider,
-                                        GameplayPrepareIntent intent)
+auto detail::CandidateAccess::fromGameplayPacked(
+    std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
+    const GameplayConfiguration& configuration, std::vector<PlaybackAssetDescriptor> assets,
+    std::shared_ptr<content::IContentProvider> provider, GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> {
     return fromGameplayEncoded(std::move(sourceId), std::move(entryPath), std::move(bytes),
                                configuration, std::move(assets), std::move(provider), intent,
                                std::nullopt);
 }
-auto PlaybackSource::fromGameplayGraph(std::string sourceId, std::string entryPath,
-                                       std::vector<std::byte> bytes,
-                                       const GameplayConfiguration& configuration,
-                                       GameplayGraphDecodeBudget budget,
-                                       std::vector<PlaybackAssetDescriptor> assets,
-                                       std::shared_ptr<content::IContentProvider> provider,
-                                       GameplayPrepareIntent intent)
+auto detail::CandidateAccess::fromGameplayGraph(std::string sourceId, std::string entryPath,
+                                                std::vector<std::byte> bytes,
+                                                const GameplayConfiguration& configuration,
+                                                GameplayGraphDecodeBudget budget,
+                                                std::vector<PlaybackAssetDescriptor> assets,
+                                                std::shared_ptr<content::IContentProvider> provider,
+                                                GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> {
     return fromGameplayEncoded(std::move(sourceId), std::move(entryPath), std::move(bytes),
                                configuration, std::move(assets), std::move(provider), intent,
@@ -702,25 +695,25 @@ auto fromCxcFileGameplayEntry(const std::filesystem::path& locator, std::string 
                               GameplayConfigurationDecodeBudget configurationBudget,
                               GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> {
-    return PlaybackSource::fromCxcFileGameplayEntry(locator, std::move(entryPath), configuration,
-                                                    configurationBudget, graphBudget, intent);
+    return detail::CandidateAccess::fromCxcFileGameplayEntry(
+        locator, std::move(entryPath), configuration, configurationBudget, graphBudget, intent);
 }
 auto fromCxcMemoryGameplayEntry(std::vector<std::byte> packageBytes, std::string entryPath,
                                 const GameplayConfiguration& configuration,
                                 GameplayConfigurationDecodeBudget configurationBudget,
                                 GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> {
-    return PlaybackSource::fromCxcMemoryGameplayEntry(std::move(packageBytes), std::move(entryPath),
-                                                      configuration, configurationBudget,
-                                                      graphBudget, intent);
+    return detail::CandidateAccess::fromCxcMemoryGameplayEntry(
+        std::move(packageBytes), std::move(entryPath), configuration, configurationBudget,
+        graphBudget, intent);
 }
 auto fromFilesystemGameplayEntry(const std::filesystem::path& locator, std::string entryPath,
                                  const GameplayConfiguration& configuration,
                                  GameplayConfigurationDecodeBudget configurationBudget,
                                  GameplayGraphDecodeBudget graphBudget,
                                  GameplayPrepareIntent intent) -> core::Result<PlaybackSource> {
-    return PlaybackSource::fromFilesystemGameplayEntry(locator, std::move(entryPath), configuration,
-                                                       configurationBudget, graphBudget, intent);
+    return detail::CandidateAccess::fromFilesystemGameplayEntry(
+        locator, std::move(entryPath), configuration, configurationBudget, graphBudget, intent);
 }
 auto fromGameplayEntry(std::string sourceId, std::string metadataJson,
                        std::vector<std::byte> entryBytes,
@@ -730,7 +723,7 @@ auto fromGameplayEntry(std::string sourceId, std::string metadataJson,
                        std::vector<PlaybackAssetDescriptor> assets,
                        std::shared_ptr<content::IContentProvider> provider,
                        GameplayPrepareIntent intent) -> core::Result<PlaybackSource> {
-    return PlaybackSource::fromGameplayEntry(
+    return detail::CandidateAccess::fromGameplayEntry(
         std::move(sourceId), std::move(metadataJson), std::move(entryBytes), configuration,
         metadataBudget, graphBudget, std::move(assets), std::move(provider), intent);
 }
@@ -739,18 +732,18 @@ auto fromGameplayPacked(std::string sourceId, std::string entryPath, std::vector
                         std::vector<PlaybackAssetDescriptor> assets,
                         std::shared_ptr<content::IContentProvider> provider,
                         GameplayPrepareIntent intent) -> core::Result<PlaybackSource> {
-    return PlaybackSource::fromGameplayPacked(std::move(sourceId), std::move(entryPath),
-                                              std::move(bytes), configuration, std::move(assets),
-                                              std::move(provider), intent);
+    return detail::CandidateAccess::fromGameplayPacked(
+        std::move(sourceId), std::move(entryPath), std::move(bytes), configuration,
+        std::move(assets), std::move(provider), intent);
 }
 auto fromGameplayGraph(std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
                        const GameplayConfiguration& configuration, GameplayGraphDecodeBudget budget,
                        std::vector<PlaybackAssetDescriptor> assets,
                        std::shared_ptr<content::IContentProvider> provider,
                        GameplayPrepareIntent intent) -> core::Result<PlaybackSource> {
-    return PlaybackSource::fromGameplayGraph(std::move(sourceId), std::move(entryPath),
-                                             std::move(bytes), configuration, budget,
-                                             std::move(assets), std::move(provider), intent);
+    return detail::CandidateAccess::fromGameplayGraph(
+        std::move(sourceId), std::move(entryPath), std::move(bytes), configuration, budget,
+        std::move(assets), std::move(provider), intent);
 }
 } // namespace experimental
 

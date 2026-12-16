@@ -1,0 +1,1549 @@
+{
+  "scope": "2026-12-16，直接迁移涉及的 10 个开放项及 75 个既有处置。逐项核对变更影响。历史处置保留原证据范围，不表示本轮重跑所有历史用例。",
+  "base": "947ff7040fbe48c0c71e60dc8e6ef21ec2d6d7ba",
+  "entries": [
+    {
+      "id": "RR-F111",
+      "prior": "已处置",
+      "task": "T-03",
+      "review": "Packed Header 的 CRC 仍以首 92 字节为输入；本次 Writer 参数收敛不改表字节。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+        "docs/formats/PACKED_CHART_FORMAT.md",
+        "engine/chart/src/packed_chart_tables_writer.cpp",
+        "engine/chart/src/packed_chart_tables_inspect.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "Packed 头长 96 字节，CRC 取前 92 字节，旧零填充算法值被拒绝。"
+    },
+    {
+      "id": "RR-F112",
+      "prior": "已处置",
+      "task": "T-03",
+      "review": "保留已实现的 mode 0 接受集，复核时不扩大可写算法。",
+      "references": [
+        "engine/chart/src/packed_chart_tables_sections.cpp",
+        "docs/formats/PACKED_CHART_FORMAT.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "已按仅 mode 0 的已实现接受集收敛文档"
+    },
+    {
+      "id": "RR-F114",
+      "prior": "已处置",
+      "task": "T-03",
+      "review": "保留静态图和行为调用的来源区分。",
+      "references": [
+        "docs/formats/CXC_FORMAT.md",
+        "docs/formats/CHART_ENTRY_V1_FORMAT.md",
+        "engine/cxc/src/cxc_candidate.cpp",
+        "tools/cxc/cxc_common/src/cxc_candidate.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "静态条目用 packed-chart，Behavior 用 source-json。交换编码的拒绝与当前成品准入分开验证。"
+    },
+    {
+      "id": "RR-F115",
+      "prior": "已处置",
+      "task": "T-07（文档状态）；T-11/T-13（后继能力按原卡另验）",
+      "review": "格式调用与字段字面值仍由现行格式合同约束。",
+      "references": [
+        "docs/formats/CXT_V2_FORMAT.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "当前 §6 及 Chart invocation 明确标为候选设计、未实现"
+    },
+    {
+      "id": "RR-F122",
+      "prior": "开放",
+      "task": "T-08",
+      "review": "PreparedPlayback 已无对外构造表现入口。内部桥不安装，默认版无效上下文使用 playback.presentation.invalid_context。",
+      "references": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp"
+      ],
+      "prior_evidence_scope": "默认安装面保留 materializePresentation 和既有 host.rpa 诊断。"
+    },
+    {
+      "id": "RR-F123",
+      "prior": "已处置",
+      "task": "T-09（核 profile 合同与实际读取，再确定实现责任）",
+      "review": "内置标识识别保留；无生产读取的版本字段随 F408 删除。",
+      "references": [
+        "docs/formats/MATERIAL_SHADER.md",
+        "engine/render_opengl/src/open_gl_presentation.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/render_opengl/src/open_gl_presentation.cpp"
+      ],
+      "prior_evidence_scope": "内置 ID 由解析器识别。F408 的版本字段仍受保护，headless 值 0 不拒绝，host 扩展缺失会拒绝。"
+    },
+    {
+      "id": "RR-F125",
+      "prior": "已处置",
+      "task": "T-09（核文档订正后的实现残余及具名处置）",
+      "review": "保留 shader 版本与 include 的非法输入拒绝。",
+      "references": [
+        "engine/shader/src/shader_compiler_sources.cpp",
+        "engine/playback/src/presentation_reader.cpp",
+        "engine/playback/src/presentation_parse.cpp",
+        "docs/formats/MATERIAL_SHADER.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "版本首行和 include 直接返回 subset_invalid。后端工具链检出的语法错误仍保留编译诊断。"
+    },
+    {
+      "id": "RR-F126",
+      "prior": "已处置",
+      "task": "T-07（文档边界）；T-09（确认未承诺热重载实现）",
+      "review": "能力来自实际要求，删除两个字段不取消准备阶段能力校验。",
+      "references": [
+        "docs/formats/MATERIAL_SHADER.md",
+        "engine/playback/src/playback_session_prepared.cpp",
+        "engine/shader/src/shader_pipeline_cache.cpp"
+      ],
+      "changed_code": [
+        "engine/playback/src/playback_session_prepared.cpp"
+      ],
+      "prior_evidence_scope": "合同已明确 capability 推导且没有 warning/生效保证"
+    },
+    {
+      "id": "RR-F131",
+      "prior": "已处置",
+      "task": "T-03",
+      "review": "两类规范化各按其合同，未合并算法。",
+      "references": [
+        "tests/judgement/execution_profile_tests.cpp",
+        "docs/formats/GAMEPLAY_V2_SPEC.md",
+        "engine/judgement/src/input.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "普通规范化与旧执行 profile 分别按顺序、同 Tick 冲突与整批原子性对照。RPA 检查 occurrence 冲突及转发顺序。"
+    },
+    {
+      "id": "RR-F132",
+      "prior": "已处置",
+      "task": "T-03",
+      "review": "沿用之前逐字节样本作为历史证据；不外推到新格式。",
+      "references": [
+        "docs/api/gameplay-v2-execution-types.md",
+        "engine/judgement/src/execution_kernel_prepare.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "按 T-03 的 5dc55387 基线逐字节复算 graded 两种输入，见 supplement.json。"
+    },
+    {
+      "id": "RR-F133",
+      "prior": "已处置",
+      "task": "T-07/T-12（旧采样限制说明与完整 sample 仓内迁移）",
+      "review": "RuntimeSession 更新的异常保护只限制错误线程的回滚，不改变样本限制。",
+      "references": [
+        "docs/formats/CHART_FORMAT.md",
+        "engine/behavior/src/behavior_system.cpp",
+        "engine/behavior/include/cuexis/behavior/behavior_system.hpp",
+        "tests/behavior/behavior_system_tests.cpp",
+        "tests/runtime/behavior_runtime_tests.cpp",
+        "tests/chart/rr_timing_step_tests.cpp",
+        "engine/runtime/src/runtime_session.cpp"
+      ],
+      "changed_code": [
+        "engine/runtime/src/runtime_session.cpp"
+      ],
+      "prior_evidence_scope": "限制已入格式合同，既有 T-12 sample/回归源码与仓内调用审计一致，未发现其他生产旧重载调用"
+    },
+    {
+      "id": "RR-F136",
+      "prior": "已处置",
+      "task": "T-15",
+      "review": "普通实时玩法沿用定位拒绝路径；实验回放定位见 F510。",
+      "references": [
+        "docs/architecture/PLAYER_APPLICATION.md",
+        "app/player/src/player_app.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "app/player/src/player_app.cpp"
+      ],
+      "prior_evidence_scope": "移除普通窗口方向键直调 gameplay seek。动作经 PlayerCommand 和 controller.apply，由实时游玩准入拒绝，五帧保持 H=25。"
+    },
+    {
+      "id": "RR-F142",
+      "prior": "已处置",
+      "task": "T-15",
+      "review": "核对执行错误码作用域；测试钩子的故障不能当作真实产品故障证据。",
+      "references": [
+        "app/player/src/player_execution.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "app/player/src/player_execution.cpp"
+      ],
+      "prior_evidence_scope": "player_app 仅在 executionTestOnly 分支调用 runRealtimePlayer，后者再次核验。普通启动与正式拒绝有独立诊断。"
+    },
+    {
+      "id": "RR-F201",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "GameplayOverride 仍在 Animation 和 HostOverride 之间；线程清理不改变层次。",
+      "references": [
+        "docs/formats/ANIMATION_MIXING.md",
+        "docs/architecture/OVERVIEW.md",
+        "engine/runtime/src/runtime_session.cpp"
+      ],
+      "changed_code": [
+        "engine/runtime/src/runtime_session.cpp"
+      ],
+      "prior_evidence_scope": "OVERVIEW 已补 GameplayOverride 并链接权威合同，显式调用顺序一致"
+    },
+    {
+      "id": "RR-F204",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "本轮未改层位索引或求值顺序。",
+      "references": [
+        "engine/runtime/src/runtime_session.cpp",
+        "engine/world/include/cuexis/world/property.hpp",
+        "docs/formats/GAMEPLAY_V2_SPEC.md",
+        "engine/world/src/property_helpers.hpp",
+        "engine/world/src/property_resolver.cpp"
+      ],
+      "changed_code": [
+        "engine/runtime/src/runtime_session.cpp"
+      ],
+      "prior_evidence_scope": "枚举值仍为位索引且不表示求值顺序，seenLayers 仅做同层重复检测，文档注释已明示显式调用序"
+    },
+    {
+      "id": "RR-F205",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "诊断集合截断规则沿用；旧静态统计不外推到本轮新增的错误路径。",
+      "references": [
+        "engine/core/include/cuexis/core/diagnostic.hpp",
+        "engine/judgement/include/cuexis/judgement/diagnostic.hpp",
+        "engine/core/src/diagnostic.cpp",
+        "engine/judgement/src/diagnostic.cpp",
+        "engine/runtime/src/runtime_session.cpp",
+        "engine/cxc/src/cxc_writer.cpp",
+        "engine/playback/src/playback_session_prepared.cpp",
+        "engine/json_support/src/schema.cpp",
+        "docs/guides/CODE_POLICY.md"
+      ],
+      "changed_code": [
+        "engine/runtime/src/runtime_session.cpp",
+        "engine/playback/src/playback_session_prepared.cpp"
+      ],
+      "prior_evidence_scope": "engine/app 静态扫描命中 157 行 Diagnostics add/append 调用、156 行未消费返回 bool，但有界对象均保留 limit diagnostic 与 limitReached，未发现需要完整 diagnostics 却丢失截断标记的调用，原“无兜底”不成立，bool 仍无 nodiscard 属接口易用性残余"
+    },
+    {
+      "id": "RR-F206",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "保留已核实的控制块分配结论，不把分配次数误报为泄漏。",
+      "references": [
+        "engine/content/src/content_provider.cpp"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "原异常安全缺陷不成立，三处确有多一次控制块分配，私有构造函数使 make_shared 不能直接替换"
+    },
+    {
+      "id": "RR-F209",
+      "prior": "开放",
+      "task": "T-07/T-08",
+      "review": "移除无写入的 SessionState::Failed；宿主依操作结果处理失败。",
+      "references": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "engine/playback/src/playback_session.cpp",
+        "docs/api/playback-session.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "engine/playback/src/playback_session.cpp"
+      ],
+      "prior_evidence_scope": "参考宿主已移除等待 Failed 的死分支，Playback 会话仍不会写入该枚举。"
+    },
+    {
+      "id": "RR-F210",
+      "prior": "开放",
+      "task": "T-07/T-08",
+      "review": "移除 ShaderStage 与 shaderGlslEs300；保留实际 shader 构建及能力验证。",
+      "references": [
+        "docs/formats/MATERIAL_SHADER.md",
+        "engine/playback/include/cuexis/playback/presentation.hpp"
+      ],
+      "changed_code": [
+        "engine/playback/include/cuexis/playback/presentation.hpp"
+      ],
+      "prior_evidence_scope": "休眠公共类型与字段按保护保留，不能据零消费删除或启用"
+    },
+    {
+      "id": "RR-F213",
+      "prior": "已处置",
+      "task": "T-14",
+      "review": "音频子系统、transport 和窗口按 owner 线程析构，复核应用关闭顺序。",
+      "references": [
+        "engine/platform/include/cuexis/platform_sdl/sdl_window.hpp",
+        "engine/platform/src/sdl_window.cpp",
+        "engine/audio_sdl/src/sdl_audio.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "安装头已写明音频子系统和 transport 的移动、释放与 owner 线程约束。"
+    },
+    {
+      "id": "RR-F215",
+      "prior": "已处置",
+      "task": "T-15",
+      "review": "GL 生命周期测试使用窗口与上下文，真实窗口显示效果仍由设备检查。",
+      "references": [
+        "docs/guides/BUILDING.md",
+        "tests/platform/sdl_window_tests.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "建窗及全屏是 SDL 适配器直接受验行为，算法单测限制不适用于此项。"
+    },
+    {
+      "id": "RR-F216",
+      "prior": "已处置",
+      "task": "T-04",
+      "review": "保留原初始化顺序；本轮没有改动该构建条件。",
+      "references": [
+        "cmake/CuexisLibraryType.cmake",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "库类型先于 observer 条件初始化。Windows 新缓存的默认与显式库型结果见登记册 §34。"
+    },
+    {
+      "id": "RR-F217",
+      "prior": "已处置",
+      "task": "T-04",
+      "review": "按实际 target 注册情况取用例；不把缺目标当作通过。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "测试按 cache 目标存在性独立编译。§34 的六例与此次工具关闭配置相互印证。"
+    },
+    {
+      "id": "RR-F218",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "未接入的自定义目标不加入 active 清单；继续按架构门禁核对现役目标。",
+      "references": [
+        "cmake/VerifyArchitecture.cmake"
+      ],
+      "changed_code": [
+        "cmake/VerifyArchitecture.cmake"
+      ],
+      "prior_evidence_scope": "原 particles CMake 已不存在，Studio stub 仅有 custom target 且未接入，不启用新能力"
+    },
+    {
+      "id": "RR-F219",
+      "prior": "已处置",
+      "task": "T-10/T-12",
+      "review": "不改变 core 的平台头边界。",
+      "references": [
+        "docs/architecture/MODULE_BOUNDARIES.md",
+        "cmake/VerifyArchitecture.cmake",
+        "engine/core/src/sha256.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "cmake/VerifyArchitecture.cmake"
+      ],
+      "prior_evidence_scope": "现行 core 没有直接引入 windows.h。SHA 的 intrin 与 cpuid 是现有特定架构实现。通用 include 规则不区分这三类头。"
+    },
+    {
+      "id": "RR-F220",
+      "prior": "已处置",
+      "task": "T-04",
+      "review": "未放宽依赖闭包规则。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "按 §24 保留传递闭包许可。两条规则范围宽于直接链接，未预置的新增边仍会被拒绝。"
+    },
+    {
+      "id": "RR-F304",
+      "prior": "已处置",
+      "task": "T-13",
+      "review": "示例宿主迁移调用，不扩大 CXT v2 的读写能力。",
+      "references": [
+        "engine/chart/tools_include/cuexis/chart/cxt_v2_loader.hpp",
+        "docs/MAP.md",
+        "README.md",
+        "docs/README.md",
+        "docs/adr/README.md",
+        "docs/api/README.md",
+        "docs/architecture/README.md",
+        "docs/examples/README.md",
+        "docs/examples/chart_format_update/README.md",
+        "docs/formats/README.md",
+        "docs/guides/README.md",
+        "docs/proposals/README.md",
+        "docs/proposals/deferred/README.md",
+        "docs/proposals/gameplay-v2-acceptance/README.md",
+        "docs/proposals/implementation-input/README.md",
+        "docs/proposals/implementation-input/stage-06/README.md",
+        "docs/proposals/research/README.md",
+        "docs/proposals/research/gameplay-v2/README.md",
+        "docs/proposals/research/gameplay/README.md",
+        "docs/stage_plans/README.md",
+        "docs/stage_plans/active/stage-07-5/README.md",
+        "docs/stage_plans/active/stage-07-rr/README.md",
+        "docs/stage_plans/completed/stage-07/01-a/README.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/README.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/README.md",
+        "docs/stage_plans/completed/stage-07/04-pd/README.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/README.md",
+        "docs/stage_plans/completed/stage-07/06-b/README.md",
+        "docs/stage_plans/completed/stage-07/README.md",
+        "docs/templates/README.md",
+        "examples/reference_host/README.md",
+        "tests/fixtures/chart_format_foundation/README.md",
+        "tests/fixtures/chart_format_update/binary/README.md",
+        "tests/fixtures/chart_format_update/golden/README.md",
+        "tests/fixtures/pd5_etw_f1_parse/README.md",
+        "tests/fixtures/stage6_e/media/README.md",
+        "tests/pd/README.md",
+        "tools/README.md",
+        "tools/archive/README.md",
+        "tools/archive/research/gameplay_fold_spike/README.md",
+        "tools/practice/README.md",
+        "tools/verification/execution_acceptance/README.md",
+        "tools/verification/playback_performance/README.md",
+        "tools/verification/playback_performance/etw_safety/README.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "examples/reference_host/README.md"
+      ],
+      "prior_evidence_scope": "CXT v2 当前只提供 candidate Reader/有限展开器，Playback 不引用它，文档已明确 candidate、默认 Playback 未消费，不再暗示 active 或 v2 Writer。"
+    },
+    {
+      "id": "RR-F306",
+      "prior": "开放",
+      "task": "T-08/T-09",
+      "review": "安装的来源和会话类不再按候选宏分裂；候选调用采用 experimental 自由函数，宿主协调走内部访问器。",
+      "references": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp"
+      ],
+      "prior_evidence_scope": "兼容 facade 与 ExecutionHostAccess 已交付，但 PlaybackSession/PlaybackSource 安装头仍按 CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE 增删成员，公共类定义和布局仍随构建变化。"
+    },
+    {
+      "id": "RR-F307",
+      "prior": "已处置",
+      "task": "T-14",
+      "review": "暂停后音频观测与已发布画面的 tick 分开处理；普通播放不使用实时映射。",
+      "references": [
+        "app/player/src/player_control_frame_loop.cpp",
+        "engine/playback/src/runtime_timeline.cpp",
+        "app/player/src/player_execution.cpp",
+        "engine/playback/src/realtime_clock.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "app/player/src/player_execution.cpp"
+      ],
+      "prior_evidence_scope": "运行合同时钟章节明确旧 Player 校正与 RealtimeClock 维持各自语义。新路径使用绑定的 PreparedClockMapping，按原始或已校正输入分别处理一次校正，再扣谱面 offset。"
+    },
+    {
+      "id": "RR-F308",
+      "prior": "开放",
+      "task": "T-10/T-12",
+      "review": "普通 Seek 独立舍入目标和 offset，再受检反解；实时有理映射仍为半偶。simulationDeltaTimeMs 用于校验、摘要和结束判断。",
+      "references": [
+        "app/player/src/player_control_frame_loop.cpp",
+        "engine/playback/include/cuexis/playback/realtime_clock.hpp",
+        "engine/playback/include/cuexis/playback/runtime_timeline.hpp",
+        "engine/chart/include/cuexis/chart/timing_map.hpp",
+        "engine/timing/include/cuexis/timing/timing_map.hpp",
+        "engine/judgement/include/cuexis/judgement/timebase.hpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/judgement/include/cuexis/judgement/timebase.hpp"
+      ],
+      "prior_evidence_scope": "新编译路径使用共享 TimingMap 与 half-even。旧时钟、反向 Seek 和步进口径仍并存。"
+    },
+    {
+      "id": "RR-F309",
+      "prior": "开放",
+      "task": "T-06",
+      "review": "移除旧 RenderBackend、RenderFrame 和未验证提交路径；启动清屏使用专用接口，正式帧提交和交换受校验。",
+      "references": [
+        "app/player/src/player_app.cpp",
+        "app/player/src/player_smoke.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "app/player/src/player_app.cpp",
+        "app/player/src/player_smoke.cpp"
+      ],
+      "prior_evidence_scope": "普通 app 帧链已走 IPresentationRenderer/LaidOutFrame，剩余 legacy renderFrame 仅用于启动清屏，renderPresentationFrame 仍绕过帧校验且没有 CTest 覆盖。"
+    },
+    {
+      "id": "RR-F310",
+      "prior": "已处置",
+      "task": "T-08",
+      "review": "重核默认、候选、内部和共享身份：删除休眠字段与旧成员，两个 renderer 共同使用的输入继续保留。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "安装声明全集已按默认能力、候选能力、仓内协调、共享身份和休眠项分类，候选方法仍受宏控制，休眠类型保留，不再以零引用删除。"
+    },
+    {
+      "id": "RR-F311",
+      "prior": "已处置",
+      "task": "T-02/T-09",
+      "review": "历史比例不作为当前覆盖率。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "70.3% 与 5/22 只保留为 2026-11-17 历史基线，当前文档改为状态/生成事实路由，不再把该比例描述当前合同错误率。"
+    },
+    {
+      "id": "RR-F313",
+      "prior": "已处置",
+      "task": "T-08/T-14",
+      "review": "应用源码与内部头继续按构建边界检查。",
+      "references": [
+        "cmake/VerifyArchitecture.cmake",
+        "tools/verification/check_docs_facts.py",
+        "tools/check_docs.py",
+        "tools/verification/check_docs.py",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "cmake/VerifyArchitecture.cmake"
+      ],
+      "prior_evidence_scope": "T-08/T-14 已覆盖 app 的 src 与 internal 边界、安装清单及 engine 反向边。check_docs 检查相对路径，仅对指定计划检查锚点。本次另查新增链接与章节。"
+    },
+    {
+      "id": "RR-F315",
+      "prior": "已处置",
+      "task": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+      "review": "不回引 particles 或扩大 gameplay 依赖。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "particles 已不存在，gameplay 收敛为只依赖 core 的 INTERFACE，player_support 已移至 app，debug 仅测试链接，Studio 仅未接入 custom target。"
+    },
+    {
+      "id": "RR-F402",
+      "prior": "已处置",
+      "task": "T-16",
+      "review": "Writer 去掉无意义参数，保留实际输出限制和读回检查。",
+      "references": [
+        "engine/chart/src/chart_writer.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/chart/src/chart_writer.cpp"
+      ],
+      "prior_evidence_scope": "T-16 现役 v3/v4 保存重载对输出实施 maxInputBytes 限额。旧 JSON 正规化辅助函数仍忽略 limits，不属于 typed 保存入口。"
+    },
+    {
+      "id": "RR-F404",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "继续区分操作错误与实例诊断。",
+      "references": [
+        "engine/json_support/src/schema.cpp",
+        "engine/json_support/include/cuexis/json/schema.hpp"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "schema 非法返回操作 Error，实例违规追加 Diagnostics，成功 Result 只表示验证操作执行，注释与实现一致，原“恒 Ok”不构成缺陷"
+    },
+    {
+      "id": "RR-F405",
+      "prior": "开放",
+      "task": "T-08/T-09",
+      "review": "内部 PreparedPresentationAccess::build 单独核对导出；默认诊断与候选 host.rpa 诊断分开。",
+      "references": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "engine/playback/src/playback_session_prepared.cpp",
+        "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+        "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md"
+      ],
+      "changed_code": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "engine/playback/src/playback_session_prepared.cpp"
+      ],
+      "prior_evidence_scope": "materializePresentation 无条件声明和定义并在默认安装头集合内，实现可达 host.rpa.* 错误码，合同明确它不在 RR-4 窄迁移范围，T-08 不获授权删除"
+    },
+    {
+      "id": "RR-F406",
+      "prior": "已处置",
+      "task": "T-07/T-14",
+      "review": "执行状态仍从 created 开始；本轮删除的是其他类型的未写入状态。",
+      "references": [
+        "engine/playback/src/playback_session_execution.cpp",
+        "engine/playback/include/cuexis/playback/execution_control.hpp",
+        "app/execution_host/frame_observation.cpp",
+        "docs/stage_plans/active/stage-07-rr/tasks/T-14.md"
+      ],
+      "changed_code": [
+        "engine/playback/src/playback_session_execution.cpp",
+        "engine/playback/include/cuexis/playback/execution_control.hpp"
+      ],
+      "prior_evidence_scope": "Playback 初始输出均为 created，宿主 ingest 对已落入丢失窗口的成员记 unknownEvidence，否则 created，随后推进 confirmedPresent、unknownEvidence、expiredUnconfirmed、canceledByControl，迟到确认写 laterConfirmed，与 T-14 矩阵一致"
+    },
+    {
+      "id": "RR-F407",
+      "prior": "已处置",
+      "task": "T-07/T-14",
+      "review": "跨模块调用改由 ExecutionHostAccess；参与方及阶段所写字段不变。",
+      "references": [
+        "engine/playback/src/playback_session_execution.cpp",
+        "engine/playback/include/cuexis/playback/execution_control.hpp",
+        "app/execution_host/capture_route.cpp",
+        "app/execution_host/host_candidate.cpp",
+        "app/execution_host/session_worker_owner.cpp",
+        "app/execution_host/audio_owner.cpp",
+        "app/execution_host/renderer_owner.hpp",
+        "docs/stage_plans/active/stage-07-rr/tasks/T-14.md"
+      ],
+      "changed_code": [
+        "engine/playback/src/playback_session_execution.cpp",
+        "engine/playback/include/cuexis/playback/execution_control.hpp",
+        "app/execution_host/host_candidate.cpp"
+      ],
+      "prior_evidence_scope": "九个字段按参与方与阶段分别填写，software owner 查询只填适用的 4 字段，capture cut/resume/close、audio、renderer 及 software commit/retire 的赋值与矩阵逐项一致，原“只填 4/9 是半实现”不成立"
+    },
+    {
+      "id": "RR-F408",
+      "prior": "开放",
+      "task": "T-07/T-08",
+      "review": "删除 shaderGlslEs300 和 builtInRendererProfileVersion；保留有实际用途的能力要求。",
+      "references": [
+        "engine/playback/include/cuexis/playback/presentation.hpp",
+        "engine/render_opengl/src/open_gl_presentation.cpp",
+        "tests/render/open_gl_config_tests.cpp",
+        "tests/playback/presentation_shader_tests.cpp"
+      ],
+      "changed_code": [
+        "engine/playback/include/cuexis/playback/presentation.hpp",
+        "engine/render_opengl/src/open_gl_presentation.cpp",
+        "tests/render/open_gl_config_tests.cpp",
+        "tests/playback/presentation_shader_tests.cpp"
+      ],
+      "prior_evidence_scope": "builtInRendererProfileVersion 已有 renderer 写入与测试消费，shaderGlslEs300 仍休眠保留"
+    },
+    {
+      "id": "RR-F409",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "运行状态的复制成本没有因访问器迁移消失。",
+      "references": [
+        "engine/judgement/src/execution_kernel_archive.cpp"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "注释已改为复制 active RuntimeState 一次且非 O(1)，代码仍为 `make_shared<RuntimeState>(*active)`，说明与实现一致"
+    },
+    {
+      "id": "RR-F410",
+      "prior": "开放",
+      "task": "T-10/T-12",
+      "review": "移除 Created/Configured；保留 Prepared=2、Faulted=3 并验证投影。",
+      "references": [
+        "engine/judgement/include/cuexis/judgement/kernel_types.hpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/judgement/include/cuexis/judgement/kernel_types.hpp"
+      ],
+      "prior_evidence_scope": "KernelSessionState 的 Created 和 Configured 保留，内核投影实际从 Prepared 起可查询，失败进入 Faulted。"
+    },
+    {
+      "id": "RR-F411",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "保留 prepared 标志及 owner 约束。",
+      "references": [
+        "engine/judgement/include/cuexis/judgement/judgement_session.hpp",
+        "engine/judgement/runtime_include/cuexis/judgement/judgement_session_runtime.hpp",
+        "engine/judgement/src/session.cpp"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "注释已改为 prepared flag 语义并保留 owner-thread 与 Release 边界，typed prepare/recover 成功后置位且 reset 清零，原“永远 false”已订正"
+    },
+    {
+      "id": "RR-F412",
+      "prior": "已处置",
+      "task": "T-07/T-08",
+      "review": "随 F209 删除未写入状态；宿主仍须检查具体操作结果。",
+      "references": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp"
+      ],
+      "prior_evidence_scope": "SessionState::Failed 仍未写入，reference host 已改为在操作 Result 错误处停止，不再等待该状态，故按 T-08 记录为受保护枚举的已处置保留项。"
+    },
+    {
+      "id": "RR-F413",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "owner 限制保留；F437 补充 Release 拒绝。",
+      "references": [
+        "engine/world/include/cuexis/world/world.hpp",
+        "engine/core/src/thread_checker.cpp"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "已删除无条件 thread-safe 承诺并写明 owner-thread、Debug assert 与不支持并发，ThreadChecker 仍只在非 NDEBUG 断言"
+    },
+    {
+      "id": "RR-F414",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "跨线程异常路径在访问 transformUpdate_ 前检查 owner。",
+      "references": [
+        "engine/runtime/include/cuexis/runtime/runtime_session.hpp",
+        "engine/world/include/cuexis/world/world.hpp",
+        "engine/world/src/transform_system.cpp"
+      ],
+      "changed_code": [
+        "engine/runtime/include/cuexis/runtime/runtime_session.hpp"
+      ],
+      "prior_evidence_scope": "注释已说明 transformCacheValid_ 由调用方维护、RuntimeSession 在可变 withWorld 边界失效且 updateWorldTransforms 校验拓扑"
+    },
+    {
+      "id": "RR-F415",
+      "prior": "已处置",
+      "task": "T-06",
+      "review": "保留供寿命探针对照的 epoch 副本。",
+      "references": [
+        "engine/core/internal/cuexis_internal/presentation_revision.hpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "mutationEpoch 副本仍供 PD 寿命探针对照，未满足 T-06 仅清理无读者副本的条件。生产借用失效另行校验。"
+    },
+    {
+      "id": "RR-F416",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "本轮不改变 transformPrevious 的记录方式。",
+      "references": [
+        "engine/world/src/property_resolver.cpp",
+        "tests/world/property_tests.cpp"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "commit 记录 transformPrevious 并置 committed_，rollback 恢复 Transform 后清标志，既有测试覆盖恢复，仅 withRegistry 失败时 terminate，原“空转”不成立"
+    },
+    {
+      "id": "RR-F422",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "候选准备的专用资源管理规则不变。",
+      "references": [
+        "engine/shader/src/shader_pipeline_cache.cpp",
+        "engine/shader/include/cuexis/shader/shader_cache.hpp"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "注释已写明 prepareCandidate 使用专用 std::thread 并在返回前 join，编译同步且无后台 worker，与实现一致"
+    },
+    {
+      "id": "RR-F429",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "上下文不可用时放弃 GPU 名称、撤销记账、释放 CPU 引用；错误线程拒绝，正常 owner 关闭只删除一次。",
+      "references": [
+        "engine/render_opengl/src/open_gl_backend.cpp"
+      ],
+      "changed_code": [
+        "engine/render_opengl/src/open_gl_backend.cpp"
+      ],
+      "prior_evidence_scope": "已删除无条件的泄漏日志承诺，错误线程或空 context 直接返回且无日志，make-current 失败仅告警并释放 presentation，debug GPU 句柄不删，本轮未添加日志或改变行为"
+    },
+    {
+      "id": "RR-F435",
+      "prior": "已处置",
+      "task": "T-17",
+      "review": "GameplayOnly 仍可 Ready 且无 World；不据此允许表现访问。",
+      "references": [
+        "engine/playback/src/playback_session_prepare.cpp",
+        "engine/playback/src/playback_session_gameplay.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/playback/src/playback_session_gameplay.cpp"
+      ],
+      "prior_evidence_scope": "GameplayOnly 允许 Ready 且没有 World。表现访问、update 和 extractFrame 拒绝，玩法推进仍有效。"
+    },
+    {
+      "id": "RR-F436",
+      "prior": "已处置",
+      "task": "T-10/T-12",
+      "review": "内部借用继续受寿命和 epoch 约束；使用方同步复制。",
+      "references": [
+        "engine/judgement/internal/cuexis/judgement/publication.hpp",
+        "engine/judgement/src/publication.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "非安装 PublicationRead 禁止临时对象借出，校验 mutation、epoch、owner 及 lifetime。消费方同步复制所需值。"
+    },
+    {
+      "id": "RR-F437",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "五个可变状态观察入口在 Release 拒绝错误线程；测试使用非零资源和版本对照。异常清理先判线程。",
+      "references": [
+        "engine/runtime/src/runtime_session_overrides.cpp",
+        "engine/core/src/thread_checker.cpp",
+        "engine/runtime/include/cuexis/runtime/runtime_session.hpp"
+      ],
+      "changed_code": [
+        "engine/runtime/src/runtime_session_overrides.cpp",
+        "engine/runtime/include/cuexis/runtime/runtime_session.hpp"
+      ],
+      "prior_evidence_scope": "五个 const 观察入口仍只调用 assertCurrent，Release 下不检测跨线程误用，头注释已明示该边界且不承诺安全返回空值"
+    },
+    {
+      "id": "RR-F438",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "math.hpp 的 Result 入口沿用 noexcept 约定；本轮回滚保护不修改这组接口。",
+      "references": [
+        "engine/core/include/cuexis/core/math.hpp",
+        "engine/core/src/math.cpp",
+        "docs/guides/CODE_POLICY.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "math.hpp 全部 Result 入口共享 noexcept 约定，CODE_POLICY 已规定无法构造 Error 的 OOM 为进程级 Fatal，原判断按既有政策不成立，也不外推 F135 无分配报告保证"
+    },
+    {
+      "id": "RR-F503",
+      "prior": "已处置",
+      "task": "T-06（既有合同范围内归一化；其余差异交 T-09 登记）",
+      "review": "正式提交仍执行表现校验；本轮移除绕过路径。",
+      "references": [
+        "engine/playback/src/presentation_extraction.cpp",
+        "engine/presentation_renderer/src/draw_command.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "T-06 已在其现行合同边界内验证 normalizePresentationFrame 的 canonical opaque/transparent ordering 与失败清空，生产 renderer 仍保留独立 draw builder 和 depthQuantization=4096，登记为 T-09/Stage 8 残余。"
+    },
+    {
+      "id": "RR-F505",
+      "prior": "已处置",
+      "task": "T-12",
+      "review": "旧区间 Stop 与新单拍 Stop 语义不同；旧映射已移出运行库，仅由非安装的编译侧入口提供，保留 TT-04 等边界对照。",
+      "references": [
+        "engine/judgement/src/timebase.cpp",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "engine/judgement/src/timebase.cpp"
+      ],
+      "prior_evidence_scope": "生产调用普查仍为零，mapBeatToTick 仅出现在头文件、定义与测试，T-12 明确将该旧入口保留并移交 R4，故按受控保留处置。"
+    },
+    {
+      "id": "RR-F510",
+      "prior": "开放",
+      "task": "T-08/T-09",
+      "review": "按现有决定保留候选实验回放 Seek；普通实时玩法继续拒绝，未把自动化通过解释成正式准入。",
+      "references": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "docs/MAP.md",
+        "docs/api/GAMEPLAY_JUDGEMENT_ABI.md",
+        "docs/formats/GAMEPLAY_JUDGEMENT_SPEC.md",
+        "engine/playback/src/playback_session_gameplay_seek.cpp",
+        "engine/playback/experimental_include/cuexis/playback/experimental/gameplay_replay.hpp",
+        "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md",
+        "docs/stage_plans/active/chart-format-update-for-v5/plan.md",
+        "docs/stage_plans/active/stage-07-5/plan.md",
+        "docs/stage_plans/active/stage-07-rr/plan.md",
+        "docs/stage_plans/completed/260830-followup/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation-hardening/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation/plan.md",
+        "docs/stage_plans/completed/chart-format-update/plan.md",
+        "docs/stage_plans/completed/stage-02/plan.md",
+        "docs/stage_plans/completed/stage-03/plan.md",
+        "docs/stage_plans/completed/stage-04/plan.md",
+        "docs/stage_plans/completed/stage-05/plan.md",
+        "docs/stage_plans/completed/stage-06/plan.md",
+        "docs/stage_plans/completed/stage-07/01-a/plan.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/plan.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/plan.md",
+        "docs/stage_plans/completed/stage-07/04-pd/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r1/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r3/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r4/plan.md",
+        "docs/stage_plans/completed/stage-07/06-b/plan.md",
+        "docs/stage_plans/completed/stage-07/plan.md",
+        "docs/stage_plans/future/realtime-playback-foundation/plan.md",
+        "docs/stage_plans/future/stage-08/plan.md",
+        "docs/stage_plans/future/stage-09/plan.md",
+        "docs/stage_plans/future/stage-10/plan.md",
+        "docs/stage_plans/future/stage-11/plan.md",
+        "docs/stage_plans/future/stage-12/plan.md",
+        "docs/stage_plans/future/stage-13/plan.md",
+        "docs/stage_plans/future/stage-14/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v6/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v7/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v8/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09a/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09b/plan.md",
+        "docs/stage_plans/historical-inputs/stage-10/plan.md",
+        "docs/stage_plans/historical/sdk-transition/plan.md",
+        "docs/stage_plans/reviews/stage-06-review-remediation/plan.md",
+        "docs/templates/plan.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "cmake/CuexisVersion.cmake"
+      ],
+      "changed_code": [
+        "engine/playback/include/cuexis/playback/playback_session.hpp",
+        "engine/playback/src/playback_session_gameplay_seek.cpp"
+      ],
+      "prior_evidence_scope": "Judgement seek 仍有候选实现与实验 facade，历史文档已指向候选权威，默认 SDK 未晋升，合同明确新 seek 延期且本阶段不发布，SDK API 0.10.0 与日期版本无实际过渡发布证据"
+    },
+    {
+      "id": "RR-F511",
+      "prior": "已处置",
+      "task": "T-04",
+      "review": "参考宿主验证按实际注册的 CTest 和嵌入式 ABI 消费者记账。",
+      "references": [
+        "README.md",
+        "docs/README.md",
+        "docs/adr/README.md",
+        "docs/api/README.md",
+        "docs/architecture/README.md",
+        "docs/examples/README.md",
+        "docs/examples/chart_format_update/README.md",
+        "docs/formats/README.md",
+        "docs/guides/README.md",
+        "docs/proposals/README.md",
+        "docs/proposals/deferred/README.md",
+        "docs/proposals/gameplay-v2-acceptance/README.md",
+        "docs/proposals/implementation-input/README.md",
+        "docs/proposals/implementation-input/stage-06/README.md",
+        "docs/proposals/research/README.md",
+        "docs/proposals/research/gameplay-v2/README.md",
+        "docs/proposals/research/gameplay/README.md",
+        "docs/stage_plans/README.md",
+        "docs/stage_plans/active/stage-07-5/README.md",
+        "docs/stage_plans/active/stage-07-rr/README.md",
+        "docs/stage_plans/completed/stage-07/01-a/README.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/README.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/README.md",
+        "docs/stage_plans/completed/stage-07/04-pd/README.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/README.md",
+        "docs/stage_plans/completed/stage-07/06-b/README.md",
+        "docs/stage_plans/completed/stage-07/README.md",
+        "docs/templates/README.md",
+        "examples/reference_host/README.md",
+        "tests/fixtures/chart_format_foundation/README.md",
+        "tests/fixtures/chart_format_update/binary/README.md",
+        "tests/fixtures/chart_format_update/golden/README.md",
+        "tests/fixtures/pd5_etw_f1_parse/README.md",
+        "tests/fixtures/stage6_e/media/README.md",
+        "tests/pd/README.md",
+        "tools/README.md",
+        "tools/archive/README.md",
+        "tools/archive/research/gameplay_fold_spike/README.md",
+        "tools/practice/README.md",
+        "tools/verification/execution_acceptance/README.md",
+        "tools/verification/playback_performance/README.md",
+        "tools/verification/playback_performance/etw_safety/README.md",
+        "CMakePresets.json",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "examples/reference_host/README.md"
+      ],
+      "prior_evidence_scope": "已按 owner 决定移除 execution_acceptance 的零生效 CTest 注册，保留原位证据套件并改用 unittest discover 人工复现。"
+    },
+    {
+      "id": "RR-F513",
+      "prior": "已处置",
+      "task": "T-04",
+      "review": "本轮未改 Shader Tools 独立构建开关。",
+      "references": [
+        "docs/guides/BUILDING.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "顶层和 tools 子目录已改为 SHADER_TOOLS 单独可达，shader-tools 配置会构建 importer 并注册其 CTest。"
+    },
+    {
+      "id": "RR-F516",
+      "prior": "已处置",
+      "task": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+      "review": "归档比较工具不作为当前验证入口。",
+      "references": [
+        "tools/archive/verification/playback_performance/compare_read_candidates.py",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "compare_read_candidates.py 已迁入 tools/archive，归档索引记录原路径与 C2 关闭理由，现行工具、CMake 与 CTest 无调用。"
+    },
+    {
+      "id": "RR-F518",
+      "prior": "已处置",
+      "task": "T-18",
+      "review": "文档严格检查由真实目标清单驱动。",
+      "references": [
+        "tools/check_docs.py",
+        "tools/verification/check_docs.py",
+        "tools/update_version.py",
+        "tools/ci/gnu_asset_mirror_tests.py",
+        "tools/verification/check_docs_facts.py",
+        "tools/verification/gen_docs_map.py",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "Linux documentation-contracts 已执行 check_docs_facts.py，生成块文案改为由 check_docs_facts.py 在预推送校验。"
+    },
+    {
+      "id": "RR-F522",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "测试专用库身份不变。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "cuexis_debug 保留为测试专用库，CMake 与 BUILDING 明确仅 cuexis_debug_tests 链接，生产目标不消费。"
+    },
+    {
+      "id": "RR-F523",
+      "prior": "已处置",
+      "task": "T-06/T-14/T-16/T-09",
+      "review": "任务责任按修订后的当前合同核对。",
+      "references": [
+        "docs/stage_plans/active/chart-format-update-for-v5/plan.md",
+        "docs/stage_plans/active/stage-07-5/plan.md",
+        "docs/stage_plans/active/stage-07-rr/plan.md",
+        "docs/stage_plans/completed/260830-followup/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation-hardening/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation/plan.md",
+        "docs/stage_plans/completed/chart-format-update/plan.md",
+        "docs/stage_plans/completed/stage-02/plan.md",
+        "docs/stage_plans/completed/stage-03/plan.md",
+        "docs/stage_plans/completed/stage-04/plan.md",
+        "docs/stage_plans/completed/stage-05/plan.md",
+        "docs/stage_plans/completed/stage-06/plan.md",
+        "docs/stage_plans/completed/stage-07/01-a/plan.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/plan.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/plan.md",
+        "docs/stage_plans/completed/stage-07/04-pd/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r1/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r3/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r4/plan.md",
+        "docs/stage_plans/completed/stage-07/06-b/plan.md",
+        "docs/stage_plans/completed/stage-07/plan.md",
+        "docs/stage_plans/future/realtime-playback-foundation/plan.md",
+        "docs/stage_plans/future/stage-08/plan.md",
+        "docs/stage_plans/future/stage-09/plan.md",
+        "docs/stage_plans/future/stage-10/plan.md",
+        "docs/stage_plans/future/stage-11/plan.md",
+        "docs/stage_plans/future/stage-12/plan.md",
+        "docs/stage_plans/future/stage-13/plan.md",
+        "docs/stage_plans/future/stage-14/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v6/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v7/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v8/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09a/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09b/plan.md",
+        "docs/stage_plans/historical-inputs/stage-10/plan.md",
+        "docs/stage_plans/historical/sdk-transition/plan.md",
+        "docs/stage_plans/reviews/stage-06-review-remediation/plan.md",
+        "docs/templates/plan.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "F401 由 T-16 负责，F419 由 T-06 核验，F420 由 T-14 按已接受方案核对来源与计数。"
+    },
+    {
+      "id": "RR-F524",
+      "prior": "已处置",
+      "task": "T-08/T-09",
+      "review": "启动清屏已迁移；旧渲染入口在本轮移除，历史兼容期不再作为个人工程前置。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "docs/stage_plans/active/chart-format-update-for-v5/plan.md",
+        "docs/stage_plans/active/stage-07-5/plan.md",
+        "docs/stage_plans/active/stage-07-rr/plan.md",
+        "docs/stage_plans/completed/260830-followup/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation-hardening/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation/plan.md",
+        "docs/stage_plans/completed/chart-format-update/plan.md",
+        "docs/stage_plans/completed/stage-02/plan.md",
+        "docs/stage_plans/completed/stage-03/plan.md",
+        "docs/stage_plans/completed/stage-04/plan.md",
+        "docs/stage_plans/completed/stage-05/plan.md",
+        "docs/stage_plans/completed/stage-06/plan.md",
+        "docs/stage_plans/completed/stage-07/01-a/plan.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/plan.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/plan.md",
+        "docs/stage_plans/completed/stage-07/04-pd/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r1/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r3/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r4/plan.md",
+        "docs/stage_plans/completed/stage-07/06-b/plan.md",
+        "docs/stage_plans/completed/stage-07/plan.md",
+        "docs/stage_plans/future/realtime-playback-foundation/plan.md",
+        "docs/stage_plans/future/stage-08/plan.md",
+        "docs/stage_plans/future/stage-09/plan.md",
+        "docs/stage_plans/future/stage-10/plan.md",
+        "docs/stage_plans/future/stage-11/plan.md",
+        "docs/stage_plans/future/stage-12/plan.md",
+        "docs/stage_plans/future/stage-13/plan.md",
+        "docs/stage_plans/future/stage-14/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v6/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v7/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v8/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09a/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09b/plan.md",
+        "docs/stage_plans/historical-inputs/stage-10/plan.md",
+        "docs/stage_plans/historical/sdk-transition/plan.md",
+        "docs/stage_plans/reviews/stage-06-review-remediation/plan.md",
+        "docs/templates/plan.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "本轮核验安装面、替代接线与在役消费。受保护渲染接口尚未获准退出。"
+    },
+    {
+      "id": "RR-F525",
+      "prior": "已处置",
+      "task": "T-14/T-15",
+      "review": "冻结窗口等待期间继续泵退出；不把等待耗时计入播放前进。",
+      "references": [
+        "docs/stage_plans/active/chart-format-update-for-v5/plan.md",
+        "docs/stage_plans/active/stage-07-5/plan.md",
+        "docs/stage_plans/active/stage-07-rr/plan.md",
+        "docs/stage_plans/completed/260830-followup/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation-hardening/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation/plan.md",
+        "docs/stage_plans/completed/chart-format-update/plan.md",
+        "docs/stage_plans/completed/stage-02/plan.md",
+        "docs/stage_plans/completed/stage-03/plan.md",
+        "docs/stage_plans/completed/stage-04/plan.md",
+        "docs/stage_plans/completed/stage-05/plan.md",
+        "docs/stage_plans/completed/stage-06/plan.md",
+        "docs/stage_plans/completed/stage-07/01-a/plan.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/plan.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/plan.md",
+        "docs/stage_plans/completed/stage-07/04-pd/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r1/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r3/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r4/plan.md",
+        "docs/stage_plans/completed/stage-07/06-b/plan.md",
+        "docs/stage_plans/completed/stage-07/plan.md",
+        "docs/stage_plans/future/realtime-playback-foundation/plan.md",
+        "docs/stage_plans/future/stage-08/plan.md",
+        "docs/stage_plans/future/stage-09/plan.md",
+        "docs/stage_plans/future/stage-10/plan.md",
+        "docs/stage_plans/future/stage-11/plan.md",
+        "docs/stage_plans/future/stage-12/plan.md",
+        "docs/stage_plans/future/stage-13/plan.md",
+        "docs/stage_plans/future/stage-14/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v6/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v7/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v8/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09a/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09b/plan.md",
+        "docs/stage_plans/historical-inputs/stage-10/plan.md",
+        "docs/stage_plans/historical/sdk-transition/plan.md",
+        "docs/stage_plans/reviews/stage-06-review-remediation/plan.md",
+        "docs/templates/plan.md",
+        "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+        "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "等待期限属于 Player。短、长、无限等待下分别核对退出与 Retry，另核对冻结恢复和 ACK 失败的已封存前缀。"
+    },
+    {
+      "id": "RR-F526",
+      "prior": "已处置",
+      "task": "T-14",
+      "review": "仍按时钟域区分校正和目标，未改变计分来源。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md",
+        "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+        "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "以校正后的 observationTick 减去目标 Tick，时钟映射承担输入校正与谱面 offset。独立复核有符号等级与时间换算。"
+    },
+    {
+      "id": "RR-F527",
+      "prior": "已处置",
+      "task": "T-14",
+      "review": "普通控制器和候选执行宿主分别使用自身判定来源。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+        "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "普通控制器从已装配的 gameplay_ 取得本局判定状态。候选宿主仅在显式配置通过后接入实时输入，按本局结清和交付状态封口。"
+    },
+    {
+      "id": "RR-F528",
+      "prior": "已处置",
+      "task": "T-15",
+      "review": "保留交替加载资源策略，观测峰值不自动升级为预算。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "A 与 B 切换期间的峰值只作观察。资源不足不提前释放 A，未设正式峰值预算。"
+    },
+    {
+      "id": "RR-F530",
+      "prior": "已处置",
+      "task": "T-07",
+      "review": "候选配置仍需显式启用；参考宿主安装成功不代表正式准入。",
+      "references": [
+        "app/player/src/execution_host_frame.cpp",
+        "engine/playback/src/playback_session_realtime.cpp",
+        "docs/stage_plans/active/chart-format-update-for-v5/plan.md",
+        "docs/stage_plans/active/stage-07-5/plan.md",
+        "docs/stage_plans/active/stage-07-rr/plan.md",
+        "docs/stage_plans/completed/260830-followup/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation-hardening/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation/plan.md",
+        "docs/stage_plans/completed/chart-format-update/plan.md",
+        "docs/stage_plans/completed/stage-02/plan.md",
+        "docs/stage_plans/completed/stage-03/plan.md",
+        "docs/stage_plans/completed/stage-04/plan.md",
+        "docs/stage_plans/completed/stage-05/plan.md",
+        "docs/stage_plans/completed/stage-06/plan.md",
+        "docs/stage_plans/completed/stage-07/01-a/plan.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/plan.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/plan.md",
+        "docs/stage_plans/completed/stage-07/04-pd/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r1/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r3/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r4/plan.md",
+        "docs/stage_plans/completed/stage-07/06-b/plan.md",
+        "docs/stage_plans/completed/stage-07/plan.md",
+        "docs/stage_plans/future/realtime-playback-foundation/plan.md",
+        "docs/stage_plans/future/stage-08/plan.md",
+        "docs/stage_plans/future/stage-09/plan.md",
+        "docs/stage_plans/future/stage-10/plan.md",
+        "docs/stage_plans/future/stage-11/plan.md",
+        "docs/stage_plans/future/stage-12/plan.md",
+        "docs/stage_plans/future/stage-13/plan.md",
+        "docs/stage_plans/future/stage-14/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v6/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v7/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v8/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09a/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09b/plan.md",
+        "docs/stage_plans/historical-inputs/stage-10/plan.md",
+        "docs/stage_plans/historical/sdk-transition/plan.md",
+        "docs/stage_plans/reviews/stage-06-review-remediation/plan.md",
+        "docs/templates/plan.md",
+        "docs/adr/0046-realtime-playback-coordination.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [
+        "app/player/src/execution_host_frame.cpp",
+        "engine/playback/src/playback_session_realtime.cpp"
+      ],
+      "prior_evidence_scope": "候选已在显式配置实施，尚未发行。正式支持表为空时，正式入口须拒绝未准内容。"
+    },
+    {
+      "id": "RR-F531",
+      "prior": "已处置",
+      "task": "T-08/T-09",
+      "review": "D-19 采用仓内消费者直接迁移；安装验证与 SDK 发布决定分别记录。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+        "docs/stage_plans/active/chart-format-update-for-v5/plan.md",
+        "docs/stage_plans/active/stage-07-5/plan.md",
+        "docs/stage_plans/active/stage-07-rr/plan.md",
+        "docs/stage_plans/completed/260830-followup/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation-hardening/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation/plan.md",
+        "docs/stage_plans/completed/chart-format-update/plan.md",
+        "docs/stage_plans/completed/stage-02/plan.md",
+        "docs/stage_plans/completed/stage-03/plan.md",
+        "docs/stage_plans/completed/stage-04/plan.md",
+        "docs/stage_plans/completed/stage-05/plan.md",
+        "docs/stage_plans/completed/stage-06/plan.md",
+        "docs/stage_plans/completed/stage-07/01-a/plan.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/plan.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/plan.md",
+        "docs/stage_plans/completed/stage-07/04-pd/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r1/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r3/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r4/plan.md",
+        "docs/stage_plans/completed/stage-07/06-b/plan.md",
+        "docs/stage_plans/completed/stage-07/plan.md",
+        "docs/stage_plans/future/realtime-playback-foundation/plan.md",
+        "docs/stage_plans/future/stage-08/plan.md",
+        "docs/stage_plans/future/stage-09/plan.md",
+        "docs/stage_plans/future/stage-10/plan.md",
+        "docs/stage_plans/future/stage-11/plan.md",
+        "docs/stage_plans/future/stage-12/plan.md",
+        "docs/stage_plans/future/stage-13/plan.md",
+        "docs/stage_plans/future/stage-14/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v6/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v7/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v8/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09a/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09b/plan.md",
+        "docs/stage_plans/historical-inputs/stage-10/plan.md",
+        "docs/stage_plans/historical/sdk-transition/plan.md",
+        "docs/stage_plans/reviews/stage-06-review-remediation/plan.md",
+        "docs/templates/plan.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md",
+        "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+        "docs/stage_plans/active/stage-07-rr/simplification-proposal.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "所有公共组采用 D-19 分组退出，当前构建、安装与实际退役的门槛分开。"
+    },
+    {
+      "id": "RR-F532",
+      "prior": "已处置",
+      "task": "T-07/T-15",
+      "review": "R 重开当前局，F5 重新读取来源。恢复安装时保持暂停。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+        "docs/architecture/PLAYER_APPLICATION.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "普通命令表和架构页统一 R 重开、F5 重载，来源替换后分别使用 A 和 B。"
+    },
+    {
+      "id": "RR-F533",
+      "prior": "已处置",
+      "task": "T-18",
+      "review": "当前计划仍 active，未由自动化决定阶段切换。",
+      "references": [
+        "docs/HANDOFF.md",
+        "docs/stage_plans/active/chart-format-update-for-v5/plan.md",
+        "docs/stage_plans/active/stage-07-5/plan.md",
+        "docs/stage_plans/active/stage-07-rr/plan.md",
+        "docs/stage_plans/completed/260830-followup/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation-hardening/plan.md",
+        "docs/stage_plans/completed/chart-format-foundation/plan.md",
+        "docs/stage_plans/completed/chart-format-update/plan.md",
+        "docs/stage_plans/completed/stage-02/plan.md",
+        "docs/stage_plans/completed/stage-03/plan.md",
+        "docs/stage_plans/completed/stage-04/plan.md",
+        "docs/stage_plans/completed/stage-05/plan.md",
+        "docs/stage_plans/completed/stage-06/plan.md",
+        "docs/stage_plans/completed/stage-07/01-a/plan.md",
+        "docs/stage_plans/completed/stage-07/02-diagnostics/plan.md",
+        "docs/stage_plans/completed/stage-07/03-rpa-legacy/plan.md",
+        "docs/stage_plans/completed/stage-07/04-pd/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r1/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r3/plan.md",
+        "docs/stage_plans/completed/stage-07/05-rpa-new/r4/plan.md",
+        "docs/stage_plans/completed/stage-07/06-b/plan.md",
+        "docs/stage_plans/completed/stage-07/plan.md",
+        "docs/stage_plans/future/realtime-playback-foundation/plan.md",
+        "docs/stage_plans/future/stage-08/plan.md",
+        "docs/stage_plans/future/stage-09/plan.md",
+        "docs/stage_plans/future/stage-10/plan.md",
+        "docs/stage_plans/future/stage-11/plan.md",
+        "docs/stage_plans/future/stage-12/plan.md",
+        "docs/stage_plans/future/stage-13/plan.md",
+        "docs/stage_plans/future/stage-14/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v6/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v7/plan.md",
+        "docs/stage_plans/historical-inputs/chart-format-update-for-v8/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09a/plan.md",
+        "docs/stage_plans/historical-inputs/stage-09b/plan.md",
+        "docs/stage_plans/historical-inputs/stage-10/plan.md",
+        "docs/stage_plans/historical/sdk-transition/plan.md",
+        "docs/stage_plans/reviews/stage-06-review-remediation/plan.md",
+        "docs/templates/plan.md",
+        "docs/stage_plans/active/stage-07-rr/schedule.md",
+        "tools/verification/check_plan_schedule.py",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "tools/verification/test_check_plan_schedule.py"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "任务表区分现行、候选和已完成卡。检查器验证跨状态依赖和波次。"
+    },
+    {
+      "id": "RR-F534",
+      "prior": "已处置",
+      "task": "T-01/T-09",
+      "review": "历史报告只记录原验收范围。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "验收清单改指随仓设计审查、修订报告和限范围回执。"
+    },
+    {
+      "id": "RR-F535",
+      "prior": "已处置",
+      "task": "T-09",
+      "review": "历史命令按原样保留；本轮补充当前配置和失败复验记录。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "验收清单列明 Writer、迁移器和 worker 的命令、期望及范围，结果按 A-09 索引。"
+    },
+    {
+      "id": "RR-F536",
+      "prior": "已处置",
+      "task": "T-18",
+      "review": "沿用文档政策和结构检查。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/schedule.md",
+        "docs/HANDOFF.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "docs/DOCUMENTATION_POLICY.md",
+        "tools/verification/test_check_docs_governance.py"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "文档结构、卡目录和调度规则由文档政策及检查器维护。"
+    },
+    {
+      "id": "RR-F537",
+      "prior": "已处置",
+      "task": "T-18",
+      "review": "保留历史参考；当前引用优先使用路径及符号。",
+      "references": [
+        "tools/check_docs.py",
+        "tools/verification/check_docs.py",
+        "docs/DOCUMENTATION_POLICY.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "核对候选合同元数据，附页的活代码引用改为路径和符号。保留外部定版参考资料。"
+    },
+    {
+      "id": "RR-F539",
+      "prior": "已处置",
+      "task": "T-09",
+      "review": "原任务依赖次序继续适用。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/schedule.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "T-09 保留波次 16，前置含 T-07 和 T-17。"
+    },
+    {
+      "id": "RR-F540",
+      "prior": "已处置",
+      "task": "T-06/T-17",
+      "review": "表现交付与卸载清理仍分别验证。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/tasks/T-06.md",
+        "docs/stage_plans/active/stage-07-rr/tasks/T-17.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "T-06 交付呈现状态。卸载时清理会话和控制状态由 T-17 承接。"
+    },
+    {
+      "id": "RR-F541",
+      "prior": "已处置",
+      "task": "T-06",
+      "review": "计时非负约束不变；不把合法零值算成失败。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "F419 覆盖非负测量和可控正耗时，允许合法零值。F135 分开核对分配失败与容量。"
+    },
+    {
+      "id": "RR-F542",
+      "prior": "已处置",
+      "task": "T-08/T-09",
+      "review": "公共桥、安装面和宿主分层按 F306、F310 与 ABI 探针复核。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "T-08 负责兼容、安装与内部入口，T-14/T-15 承接应用分层。F306、F310、F316、F405 至 F407 分行核对。"
+    },
+    {
+      "id": "RR-F543",
+      "prior": "已处置",
+      "task": "T-11/T-12/T-13",
+      "review": "表顺序与关系验证按原输入域保留。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/tasks/T-11.md",
+        "docs/stage_plans/active/stage-07-rr/tasks/T-12.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "T-11 验源字段与几何，T-12 验共享量化及关系，T-13 验成品规范顺序与拒绝。"
+    },
+    {
+      "id": "RR-F544",
+      "prior": "已处置",
+      "task": "T-10",
+      "review": "未修改预检顺序和封定后的分配合同。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/tasks/T-10.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "T-10 分别核对预检优先级、槽和前缀不变及封定后结果投影的分配。"
+    },
+    {
+      "id": "RR-F545",
+      "prior": "已处置",
+      "task": "T-13",
+      "review": "保留超限首错和动画预算边界。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "T-13 已列明动画预算用例。旧加载器在 N+1 处保留超限诊断并停止解析后续坏项。"
+    },
+    {
+      "id": "RR-F546",
+      "prior": "已处置",
+      "task": "T-14/T-15",
+      "review": "准确和保守计数分开；重开首帧用实际发布的 tick。",
+      "references": [
+        "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+        "docs/stage_plans/active/stage-07-rr/acceptance.md"
+      ],
+      "changed_code": [],
+      "prior_evidence_scope": "F420 单列精确和保守计数。冻结位置、Retry 及画面修复按时钟与用途分别验证。"
+    }
+  ]
+}

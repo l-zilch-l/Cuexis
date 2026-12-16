@@ -1,7 +1,7 @@
 #pragma once
 #include <cuexis/playback/presentation_candidate.hpp>
 
-// OpenGL 3.3 Core Profile RenderBackend implementation.
+// OpenGL 3.3 Core Profile presentation adapter.
 // Configuration, creation, rendering, and destruction run on the SDL main thread.
 // OpenGL types such as GLuint and SDL_GLContext remain private to this module.
 // Application code does not call OpenGL directly, and RenderScene exposes no backend types.
@@ -15,7 +15,7 @@
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/presentation.hpp>
 #include <cuexis/presentation_renderer/presentation_renderer.hpp>
-#include <cuexis/render/render_backend.hpp>
+#include <cuexis/render/render_scene.hpp>
 
 #include <array>
 #include <cstdint>
@@ -129,8 +129,7 @@ class OpenGlContextConfiguration final {
 // Owns an SDL GL context and must be used, moved, and destroyed on its SDL main thread.
 // Move, destruction, or candidate sequencing violations terminate.
 // Result-returning operations report thread errors.
-class OpenGlBackend final : public render::RenderBackend,
-                            public presentation_renderer::IPresentationRenderer {
+class OpenGlBackend final : public presentation_renderer::IPresentationRenderer {
   public:
     // Consumes the configuration on the SDL main thread after the OpenGL window has been created.
     [[nodiscard]] static auto create(platform_sdl::SdlWindow& window,
@@ -185,17 +184,9 @@ class OpenGlBackend final : public render::RenderBackend,
     // Adapter-private CXSCCH01 directory. Empty means parameterized prepare requires
     // opt-in compile (shader-tools) or fails with shader.cache.missing.
     void setShaderCacheDirectory(std::filesystem::path directory);
-    // Compatibility entry retained for SDK 0.7.0 tests and smoke probes. The formal Player
-    // frame uses submit() and present().
-    [[nodiscard]] auto renderPresentationFrame(const playback::FrameSnapshot& snapshot,
-                                               const render::RenderScene* debugScene = nullptr,
-                                               OpenGlDrawSummary* summary = nullptr,
-                                               OpenGlPixelProbe* pixelProbe = nullptr)
-        -> core::Result<void>;
-    // Legacy diagnostic-only compatibility entry point retained in SDK 0.7.0. New callers
-    // use submit() and present(), which consume the versioned portable presentation snapshot.
-    // Rendering remains bound to the SDL main thread that created this backend.
-    auto renderFrame(const render::RenderFrame& frame) -> core::Result<void> override;
+    // Clears the startup window before any presentation is active. No frame is submitted.
+    [[nodiscard]] auto presentStartupClear(render::Color color, std::uint32_t width,
+                                           std::uint32_t height) -> core::Result<void>;
 
   private:
     friend struct detail::OpenGlDiagnosticsAccess;
@@ -208,13 +199,13 @@ class OpenGlBackend final : public render::RenderBackend,
     [[nodiscard]] auto preparePresentationOwned(const playback::PresentationCandidateInput&)
         -> core::Result<OpenGlPresentationCandidate>;
 
-    void release() noexcept;
+    void release(bool allowGpuCleanup = true) noexcept;
     void detachCandidate(std::uint64_t rendererGeneration, std::uint64_t candidateGeneration,
                          const playback::PresentationCandidateToken& token) noexcept override;
     [[nodiscard]] auto renderPresentation(const playback::FrameSnapshot& snapshot,
                                           const render::RenderScene* debugScene,
-                                          OpenGlDrawSummary* summary, OpenGlPixelProbe* pixelProbe,
-                                          bool presentFrame) -> core::Result<void>;
+                                          OpenGlDrawSummary* summary, OpenGlPixelProbe* pixelProbe)
+        -> core::Result<void>;
 
     platform_sdl::SdlWindowLease window_{};
     void* context_{};

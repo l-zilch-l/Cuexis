@@ -1,8 +1,12 @@
 #pragma once
 #include <cuexis/playback/playback_source.hpp>
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/gameplay_candidate.hpp>
+#endif
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 namespace cuexis_reference_host {
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)

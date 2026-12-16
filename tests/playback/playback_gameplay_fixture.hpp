@@ -22,6 +22,8 @@
 #include <cuexis/cxc/cxc_writer.hpp>
 #include <cuexis/gameplay_packed/gameplay_capsule.hpp>
 #include <cuexis/json/parse.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 #include <cuexis/playback/frame_digest.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/replay_identity.hpp>
@@ -165,8 +167,8 @@ struct TestContent {
         return *c;
     }
     void load(playback::PlaybackSession& s) {
-        auto p =
-            s.prepareGameplayLoad(presentation(), playback::PlaybackMode::ChartClock, content());
+        auto p = cuexis::playback::experimental::prepareGameplayLoad(
+            s, presentation(), playback::PlaybackMode::ChartClock, content());
         if (!p) {
             auto d = s.lastOperationDiagnostics();
             REQUIRE(d);

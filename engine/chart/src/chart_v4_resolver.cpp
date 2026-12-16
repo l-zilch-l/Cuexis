@@ -345,7 +345,7 @@ namespace {
                                          std::span<const RequiredExtension> supportedExtensions,
                                          const ChartLimits& limits, core::Diagnostics diagnostics)
     -> ChartV4ResolveResult {
-    auto canonicalChart = detail::writeV4Value(parsed, limits);
+    auto canonicalChart = detail::writeV4Value(parsed);
     if (!canonicalChart) {
         addResolverError(diagnostics, canonicalChart.error(), "$");
     }

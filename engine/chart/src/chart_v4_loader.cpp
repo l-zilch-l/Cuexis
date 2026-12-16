@@ -271,7 +271,7 @@ auto detail::loadChartForPlayback(std::string_view jsonText, const ChartLimits& 
         // re-parsing the same document for its identity.
         {
             const internal::PrepareTraceScope trace{"chart_canonical_write"};
-            if (auto text = detail::writeCanonicalValue(std::move(*parsed), limits)) {
+            if (auto text = detail::writeCanonicalValue(std::move(*parsed))) {
                 canonicalText = std::move(*text);
             }
         }

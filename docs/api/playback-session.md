@@ -60,7 +60,8 @@ topics: playback.prepared-validity
 | `Empty` | 没有 active 内容。 |
 | `Ready` | 内容已提交，可以开始更新。 |
 | `Running` | 已执行播放更新。 |
-| `Failed` | 保留的枚举值，当前实现从不进入（RR-F412）；失败统一通过 `core::Result` 返回，active 内容保持不变。 |
+
+操作失败由 `core::Result` 返回，不产生第四种 SessionState。
 
 `PreparedPlayback` 只表示候选内容。只有 `commit` 会替换 active 状态。prepare 或 reload 失败时，既有
 FrameSnapshot、semantic identity、active diagnostics 和 presentation 必须保持不变。
@@ -121,7 +122,7 @@ faulted 只允许 owning query/archive、reset/unload 或完整新会话替换�
 坏必需资源原子拒绝，不能解释为 GameplayOnly。
 
 Gameplay 状态独立查询为 Inactive/Prepared/Running/Paused/Faulted；faultStage 独立映射
-Kernel/Fold/Control。它们不按内部 enum 数值强转，不等同 SessionState::Failed。
+Kernel/Fold/Control。它们不按内部 enum 数值强转，不新增 SessionState 枚举值。
 owning 查询与 ReplayEvaluation 保留完整结果，不安装内部 KernelProjection/Recovery 类型图；
 空对象、移动后对象必须可析构且访问稳定拒绝，跨 static/shared 的释放由 owning API 承担。
 
@@ -167,6 +168,8 @@ resource closure、typed Asset index/provider、CPU资源与 exact content ident
 
 <a id="preparedplayback-有效性修订f501已接受未实现"></a>
 
+`PresentationCandidateInput` 是默认及候选渲染器共用的自持有数据，不是 Prepared 的公共构造入口。渲染器通过不安装的内部桥接构造它；无效上下文在默认构建返回 `playback.presentation.invalid_context`，候选构建返回 `host.rpa.context_stale`。
+
 ### PreparedPlayback 有效性修订（F501，已接受、已实现）
 
 2026-11-23 owner 按 Stage 7-RR D-04 接受本节。2026-11-24 由
@@ -191,8 +194,10 @@ GameplayOnly 候选以其合法准备的 Gameplay 内容成立，不要求创建
 ## Candidate 安装 consumer 的首用边界
 
 实验安装树只在显式 candidate ON flavor 安装 `gameplay_candidate.hpp` 并通过
-`Cuexis::Playback` 传递 `CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE=1`；新方法不在 production OFF 的
-公共声明/符号表面出现。旧 Entry OFF 稳定拒绝例外保留。
+`Cuexis::Playback` 传递 `CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE=1`；宏只标识实验能力。两种安装树的 PlaybackSession、PreparedPlayback、PlaybackSource 定义完全相同。
+候选 Gameplay 工厂和操作仅通过 `experimental/gameplay.hpp`、`experimental/gameplay_replay.hpp`、
+`experimental/gameplay_realtime.hpp` 的自由函数提供；原成员入口直接移除，调用方须迁移并重编译。
+执行栅栏、步骤和 owning 输入构造仅供仓内协调，不属于安装 SDK。
 内部 KernelProjection / Recovery / Judgement execution headers 不安装，static 仅携带必要 link-only
 实现 archive，shared 由匹配工具链的 Playback library 保有执行对象及跨模块释放。
 独立 consumer 仅链接 `Cuexis::Playback`，通过公共 owning 值与 bytes 运行生命周期。

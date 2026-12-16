@@ -62,9 +62,9 @@ struct OpenedAudioFormat final {
                                             std::int64_t correctionUs)
     -> core::Result<std::int64_t>;
 
-[[nodiscard]] auto reverseSeekSourcePositionUs(std::int64_t targetChartTimeUs,
-                                               std::int64_t timingOffsetUs,
-                                               std::int64_t correctionUs)
+// Convert each millisecond input separately, then apply the output correction in us.
+[[nodiscard]] auto reverseSeekSourcePositionFromMs(double targetMs, double offsetMs,
+                                                   std::int64_t correctionUs)
     -> core::Result<std::int64_t>;
 
 } // namespace cuexis::player_support

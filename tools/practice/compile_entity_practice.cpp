@@ -3,6 +3,9 @@
 #include <cuexis/chart/candidate_assembler.hpp>
 #include <cuexis/chart/packed_chart_io.hpp>
 #include <cuexis/json/parse.hpp>
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/realtime_clock.hpp>
 #include <cuexis/tools/gameplay_author.hpp>
@@ -60,13 +63,13 @@ void verifyGameplay(char** argv) {
     for (const auto& scenario : *cases.array()) {
         PlaybackSession session;
         auto source = take(PlaybackSource::fromCxcFileEntry(argv[2], "compiled/chart.v5.json"));
-        auto prepared =
-            take(session.prepareGameplayLoad(std::move(source), PlaybackMode::HostClock, content));
+        auto prepared = take(cuexis::playback::experimental::prepareGameplayLoad(
+            session, std::move(source), PlaybackMode::HostClock, content));
         take(session.commit(std::move(prepared)));
         const GameplayExecutionContext scope{1, 1, 1};
-        take(session.beginRealtimeGameplay({500000, 20000, 4096, "offline.fixture", true},
-                                           {{0, 1}, {0, 1}, {0, 1}, {1, 1}}, scope,
-                                           "verification.us"));
+        take(cuexis::playback::experimental::beginRealtimeGameplay(
+            session, {500000, 20000, 4096, "offline.fixture", true},
+            {{0, 1}, {0, 1}, {0, 1}, {1, 1}}, scope, "verification.us"));
         std::uint64_t sequence = 0, publication = 0, position = 0;
         auto observation = [&](std::int64_t tick) {
             return ClockObservation{"verification.us",
@@ -102,7 +105,8 @@ void verifyGameplay(char** argv) {
         for (auto& [tick, members] : groups) {
             auto clock = observation(tick + 1);
             const auto count = members.size();
-            take(session.deliverGameplayCapture(
+            take(cuexis::playback::experimental::deliverGameplayCapture(
+                session,
                 {scope, sequence++,
                  GameplayClosedBatch{
                      {tick}, {tick + 1}, sequence, 0, 1, count, std::move(members)}},
@@ -110,13 +114,13 @@ void verifyGameplay(char** argv) {
         }
         const auto end = integer(field(scenario, "end"));
         auto clock = observation(end + 1);
-        take(session.deliverGameplayCapture({scope, sequence, GameplayCapturePrefix{{end + 1}}},
-                                            clock, end + 1));
-        const auto decision =
-            take(session.requestGameplayAdvance({scope, 1, 0, {end + 1}}, clock, end + 1));
+        take(cuexis::playback::experimental::deliverGameplayCapture(
+            session, {scope, sequence, GameplayCapturePrefix{{end + 1}}}, clock, end + 1));
+        const auto decision = take(cuexis::playback::experimental::requestGameplayAdvance(
+            session, {scope, 1, 0, {end + 1}}, clock, end + 1));
         if (decision.disposition != GameplayAdvanceDisposition::Executed)
             throw std::runtime_error("Verification advance did not execute");
-        const auto result = take(session.queryGameplay());
+        const auto result = take(cuexis::playback::experimental::queryGameplay(session));
         const auto score = take(result.score());
         if (score.score != integer(field(scenario, "score")) ||
             score.hits != integer(field(scenario, "hits")) ||
@@ -124,8 +128,9 @@ void verifyGameplay(char** argv) {
             throw std::runtime_error("Score mismatch: " + std::to_string(score.score) +
                                      " hits=" + std::to_string(score.hits) +
                                      " misses=" + std::to_string(score.misses));
-        const auto replay = take(session.archiveGameplay());
-        const auto evaluated = take(session.evaluateGameplayReplay(replay));
+        const auto replay = take(cuexis::playback::experimental::archiveGameplay(session));
+        const auto evaluated =
+            take(cuexis::playback::experimental::evaluateGameplayReplay(session, replay));
         if (!evaluated.evidenceValid || !take(result.sameResult(evaluated.result)))
             throw std::runtime_error("Replay result mismatch");
         std::cout << *field(scenario, "name").string() << ": score=" << score.score

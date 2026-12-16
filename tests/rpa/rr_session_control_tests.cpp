@@ -3,6 +3,8 @@
 // public entry points as the application; no window, GL context, or audio device is created.
 
 #include "rpa_b5_host_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -457,7 +459,7 @@ struct CarrierFixture final {
         configuration.domains = {{"domain.binding.one", {1, 1}, -100, 100, true}};
     }
     auto source() const -> core::Result<pb::PlaybackSource> {
-        return pb::PlaybackSource::fromCxcFileGameplayEntry(
+        return cuexis::playback::experimental::fromCxcFileGameplayEntry(
             cxcPath, "assets/charts/aa-main.cuexis.chart.json.capsule.5", configuration,
             pb::GameplayConfigurationDecodeBudget{1U << 20, 64, 1U << 16, 10000, 1000, true},
             pb::GameplayGraphDecodeBudget{1U << 20, 64, 1U << 16, 10000, 1000, 1000, 1U << 16},
@@ -737,8 +739,8 @@ TEST_CASE("rr_session_control P4-05 real owner StopCut uses the reported ingress
     pb::PlaybackSession session{fixture.caps()};
     fixture.load(session);
     const pb::GameplayExecutionContext execution{1, 1, 1};
-    REQUIRE(session.beginRealtimeGameplay({1000, 100, 64, "", true}, fixture.mapping(), execution,
-                                          "test.clock"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+        session, {1000, 100, 64, "", true}, fixture.mapping(), execution, "test.clock"));
     auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
     const auto clock = fixture.clock();
     const auto empty = ok(pb::experimental::queryGameplayStopCut(session));

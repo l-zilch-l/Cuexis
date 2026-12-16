@@ -4,6 +4,7 @@
 #include <cuexis/gameplay_packed/gameplay_capsule.hpp>
 #include <cuexis/judgement/judgement_session.hpp>
 #include <cuexis/judgement/publication.hpp>
+#include <cuexis/playback/gameplay_candidate.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis_internal/presentation_revision.hpp>
 #include <variant>

@@ -175,7 +175,8 @@ struct ResourceProjection final {
 };
 
 enum class FaultStage : std::uint8_t { kernel, fold, control };
-enum class KernelSessionState : std::uint8_t { Created, Configured, Prepared, Faulted };
+// A projection exists only after preparation. Keep the recorded state values stable.
+enum class KernelSessionState : std::uint8_t { Prepared = 2, Faulted = 3 };
 enum class KernelPhaseState : std::uint8_t { Dormant, Pending, Hit, Miss, Observed, Expired };
 struct PhaseProjection final {
     RequirementIdentity requirement;

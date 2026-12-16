@@ -1,3 +1,6 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#endif
 #include "player_control.hpp"
 
 #include "player_control_internal.hpp"
@@ -513,8 +516,13 @@ auto PlayerController::runPlay() -> core::Result<void> {
             if (!audio)
                 return core::unexpected(std::move(audio.error()));
         }
-        auto control = session_->controlGameplay(playback::GameplayControl::Resume);
+        auto control = cuexis::playback::experimental::controlGameplay(
+            *session_, playback::GameplayControl::Resume);
         if (!control) {
+            // The transport has already accepted Play. Cleanup must not replace the Resume error.
+            if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_) {
+                stopPlaybackAfterFailure();
+            }
             publishFailure("gameplay_play_control", PlayerFailureKind::Run);
             return core::unexpected(std::move(control.error()));
         }
@@ -544,7 +552,8 @@ auto PlayerController::runPause() -> core::Result<void> {
             if (!audio)
                 return core::unexpected(std::move(audio.error()));
         }
-        auto control = session_->controlGameplay(playback::GameplayControl::Pause);
+        auto control = cuexis::playback::experimental::controlGameplay(
+            *session_, playback::GameplayControl::Pause);
         if (!control) {
             publishFailure("gameplay_pause_control", PlayerFailureKind::Run);
             return core::unexpected(std::move(control.error()));
@@ -588,7 +597,8 @@ auto PlayerController::runStop() -> core::Result<void> {
             if (!audio)
                 return core::unexpected(std::move(audio.error()));
         }
-        auto control = session_->controlGameplay(playback::GameplayControl::Stop);
+        auto control = cuexis::playback::experimental::controlGameplay(
+            *session_, playback::GameplayControl::Stop);
         if (!control) {
             publishFailure("gameplay_stop_control", PlayerFailureKind::Run);
             return core::unexpected(std::move(control.error()));
@@ -735,10 +745,8 @@ auto PlayerController::seekChartClock(double targetMs) -> core::Result<void> {
 }
 
 auto PlayerController::seekAudio(double targetMs) -> core::Result<void> {
-    const auto targetUs = static_cast<std::int64_t>(std::llround(targetMs * 1000.0));
-    const auto offsetUs = static_cast<std::int64_t>(std::llround(timingOffsetMs_ * 1000.0));
-    auto sourceUs = player_support::reverseSeekSourcePositionUs(targetUs, offsetUs,
-                                                                sessionConfig_.outputCorrectionUs);
+    auto sourceUs = player_support::reverseSeekSourcePositionFromMs(
+        targetMs, timingOffsetMs_, sessionConfig_.outputCorrectionUs);
     if (!sourceUs) {
         return core::unexpected(std::move(sourceUs.error()).withContext("command", "seek"));
     }
@@ -974,7 +982,7 @@ auto PlayerController::commitBundle(playback::PlaybackSession& session,
         const auto control = !keepPaused && state_ == player_support::PlayerAppState::Playing
                                  ? playback::GameplayControl::Resume
                                  : playback::GameplayControl::Pause;
-        auto controlled = session_->controlGameplay(control);
+        auto controlled = cuexis::playback::experimental::controlGameplay(*session_, control);
         if (!controlled) {
             auto error = std::move(controlled.error()).withContext("stage", "gameplay_control");
             if (!postCommitError) {

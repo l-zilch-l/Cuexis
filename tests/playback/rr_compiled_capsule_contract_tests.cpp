@@ -14,6 +14,8 @@
 #include <cuexis/playback/compiled_source_access.hpp>
 #include <cuexis/playback/experimental/frame_layout.hpp>
 #include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 #include <cuexis/playback/frame_digest.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/runtime_timeline.hpp>
@@ -2463,7 +2465,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         auto realtimeCaps = caps;
         realtimeCaps.ids.push_back("cuexis.gameplay.rpa.v1");
         pb::PlaybackSession session{realtimeCaps};
-        auto entry = ok(pb::PlaybackSource::fromGameplayPacked(
+        auto entry = ok(cuexis::playback::experimental::fromGameplayPacked(
             "compiled.realtime", "gameplay/realtime", std::vector<std::byte>{realtimeBytes},
             configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
         auto pending = session.prepareLoad(std::move(entry), pb::PlaybackMode::ChartClock);
@@ -2493,20 +2495,23 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
                                          false,
                                          false,
                                          false};
-        auto started = session.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping, execution,
-                                                     "test.clock");
+        auto started = cuexis::playback::experimental::beginRealtimeGameplay(
+            session, {1000, 100, 64, "", true}, mapping, execution, "test.clock");
         if (!started)
             UNSCOPED_INFO(started.error().code() << ": " << started.error().message());
         REQUIRE(started);
         auto buffer = ok(pb::experimental::prepareGameplaySettlementBuffer(session));
-        auto lag = session.gameplayExecutionLag(pb::GameplayTick{3000000});
+        auto lag = cuexis::playback::experimental::gameplayExecutionLag(session,
+                                                                        pb::GameplayTick{3000000});
         REQUIRE(lag);
         CHECK(lag->clockHorizon == pb::GameplayTick{3000000});
-        auto control = session.controlGameplay(pb::GameplayControl::Stop);
+        auto control =
+            cuexis::playback::experimental::controlGameplay(session, pb::GameplayControl::Stop);
         REQUIRE_FALSE(control);
         CHECK(control.error().code() == "playback.gameplay.invalid");
         CHECK(reason(control.error()) == "compiled_control_unsupported");
-        auto resetControl = session.controlGameplay(pb::GameplayControl::Reset);
+        auto resetControl =
+            cuexis::playback::experimental::controlGameplay(session, pb::GameplayControl::Reset);
         REQUIRE_FALSE(resetControl);
         CHECK(reason(resetControl.error()) == "compiled_control_unsupported");
 
@@ -2585,15 +2590,15 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         auto beatUsCaps = caps;
         beatUsCaps.ids.push_back("cuexis.gameplay.rpa.v1");
         pb::PlaybackSession beatUsSession{std::move(beatUsCaps)};
-        auto beatUsEntry = ok(pb::PlaybackSource::fromGameplayPacked(
+        auto beatUsEntry = ok(cuexis::playback::experimental::fromGameplayPacked(
             "compiled.beat-us", "gameplay/beat-us", std::vector<std::byte>{beatUsBytes},
             beatUsConfig, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
         auto beatUsPending =
             beatUsSession.prepareLoad(std::move(beatUsEntry), pb::PlaybackMode::ChartClock);
         REQUIRE(beatUsPending);
         REQUIRE(beatUsSession.commit(std::move(*beatUsPending)));
-        auto beatUsStart = beatUsSession.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping,
-                                                               execution, "test.clock");
+        auto beatUsStart = cuexis::playback::experimental::beginRealtimeGameplay(
+            beatUsSession, {1000, 100, 64, "", true}, mapping, execution, "test.clock");
         REQUIRE_FALSE(beatUsStart);
         CHECK(beatUsStart.error().code() == "playback.gameplay.invalid");
         CHECK(reason(beatUsStart.error()) == "execution_profile_mismatch");
@@ -2604,7 +2609,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
 
         // The reverse declaration mismatch: an RPA configuration over a native beat-us carrier
         // must not be accepted merely because engine[4] names RPA.
-        auto mismatchEntry = pb::PlaybackSource::fromGameplayPacked(
+        auto mismatchEntry = cuexis::playback::experimental::fromGameplayPacked(
             "compiled.mismatch", "gameplay/mismatch", std::vector<std::byte>{beatUsBytes},
             configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation);
         REQUIRE_FALSE(mismatchEntry);
@@ -2619,18 +2624,19 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         auto waitingCaps = caps;
         waitingCaps.ids.push_back("cuexis.gameplay.rpa.v1");
         pb::PlaybackSession waitingSession{std::move(waitingCaps)};
-        auto waitingEntry = ok(pb::PlaybackSource::fromGameplayPacked(
+        auto waitingEntry = ok(cuexis::playback::experimental::fromGameplayPacked(
             "compiled.waiting", "gameplay/realtime", std::vector<std::byte>{realtimeBytes},
             configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
         auto waitingPending =
             waitingSession.prepareLoad(std::move(waitingEntry), pb::PlaybackMode::ChartClock);
         REQUIRE(waitingPending);
         REQUIRE(waitingSession.commit(std::move(*waitingPending)));
-        REQUIRE(waitingSession.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping, execution,
-                                                     "test.clock"));
+        REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+            waitingSession, {1000, 100, 64, "", true}, mapping, execution, "test.clock"));
         auto waitingBuffer = ok(pb::experimental::prepareGameplaySettlementBuffer(waitingSession));
-        auto plainResume = waitingSession.resumeRealtimeGameplay(
-            pb::GameplayReconciliation{{0}, 0, 0, 0, {}}, execution, clock, 0, false, std::nullopt);
+        auto plainResume = cuexis::playback::experimental::resumeRealtimeGameplay(
+            waitingSession, pb::GameplayReconciliation{{0}, 0, 0, 0, {}}, execution, clock, 0,
+            false, std::nullopt);
         REQUIRE_FALSE(plainResume);
         CHECK(plainResume.error().code() == "playback.gameplay.invalid");
         CHECK(reason(plainResume.error()) == "compiled_resume_unsupported");
@@ -2694,7 +2700,7 @@ TEST_CASE("cuexis_rr_compiled_capsule_contract", "[playback][candidate][compiled
         };
         auto ownerDelivery = ok(pb::detail::FrameDelivery::create(ownerConfig.delivery));
         pb::detail::SessionOwner owner{ownerConfig, std::move(ownerDelivery)};
-        auto rollbackEntry = ok(pb::PlaybackSource::fromGameplayPacked(
+        auto rollbackEntry = ok(cuexis::playback::experimental::fromGameplayPacked(
             "compiled.start.rollback", "gameplay/realtime", std::vector<std::byte>{realtimeBytes},
             configuration, descriptors, provider, pb::GameplayPrepareIntent::Presentation));
         auto rollbackPending =

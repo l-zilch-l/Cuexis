@@ -1,3 +1,8 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "player_gameplay.hpp"
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include <array>
@@ -144,28 +149,28 @@ auto PlayerGameplay::step(playback::PlaybackSession& session, const PlayerInput&
     if (observations.empty())
         h += profile_.hStep;
     if (!observations.empty()) {
-        auto submitted = session.submitGameplay(observations);
+        auto submitted = cuexis::playback::experimental::submitGameplay(session, observations);
         if (!submitted)
             return core::unexpected(std::move(submitted.error()));
         sequence_ = sequence;
     }
-    auto advanced = session.advanceGameplay({h}, {t}, frame);
+    auto advanced = cuexis::playback::experimental::advanceGameplay(session, {h}, {t}, frame);
     if (!advanced)
         return core::unexpected(std::move(advanced.error()));
-    auto receipt = session.gameplayAdvanceReceipt();
+    auto receipt = cuexis::playback::experimental::gameplayAdvanceReceipt(session);
     if (!receipt)
         return core::unexpected(std::move(receipt.error()));
     if (receipt->error)
         return core::unexpected(*receipt->error);
     h_ = h;
     t_ = t;
-    auto result = session.queryGameplay();
+    auto result = cuexis::playback::experimental::queryGameplay(session);
     if (!result)
         return core::unexpected(std::move(result.error()));
-    auto archive = session.archiveGameplay();
+    auto archive = cuexis::playback::experimental::archiveGameplay(session);
     if (!archive)
         return core::unexpected(std::move(archive.error()));
-    auto replay = session.evaluateGameplayReplay(*archive);
+    auto replay = cuexis::playback::experimental::evaluateGameplayReplay(session, *archive);
     if (!replay)
         return core::unexpected(std::move(replay.error()));
     auto same = result->sameResult(replay->result);
@@ -181,13 +186,14 @@ auto PlayerGameplay::step(playback::PlaybackSession& session, const PlayerInput&
 }
 auto PlayerGameplay::seek(playback::PlaybackSession& session, playback::GameplayTick target,
                           const playback::RuntimeFrame& frame) -> core::Result<void> {
-    auto archive = session.archiveGameplay();
+    auto archive = cuexis::playback::experimental::archiveGameplay(session);
     if (!archive)
         return core::unexpected(std::move(archive.error()));
     auto cut = archive->cutAt(target);
     if (!cut)
         return core::unexpected(std::move(cut.error()));
-    auto restored = session.seekGameplay(*archive, target, *cut, {}, {target.value}, frame);
+    auto restored = cuexis::playback::experimental::seekGameplay(session, *archive, target, *cut,
+                                                                 {}, {target.value}, frame);
     if (restored) {
         h_ = target.value;
         t_ = target.value;

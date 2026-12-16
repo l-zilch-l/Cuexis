@@ -4,6 +4,8 @@
 
 #include "playback_candidate_internal.hpp"
 #include "playback_gameplay_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 #include <cuexis/playback/execution_host_access.hpp>
 #include <cuexis/playback/experimental/frame_layout.hpp>
@@ -157,8 +159,8 @@ void configureRealtimeContent(fixture::TestContent& content,
 void loadRealtimeContent(PlaybackSession& session, const ClockMappingConfiguration& clock) {
     fixture::TestContent content;
     configureRealtimeContent(content, clock);
-    auto prepared = session.prepareGameplayLoad(fixture::presentation(), PlaybackMode::ChartClock,
-                                                content.content());
+    auto prepared = cuexis::playback::experimental::prepareGameplayLoad(
+        session, fixture::presentation(), PlaybackMode::ChartClock, content.content());
     REQUIRE(prepared);
     REQUIRE(session.commit(std::move(*prepared)));
 }
@@ -183,7 +185,7 @@ void loadRealtimeContent(PlaybackSession& session, const ClockMappingConfigurati
 // before the content is unloaded so the retention assertion observes a real value.
 [[nodiscard]] auto seedConfirmedContext(PlaybackSession& session,
                                         const PreparedSemanticIdentity& identity) -> HostContext {
-    const auto owner = session.executionOwnerState();
+    const auto owner = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     REQUIRE(owner);
     ControlRequest pause;
     pause.context = HostContext{owner->sessionScope, 1, 1, 1, 1, 1, identity};
@@ -193,15 +195,18 @@ void loadRealtimeContent(PlaybackSession& session, const ClockMappingConfigurati
     pause.participants = {false, false, false, false};
     pause.target.context = pause.context;
     pause.target.commandOrdinal = 1;
-    const auto decision = session.acceptExecutionControl(pause);
+    const auto decision =
+        cuexis::playback::detail::ExecutionHostAccess::acceptExecutionControl(session, pause);
     REQUIRE(decision);
-    auto fence = session.enterExecutionFence(preparingProof(pause, *decision));
+    auto fence = cuexis::playback::detail::ExecutionHostAccess::enterExecutionFence(
+        session, preparingProof(pause, *decision));
     REQUIRE(fence);
     auto completed = preparingProof(pause, *decision);
     completed.status = ControlStatus::complete;
     completed.cleanupComplete = true;
     completed.softwareApplied = true;
-    REQUIRE(session.releaseExecutionFence(*fence, completed));
+    REQUIRE(cuexis::playback::detail::ExecutionHostAccess::releaseExecutionFence(session, *fence,
+                                                                                 completed));
     const auto state = CandidateMetadataAccess::candidateState(session);
     CHECK(state.confirmedHostContext);
     CHECK_FALSE(state.hostFence);
@@ -226,17 +231,19 @@ struct AcceptedClose final {
     close.participants = {false, true, false, false};
     close.target.context = close.context;
     close.target.commandOrdinal = commandOrdinal;
-    const auto owner = session.executionOwnerState();
+    const auto owner = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     REQUIRE(owner);
     close.target.participantGenerations[1] = owner->generation;
-    auto decision = session.acceptExecutionControl(close);
+    auto decision =
+        cuexis::playback::detail::ExecutionHostAccess::acceptExecutionControl(session, close);
     INFO((decision ? ""
                    : std::string{decision.error().code()} + ": " +
                          std::string{decision.error().message()}));
     REQUIRE(decision);
     AcceptedClose accepted{close, *decision, retireStep(close), std::nullopt};
     if (enterFence) {
-        auto fence = session.enterExecutionFence(preparingProof(close, *decision));
+        auto fence = cuexis::playback::detail::ExecutionHostAccess::enterExecutionFence(
+            session, preparingProof(close, *decision));
         REQUIRE(fence);
         accepted.fence = *fence;
     }
@@ -264,17 +271,19 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
 #endif
         CHECK(before.confirmedHostContext);
 
-        REQUIRE(session.retireExecutionStep(accepted.retire,
-                                            preparingProof(accepted.request, accepted.decision)));
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision)));
         REQUIRE(*session.state() == SessionState::Empty);
-        const auto retained = session.executionOwnerState();
+        const auto retained =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
         REQUIRE(retained);
         REQUIRE(retained->fence);
         CHECK(*retained->fence == *accepted.fence);
         REQUIRE(retained->acceptedControl);
         CHECK(*retained->acceptedControl == accepted.request);
-        REQUIRE(session.executionFence());
-        CHECK(*session.executionFence() == *accepted.fence);
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::executionFence(session));
+        CHECK(*cuexis::playback::detail::ExecutionHostAccess::executionFence(session) ==
+              *accepted.fence);
         const auto state = CandidateMetadataAccess::candidateState(session);
         CHECK(state.hostFence);
         CHECK(state.acceptedHostControl);
@@ -288,9 +297,10 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
 
         // A repeated retire still matches the retained accepted proof and changes nothing.
         const auto generation = retained->generation;
-        REQUIRE(session.retireExecutionStep(accepted.retire,
-                                            preparingProof(accepted.request, accepted.decision)));
-        CHECK(session.executionOwnerState()->generation == generation);
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision)));
+        CHECK(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)
+                  ->generation == generation);
         auto closeStep = accepted.retire;
         closeStep.key.phase = StepPhase::close;
         REQUIRE(ExecutionHostAccess::validateExecutionControlProof(
@@ -304,17 +314,19 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         const auto identity = session.semanticIdentity();
         REQUIRE(identity);
         const auto confirmed = seedConfirmedContext(session, *identity);
-        const auto scope = session.executionOwnerState()->sessionScope;
+        const auto scope =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)
+                ->sessionScope;
         const GameplayExecutionContext execution{scope, 1, 1};
-        REQUIRE(session.beginRealtimeGameplay({1'000'000, 10, 64, "", true}, clock, execution,
-                                              "lifecycle.clock"));
+        REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+            session, {1'000'000, 10, 64, "", true}, clock, execution, "lifecycle.clock"));
         const auto now = std::chrono::duration_cast<std::chrono::microseconds>(
                              std::chrono::steady_clock::now().time_since_epoch())
                              .count();
         const auto eof = endOfStream("lifecycle.clock", execution.clockSegment, now);
-        auto tail =
-            session.beginRealtimeTail(eof, execution.clockSegment + 1,
-                                      {{1, 1}, 100'000, 0, "explicit lifecycle tail", true}, now);
+        auto tail = cuexis::playback::experimental::beginRealtimeTail(
+            session, eof, execution.clockSegment + 1,
+            {{1, 1}, 100'000, 0, "explicit lifecycle tail", true}, now);
         INFO((tail
                   ? ""
                   : std::string{tail.error().code()} + ": " + std::string{tail.error().message()}));
@@ -327,8 +339,8 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         const auto seeded = CandidateMetadataAccess::candidateState(session);
         CHECK(seeded.executionMapping);
         CHECK(seeded.tailTransition);
-        REQUIRE(session.retireExecutionStep(accepted.retire,
-                                            preparingProof(accepted.request, accepted.decision)));
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision)));
         const auto state = CandidateMetadataAccess::candidateState(session);
         CHECK(state.hostFence);
         CHECK(state.acceptedHostControl);
@@ -346,22 +358,24 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         auto context = confirmed;
         ++context.controlSequence;
         auto accepted = acceptClose(session, context, 2, 2, true);
-        REQUIRE(session.retireExecutionStep(accepted.retire,
-                                            preparingProof(accepted.request, accepted.decision)));
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision)));
 
         const auto completed = completedCloseProof(accepted.request, accepted.decision);
-        REQUIRE(session.releaseExecutionFence(*accepted.fence, completed));
-        const auto terminal = session.executionOwnerState();
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::releaseExecutionFence(
+            session, *accepted.fence, completed));
+        const auto terminal =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
         REQUIRE(terminal);
         CHECK_FALSE(terminal->fence);
         CHECK_FALSE(terminal->acceptedControl);
-        CHECK_FALSE(session.executionFence());
+        CHECK_FALSE(cuexis::playback::detail::ExecutionHostAccess::executionFence(session));
         const auto state = CandidateMetadataAccess::candidateState(session);
         CHECK_FALSE(state.hostFence);
         CHECK_FALSE(state.acceptedHostControl);
         CHECK_FALSE(state.confirmedHostContext);
-        auto stale = session.retireExecutionStep(
-            accepted.retire, preparingProof(accepted.request, accepted.decision));
+        auto stale = cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision));
         REQUIRE_FALSE(stale);
         CHECK(stale.error().code() == "host.rpa.context_stale");
     }
@@ -385,22 +399,26 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         directed.participants = {false, false, false, false};
         directed.target.context = directed.context;
         directed.target.commandOrdinal = 2;
-        const auto directedDecision = session.acceptExecutionControl(directed);
+        const auto directedDecision =
+            cuexis::playback::detail::ExecutionHostAccess::acceptExecutionControl(session,
+                                                                                  directed);
         REQUIRE(directedDecision);
-        auto fence = session.enterExecutionFence(preparingProof(directed, *directedDecision));
+        auto fence = cuexis::playback::detail::ExecutionHostAccess::enterExecutionFence(
+            session, preparingProof(directed, *directedDecision));
         REQUIRE(fence);
 
         auto closeContext = pause;
         ++closeContext.controlSequence;
         auto accepted = acceptClose(session, closeContext, 3, 3, false);
-        REQUIRE(session.retireExecutionStep(accepted.retire,
-                                            preparingProof(accepted.request, accepted.decision)));
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision)));
         REQUIRE(*session.state() == SessionState::Empty);
-        REQUIRE(session.executionFence());
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::executionFence(session));
 
-        REQUIRE(session.completeExecutionClose(
-            *fence, completedCloseProof(accepted.request, accepted.decision)));
-        const auto terminal = session.executionOwnerState();
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::completeExecutionClose(
+            session, *fence, completedCloseProof(accepted.request, accepted.decision)));
+        const auto terminal =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
         REQUIRE(terminal);
         CHECK_FALSE(terminal->fence);
         CHECK_FALSE(terminal->acceptedControl);
@@ -409,8 +427,8 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         CHECK_FALSE(state.acceptedHostControl);
         CHECK_FALSE(state.confirmedHostContext);
         // A second acknowledgement has no fence left and is not admitted as another terminal.
-        CHECK_FALSE(session.completeExecutionClose(
-            *fence, completedCloseProof(accepted.request, accepted.decision)));
+        CHECK_FALSE(cuexis::playback::detail::ExecutionHostAccess::completeExecutionClose(
+            session, *fence, completedCloseProof(accepted.request, accepted.decision)));
     }
 
     SECTION("a new content commit rejects the old proof") {
@@ -418,27 +436,31 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         loadPresentation(session, false);
         const auto identity = session.semanticIdentity();
         REQUIRE(identity);
-        const auto owner = session.executionOwnerState();
+        const auto owner =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
         REQUIRE(owner);
         auto context = HostContext{owner->sessionScope, 1, 1, 1, 1, 1, *identity};
         auto accepted = acceptClose(session, context, 1, 1, false);
-        REQUIRE(session.retireExecutionStep(accepted.retire,
-                                            preparingProof(accepted.request, accepted.decision)));
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision)));
         REQUIRE(*session.state() == SessionState::Empty);
-        REQUIRE(session.executionOwnerState()->acceptedControl);
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)
+                    ->acceptedControl);
 
         REQUIRE(session.loadChart(replacementChart));
         const auto replacement = session.semanticIdentity();
         REQUIRE(replacement);
         CHECK_FALSE(*replacement == *identity);
-        const auto generation = session.executionOwnerState()->generation;
+        const auto generation =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)->generation;
 
-        auto stale = session.retireExecutionStep(
-            accepted.retire, preparingProof(accepted.request, accepted.decision));
+        auto stale = cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision));
         REQUIRE_FALSE(stale);
         CHECK(stale.error().code() == "host.rpa.context_stale");
         CHECK(stale.error().message() == "Accepted control belongs to replaced content");
-        CHECK(session.executionOwnerState()->generation == generation);
+        CHECK(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)
+                  ->generation == generation);
         CHECK(*session.state() == SessionState::Ready);
 
         auto closeStep = accepted.retire;
@@ -454,14 +476,15 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         loadPresentation(session, false);
         const auto identity = session.semanticIdentity();
         REQUIRE(identity);
-        const auto owner = session.executionOwnerState();
+        const auto owner =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
         REQUIRE(owner);
         auto context = HostContext{owner->sessionScope, 1, 1, 1, 1, 1, *identity};
         auto accepted = acceptClose(session, context, 1, 1, false);
-        REQUIRE(session.retireExecutionStep(accepted.retire,
-                                            preparingProof(accepted.request, accepted.decision)));
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision)));
         REQUIRE(*session.state() == SessionState::Empty);
-        REQUIRE_FALSE(session.executionFence());
+        REQUIRE_FALSE(cuexis::playback::detail::ExecutionHostAccess::executionFence(session));
 
         auto closeStep = accepted.retire;
         closeStep.key.phase = StepPhase::close;
@@ -476,7 +499,8 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         REQUIRE(*started);
         REQUIRE(ledger->complete(StepReceipt{closeStep, StepStatus::applied, {}, {}}));
 
-        REQUIRE(session.executionOwnerState()->acceptedControl);
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)
+                    ->acceptedControl);
         REQUIRE(ExecutionHostAccess::validateExecutionControlBinding(session, closeStep));
         const auto actual = ledger->query(closeStep.key);
         REQUIRE(actual);
@@ -486,10 +510,12 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
 
         // The explicit no-fence terminal acknowledges the accepted identity and drops it.
         REQUIRE(session.unload());
-        CHECK_FALSE(session.executionOwnerState()->acceptedControl);
+        CHECK_FALSE(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)
+                        ->acceptedControl);
         CHECK_FALSE(CandidateMetadataAccess::candidateState(session).acceptedHostControl);
         // A repeated confirmation finds no session identity and relies on the applied record.
-        CHECK_FALSE(session.executionOwnerState()->acceptedControl);
+        CHECK_FALSE(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)
+                        ->acceptedControl);
         CHECK(ledger->query(closeStep.key)->status == StepStatus::applied);
 
         // An unaccepted Close has neither a matching identity nor a ledger record: it stays stale.
@@ -513,12 +539,13 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         loadPresentation(session, false);
         const auto identity = session.semanticIdentity();
         REQUIRE(identity);
-        const auto owner = session.executionOwnerState();
+        const auto owner =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
         REQUIRE(owner);
         auto context = HostContext{owner->sessionScope, 1, 1, 1, 1, 1, *identity};
         auto accepted = acceptClose(session, context, 1, 1, false);
-        REQUIRE(session.retireExecutionStep(accepted.retire,
-                                            preparingProof(accepted.request, accepted.decision)));
+        REQUIRE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, accepted.retire, preparingProof(accepted.request, accepted.decision)));
 
         auto suspended = completedCloseProof(accepted.request, accepted.decision);
         suspended.status = ControlStatus::suspended;
@@ -527,7 +554,8 @@ TEST_CASE("rr_session_unload_lifecycle", "[playback][rpa][lifecycle][f508]") {
         // The accepted identity still matches, so the terminal is pending rather than stale and the
         // retained cleanup state survives for a later Close acknowledgement.
         REQUIRE(ExecutionHostAccess::validateExecutionControlBinding(session, accepted.retire));
-        const auto retained = session.executionOwnerState();
+        const auto retained =
+            cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
         REQUIRE(retained);
         REQUIRE(retained->acceptedControl);
         CHECK(*retained->acceptedControl == accepted.request);

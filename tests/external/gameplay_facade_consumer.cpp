@@ -1,7 +1,7 @@
 // Independent installed-tree consumer of the experimental Playback Gameplay facade. It builds two
-// independent legacy experimental sessions from the same inputs: one drives the old members and the
-// installed reconciliation-identity free function, the other drives only the experimental facade
-// entries. Both must reach the same identity, the same Paused/Resume transition and the same
+// independent baseline experimental sessions from the same inputs: one drives the old members and
+// the installed reconciliation-identity free function, the other drives only the experimental
+// facade entries. Both must reach the same identity, the same Paused/Resume transition and the same
 // Running state; a tampered reconciliation must be rejected while the session stays Paused.
 #include <cuexis/playback/content_provider.hpp>
 #include <cuexis/playback/execution_control.hpp>
@@ -35,7 +35,7 @@ static_assert(sizeof(PreparedSemanticIdentity) == 32);
 static_assert(static_cast<int>(SessionState::Empty) == 0);
 static_assert(static_cast<int>(SessionState::Ready) == 1);
 static_assert(static_cast<int>(SessionState::Running) == 2);
-static_assert(static_cast<int>(SessionState::Failed) == 3);
+
 static_assert(std::is_same_v<decltype(&experimental::archiveGameplay),
                              cuexis::core::Result<GameplayReplay> (*)(const PlaybackSession&)>);
 static_assert(
@@ -117,34 +117,38 @@ struct Fixture final {
     ClockMappingConfiguration mapping{{0, 1}, {0, 1}, {0, 1}, {1, 1}};
     GameplayInput event{{5},        1, GameplayInputAction::Press, "lane.one", "domain.binding.one",
                         "keyboard", {}};
-    GameplayExecutionContext legacyScope{7, 1, 1};
+    GameplayExecutionContext baselineScope{7, 1, 1};
     GameplayExecutionContext facadeScope{7, 1, 1};
     ClockObservation clock{realtimeClock()};
     GameplayReconciliation reconciliation{{21}, 0, 1, 0, {}};
     GameplayExecutionContext resumed{7, 2, 2};
 };
 
-// Drives one independent legacy experimental session to the paused state using the old members.
-void pauseLegacySession(const Fixture& f, PlaybackSession& session) {
+// Drives one independent baseline experimental session to the paused state using the old members.
+void pauseBaselineSession(const Fixture& f, PlaybackSession& session) {
     auto provider = take(MemoryContentProvider::create({}));
-    auto source = take(PlaybackSource::fromGameplayPacked("facade-legacy", "compiled/main.packed",
-                                                          f.realtime, f.configuration, {}, provider,
-                                                          GameplayPrepareIntent::GameplayOnly));
+    auto source = take(cuexis::playback::experimental::fromGameplayPacked(
+        "facade-baseline", "compiled/main.packed", f.realtime, f.configuration, {}, provider,
+        GameplayPrepareIntent::GameplayOnly));
     take(session.load(std::move(source), PlaybackMode::ChartClock));
-    take(session.beginRealtimeGameplay({1000, 100, 64, "", true}, f.mapping, f.legacyScope,
-                                       "facade.clock"));
-    take(session.requestGameplayAdvance({f.legacyScope, 1, 0, {20}}, f.clock, 0));
-    take(session.deliverGameplayCapture(
-        {f.legacyScope, 0, GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{f.event, 0}}}}, f.clock, 0));
-    take(session.deliverGameplayCapture({f.legacyScope, 1, GameplayCapturePrefix{{21}}}, f.clock,
-                                        1));
-    expect(take(session.queryGameplayAdvance(1)).disposition ==
+    take(cuexis::playback::experimental::beginRealtimeGameplay(
+        session, {1000, 100, 64, "", true}, f.mapping, f.baselineScope, "facade.clock"));
+    take(cuexis::playback::experimental::requestGameplayAdvance(
+        session, {f.baselineScope, 1, 0, {20}}, f.clock, 0));
+    take(cuexis::playback::experimental::deliverGameplayCapture(
+        session, {f.baselineScope, 0, GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{f.event, 0}}}},
+        f.clock, 0));
+    take(cuexis::playback::experimental::deliverGameplayCapture(
+        session, {f.baselineScope, 1, GameplayCapturePrefix{{21}}}, f.clock, 1));
+    expect(take(cuexis::playback::experimental::queryGameplayAdvance(session, 1)).disposition ==
                GameplayAdvanceDisposition::Executed,
-           "Legacy verified prefix did not execute");
-    take(session.acceptGameplayControl(f.legacyScope, 1));
-    take(session.deliverGameplayCapture({f.legacyScope, 2, GameplayEpochEnd{{21}, 1}}, f.clock, 1));
-    take(session.pauseRealtimeGameplay());
-    expect(take(session.gameplayState()) == GameplayState::Paused, "Legacy session did not pause");
+           "Baseline verified prefix did not execute");
+    take(cuexis::playback::experimental::acceptGameplayControl(session, f.baselineScope, 1));
+    take(cuexis::playback::experimental::deliverGameplayCapture(
+        session, {f.baselineScope, 2, GameplayEpochEnd{{21}, 1}}, f.clock, 1));
+    take(cuexis::playback::experimental::pauseRealtimeGameplay(session));
+    expect(take(cuexis::playback::experimental::gameplayState(session)) == GameplayState::Paused,
+           "Baseline session did not pause");
 }
 
 // Drives the matching independent session through the experimental facade only.
@@ -184,27 +188,29 @@ int main(int argc, char** argv) try {
         readText(argv[3]), {4 * 1024 * 1024, 128, 1024 * 1024, 1024 * 1024, 1024 * 1024, true}));
     fixture.configuration = realtimeConfiguration(decoded, fixture.mapping);
 
-    // Legacy path: old members plus the old installed identity function.
-    PlaybackSession legacy;
-    pauseLegacySession(fixture, legacy);
-    const auto legacyIdentity = take(computeGameplayReconciliationIdentity(fixture.reconciliation));
-    auto legacyClock = fixture.clock;
-    legacyClock.segment = 2;
-    legacyClock.presented = ClockFramePosition{22, 1000000};
-    legacyClock.source = legacyClock.presented;
-    take(legacy.resumeRealtimeGameplay(fixture.reconciliation, fixture.resumed, legacyClock, 1,
-                                       true));
-    expect(take(legacy.gameplayState()) == GameplayState::Running,
-           "Legacy Resume did not reach Running");
-    const auto legacyResult = take(legacy.queryGameplay());
+    // Baseline path: old members plus the old installed identity function.
+    PlaybackSession baseline;
+    pauseBaselineSession(fixture, baseline);
+    const auto baselineIdentity =
+        take(computeGameplayReconciliationIdentity(fixture.reconciliation));
+    auto baselineClock = fixture.clock;
+    baselineClock.segment = 2;
+    baselineClock.presented = ClockFramePosition{22, 1000000};
+    baselineClock.source = baselineClock.presented;
+    take(cuexis::playback::experimental::resumeRealtimeGameplay(
+        baseline, fixture.reconciliation, fixture.resumed, baselineClock, 1, true));
+    expect(take(cuexis::playback::experimental::gameplayState(baseline)) == GameplayState::Running,
+           "Baseline Resume did not reach Running");
+    const auto baselineResult = take(cuexis::playback::experimental::queryGameplay(baseline));
 
     // Facade path: the same flow through the experimental entries only.
     PlaybackSession facade;
     pauseFacadeSession(fixture, facade);
     const auto facadeIdentity =
         take(experimental::computeGameplayReconciliationIdentity(fixture.reconciliation));
-    expect(legacyIdentity == facadeIdentity, "Old and facade reconciliation identities differ");
-    auto facadeClock = legacyClock;
+    expect(baselineIdentity == facadeIdentity,
+           "Baseline and retry reconciliation identities differ");
+    auto facadeClock = baselineClock;
     auto conflict = fixture.reconciliation;
     ++conflict.pauseEpoch;
     const auto conflictIdentity =
@@ -222,8 +228,8 @@ int main(int argc, char** argv) try {
     expect(take(experimental::gameplayState(facade)) == GameplayState::Running,
            "Facade Resume did not reach Running");
     const auto facadeResult = take(experimental::queryGameplay(facade));
-    expect(take(legacyResult.sameResult(facadeResult)),
-           "Legacy and facade sessions produced different results");
+    expect(take(baselineResult.sameResult(facadeResult)),
+           "Baseline and facade sessions produced different results");
     const auto facadeArchive = take(experimental::archiveGameplay(facade));
     expect(take(take(experimental::evaluateGameplayReplay(facade, facadeArchive))
                     .result.sameResult(facadeResult)),

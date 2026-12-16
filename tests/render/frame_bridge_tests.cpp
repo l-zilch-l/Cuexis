@@ -7,11 +7,15 @@
 #include "lifecycle_probe_entry.hpp"
 #include "presentation_fixture.hpp"
 #include <cuexis/playback/frame_layout_access.hpp>
+#include <cuexis/playback/prepared_presentation_access.hpp>
+#include <cuexis_internal/gl_delete_probe.hpp>
+#include <cuexis_internal/gpu_storage_observer.hpp>
 #include <cuexis_internal/pixel_probe.hpp>
 
 #include <cuexis/platform_sdl/sdl_runtime.hpp>
 #include <cuexis/platform_sdl/sdl_window.hpp>
 #include <cuexis/playback/experimental/frame_layout.hpp>
+#include <cuexis/render/render_scene.hpp>
 #include <cuexis/render_opengl/experimental/frame_layout.hpp>
 #include <cuexis/render_opengl/open_gl_backend.hpp>
 
@@ -32,6 +36,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -241,6 +246,13 @@ auto runRenderOpenGlLifecycleProbe(std::string_view mode, std::string_view marke
 TEST_CASE("rr_frame_layout_gl_bridge", "[render][opengl][frame-layout][bridge]") {
     const auto fixture = requireGlFixture();
     auto& backend = fixture->backend;
+    constexpr cuexis::render::Color startupColor{0.06F, 0.06F, 0.08F, 1.F};
+    REQUIRE(backend.presentStartupClear(startupColor, 320, 240));
+    CHECK_FALSE(backend.present());
+    CHECK_FALSE(backend.hasActivePresentation());
+    const auto invalidClear = backend.presentStartupClear({-1.F, 0.F, 0.F, 1.F}, 320, 240);
+    REQUIRE_FALSE(invalidClear);
+    CHECK(invalidClear.error().code() == "render.opengl.invalid_frame");
 
     cuexis::playback::PlaybackSession session;
     auto source = cuexis::playback::PlaybackSource::fromFilesystemProject(
@@ -249,8 +261,9 @@ TEST_CASE("rr_frame_layout_gl_bridge", "[render][opengl][frame-layout][bridge]")
     auto prepared =
         session.prepareLoad(std::move(*source), cuexis::playback::PlaybackMode::ChartClock);
     REQUIRE(prepared.has_value());
-    auto input = prepared->materializePresentation(
-        backend.capabilities(), {}, backend.identity().instance, backend.identity().generation, 1);
+    auto input = cuexis::playback::detail::PreparedPresentationAccess::build(
+        *prepared, backend.capabilities(), {}, backend.identity().instance,
+        backend.identity().generation, 1);
     REQUIRE(input.has_value());
 
     const std::array<FrameFraming, 2> table{FrameFraming{AspectRatio{7, 3}, 1.0},
@@ -275,8 +288,14 @@ TEST_CASE("rr_frame_layout_gl_bridge", "[render][opengl][frame-layout][bridge]")
 
     auto gpu = cuexis::render_opengl::experimental::prepareLaidOutOwned(backend, *input, table);
     REQUIRE(gpu.has_value());
+    const auto pendingClear = backend.presentStartupClear(startupColor, 320, 240);
+    REQUIRE_FALSE(pendingClear);
+    CHECK(pendingClear.error().code() == "render.opengl.startup_already_active");
     REQUIRE(backend.accepts(*gpu).has_value());
     backend.activate(std::move(*gpu));
+    const auto activeClear = backend.presentStartupClear(startupColor, 320, 240);
+    REQUIRE_FALSE(activeClear);
+    CHECK(activeClear.error().code() == "render.opengl.startup_already_active");
 
     GlObjectPool objects;
     const auto borrowedFramebuffer =
@@ -432,8 +451,9 @@ TEST_CASE("rr_borrowed_gl_owner_probe", "[render][opengl][frame-layout][borrowed
     auto prepared =
         session.prepareLoad(std::move(*source), cuexis::playback::PlaybackMode::ChartClock);
     REQUIRE(prepared.has_value());
-    auto input = prepared->materializePresentation(
-        backend.capabilities(), {}, backend.identity().instance, backend.identity().generation, 1);
+    auto input = cuexis::playback::detail::PreparedPresentationAccess::build(
+        *prepared, backend.capabilities(), {}, backend.identity().instance,
+        backend.identity().generation, 1);
     REQUIRE(input.has_value());
     const std::array framings{FrameFraming{AspectRatio{1, 1}, 1.0}};
     REQUIRE(cuexis::playback::detail::FrameLayoutAccess::attachFramings(*prepared, framings));
@@ -679,6 +699,142 @@ TEST_CASE("rr_frame_capabilities_initialization", "[render][opengl][capabilities
     CHECK(afterInit.version == ownerSet.version);
     CHECK(afterInit.maxTextureDimension == ownerSet.maxTextureDimension);
     CHECK(afterInit.hostExtensionIds == ownerSet.hostExtensionIds);
+}
+
+namespace {
+
+using cuexis::render_opengl::test_only::GlDeleteProbe;
+
+enum class UploadSlot { Active, Pending, Retired };
+
+// Each upload has a separate Playback owner. Once this scope exits only the actual backend
+// resource set can keep the observed CPU resource alive, even if presentation_ is leaked.
+auto uploadForRelease(cuexis::render_opengl::OpenGlBackend& backend, UploadSlot slot)
+    -> std::weak_ptr<const cuexis::playback::PortableResource> {
+    cuexis::playback::PlaybackSession session;
+    auto source = cuexis::playback::PlaybackSource::fromFilesystemProject(
+        std::filesystem::path{CUEXIS_SOURCE_DIR} / "assets/projects/stage3_project");
+    REQUIRE(source.has_value());
+    auto prepared =
+        session.prepareLoad(std::move(*source), cuexis::playback::PlaybackMode::ChartClock);
+    REQUIRE(prepared.has_value());
+    const auto* manifest = prepared->presentationManifest();
+    REQUIRE(manifest != nullptr);
+    REQUIRE_FALSE(manifest->entries.empty());
+    const auto resource =
+        prepared->acquirePresentationResource(manifest->entries.front().reference);
+    REQUIRE(resource.has_value());
+
+    // Use the concrete candidate: the interface candidate detaches on destruction and
+    // releaseWithoutCurrentContext correctly refuses to invalidate a live interface lease.
+    auto gpu = backend.preparePresentation(*prepared, {.enableDebugPass = true});
+    REQUIRE(gpu.has_value());
+    REQUIRE(gpu->valid());
+    if (slot == UploadSlot::Active) {
+        REQUIRE(session.commit(std::move(*prepared)).has_value());
+        backend.activatePresentation(std::move(*gpu));
+        REQUIRE(backend.hasActivePresentation());
+        REQUIRE(backend.resize(320, 240).has_value());
+        const auto frame = session.extractFrame({320, 240});
+        REQUIRE(frame.has_value());
+        cuexis::render::RenderScene scene;
+        REQUIRE(scene.addDebugLine({0.F, 0.F, 0.F}, {1.F, 0.F, 0.F}, {1.F, 0.F, 0.F, 1.F}));
+        const auto draw = backend.submit(*frame, &scene);
+        REQUIRE(draw.has_value());
+        REQUIRE(draw->debugCommandCount == 1);
+        REQUIRE(backend.present().has_value());
+    } else if (slot == UploadSlot::Retired) {
+        backend.discardPresentation(std::move(*gpu));
+        REQUIRE_FALSE(gpu->valid());
+    }
+    return *resource;
+}
+
+} // namespace
+
+TEST_CASE("OpenGL drops CPU ownership when its context cannot be made current",
+          "[render][opengl][lifecycle]") {
+    const auto fixture = requireGlFixture();
+    auto& backend = fixture->backend;
+#if defined(CUEXIS_ALLOCATION_LIFETIME_OBSERVER)
+    using cuexis::render_opengl::test_only::GpuStorage;
+    const auto baseCount = GpuStorage::count;
+    const auto baseBytes = GpuStorage::bytes;
+#endif
+    const auto active = uploadForRelease(backend, UploadSlot::Active);
+    // Preparing another candidate drains retired, so exercise the two reachable pairs separately.
+    std::weak_ptr<const cuexis::playback::PortableResource> second;
+    SECTION("active and pending") {
+        second = uploadForRelease(backend, UploadSlot::Pending);
+    }
+    SECTION("active and retired") {
+        second = uploadForRelease(backend, UploadSlot::Retired);
+    }
+    REQUIRE(active.use_count() == 1);
+    REQUIRE(second.use_count() == 1);
+#if defined(CUEXIS_ALLOCATION_LIFETIME_OBSERVER)
+    // Two mesh VBO/EBO pairs, two textures and one submitted debug VBO.
+    REQUIRE(GpuStorage::count == baseCount + 7);
+    const auto liveBytes = GpuStorage::bytes;
+    REQUIRE(liveBytes > baseBytes);
+#endif
+
+    auto* window = SDL_GL_GetCurrentWindow();
+    const auto owner = SDL_GL_GetCurrentContext();
+    REQUIRE(window != nullptr);
+    REQUIRE(owner != nullptr);
+    const std::unique_ptr<std::remove_pointer_t<SDL_GLContext>, decltype(&SDL_GL_DestroyContext)>
+        foreign{SDL_GL_CreateContext(window), &SDL_GL_DestroyContext};
+    REQUIRE(foreign != nullptr);
+    REQUIRE(foreign.get() != owner);
+    REQUIRE(SDL_GL_GetCurrentContext() == foreign.get());
+
+    const GlDeleteProbe deletes;
+    const auto wrongThread =
+        std::async(std::launch::async, [&backend] { return backend.close(); }).get();
+    REQUIRE_FALSE(wrongThread.has_value());
+    CHECK(wrongThread.error().code() == "render.opengl.not_main_thread");
+    REQUIRE(backend.hasActivePresentation());
+    REQUIRE_FALSE(active.expired());
+    REQUIRE_FALSE(second.expired());
+    REQUIRE(deletes.total() == 0);
+#if defined(CUEXIS_ALLOCATION_LIFETIME_OBSERVER)
+    CHECK(GpuStorage::count == baseCount + 7);
+    CHECK(GpuStorage::bytes == liveBytes);
+#endif
+    REQUIRE(OpenGlDiagnosticsAccess::releaseWithoutCurrentContext(backend));
+    CHECK_FALSE(backend.hasActivePresentation());
+    CHECK(active.expired());
+    CHECK(second.expired());
+    CHECK(SDL_GL_GetCurrentContext() == foreign.get());
+    CHECK(deletes.total() == 0);
+#if defined(CUEXIS_ALLOCATION_LIFETIME_OBSERVER)
+    CHECK(GpuStorage::count == baseCount);
+    CHECK(GpuStorage::bytes == baseBytes);
+#endif
+    CHECK_FALSE(OpenGlDiagnosticsAccess::releaseWithoutCurrentContext(backend));
+    CHECK(backend.close().has_value());
+    CHECK(backend.close().has_value());
+    CHECK(SDL_GL_GetCurrentContext() == foreign.get());
+    CHECK(deletes.total() == 0);
+}
+
+TEST_CASE("OpenGL owner close deletes the uploaded objects exactly once",
+          "[render][opengl][lifecycle]") {
+    const auto fixture = requireGlFixture();
+    auto& backend = fixture->backend;
+    const auto active = uploadForRelease(backend, UploadSlot::Active);
+    REQUIRE_FALSE(active.expired());
+    const GlDeleteProbe deletes;
+    REQUIRE(backend.close().has_value());
+    CHECK(active.expired());
+    CHECK(deletes.programs == 2); // Presentation and debug pipelines.
+    CHECK(deletes.arrays == 2);
+    CHECK(deletes.buffers == 3); // Mesh vertices, indices and debug vertices.
+    CHECK(deletes.textures == 1);
+    const auto deleted = deletes.total();
+    REQUIRE(backend.close().has_value());
+    CHECK(deletes.total() == deleted);
 }
 
 TEST_CASE("rr_frame_lifecycle_after_close", "[render][opengl][lifecycle]") {

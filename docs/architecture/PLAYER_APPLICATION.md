@@ -217,9 +217,15 @@ Player，并要求 `--bogus`、缺失 chart 参数与不可读 chart 分别返�
 
 实时游玩时左右键经同一命令表拒绝，返回 `player.command.seek_gameplay_unsupported`。显式测试模式的历史回放有独立的归档检查。
 
+普通音频定位使用 `reverseSeekSourcePositionFromMs`，将目标与谱面偏移分别换算为整数微秒，正负半微秒都向远离零的方向取整，再加输出校正。无法表示为有符号 64 位微秒的输入在调用音频设备前返回 `player.command.seek_outside`。加法仍使用原有的溢出检查。
+
+实时重开已切换新局、首帧显示前再次丢失可绘制窗口时，先确认暂停并停止采集。恢复时只为该局生成首帧；画面显示后等待显式继续。等待期间可退出，不重复重开、读取来源或结算上一局。等待暂停回执时继续处理窗口事件，退出时由关闭流程收束原请求。旧局排队的空格不能恢复新局。
+
+实时恢复已激活音频、后续确认失败时，宿主立即向音频线程请求停止，保留最初的恢复错误。未确认的请求仍由关闭流程负责，宿主保持挂起。
+
 暂停时按空格会恢复播放，播放时按空格暂停。空状态下按空格或 Seek 会被命令表拒绝，只记警告。SDL 只对持有键盘焦点的窗口上报按键，所以自动化验证需要先把窗口提到前台。
 
-诊断内容和正式内容在同一次 `submit` 里：调试轴走 `snapshot_scene.cpp` 的后端无关 `RenderScene`，正式内容走同一 `FrameSnapshot`。正式提交使用 `IPresentationRenderer::submit` 和 `present`。控制循环不调用 `renderPresentationFrame`。
+诊断内容和正式内容在同一次 `submit` 里：调试轴走 `snapshot_scene.cpp` 的后端无关 `RenderScene`，正式内容走同一 `FrameSnapshot`。正式提交使用 `IPresentationRenderer::submit` 和 `present`。启动时窗口外壳用 `presentStartupClear` 清屏并交换窗口；该入口不接收场景或快照，正式表现激活后拒绝调用。
 
 ### 3.6 `player_smoke.cpp`
 
@@ -232,7 +238,7 @@ smoke 剧本不再自己调用 Session、renderer 或音频 seat 来完成内容
 | 帧 | 行为 |
 | --- | --- |
 | 0 | 校验不透明中心像素；最小化再恢复，比较 digest 和中心像素，并在最小化后 drawable 为 0 时验证零尺寸 `submit` 被拒绝 |
-| 1 | 先用 `renderPresentationFrame` 比较省略场景、空场景和正式提交的 debug summary，再校验透明纹理像素和 digest |
+| 1 | 用 `beforeLaidOutSubmit` 借用同一布局帧，比较省略场景、空场景和正式提交的 debug summary，再校验透明纹理像素和 digest |
 | 2 | 校验不可见帧没有 presentation draw，中心像素保持清屏色 |
 | 3 | 非法来源的 `Reload` 必须失败并保留活动 GPU cache。随后拒绝不支持的 presentation 请求和 legacy candidate，且不 commit |
 | 4 | 第二个 renderer candidate 必须因 outstanding candidate 被拒绝。然后 `Reload{RestartAtZero}` 提交并 activate，timeline 重置后从 chart time 0 再 advance |
@@ -244,13 +250,13 @@ smoke 剧本不再自己调用 Session、renderer 或音频 seat 来完成内容
 | 帧 | 行为 |
 | --- | --- |
 | 15 | `Pause`，等待 2 秒，时钟状态、帧号、位置和 discontinuity 必须保持，然后 `Play` |
-| 30 | `Seek{500}`。控制器用 `reverseSeekSourcePositionUs` 把 chart time 换回 source，再 `seekMs` |
+| 30 | `Seek{500}`。控制器用 `reverseSeekSourcePositionFromMs` 把 chart time 换回 source，再 `seekMs` |
 | 45 | `Stop` |
 | 46 | `Play` |
 | 55 | 显式坏来源的 `Reload` 必须失败，活动内容和音频 snapshot 保持不变 |
 | 60 | `Reload{KeepChartTime}`：准备替换内容、renderer candidate 和音频 replacement，激活音频后再 commit 和 activate。然后 reset timeline，替换 clip，再 advance 一次 |
 
-像素探针和 `renderPresentationFrame` 留在这份文件里，因为它们是 `OpenGlBackend` 的探针，不是 `IPresentationRenderer` 的正式帧入口。
+像素探针读取正式帧的观测值。两次布局探针均不交换窗口，正式提交完成后再比较摘要。
 
 ## 4. 窄接口
 

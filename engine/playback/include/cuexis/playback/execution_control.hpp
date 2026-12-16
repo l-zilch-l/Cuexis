@@ -6,6 +6,7 @@
 #include <cuexis/playback/presentation_candidate.hpp>
 namespace cuexis::playback {
 namespace detail {
+struct CandidateAccess;
 // Build-only execution-host coordination entry; declared here so the proof token can grant it
 // access to the private constructor without becoming an installed surface.
 struct ExecutionHostAccess;
@@ -162,6 +163,7 @@ class ExecutionFence final {
     friend auto operator==(const ExecutionFence&, const ExecutionFence&) -> bool = default;
 
   private:
+    friend struct detail::CandidateAccess;
     friend class PlaybackSession;
     friend struct detail::ExecutionHostAccess;
     ExecutionFence(std::uint64_t scope, std::uint64_t generation, std::uint64_t candidate,

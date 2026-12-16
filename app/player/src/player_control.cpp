@@ -1,3 +1,6 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#endif
 #include "player_control.hpp"
 
 #include "player_control_internal.hpp"
@@ -360,7 +363,7 @@ auto openConfiguredPlaybackSourceForLoadImpl(const PlayerOptions& options, bool 
                                 "Gameplay content requires an explicit entry path"});
             }
             CUEXIS_PLAYER_NOTE_SOURCE_READ(SourceFactory);
-            auto source = playback::PlaybackSource::fromFilesystemGameplayEntry(
+            auto source = playback::experimental::fromFilesystemGameplayEntry(
                 *options.projectPath, **requestedEntry, *gameplayConfiguration, b, graphBudget,
                 playback::GameplayPrepareIntent::Presentation);
             if (!source)
@@ -1072,13 +1075,10 @@ void PlayerController::publishFailure(std::string_view reason, PlayerFailureKind
         state_ == player_support::PlayerAppState::Playing) {
         // Freeze the run at its last observed position so a later D-14 repair can resume from the
         // interruption point instead of replaying from zero.
-        wasPlayingBeforePresentationFault_ = true;
-        chartResumeMs_ = lastFrame_.chartTimeMs;
-        if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_ != nullptr) {
-            if (auto paused = audioSeat_->transport().pause(); !paused) {
-                logger_.warn("player.command",
-                             "Freezing the run after a presentation fault failed");
-            }
+        wasPlayingBeforePresentationFault_ = stopPlaybackAfterFailure();
+        if (!wasPlayingBeforePresentationFault_) {
+            // A stopped or failed device cannot confirm a resumable picture-only freeze.
+            kind = PlayerFailureKind::Audio;
         }
     } else if (kind != PlayerFailureKind::Presentation) {
         wasPlayingBeforePresentationFault_ = false;
@@ -1093,20 +1093,28 @@ void PlayerController::publishFailure(std::string_view reason, PlayerFailureKind
                  std::string{"Application entered Failed: "} + std::string{reason});
 }
 
-void PlayerController::stopPlaybackAfterFailure() noexcept {
-    if (activeMode_ == playback::PlaybackMode::CuexisAudio && audioSeat_ != nullptr) {
-        const auto sample = audioSeat_->transport().snapshot();
-        if (sample.source.state == audio::PlaybackState::Playing) {
-            if (auto paused = audioSeat_->transport().pause(); !paused) {
-                logger_.warn("player.command",
-                             "Stopping playback after a failed transaction failed");
-            }
+auto PlayerController::stopPlaybackAfterFailure() noexcept -> bool {
+    if (activeMode_ == playback::PlaybackMode::CuexisAudio) {
+        if (!audioSeat_) {
+            return false;
         }
-        return;
+        auto& transport = audioSeat_->transport();
+        const auto state = transport.snapshot().source.state;
+        if (state != audio::PlaybackState::Playing) {
+            return state == audio::PlaybackState::Paused;
+        }
+        if (auto paused = transport.pause(); paused) {
+            return true;
+        }
+        // Stop can silence a device that rejected Pause, but cannot preserve the resume point.
+        logger_.warn("player.command", "Could not pause audio after a playback failure");
+        if (auto stopped = transport.stop(); !stopped) {
+            logger_.warn("player.command", "Stopping audio after a failed Pause also failed");
+        }
+        return false;
     }
-    // A ChartClock has no transport. Remember the last presented position so diagnostics and a
-    // later recovery do not imply the run is still advancing.
     chartResumeMs_ = lastFrame_.chartTimeMs;
+    return true;
 }
 
 auto preparePlayerLoadBundle(playback::PlaybackSource source, playback::PlaybackMode mode,
@@ -1123,7 +1131,8 @@ auto preparePlayerLoadBundle(playback::PlaybackSource source, playback::Playback
     return PlayerLoadBundle{std::move(session), std::move(*prepared), mode, config, {}};
 }
 
-auto PlayerController::adoptStartupLoad(PlayerLoadBundle&& load) -> core::Result<void> {
+auto PlayerController::adoptStartupLoad(PlayerLoadBundle&& load, bool recoveredAtStartup)
+    -> core::Result<void> {
     if (session_ != nullptr) {
         return core::unexpected(core::Error{"player.command.duplicate",
                                             "A startup bundle can only be adopted into an Empty "
@@ -1138,7 +1147,7 @@ auto PlayerController::adoptStartupLoad(PlayerLoadBundle&& load) -> core::Result
     // the raw pointer first keeps the reference independent of argument evaluation order.
     auto* const loaded = load.session.get();
     if (auto committed = commitBundle(*loaded, std::move(load.session), std::move(load.prepared),
-                                      load.mode, load.config, true, false);
+                                      load.mode, load.config, true, recoveredAtStartup);
         !committed) {
         return committed;
     }
@@ -1148,11 +1157,10 @@ auto PlayerController::adoptStartupLoad(PlayerLoadBundle&& load) -> core::Result
         lockedSourceLocator_ = load.sourceLocator;
     }
     requestedMode_ = load.mode;
-    // apply() publishes the decision state after a command. Adoption bypasses the command table
-    // only because the startup Load is not a user command, so it publishes the same state and
-    // spends the initial-install marker itself.
+    // A recovery is already a successful Reload. Never Play and then Pause to reach this state.
     initialLoad_ = false;
-    state_ = player_support::PlayerAppState::Loaded;
+    state_ = recoveredAtStartup ? player_support::PlayerAppState::Paused
+                                : player_support::PlayerAppState::Loaded;
     return {};
 }
 

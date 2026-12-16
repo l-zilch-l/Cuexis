@@ -10,6 +10,7 @@
 #endif
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include "../rpa/execution_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
 #endif
 
 using namespace cuexis;
@@ -170,8 +171,8 @@ TEST_CASE("PD3b realtime descriptor records the actual Fold and excludes later c
     auto initial = *Access::state(session);
     CHECK_FALSE(initial.hasFold);
     CHECK_FALSE(initial.factCursor);
-    REQUIRE(session.beginRealtimeGameplay({1000000, 100, 4096, "pd3b-source", true}, mapping,
-                                          context, "pd3b.synthetic"));
+    REQUIRE(playback::experimental::beginRealtimeGameplay(
+        session, {1000000, 100, 4096, "pd3b-source", true}, mapping, context, "pd3b.synthetic"));
     const ClockObservation clock{"pd3b.synthetic",
                                  1,
                                  1,
@@ -186,27 +187,30 @@ TEST_CASE("PD3b realtime descriptor records the actual Fold and excludes later c
                                  false,
                                  false,
                                  false};
-    REQUIRE(session.deliverGameplayCapture(
+    REQUIRE(playback::experimental::deliverGameplayCapture(
+        session,
         {context, 0, GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{test_support::input(), 0}}}},
         clock, 11));
-    REQUIRE(session.deliverGameplayCapture({context, 1, GameplayCapturePrefix{{10}}}, clock, 11));
-    auto decision = session.requestGameplayAdvance({context, 1, 0, {10}}, clock, 11);
+    REQUIRE(playback::experimental::deliverGameplayCapture(
+        session, {context, 1, GameplayCapturePrefix{{10}}}, clock, 11));
+    auto decision =
+        playback::experimental::requestGameplayAdvance(session, {context, 1, 0, {10}}, clock, 11);
     REQUIRE(decision);
     CHECK(decision->disposition == GameplayAdvanceDisposition::Executed);
     CHECK(Access::state(session)->resultVersion == initial.resultVersion);
-    REQUIRE(session.sampleGameplayPresentation({10}, {0.01, 0.01, 0}));
+    REQUIRE(playback::experimental::sampleGameplayPresentation(session, {10}, {0.01, 0.01, 0}));
     auto published = *Access::state(session);
     CHECK(published.hasFold);
     REQUIRE(published.workTick);
     REQUIRE(published.factCursor);
     REQUIRE(published.controlCursor);
-    auto lag = session.gameplayExecutionLag({10});
+    auto lag = playback::experimental::gameplayExecutionLag(session, {10});
     REQUIRE(lag);
     CHECK(published.factCursor == lag->foldedFactCursor);
     REQUIRE(lag->foldedWorkTick);
     CHECK(published.workTick == lag->foldedWorkTick->value);
-    REQUIRE(session.retireGameplayAdvance(1));
-    REQUIRE(session.queryGameplayPresentation());
+    REQUIRE(playback::experimental::retireGameplayAdvance(session, 1));
+    REQUIRE(playback::experimental::queryGameplayPresentation(session));
     REQUIRE(session.extractFrame({800, 600}));
     CHECK(Access::state(session)->resultVersion == published.resultVersion);
     CHECK(Access::state(session)->controlCursor == published.controlCursor);
@@ -217,14 +221,14 @@ TEST_CASE("PD3b GameplayOnly has no fabricated presentation state", "[pd][presen
     test_support::SessionTestContent content;
     auto provider = content::MemoryContentProvider::create({});
     REQUIRE(provider);
-    auto source = playback::PlaybackSource::fromGameplayPacked(
+    auto source = playback::experimental::fromGameplayPacked(
         "headless", "compiled/main.packed", content.packed(), content.config, {}, *provider,
         playback::GameplayPrepareIntent::GameplayOnly);
     REQUIRE(source);
     playback::PlaybackSession session{{.version = 1, .ids = {}}};
     REQUIRE(session.load(std::move(*source), playback::PlaybackMode::ChartClock));
     CHECK_FALSE(playback::detail::PresentationAccess::state(session));
-    REQUIRE(session.advanceGameplay({20}, {20}, {20, 0, 0}));
+    REQUIRE(playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 0}));
     CHECK_FALSE(playback::detail::PresentationAccess::state(session));
     CHECK_FALSE(session.extractFrame({640, 480}));
 }
@@ -238,10 +242,11 @@ TEST_CASE("PD3b projection descriptor keeps actual source across reads controls 
     REQUIRE(session.update({0, 0, 0}));
     const auto before = *Access::state(session);
     const auto event = test_support::input();
-    REQUIRE(session.submitGameplay(std::span{&event, 1}));
-    REQUIRE_FALSE(session.advanceGameplay({20}, {8}, {std::numeric_limits<double>::max(), 0, 0}));
+    REQUIRE(playback::experimental::submitGameplay(session, std::span{&event, 1}));
+    REQUIRE_FALSE(playback::experimental::advanceGameplay(
+        session, {20}, {8}, {std::numeric_limits<double>::max(), 0, 0}));
     CHECK(Access::state(session)->resultVersion == before.resultVersion);
-    REQUIRE(session.sampleGameplayPresentation({8}, {8, 8, 0}));
+    REQUIRE(playback::experimental::sampleGameplayPresentation(session, {8}, {8, 8, 0}));
     auto published = *Access::state(session);
     CHECK(published.resultVersion == before.resultVersion + 1);
     CHECK(published.source == internal::presentation::Source::RuntimeUpdate);
@@ -251,8 +256,8 @@ TEST_CASE("PD3b projection descriptor keeps actual source across reads controls 
     REQUIRE(published.frame);
     CHECK(published.frame->chartTimeMs == 8);
     CHECK(published.activationRevision == published.resultVersion);
-    REQUIRE(session.queryGameplayPresentation());
-    REQUIRE(session.gameplayAdvanceReceipt());
+    REQUIRE(playback::experimental::queryGameplayPresentation(session));
+    REQUIRE(playback::experimental::gameplayAdvanceReceipt(session));
     REQUIRE(session.extractFrame({640, 480}));
     const auto activationRevision = published.activationRevision;
     REQUIRE(session.update({8, 0, 0}));
@@ -261,12 +266,12 @@ TEST_CASE("PD3b projection descriptor keeps actual source across reads controls 
     CHECK(ordinary.updateOrdinal == published.updateOrdinal + 1);
     CHECK_FALSE(ordinary.factCursor);
     published = ordinary;
-    REQUIRE(session.controlGameplay(playback::GameplayControl::Pause));
+    REQUIRE(playback::experimental::controlGameplay(session, playback::GameplayControl::Pause));
     CHECK(Access::state(session)->resultVersion == published.resultVersion);
     CHECK(Access::state(session)->presentationTick == published.presentationTick);
-    REQUIRE(session.controlGameplay(playback::GameplayControl::Resume));
+    REQUIRE(playback::experimental::controlGameplay(session, playback::GameplayControl::Resume));
     CHECK(Access::state(session)->resultVersion == published.resultVersion);
-    REQUIRE(session.controlGameplay(playback::GameplayControl::Reset));
+    REQUIRE(playback::experimental::controlGameplay(session, playback::GameplayControl::Reset));
     auto reset = *Access::state(session);
     CHECK(reset.resultVersion == published.resultVersion + 1);
     CHECK(reset.source == internal::presentation::Source::Restore);
@@ -340,8 +345,8 @@ TEST_CASE("PD3c public committed source query preserves absence and revisions",
     test_support::SessionTestContent content;
     content.load(session);
     const auto event = test_support::input();
-    REQUIRE(session.submitGameplay(std::span{&event, 1}));
-    REQUIRE(session.advanceGameplay({20}, {8}, {8, 8, 0}));
+    REQUIRE(playback::experimental::submitGameplay(session, std::span{&event, 1}));
+    REQUIRE(playback::experimental::advanceGameplay(session, {20}, {8}, {8, 8, 0}));
     auto projected = session.presentationSource();
     REQUIRE(projected);
     REQUIRE(projected->hasFold);
@@ -354,9 +359,9 @@ TEST_CASE("PD3c public committed source query preserves absence and revisions",
     CHECK(ordinary->activationRevision == projected->activationRevision);
     const auto version = ordinary->resultVersion;
     const auto ordinal = ordinary->updateOrdinal;
-    REQUIRE(session.controlGameplay(playback::GameplayControl::Pause));
+    REQUIRE(playback::experimental::controlGameplay(session, playback::GameplayControl::Pause));
     CHECK(session.presentationSource()->resultVersion == version);
-    REQUIRE(session.controlGameplay(playback::GameplayControl::Resume));
+    REQUIRE(playback::experimental::controlGameplay(session, playback::GameplayControl::Resume));
     CHECK(session.presentationSource()->resultVersion == version);
     CHECK(session.presentationSource()->updateOrdinal == ordinal);
     CHECK(session.presentationSource()->activationRevision == projected->activationRevision);

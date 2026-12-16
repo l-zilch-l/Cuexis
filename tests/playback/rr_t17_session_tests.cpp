@@ -3,6 +3,9 @@
 
 #include "playback_candidate_internal.hpp"
 #include "playback_gameplay_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#include <cuexis/playback/prepared_presentation_access.hpp>
 
 #include <cuexis/content/content_provider.hpp>
 #include <cuexis/playback/control_proof.hpp>
@@ -75,7 +78,7 @@ using cuexis::playback::SessionState;
         REQUIRE(created);
         provider = std::move(*created);
     }
-    auto source = PlaybackSource::fromGameplayPacked(
+    auto source = cuexis::playback::experimental::fromGameplayPacked(
         "t17", "compiled/main.packed", content.packed(), content.config, std::move(assets),
         std::move(provider), GameplayPrepareIntent::GameplayOnly);
     REQUIRE(source);
@@ -104,14 +107,16 @@ TEST_CASE("rr_session_prepared_owner", "[playback][t17][candidate][prepared-owne
         REQUIRE(prepared);
         REQUIRE(prepared->valid());
         CHECK(Access::preparedOwnerDereferences(*prepared) == 0);
-        auto candidate = prepared->materializePresentation(capabilities(), {}, 1, 1, 1);
+        auto candidate = cuexis::playback::detail::PreparedPresentationAccess::build(
+            *prepared, capabilities(), {}, 1, 1, 1);
         REQUIRE(candidate);
         CHECK(Access::preparedOwnerDereferences(*prepared) == 1);
 
         // Controlled pre-invalid internal state: expired lease must fail before the owner is
         // dereferenced.
         Access::expirePreparedOwnerLease(*prepared);
-        const auto stale = prepared->materializePresentation(capabilities(), {}, 1, 1, 1);
+        const auto stale = cuexis::playback::detail::PreparedPresentationAccess::build(
+            *prepared, capabilities(), {}, 1, 1, 1);
         REQUIRE_FALSE(stale);
         CHECK(stale.error().code() == "host.rpa.context_stale");
         CHECK(Access::preparedOwnerDereferences(*prepared) == 1);
@@ -128,7 +133,8 @@ TEST_CASE("rr_session_prepared_owner", "[playback][t17][candidate][prepared-owne
         REQUIRE(prepared->valid());
         session.reset();
         const auto dereferences = Access::preparedOwnerDereferences(*prepared);
-        const auto stale = prepared->materializePresentation(capabilities(), {}, 1, 1, 1);
+        const auto stale = cuexis::playback::detail::PreparedPresentationAccess::build(
+            *prepared, capabilities(), {}, 1, 1, 1);
         REQUIRE_FALSE(stale);
         CHECK(stale.error().code() == "host.rpa.context_stale");
         CHECK(Access::preparedOwnerDereferences(*prepared) == dereferences);
@@ -197,15 +203,17 @@ TEST_CASE("rr_gameplay_only_accept", "[playback][t17][candidate][gameplay-only]"
         CHECK_FALSE(prepared->mainMusicSource().has_value());
         // Presentation ability is checked separately from content validity.
         CHECK(prepared->validatePresentation(capabilities(), {}).diagnostics.hasErrors());
-        const auto noPresentation = prepared->materializePresentation(capabilities(), {}, 1, 1, 1);
+        const auto noPresentation = cuexis::playback::detail::PreparedPresentationAccess::build(
+            *prepared, capabilities(), {}, 1, 1, 1);
         REQUIRE_FALSE(noPresentation);
         CHECK(noPresentation.error().code() == "host.rpa.device_failed");
         REQUIRE(session.commit(std::move(*prepared)));
         CHECK(*session.state() == SessionState::Ready);
         CHECK_FALSE(session.update({.chartTimeMs = 1.0}));
         CHECK_FALSE(session.extractFrame({640, 480}));
-        REQUIRE(session.advanceGameplay({20}, {20}, {20, 0, 0}));
-        CHECK_FALSE(session.gameplayAdvanceReceipt()->runtimeUpdated);
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 0}));
+        CHECK_FALSE(
+            cuexis::playback::experimental::gameplayAdvanceReceipt(session)->runtimeUpdated);
     }
 
     // A valid audio resource is available; missing audio is not a content-invalid result.

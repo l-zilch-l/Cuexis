@@ -11,6 +11,7 @@
 
 #if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 #include <cuexis/gameplay_packed/compiled_capsule.hpp>
+#include <cuexis/playback/gameplay_candidate.hpp>
 #endif
 
 #include <algorithm>
