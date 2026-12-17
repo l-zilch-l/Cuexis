@@ -57,7 +57,7 @@ authority: owns
 2. [Gameplay V2 Spec](../formats/GAMEPLAY_V2_SPEC.md)（现行候选权威：字段与运行语义）
 3. [Gameplay V2 ABI](../api/GAMEPLAY_V2_ABI.md)（typed 内部 / preview 边界）
 4. [ADR 0044：Gameplay V2 语义内核](../adr/0044-gameplay-v2-semantic-kernel.md)（决策与威胁模型）
-5. [Stage 7 既有范围与交接](../stage_plans/completed/stage-07/plan.md) → [Stage 7-RR 复核与重构](../stage_plans/active/stage-07-rr/plan.md) → [独立 Stage 7.5：Gameplay Evolution](../stage_plans/active/stage-07-5/plan.md)
+5. [Stage 7 既有范围与交接](../stage_plans/completed/stage-07/plan.md) → [Stage 7-RR 复核与重构](../stage_plans/completed/stage-07-rr/plan.md) → [独立 Stage 7.5：Gameplay Evolution](../stage_plans/active/stage-07-5/plan.md)
 6. [Gameplay 提案索引](../proposals/README.md) → [Gameplay research](../proposals/research/gameplay/README.md)（历史输入）
 
 Gameplay I 的 [Gameplay Judgement Spec](../formats/GAMEPLAY_JUDGEMENT_SPEC.md)、

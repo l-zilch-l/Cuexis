@@ -56,7 +56,7 @@ Stage 12 落地（`AGENTS.md` 的 Stage 12 表述已于 2026-11-17 随 AGENTS �
 | --- | --- | --- | --- |
 | [Stage 7A](stage_plans/completed/stage-07/01-a/plan.md) | 冻结 Gameplay v2 最小可玩闭环和 Judgement Kernel | Stage 6 交接边界；Gameplay v2 contract | Input、Judgement、Score、Replay、Tap/Hold/Release-tail、单一 capacity=1 exclusive resource、early/late bridge、Graph/Packed 双入口，以及四项 Stage 6 遗留收口 |
 | [Stage 7-RPA](stage_plans/completed/stage-07/03-rpa-legacy/plan.md) | 实时架构及原S7A-9统一收尾 | S7A-7/8受限基线；独立诊断前置N3退出先于新原型/A4–A6；首用合同裁定 | 时间/输入/音频/判定/表现解耦、资源与快照协议、设备与平台验收 |
-| [Stage 7-RR](stage_plans/active/stage-07-rr/plan.md) | Stage 7 后复核与重构：把复核发现收敛为可复核的处置 | Stage 7 受限关闭交接与 owner 接受；复核基线 `aac83e5e` | 合同与正确性修正、单一会话与共享时间、Chart/应用/公共类型结构清理、v3 成品与 Player 实验闭环（详见[发现登记册](stage_plans/active/stage-07-rr/findings.md)） |
+| [Stage 7-RR](stage_plans/completed/stage-07-rr/plan.md) | Stage 7 后复核与重构：把复核发现收敛为可复核的处置 | Stage 7 受限关闭交接与 owner 接受；复核基线 `aac83e5e` | 合同与正确性修正、单一会话与共享时间、Chart/应用/公共类型结构清理、v3 成品与 Player 实验闭环（详见[发现登记册](stage_plans/completed/stage-07-rr/findings.md)） |
 | [Stage 7.5：Gameplay Evolution](stage_plans/active/stage-07-5/plan.md) | 高级输入／判定、局部重构与性能稳定的独立验收；完成后冻结旧开发线 | Stage 7-RR 当前范围完成并接受；RR 实际交接 | Slide、Flick、方向、连续轨迹、多指、校准、高级判定及复制／保活成本整改 |
 | [Stage 8](stage_plans/future/stage-08/plan.md) | 当前目标 Chart v5＋Gameplay v3 正式发行 | Stage 7 受限交接后，Stage 7-RR 与 Stage 7.5 依次完成并接受 | v5/Gameplay v3 Spec、CXT v2、Canonical Graph、Packed Chart、CXC Graph/Packed playback entries、当前目标样谱与默认 Writer；不新增旧谱兼容或通用迁移开发 |
 | [Stage 9](stage_plans/future/stage-09/plan.md) | Presentation Foundation 与 Chart v6 | Chart v5 语义和资源边界 | Environment、静态 glTF、Model v1、内置网格、submesh 和二维渲染遮罩 |
@@ -108,8 +108,8 @@ Stage 7.5 范围完成并接受后进入 Stage 8，旧开发线在此冻结。�
 
 ## RR 成果与后续阶段的衔接
 
-后续阶段以 [RR 当前计划](stage_plans/active/stage-07-rr/plan.md)及其实际验收交接为输入。
-已接受的范围裁定见[登记册 §24](stage_plans/active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)；
+2026-12-17，owner 接受 [Stage 7-RR 交接](stage_reports/stages/stage-07-rr/handoffs/2026-12-17-final-acceptance.md)。Stage 7.5 的 RR 入场前置已满足，其自身准入要求继续适用。
+已接受的范围裁定见[登记册 §24](stage_plans/completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)；
 设计接受不代表实现或发布已经完成。
 
 | 后续阶段 | 消费 RR 成果后的职责 |

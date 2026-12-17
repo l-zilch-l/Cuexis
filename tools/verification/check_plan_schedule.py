@@ -22,7 +22,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_STAGE_DIR = ROOT / "docs" / "stage_plans" / "active" / "stage-07-rr"
+DEFAULT_STAGE_DIR = ROOT / "docs" / "stage_plans" / "completed" / "stage-07-rr"
 TASK_ID = re.compile(r"T-[0-9]{2}\Z")
 TASK_REFERENCE = re.compile(r"(?<![A-Za-z0-9_-])T-[0-9]{2}(?![A-Za-z0-9_-])")
 TASK_RANGE = re.compile(r"\b(T-[0-9]{2})\s*[-\u2013\u2014~\uff5e]\s*(T-[0-9]{2})\b")

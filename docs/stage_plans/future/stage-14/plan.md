@@ -22,7 +22,7 @@ authority: none
 
 - 稳定 C ABI 的唯一归属阶段是 Stage 14；Stage 7A/7.5/8 只交付 C++ typed preview（见 [ROADMAP](../../../ROADMAP.md)）。
 - 本阶段不增加第二套 Playback、Judgement、Replay 或 Presentation 语义，也不必等待 Stage 13 全部可选能力完成。
-- 承接 [RR §24](../../active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)实际接受的公共类型分类、SDK API 过渡和内部头治理；稳定 C ABI 在此基础上冻结，不重新建立一套 SDK/应用基础架构。RR 实验验证、Stage 8 的 Chart v5 + Gameplay v3 正式发行与 Judgement 默认 SDK 晋升分别取证；正式 v3 作为新创作默认和已验证播放组合，不使所有实验接口自动公开，也不替代 SDK 成熟度与逐组退役条件。旧谱持续兼容不作为 ABI 基线；通用 SDK API/ABI 过渡窗口仍按各现行合同执行。
+- 承接 [RR §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)实际接受的公共类型分类、SDK API 过渡和内部头治理；稳定 C ABI 在此基础上冻结，不重新建立一套 SDK/应用基础架构。RR 实验验证、Stage 8 的 Chart v5 + Gameplay v3 正式发行与 Judgement 默认 SDK 晋升分别取证；正式 v3 作为新创作默认和已验证播放组合，不使所有实验接口自动公开，也不替代 SDK 成熟度与逐组退役条件。旧谱持续兼容不作为 ABI 基线；通用 SDK API/ABI 过渡窗口仍按各现行合同执行。
 - 与 [Stage 13](../stage-13/plan.md) 的边界：只纳入已接受的高级表现 capability，v1 不因该阶段其余可选能力未完成而阻塞。
 
 ## 入口条件
@@ -38,7 +38,7 @@ authority: none
 
 - 稳定 C ABI 的唯一归属是 Stage 14；Stage 7A/7.5/8 只交付 C++ typed preview。
 - 不增加第二套 Playback、Judgement、Replay 或 Presentation 语义。
-- 沿 [D-19](../../active/stage-07-rr/architecture-design.md#d-19-sdk-示例与宿主试用)逐组退役：至少一次实际过渡发布、替代稳定、参考应用和独立安装消费者证据齐备后，才按版本规则批准删除；稳定 C ABI 发布不自动授权清空旧 C++ API。共享类型保留到所有受支持入口不再依赖，已完成的迁移复用原证据，未完成组单独核验，不设统一删除版本。
+- 沿 [D-19](../../completed/stage-07-rr/architecture-design.md#d-19-sdk-示例与宿主试用)逐组退役：至少一次实际过渡发布、替代稳定、参考应用和独立安装消费者证据齐备后，才按版本规则批准删除；稳定 C ABI 发布不自动授权清空旧 C++ API。共享类型保留到所有受支持入口不再依赖，已完成的迁移复用原证据，未完成组单独核验，不设统一删除版本。
 - 应用会话控制器、`app/player_support`、内部 Writer 和作者工具不进入稳定 ABI；编辑器仍决定损失覆盖。各平台 Player 的设备等待超时由应用实现，SDK 只交付操作状态与实际结果，不新增统一超时策略或默认期限。C ABI 映射已有能力与生命周期，不改变这些职责。
 - C consumer 不依赖 C++ 标准库、异常、RTTI 或第三方实现类型；C++ wrapper 与 C consumer 对相同输入产生相同 FrameSnapshot/Judgement/Replay 结果。
 - 若采用 PD 基线，沿 [PD 细则 §12.7](../../completed/stage-07/04-pd/design.md) 核对跨 Close owning 结果、取消终态和释放责任。内部 shared_ptr、optional、span 和借用读桥不成为 C ABI 布局；opaque handle 的 allocator、有效期、释放线程、CRT/模块卸载限制必须独立接受，不能由引用计数推断安全。

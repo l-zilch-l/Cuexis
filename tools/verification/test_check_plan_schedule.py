@@ -66,7 +66,7 @@ class PlanScheduleTests(unittest.TestCase):
         task_ids: tuple[str, ...] = ("T-01", "T-02", "T-03"),
         acceptance: str | None = "Tasks: T-01, T-02, T-03\n",
     ) -> Path:
-        stage = root / "docs" / "stage_plans" / "active" / "stage-07-rr"
+        stage = root / "docs" / "stage_plans" / "completed" / "stage-07-rr"
         tasks = stage / "tasks"
         tasks.mkdir(parents=True)
         (stage / "schedule.md").write_text(schedule, encoding="utf-8")

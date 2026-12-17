@@ -1,16 +1,18 @@
 # Stage 7-RR：Review and Refactoring After Stage-7
 
-状态：active；Stage 7 与 Stage 7.5 之间的独立复核与重构阶段
+状态：completed；Stage 7 与 Stage 7.5 之间的独立复核与重构阶段
 
-更新日期：2026-11-23
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: INDEX-stage_plans.active.stage-07-rr
-status: active
+status: completed
 authority: index
 -->
 
 返回[阶段计划索引](../../README.md)；当前进度唯一以 [CURRENT_STATUS](../../../CURRENT_STATUS.md) 为准。
+
+[最终接受裁决](acceptance.md#最终接受裁决)与[退出报告](../../../stage_reports/stages/stage-07-rr/handoffs/2026-12-17-final-acceptance.md)给出关闭范围。任务卡保留原始执行过程，完成状态仅适用于本阶段约定范围。
 
 本目录文档职责不重叠：
 

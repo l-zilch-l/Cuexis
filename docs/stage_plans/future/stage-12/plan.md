@@ -21,7 +21,7 @@ authority: none
 ## 范围与边界
 
 - 前置基线为 Stage 8 正式验收的 Chart v5 + Gameplay v3、CXT v2 / Packed Chart 与所选 Stage 7.5 能力、Stage 9 Presentation Foundation、Stage 10 中测量场景所需的 Studio 工作流，以及 [Stage 11](../stage-11/plan.md) 的 Chart v7 几何合同（用于任何被测表现 profile）。只验证当前选定目标；不新增旧格式组合跨平台兼容义务，现役旧路径测试缺口仍按原门禁处理。
-- 基础架构承接 [RR §24](../../active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)届时实际接受的时间、资源、构建分层和会话控制成果；RPA 历史材料保留原证据限制。本阶段只据真实瓶颈做规模与平台优化，不重建基础架构，也不沿用旧批次结果预认证新阈值、设备或后端。
+- 基础架构承接 [RR §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)届时实际接受的时间、资源、构建分层和会话控制成果；RPA 历史材料保留原证据限制。本阶段只据真实瓶颈做规模与平台优化，不重建基础架构，也不沿用旧批次结果预认证新阈值、设备或后端。
 - 与 Stage 14 的边界：本阶段交付 [Stage 14](../stage-14/plan.md) 所需的真实 consumer 与部署证据，但稳定 C ABI 唯一归属 Stage 14，本阶段不定义。
 
 ## 入口条件
@@ -39,8 +39,8 @@ authority: none
 - 统计关闭后不得改变 FrameSnapshot、JudgementResult 或 Replay。
 - 只验证原始输入时间戳和延迟链路；InputProfile/CalibrationProfile 只有在另行批准后才持久化。
 - 不向 Playback、Chart、Judgement 或 FrameSnapshot 暴露 Vulkan 类型；不可用后端稳定诊断，回退只由显式策略决定。
-- 沿 [RR 应用分层](../../active/stage-07-rr/contracts/render-player-writer.md#应用分层与内部入口f313f316)复用单一生产会话 owner；平台 Player/设备装配归应用侧，SDK 不依赖 app 支持库。Chart 基础/codec/tools 与五类 ResourceScope 共用加载流程沿已接受闭包复用，平台优化不得重新引入作者依赖、重复资源所有权或另一个控制器。
-- [设备等待超时](../../active/stage-07-rr/contracts/render-player-writer.md#所有权暂停与收尾)由各平台 Player 自行实现和决定，可无期限或采用平台期限；SDK 不提供该机制、策略或默认值。平台/驱动真实失败照常报告，超时不能代替取消终态、清理、ACK 或安全恢复证明，不另建通用超时框架。
+- 沿 [RR 应用分层](../../completed/stage-07-rr/contracts/render-player-writer.md#应用分层与内部入口f313f316)复用单一生产会话 owner；平台 Player/设备装配归应用侧，SDK 不依赖 app 支持库。Chart 基础/codec/tools 与五类 ResourceScope 共用加载流程沿已接受闭包复用，平台优化不得重新引入作者依赖、重复资源所有权或另一个控制器。
+- [设备等待超时](../../completed/stage-07-rr/contracts/render-player-writer.md#所有权暂停与收尾)由各平台 Player 自行实现和决定，可无期限或采用平台期限；SDK 不提供该机制、策略或默认值。平台/驱动真实失败照常报告，超时不能代替取消终态、清理、ACK 或安全恢复证明，不另建通用超时框架。
 - 若采用 PD 基线，平台策略须覆盖 [PD 细则 §12.4](../../completed/stage-07/04-pd/design.md) 的保留资格撤销、真实 CPU 释放与 GPU fence 分离：内存压力不能强制回收外部 lease；Context/资源换代不能把旧暂停图直接贴成新许可；旧图丢失且仍暂停时明确无可重绘图，不能用当前较新修订替代或执行 frozen update；跨代精确暂停图恢复若成为产品要求，另行接受 portable 资源重新取得入口和来源校验；后台/恢复/低内存与保留加替换峰值均需真实设备证据。
 
 ## 候选方向（非承诺）

@@ -21,7 +21,7 @@ authority: none
 ## 范围与边界
 
 - 前置基线为 Stage 8 正式验收的 Chart v5＋Gameplay v3 / CXT v2 / 成品 baseline，以及 Portable Presentation v1 与 Material/Shader v1。本阶段不新增旧谱持续兼容与通用迁移开发，但既有构建、测试和安装消费者门禁不因此放宽；现役旧路径的测试缺口保持开放。
-- 消费 Stage 8 承接的 [RR 架构与结构清理成果](../../active/stage-07-rr/plan.md)：离线 importer 接入工具侧，成品读取保持独立；表现接入已有会话、资源生命周期和帧提交入口，不增加模型专用播放控制链。
+- 消费 Stage 8 承接的 [RR 架构与结构清理成果](../../completed/stage-07-rr/plan.md)：离线 importer 接入工具侧，成品读取保持独立；表现接入已有会话、资源生命周期和帧提交入口，不增加模型专用播放控制链。
 - 继承 Stage 8 接受的 Gameplay v3；只有在某个表现批次确实需要时才消费已按 Stage 7.5 当前计划验收的 capability。Chart v6 替换 Chart v5 作为最新目标，不新增旧 Reader/Writer 或跨代迁移承诺；旧版本与未知组合稳定拒绝。
 - 环境是独立 Presentation 资源，不是普通 Chart Object 或 Renderable Mesh；Model/Submesh 资源进入 CXC closure，能力缺失时稳定拒绝。
 - 与 Stage 11 的边界：曲线形变、line 和 shader 执行不在本阶段，Stage 11 仅在本阶段关闭后接收曲线表现扩展；与 Stage 10 的边界：本阶段只交付 Studio 可消费的稳定子集，不交付 Studio 产品。

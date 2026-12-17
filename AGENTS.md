@@ -3,7 +3,7 @@
 <!-- CUEXIS_STATE_BEGIN -->
 > 本块由 `tools/verification/gen_docs_map.py` 生成，勿手改；由 `check_docs_facts.py` 在预推送校验。
 
-- 当前阶段：**Stage 7-RR**；当前工作项：[stage_plans/active/stage-07-rr/plan.md](docs/stage_plans/active/stage-07-rr/plan.md)；当前登记册：[stage_plans/active/stage-07-rr/findings.md](docs/stage_plans/active/stage-07-rr/findings.md)；进度以 [CURRENT_STATUS](docs/CURRENT_STATUS.md) 为准。
+- 当前阶段：**Stage 7.5**；当前工作项：[stage_plans/active/stage-07-5/plan.md](docs/stage_plans/active/stage-07-5/plan.md)；当前登记册：[stage_plans/active/stage-07-5/findings.md](docs/stage_plans/active/stage-07-5/findings.md)；进度以 [CURRENT_STATUS](docs/CURRENT_STATUS.md) 为准。
 - 交接：[docs/HANDOFF.md](docs/HANDOFF.md)（当前任务、下一步、阻塞与验证状态）。
 - SDK API：`0.10.0`；日期构建：`26.12.17-1`；权威定义在 `cmake/CuexisVersion.cmake`。
 - 文档入口：[docs/MAP.md](docs/MAP.md)（先读它，再按任务打开 1–3 篇）。

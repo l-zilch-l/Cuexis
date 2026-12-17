@@ -1,9 +1,9 @@
 # Stage 7-RR 调度
-状态：active
+状态：completed
 更新日期：2026-11-23
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.schedule
-status: active
+status: completed
 authority: owns
 -->
 

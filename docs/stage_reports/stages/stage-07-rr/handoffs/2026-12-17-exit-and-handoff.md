@@ -13,12 +13,12 @@ date: 2026-12-17
 
 ## 结论
 
-- T-09 非设备复核：**成立**，限下表的适用范围及[既有延期](../../../../stage_plans/active/stage-07-rr/acceptance.md#延后记录)。[本轮回执](../evidence/2026-12-17-current-head/t09-a05-review.json)汇总源码、结果、状态差异和门禁。
-- A-05 阶段接受：**不成立**。Stage 7-RR 仍为 active。owner 需按[六项真机清单](../../../../stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)记录结果，再明确接受或拒绝。[Stage 7.5 入场前置](../../../../stage_plans/active/stage-07-5/plan.md)继续生效。
+- T-09 非设备复核：**成立**，限下表的适用范围及[既有延期](../../../../stage_plans/completed/stage-07-rr/acceptance.md#延后记录)。[本轮回执](../evidence/2026-12-17-current-head/t09-a05-review.json)汇总源码、结果、状态差异和门禁。
+- A-05 阶段接受：**不成立**。Stage 7-RR 仍为 active。owner 需按[六项真机清单](../../../../stage_plans/completed/stage-07-rr/acceptance.md#真实设备与主观体验复核)记录结果，再明确接受或拒绝。[Stage 7.5 入场前置](../../../../stage_plans/active/stage-07-5/plan.md)继续生效。
 
 ## 范围与方法
 
-`stage-7-rr`，HEAD `22fe33f339a9b8599a709180afabda19baea13ab`，tree `aa738da1a5f53a5d960acce0f77007aa8c6d178a`，Windows MSVC Debug。验收说明和新增证据在工作树。以 [T-09](../../../../stage_plans/active/stage-07-rr/tasks/T-09.md) 和[验收矩阵](../../../../stage_plans/active/stage-07-rr/acceptance.md#阶段验收矩阵)为准。[逐项索引](../evidence/2026-12-17-current-head/acceptance-index.json)列出 18 张卡、合同修订、发现 ID、旧证据和本轮复验。
+`stage-7-rr`，HEAD `22fe33f339a9b8599a709180afabda19baea13ab`，tree `aa738da1a5f53a5d960acce0f77007aa8c6d178a`，Windows MSVC Debug。验收说明和新增证据在工作树。以 [T-09](../../../../stage_plans/completed/stage-07-rr/tasks/T-09.md) 和[验收矩阵](../../../../stage_plans/completed/stage-07-rr/acceptance.md#阶段验收矩阵)为准。[逐项索引](../evidence/2026-12-17-current-head/acceptance-index.json)列出 18 张卡、合同修订、发现 ID、旧证据和本轮复验。
 
 对照 `e98ea2b9` 至本次 HEAD 的 123 个非文档路径，逐项比对[迁移矩阵](../evidence/2026-12-16-direct-migration/matrix.json)及后续 Player 覆盖哈希，包含已删除的渲染头。五配置选定回归 765/765，后续三个候选配置 85/85，分别保留原范围。历史全量结果只对应[当时源码](../evidence/2026-12-16-closure/trace.json)。
 

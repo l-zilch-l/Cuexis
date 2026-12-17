@@ -17,7 +17,7 @@ date: 2026-11-23
 
 ## 范围与方法
 
-owner 已接受推荐方案并要求独立完成，本轮归 [T-18](../../../../stage_plans/active/stage-07-rr/tasks/T-18.md)。输入 HEAD 为 `ca5cbb9121b015ae0b3b5d681610ca94dac78184`，另含此前对话的工作树修订和未跟踪方案/模板；原始输入见[清单](../evidence/documentation-governance/manifest.json)、[原文封包](../evidence/documentation-governance/inputs.zip)和[补丁](../evidence/documentation-governance/working-tree.patch)。不能只 checkout 该 HEAD 冒充全部输入。
+owner 已接受推荐方案并要求独立完成，本轮归 [T-18](../../../../stage_plans/completed/stage-07-rr/tasks/T-18.md)。输入 HEAD 为 `ca5cbb9121b015ae0b3b5d681610ca94dac78184`，另含此前对话的工作树修订和未跟踪方案/模板；原始输入见[清单](../evidence/documentation-governance/manifest.json)、[原文封包](../evidence/documentation-governance/inputs.zip)和[补丁](../evidence/documentation-governance/working-tree.patch)。不能只 checkout 该 HEAD 冒充全部输入。
 
 方法为确定性检查器、自测正反例、可信 Git 基线对照、报告逐篇导航差异比较及独立复核。原始发现和历史报告不因本次整理视为已修复，关键合同的产品证据按原责任任务取得。
 
@@ -49,7 +49,7 @@ owner 已接受推荐方案并要求独立完成，本轮归 [T-18](../../../../
 
 ### 功能承诺追踪
 
-关键主题的实现与测试对应关系归[现有阶段验收](../../../../stage_plans/active/stage-07-rr/acceptance.md#合同与实际验证追踪)。本轮只核对映射和证据状态；尚待产品实施的正反行为保持待实施。
+关键主题的实现与测试对应关系归[现有阶段验收](../../../../stage_plans/completed/stage-07-rr/acceptance.md#合同与实际验证追踪)。本轮只核对映射和证据状态；尚待产品实施的正反行为保持待实施。
 
 ### 独立复核与订正
 

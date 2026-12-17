@@ -579,7 +579,7 @@ Core 与 Animation 分别校验/计数。Core 不直接调用 Animation，也不
 隐式添加 Animator。Stage 6 如需把实体生成和动画绑定组合，必须先定义显式
 generated-target binding 合同、候选版本和 golden；不能由 reader 猜测对象名称。
 混合语义见 [ANIMATION_MIXING.md](ANIMATION_MIXING.md)。Stage 8 按[正式 v3 主线](../stage_plans/future/stage-08/plan.md#已确认约束)收敛发行成品编码；
-下述源适配设计由 Stage 7-RR [T-13](../stage_plans/active/stage-07-rr/tasks/T-13.md) 提前承接，
+下述源适配设计由 Stage 7-RR [T-13](../stage_plans/completed/stage-07-rr/tasks/T-13.md) 提前承接，
 用于后继成品的 ANI1。ANM0 按实际旧内容兼容范围保留与回归，不为原 v2 正式目标重复建立新链路；
 RR 候选编码不因本条自动正式化。
 
@@ -625,7 +625,7 @@ blendMode、iterations、fillMode 来自导出的 application，mask 从其 Clip
 
 导入 CXT2 所需 `cuexis.source.cxt.v2`、v5 动画所需 `cuexis.animation.clip.v2` /
 `cuexis.animation.layers.v1` 是宿主 capability 要求，独立于本页 `requiredExtensions`。
-T-13 按[成品合同的源与表现预检](../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#源输入与-lowering)
+T-13 按[成品合同的源与表现预检](../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#源输入与-lowering)
 保存源需求并接实际 Playback prepare；只支持 CXT1/Clip1 不能满足 CXT2/Clip2。
 成品已保存解析后的程序，不执行 source import，按自身运行表检查表现能力。
 这些实验检查不提前改变稳定安装 capability 或默认 `allCapabilities()` 发行门禁。

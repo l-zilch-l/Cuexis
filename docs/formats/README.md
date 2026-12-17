@@ -49,7 +49,7 @@ Compiled Runtime
 | Chart v4 | [CHART_V4_FORMAT.md](CHART_V4_FORMAT.md) | accepted and implemented; C1–C4, CFU-D/E/F/G gates closed; Stage 4 animation runtime closed |
 | Chart v5 | [Chart v5 工作包](../stage_plans/active/chart-format-update-for-v5/plan.md) | 当前维护目标；实现仍为 candidate，构建/测试及发行验收保持；旧路径实际退役后退出专属维护 |
 | Packed Chart v1 | [PACKED_CHART_FORMAT.md](PACKED_CHART_FORMAT.md) | candidate；Reader/Writer 已实现并被 69 个 `[packed]` 测试用例覆盖，默认 Playback/Player 入口未消费（`CUEXIS_ENABLE_CHART_V5_CANDIDATE` 默认 OFF）；见 Stage 7-RR RR-F105 |
-| Gameplay Capsule v2 | [GAMEPLAY_CAPSULE_V2_FORMAT.md](GAMEPLAY_CAPSULE_V2_FORMAT.md) | candidate；S7A-3 首次 Packed 消费物理合同唯一权威，设计已于 2026-10-04 闭合；Reader/Writer 已实现、E1 验收未完成；代码默认 `candidateRevision = 2`（Reader 接受 2/3/4），见 [Stage 7-RR 登记册](../stage_plans/active/stage-07-rr/findings.md) §2.2 |
+| Gameplay Capsule v2 | [GAMEPLAY_CAPSULE_V2_FORMAT.md](GAMEPLAY_CAPSULE_V2_FORMAT.md) | candidate；S7A-3 首次 Packed 消费物理合同唯一权威，设计已于 2026-10-04 闭合；Reader/Writer 已实现、E1 验收未完成；代码默认 `candidateRevision = 2`（Reader 接受 2/3/4），见 [Stage 7-RR 登记册](../stage_plans/completed/stage-07-rr/findings.md) §2.2 |
 | Compiled Gameplay Graph JSON v1 | [GAMEPLAY_GRAPH_V1_FORMAT.md](GAMEPLAY_GRAPH_V1_FORMAT.md) | candidate；C78-05 / R78-08 首用物理合同，明确 typed SAX、完整静态 chart、整数与引用；实现和等价验收仍归现行状态 |
 | CXC v1 | [CXC_FORMAT.md](CXC_FORMAT.md) | accepted and implemented internally; archive/tools and Playback source/prepare/identity gates closed; no public CXC package API |
 | CXT v1 | [CXT_FORMAT.md](CXT_FORMAT.md) | accepted contract; Reader/Writer/lowering and prepare import/lookup implemented; CFU-F and G4 hosted gates closed; Stage 4 animation execution closed |
@@ -92,7 +92,7 @@ FrameSnapshot / FrameDigest v3 / seek-stop 等价。整包 CFU-D 已于 2026-08-
 Chart v5 与 CXT v2 的实现仍为候选，当前维护目标的接线与验证由 RR 等实际任务推进。
 按 ADR 0048，停止为旧谱持续兼容新增维护义务；现有构建、测试、阶段交接和 Stage 8 正式发行门禁保持。
 实际默认 Writer、Playback 和构建选项切换仍须代码与完整适用测试证明，旧路径实际退役后才退出其专属检查。
-当前目标的成品入口沿 [RR 成品合同](../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md)验证；Packed Chart 不是独立语义版本。
+当前目标的成品入口沿 [RR 成品合同](../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md)验证；Packed Chart 不是独立语义版本。
 Chart v5 的 CXT v2 合同见 [CXT_V2_FORMAT.md](CXT_V2_FORMAT.md)，物理与容量细节见
 [PACKED_CHART_FORMAT.md](PACKED_CHART_FORMAT.md)。40,000 个展开语义实体和 16 MiB
 Packed entry 按明确的复杂度 profile 验收，decoded/峰值内存和资源闭包另有预算。

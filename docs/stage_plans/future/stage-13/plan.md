@@ -21,7 +21,7 @@ authority: none
 ## 范围与边界
 
 - 前置基线为 Stage 8 Chart v5＋Gameplay v3 正式交付、Stage 9 Chart v6 / Model v1、[Stage 11](../stage-11/plan.md) 的 Chart v7 单轴表现，以及 [Stage 12](../stage-12/plan.md) 针对所选表现 profile 的规模化与平台证据。
-- 继承前置阶段接受的 [RR 会话、时间及应用边界](../../active/stage-07-rr/plan.md)；新表现工作挂到同一会话 owner 和提交路径，复用既有动画运行时。粒子的固定步长是表现域内部求值规则，不建立第二个播放时钟。
+- 继承前置阶段接受的 [RR 会话、时间及应用边界](../../completed/stage-07-rr/plan.md)；新表现工作挂到同一会话 owner 和提交路径，复用既有动画运行时。粒子的固定步长是表现域内部求值规则，不建立第二个播放时钟。
 - 与 Stage 11 的边界：双轴形变在 v7 单轴 identity 与标架规则之上扩展，不改变 v7 单轴语义；后处理执行 Stage 11 冻结的包根 `shader.json` 接口。
 - Chart v8 仅扩展表现；Gameplay 版本不因粒子或模型动画自动变化。旧内容规则与通用迁移不新增维护承诺；旧路径仍被构建或当前调用时，其专属测试和既有缺证继续按原门禁处理。
 - 与 Stage 14 的边界：稳定 C ABI 归 Stage 14；本阶段的可选能力未完成不阻塞 Stage 14。

@@ -25,7 +25,7 @@ date: 2026-12-03
 
 受验源为冻结 head `ef9793d78f293b95f7ee0a681e3adcce898d5f22` 加 `r3-close-gibbs` overlay；`final-freeze/source/source-manifest.tsv` 的 SHA-256 重算为 `1847E8637D9274175A9B7D1BC9B8FEB16A275C0C7D0B8934EEBF25F505EB9C2B`，与 `FREEZE_SIGNAL.json`、`matrix-state.json` 和 `matrix-state.txt` 一致。当前工作树 HEAD 已包含后续文档 checkpoint，且存在 T-10/T-14 未提交改动，因此下列结果仅绑定该冻结 manifest，不外推到当前 dirty tree。
 
-证据位于 `out/review/stage-07-rr/T-08/20261203/final-freeze/`。该目录不随独立 checkout 提供；可随 repo 取用的计数、跳过项、时间、manifest 与原始日志哈希见[最终矩阵摘要](../evidence/t-08/2026-12-03/final-matrix-summary.txt)。任务卡和判据见 [T-08](../../../../stage_plans/active/stage-07-rr/tasks/T-08.md) 与 [RR-4 逐符号兼容迁移](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#rr-4-逐符号兼容迁移)。
+证据位于 `out/review/stage-07-rr/T-08/20261203/final-freeze/`。该目录不随独立 checkout 提供；可随 repo 取用的计数、跳过项、时间、manifest 与原始日志哈希见[最终矩阵摘要](../evidence/t-08/2026-12-03/final-matrix-summary.txt)。任务卡和判据见 [T-08](../../../../stage_plans/completed/stage-07-rr/tasks/T-08.md) 与 [RR-4 逐符号兼容迁移](../../../../stage_plans/completed/stage-07-rr/contracts/runtime-timing.md#rr-4-逐符号兼容迁移)。
 
 ## 执行记录
 

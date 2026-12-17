@@ -1,26 +1,26 @@
 # Stage 7-RR 阶段验收
 
-状态：active
+状态：completed
 
 更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.acceptance
-status: active
+status: completed
 authority: owns
 -->
 
 ## 2026-12-17 当前状态摘要
 
-Stage 7-RR 仍为 active，退出核对基线为 `22fe33f339a9b8599a709180afabda19baea13ab`。T-09 已核对该基线的非设备证据。后续提交 `37d2835c` 的 MinGW 链接问题已在本地定向复验，远端结果另核，详见 [T-09](tasks/T-09.md#证据)。重载错误页修复前的基线通过五配置直接迁移选定回归 765/765、后续 Player 复验 85/85，同一基线的 F506 修正路径定向复验 50/50。所有计数只覆盖所列自动化，不构成完整 CTest、Release、全平台或发行认证。当前复核和证据链接见[2026-12-17 退出核对报告](../../../stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md)。
+Stage 7-RR 已按适用范围接受，退出核对基线为 `22fe33f339a9b8599a709180afabda19baea13ab`。T-09 已核对该基线的非设备证据。后续提交 `37d2835c` 的 MinGW 链接问题已在 `18bf48ec` 的分支与 PR 两组 CI 中复验通过，详见 [T-09](tasks/T-09.md#证据)。重载错误页修复前的基线通过五配置直接迁移选定回归 765/765、后续 Player 复验 85/85，同一基线的 F506 修正路径定向复验 50/50。所有计数只覆盖所列自动化，不构成完整 CTest、Release、全平台或发行认证。当前复核和证据链接见[2026-12-17 退出核对报告](../../../stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md)。
 
-owner 已确认[六项真机验证](#真实设备与主观体验复核)完成。两轮合计四项通过、两项由 owner 接受。T-13 candidate Release 延至 Stage 8；S3 容量由 Stage 7.5 GE-R 测量并由 Stage 8 在正式支持行前复核；两项均为 owner 已接受的具名延期，正式支持表保持为空。F506 旧版第 44 次复现仍保留为未归因历史失败，不按环境波动豁免；该基线修正路径 50 次未复发不证明旧故障根因。Stage 7-RR 尚未接受或退出。
+owner 已确认[六项真机验证](#真实设备与主观体验复核)完成。两轮合计四项通过、两项由 owner 接受。T-13 candidate Release 延至 Stage 8；S3 容量由 Stage 7.5 GE-R 测量并由 Stage 8 在正式支持行前复核；两项均为 owner 已接受的具名延期，正式支持表保持为空。F506 旧版第 44 次复现仍保留为未归因历史失败，不按环境波动豁免；该基线修正路径 50 次未复发不证明旧故障根因。本次接受范围见下节。
 
 ## 最终接受裁决
 
-**待 owner 裁决。** A-05 核对本阶段已实施的重构、仓内宿主与消费者直接迁移、实验功能及其验证。核对时以归档的[退出证据](../../../stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md)、[真机结果](#真实设备与主观体验复核)和[后续修订复验](tasks/T-09.md#证据)为准。现役构建失败须先处理，不并入既有延期。
+2026-12-17，owner（l-zilch-l）明确接受阶段成果，条件为解决当前 CI 技术问题。受验实现 `18bf48ecd5ba02069abcbf68b1da6666538d2cdb` 的分支与 PR 两组构建测试均已通过，条件满足。**A-05 成立，Stage 7-RR 关闭。** [最终交接](../../../stage_reports/stages/stage-07-rr/handoffs/2026-12-17-final-acceptance.md)列出复验记录和适用范围。
 
-裁决记录写明裁决人、日期、受验提交、接受范围及保留项。接受后可解除 Stage 7.5 的本阶段前置。若不接受，列明需在 RR 内补齐的事项。两项[已接受延期](#延后记录)保持原范围。SDK 审批、PR 合并、候选能力晋升和发行各自独立。
+接受范围涵盖本阶段重构、宿主与消费者直接迁移、问题处置、候选实现、自动化与[真机验证](#真实设备与主观体验复核)。仅保留[已接受延期](#延后记录)中的 T-13 candidate Release 和 S3 容量。解除 Stage 7.5 的 RR 入场前置。SDK 审批、PR 合并、候选晋升和发行各自独立。
 
 ## 阶段验收矩阵
 

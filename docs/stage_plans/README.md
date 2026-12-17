@@ -29,8 +29,8 @@ authority: index
 
 | 计划 | 定位 |
 | --- | --- |
-| [Stage 7-RR](active/stage-07-rr/plan.md) | 当前复核与重构阶段，含[文档管理与整理（T-18）](active/stage-07-rr/documentation-governance.md)；[任务与分册](active/stage-07-rr/README.md)、[发现登记](active/stage-07-rr/findings.md) |
-| [Stage 7.5](active/stage-07-5/plan.md) | 尚未实施；完成 Gameplay Evolution 与性能稳定的当前计划后，旧开发线冻结 |
+| [Stage 7-RR](completed/stage-07-rr/plan.md) | 已接受并归档，含[文档管理与整理（T-18）](completed/stage-07-rr/documentation-governance.md)；[任务与分册](completed/stage-07-rr/README.md)、[发现登记](completed/stage-07-rr/findings.md) |
+| [Stage 7.5](active/stage-07-5/plan.md) | RR 入场前置已满足，尚未启动产品实施；完成 Gameplay Evolution 与性能稳定的当前计划后，旧开发线冻结 |
 | [Stage 8](future/stage-08/plan.md) | 长期主线起点；Chart v5＋Gameplay v3 正式发行；完整发行与消费者门禁不变 |
 | [Stage 9](future/stage-09/plan.md) | Presentation Foundation、Chart v6 / Model v1 与二维渲染遮罩 |
 | [Stage 10](future/stage-10/plan.md) | Studio 与创作/打包工作流 |

@@ -24,7 +24,7 @@ date: 2026-12-03
 
 ## 范围与方法
 
-读取了 [T-10 任务卡](../../../../stage_plans/active/stage-07-rr/tasks/T-10.md)、[T-14 任务卡](../../../../stage_plans/active/stage-07-rr/tasks/T-14.md)、[runtime/timing 合同](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md)、`engine/judgement` 的 canonical ingress、advance kernel、session、recovery 与 codec 实现，以及 Playback 合同测试、Judgement 运行测试和 Hilbert 独立 consumer fixture。
+读取了 [T-10 任务卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-10.md)、[T-14 任务卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-14.md)、[runtime/timing 合同](../../../../stage_plans/completed/stage-07-rr/contracts/runtime-timing.md)、`engine/judgement` 的 canonical ingress、advance kernel、session、recovery 与 codec 实现，以及 Playback 合同测试、Judgement 运行测试和 Hilbert 独立 consumer fixture。
 
 重型构建全部使用 D 盘：
 

@@ -547,7 +547,7 @@ v1 Track 在首 Key 之前已经输出首 Key 值，而 v3 Event 在首事件前
 
 仓库提供显式迁移和校验工具。默认目标仍是 v3；旧调用组合继续只走 `migrateToV3`。内部保存
 入口 `ChartWriter::write` 的 checked 重载返回完整文本和结构化损失（`ChartWriteResult`），
-规则、损失分类与验收见[写回合同](../stage_plans/active/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)；
+规则、损失分类与验收见[写回合同](../stage_plans/completed/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)；
 迁移器消费该结果，库调用方依据 `losses` 决定拒交或交用户确认：
 
 ```powershell

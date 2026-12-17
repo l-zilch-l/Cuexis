@@ -21,7 +21,7 @@ date: 2026-11-23
 
 ## 范围与方法
 
-输入为本仓库 `stage-7-rr` 分支的提交 `a22e255f`（T-18 文档治理落盘后的首个干净基线）、[计划](../../../../stage_plans/active/stage-07-rr/plan.md)、[调度](../../../../stage_plans/active/stage-07-rr/schedule.md)、[验收](../../../../stage_plans/active/stage-07-rr/acceptance.md)、[登记册](../../../../stage_plans/active/stage-07-rr/findings.md)与 T-01–T-17 全部任务卡。历史研究基线 `9623efa3`、首次实施交接 `8599c83a`、计划检查交接 `db6042b6` 与治理输入基线 `ca5cbb91` 只作对照，不替代本次采用。
+输入为本仓库 `stage-7-rr` 分支的提交 `a22e255f`（T-18 文档治理落盘后的首个干净基线）、[计划](../../../../stage_plans/completed/stage-07-rr/plan.md)、[调度](../../../../stage_plans/completed/stage-07-rr/schedule.md)、[验收](../../../../stage_plans/completed/stage-07-rr/acceptance.md)、[登记册](../../../../stage_plans/completed/stage-07-rr/findings.md)与 T-01–T-17 全部任务卡。历史研究基线 `9623efa3`、首次实施交接 `8599c83a`、计划检查交接 `db6042b6` 与治理输入基线 `ca5cbb91` 只作对照，不替代本次采用。
 
 读法遵循 [MAP](../../../../MAP.md)：只打开与基线、派单和冷启动相关的文档。未 configure、未构建、未运行任何产品测试、安装消费者、设备或 hosted 任务；本轮不产生产品能力证据。命令与原始输出保存在 `out/review/stage-07-rr/T-01/`，提交内只保留可复核的收据、机器清单和语料夹具。
 
@@ -75,7 +75,7 @@ git diff --check                                     -> 0
 | T-10 | `NEXT` | `contracts/runtime-timing.md#prepared-与当次推进` | T-08 |
 | T-11 | `NEXT` | `contracts/runtime-timing.md#作者版本stop比例和最小多等级`、[CXT2](../../../../formats/CXT_V2_FORMAT.md) | T-06、T-10 |
 | T-12 | `NEXT` | `contracts/runtime-timing.md#谱面时间-api` | T-10、T-11 |
-| T-13 | `NEXT` | [后继成品合同](../../../../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md) | T-12 |
+| T-13 | `NEXT` | [后继成品合同](../../../../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md) | T-12 |
 | T-14 | `NEXT` | `contracts/runtime-timing.md#playback-时钟与实时准入` | T-08、T-13、T-17 |
 | T-15 | `NEXT` | `contracts/render-player-writer.md#命令与启动` | T-11、T-14 |
 | T-16 | `NEXT` | `contracts/render-player-writer.md#p5内部-writer-与显式迁移` | T-13 |
@@ -103,7 +103,7 @@ git diff --check                                     -> 0
 - L2–L4 的输入与预期内嵌在测试源码，无独立成品；F1/F2 无判定内容，字节 golden 由 production Writer 生成；R1 已被现行 Reader 拒绝。
 - 仓库内具名正式发行判定组合为 0；`plan.md` §13 与验收页的发布门禁都写明本阶段不发布。历史发行资料是否存在无法核实。
 
-独立[交叉核验](../../../../stage_plans/active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)确认 A/B/D 三项成立、C 项的「语料不存在」表述过强，已按 9 条意见改写为「仓库内未找到、历史资料无法核实」，并把缺口交 T-09。T-10/T-13 的 D-20 条目已指向该清单。
+独立[交叉核验](../../../../stage_plans/completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)确认 A/B/D 三项成立、C 项的「语料不存在」表述过强，已按 9 条意见改写为「仓库内未找到、历史资料无法核实」，并把缺口交 T-09。T-10/T-13 的 D-20 条目已指向该清单。
 
 ### 独立冷启动
 

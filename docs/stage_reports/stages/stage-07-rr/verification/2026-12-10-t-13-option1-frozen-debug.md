@@ -13,17 +13,17 @@ date: 2026-12-10
 
 ## 结论
 
-- **成立**。2026-12-10，owner 在 Stage 7-RR 波次 11 的 T-13 工作聊天中以「按照方案一继续」采用 RR-F548 的 profile 合同。见[裁定条文](../../../../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#执行与归一化-profile)。
+- **成立**。2026-12-10，owner 在 Stage 7-RR 波次 11 的 T-13 工作聊天中以「按照方案一继续」采用 RR-F548 的 profile 合同。见[裁定条文](../../../../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#执行与归一化-profile)。
 - **成立**。Windows Headless 定向 CTest 12/12 通过，退出 0。独立复核 Lorentz 回执为 14 cases、4,542 assertions，按 lead 转述记录。定向覆盖三种普通源入口、两项 Playback 正例、双 Reader 诊断和 Writer 拒绝。
 - **成立**。两套全量 CTest 均通过，跳过项见各自回执。
 - **成立**。两套新前缀的同构建安装、reference-host staging 和独立 PA-06 Reader 消费者通过。
-- T-13 整卡沿用 active／部分成立。设备、hosted/WSL、candidate Release 和接受范围按[任务卡](../../../../stage_plans/active/stage-07-rr/tasks/T-13.md#任务级验收)。
+- T-13 整卡沿用 active／部分成立。设备、hosted/WSL、candidate Release 和接受范围按[任务卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-13.md#任务级验收)。
 
 ## 范围与方法
 
 本批基线为 `935a075f55e88665eeceaed45a6a9ada564f58a1`。`7ea75012985c690f8354139ccffcdb155a21d7b9` 记录方案一合同与实施，`a0d7316de05129b0c60ca77e1dec2a7236c0f153` 为 follow-up，Writer 保留。两套 Windows x64／MSVC／Ninja 候选 Debug 回执绑定版本提交 `4bfcbce12ba7604c45aee76617ad8992cbf9f201`，tree `ad5a3622879ffe719813454802966e0f5c4924bf`。冻结记录为 `E:/cx13-evidence/option1-takeover/freeze.json`，冻结时间 `2026-12-10T13:49:48.8422183Z`。
 
-玩法 CXT 先与 Chart common 比较作者 profile。普通作者 `gameplay.execution.t4-k4.v1` lowering 为 `gameplay.execution.beat-us.v1`，显式 `gameplay.execution.t4-k4.rpa.v1` 保留，normalization 逐字节写入 GPH0。对于合法 GPH0，适用内容摘要校验通过后再比较宿主镜像。见[身份终结](../../../../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#身份终结)。
+玩法 CXT 先与 Chart common 比较作者 profile。普通作者 `gameplay.execution.t4-k4.v1` lowering 为 `gameplay.execution.beat-us.v1`，显式 `gameplay.execution.t4-k4.rpa.v1` 保留，normalization 逐字节写入 GPH0。对于合法 GPH0，适用内容摘要校验通过后再比较宿主镜像。见[身份终结](../../../../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#身份终结)。
 
 [原双 Debug 报告](2026-12-10-t-13-frozen-debug.md)记录 `e095b49d` 的六处 Source 准入断言失败和当次安装回执。两套新回执通过 `CUEXIS_IMPLEMENTATION_SHA`、构建日志和测试 steps 绑定到本轮冻结提交。
 
@@ -79,7 +79,7 @@ Shared 的异常项按 JUnit 记录，细因见原始日志。
 
 两套共同的跳过原因是用例环境不可创建目录 symlink、`CUEXIS_S2_CARRIER_DIR` 未设置。Shared 增加两项库私有解析探针及三项只替换测试进程 allocator 的故障注入。
 
-A/C 组复验包括 `rr_candidate_schema`（各 801 条断言）、成品合同（Headless 2,950、Shared 2,946 条断言）、PA-02 锚键、PA-04 锚键阴性、TT-05/06 和正常入口。PA-06 独立消费者 21/21，含两载体直读、作者/Writer/旧装配头和链接阴性及闭包检查。四前缀 ABI 的历史结果见 [T-13 B 组](../../../../stage_plans/active/stage-07-rr/tasks/T-13.md#b-组四配置--安装--导出)，本次更新两套候选 Debug 前缀。
+A/C 组复验包括 `rr_candidate_schema`（各 801 条断言）、成品合同（Headless 2,950、Shared 2,946 条断言）、PA-02 锚键、PA-04 锚键阴性、TT-05/06 和正常入口。PA-06 独立消费者 21/21，含两载体直读、作者/Writer/旧装配头和链接阴性及闭包检查。四前缀 ABI 的历史结果见 [T-13 B 组](../../../../stage_plans/completed/stage-07-rr/tasks/T-13.md#b-组四配置--安装--导出)，本次更新两套候选 Debug 前缀。
 
 Shared 全量中的 `rr_frame_layout` 在本机 NVIDIA RTX 4060 Laptop GPU 创建 OpenGL 3.3 上下文，608 条断言通过。成功绘制、FBO 像素与 sentinel、draw failure 后状态恢复实际执行。驱动将缺少 color attachment 的一项判作 framebuffer 完整，该探针未进入 `framebuffer_incomplete` 分支。`rr_frame_layout_gl_bridge` 23 条断言和 `rr_frame_layout_shared` 的像素 smoke 也通过。原始证据见 `E:/cx13-evidence/option1-takeover/shared/05-LastTest.log` 的具名用例。
 
@@ -87,12 +87,12 @@ Shared 全量中的 `rr_frame_layout` 在本机 NVIDIA RTX 4060 Laptop GPU 创�
 
 本次复验以本机候选 Debug 为范围。R5 完整验收仍需核对 R5-07 的 Player target 复查，并补 R5-08 同帧双借用、正式呈现观测、第二次 draw/readback 失败注入及设备回执。额外 hosted/WSL、candidate Release 和最终接受仍按 T-13 窗口办理。
 
-[RR-F549](../../../../stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 独立开放。Lorentz 用与冻结 Reader 相关代码一致的复核树实测 `maxRequirements`。在 Capsule5/Graph2 中，TIM1/TIME 关系、坏 carrier digest 或宿主 execution 失配各自先于预算报错。基线已有前两条路径，方案一加入宿主镜像比较后也可先返回。八个探针用例中，六条合同首错断言如预期失败，Catch2 退出 42。两项仅预算对照还缺 `reason`、`budgetId`、`limit`、`requiredAtLeast`。原始证据 `E:/cx13-evidence/option1-takeover/budget-probe-seek-proof.md`，与本轮全量 CTest 分开归档。
+[RR-F549](../../../../stage_plans/completed/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 独立开放。Lorentz 用与冻结 Reader 相关代码一致的复核树实测 `maxRequirements`。在 Capsule5/Graph2 中，TIM1/TIME 关系、坏 carrier digest 或宿主 execution 失配各自先于预算报错。基线已有前两条路径，方案一加入宿主镜像比较后也可先返回。八个探针用例中，六条合同首错断言如预期失败，Catch2 退出 42。两项仅预算对照还缺 `reason`、`budgetId`、`limit`、`requiredAtLeast`。原始证据 `E:/cx13-evidence/option1-takeover/budget-probe-seek-proof.md`，与本轮全量 CTest 分开归档。
 
-[RR-F550](../../../../stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 独立开放。Avicenna 核对 `935a075f` 的既有诊断构造，Lorentz 在与冻结 Reader 一致的独立树记录两载体的 GPH0 空 profile 和已有 BHV1 非法枚举，均缺 `encoding`、`severity`、`faulted`。见 `E:/cx13-evidence/option1-takeover/diagnostic-context-probe-test.log`。
+[RR-F550](../../../../stage_plans/completed/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 独立开放。Avicenna 核对 `935a075f` 的既有诊断构造，Lorentz 在与冻结 Reader 一致的独立树记录两载体的 GPH0 空 profile 和已有 BHV1 非法枚举，均缺 `encoding`、`severity`、`faulted`。见 `E:/cx13-evidence/option1-takeover/diagnostic-context-probe-test.log`。
 
 ## 对登记册与合同的影响
 
-[RR-F548](../../../../stage_plans/active/stage-07-rr/findings.md#52-t-13-普通源入口的-profile-准入2026-12-10) 为 **已核实／已修**。Banach 独立复核两套全量，本轮 lead 核对三入口匹配与失配诊断。普通入口用例在 Headless 和 Shared 各通过 436 条断言。
+[RR-F548](../../../../stage_plans/completed/stage-07-rr/findings.md#52-t-13-普通源入口的-profile-准入2026-12-10) 为 **已核实／已修**。Banach 独立复核两套全量，本轮 lead 核对三入口匹配与失配诊断。普通入口用例在 Headless 和 Shared 各通过 436 条断言。
 
-方案一合同沿用 `7ea75012` 的[执行与归一化 profile](../../../../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#执行与归一化-profile)和[身份终结](../../../../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#身份终结)。follow-up 收紧现有 GPH0 的空字符串校验及诊断，保留两种现有载体布局和 Writer，冻结差异未改诊断 schema 或目标表。
+方案一合同沿用 `7ea75012` 的[执行与归一化 profile](../../../../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#执行与归一化-profile)和[身份终结](../../../../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#身份终结)。follow-up 收紧现有 GPH0 的空字符串校验及诊断，保留两种现有载体布局和 Writer，冻结差异未改诊断 schema 或目标表。

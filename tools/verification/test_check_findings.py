@@ -225,6 +225,20 @@ class GitTests(unittest.TestCase):
         self.assertFalse(errors)
         self.assertTrue(any("first migration" in note for note in notes))
 
+    def test_archive_move_protects_the_original_finding(self):
+        previous = self.root / checker.PRE_ARCHIVE_REGISTER
+        previous.parent.mkdir(parents=True)
+        previous.write_text(document(row(original="See [plan](../chart/plan.md) and [index](../../README.md)")), encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "--quiet", "-m", "before archive")
+        previous.unlink()
+        claim = "See [plan](../../active/chart/plan.md) and [index](../../README.md)"
+        self.path.write_text(document(row(original=claim)), encoding="utf-8")
+        self.assertFalse(self.check()[0])
+        for changed in ("rewritten", claim.replace("chart/", "other/")):
+            self.path.write_text(document(row(original=changed)), encoding="utf-8")
+            self.assertTrue(any("protected" in message for _, message in self.check()[0]))
+
     def test_new_format_baseline_protects_claim_and_first_evidence(self):
         self.commit(document())
         for text in (document(row(original="rewritten")), document(row(evidence="new first evidence"))):

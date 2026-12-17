@@ -106,7 +106,7 @@ candidate 才有独立 preimage，prepared 再包一层。因此“同一内容�
   `writeCanonicalJson`/`writeAnimationTemplate`）；将 Writer 字节
   当 identity 的 `behavior_candidate.cpp` 已改用 checked 写，遇损失发
   `chart.writer.identity_loss`（带首损失全定位与原因）且不产生 identity。
-  合同与验收见 [写回合同](../stage_plans/active/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)。
+  合同与验收见 [写回合同](../stage_plans/completed/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)。
 - **`ChartDocument` 在 v4 流程出现 3 次**（源内 `legacyProjection`、解析产物、编译入参）；
   `PrepareArtifact` 在 `playback_session_prepare_stages.cpp:149` 深拷贝后又保留整个 artifact。
 - candidate 路径没有 `ChartDocument`，能力预检使用默认构造的空文档

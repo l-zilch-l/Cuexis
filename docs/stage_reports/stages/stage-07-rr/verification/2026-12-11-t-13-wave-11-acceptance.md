@@ -165,8 +165,8 @@ JUnit 中 6 组同名用例各出现 2 次（5 组 CLK-01、1 组 CLK-03；Headl
 
 ## 对登记册与合同的影响
 
-- [RR-F549](../../../../stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 核验状态保持 `已核实`，处置状态由 `开放` 更新为 `已修`。改动修订为 `2f885957`、`949d724c`、`af13577b`、`1c40d785`、`336d8532`；实际验证为本报告的 Shared/Headless 全量矩阵（0 失败）与两套构建后 Reader 定向，F549 定向 CTest 12/12；红绿向量见 `E:/cx13-evidence/wave11-closeout/f549-worker/`。
-- [RR-F550](../../../../stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 核验状态保持 `已核实`，处置状态由 `开放` 更新为 `已修`。改动修订为 `0139dc2c`、`270572a2`；实际验证为同一双 Debug 全量矩阵与 Reader 定向，两载体错误上下文红绿探针及 Debug/Retail STL 分配注入见 `E:/cx13-evidence/wave11-closeout/f550-worker/`。
-- [RR-F551](../../../../stage_plans/active/stage-07-rr/findings.md#55-t-15-暂停重载首帧前混入非零音频2026-12-11) 保持 `已核实／开放`，不在本报告范围，由 T-15 P4-02 跟踪。
-- 合同无修订。[稳定拒绝顺序](../../../../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#限额与稳定拒绝)与[执行与归一化 profile](../../../../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#执行与归一化-profile)保持现行文本，本次修订只落实其已写入的预算排序与错误上下文字段。
+- [RR-F549](../../../../stage_plans/completed/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 核验状态保持 `已核实`，处置状态由 `开放` 更新为 `已修`。改动修订为 `2f885957`、`949d724c`、`af13577b`、`1c40d785`、`336d8532`；实际验证为本报告的 Shared/Headless 全量矩阵（0 失败）与两套构建后 Reader 定向，F549 定向 CTest 12/12；红绿向量见 `E:/cx13-evidence/wave11-closeout/f549-worker/`。
+- [RR-F550](../../../../stage_plans/completed/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 核验状态保持 `已核实`，处置状态由 `开放` 更新为 `已修`。改动修订为 `0139dc2c`、`270572a2`；实际验证为同一双 Debug 全量矩阵与 Reader 定向，两载体错误上下文红绿探针及 Debug/Retail STL 分配注入见 `E:/cx13-evidence/wave11-closeout/f550-worker/`。
+- [RR-F551](../../../../stage_plans/completed/stage-07-rr/findings.md#55-t-15-暂停重载首帧前混入非零音频2026-12-11) 保持 `已核实／开放`，不在本报告范围，由 T-15 P4-02 跟踪。
+- 合同无修订。[稳定拒绝顺序](../../../../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#限额与稳定拒绝)与[执行与归一化 profile](../../../../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#执行与归一化-profile)保持现行文本，本次修订只落实其已写入的预算排序与错误上下文字段。
 - T-13 任务卡在本报告同日更新证据段与剩余工作清单；卡级状态保持 active／部分成立，不写 completed。

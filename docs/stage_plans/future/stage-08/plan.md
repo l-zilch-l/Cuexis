@@ -26,14 +26,14 @@ authority: none
 - 诊断码正式命名由[诊断独立前置](../../completed/stage-07/02-diagnostics/plan.md)承接，实时架构与实体设备/实时同步验收由 [Stage 7-RPA 子阶段](../../completed/stage-07/03-rpa-legacy/plan.md) 承接；本阶段复用实际交接，完成 v3 正式化与发行兼容，不重复实时基础架构建设。
 - 前置交接包含诊断独立前置、RPA、Stage 7-RR 与 Stage 7.5；RR 的当前实施安排由其计划管理，本提纲不重复调度。规划登记不表示这些前置已完成。Stage 7.5 当前计划的真实功能验收不因本政策跳过。
 - 正式发行认证覆盖对外默认、发行组合和安装消费者承诺；Stage 7.5 → Stage 8 及后续阶段闭合要求保持不变。旧路径仍被构建或当前调用时，其专属测试继续运行；只有代码真正退役且调用清理后，才可撤除只覆盖退役路径的测试。
-- 承接 Stage 7-RR 延后的 candidate Release 接受（owner 2026-12-13 决定延后到本阶段）：candidate ON + Release 配置，需补 T-13 A/B/C 矩阵与安装/ABI/导出证据后接受；延后记录见 [Stage 7-RR 阶段验收](../../active/stage-07-rr/acceptance.md#延后记录)。
+- 承接 Stage 7-RR 延后的 candidate Release 接受（owner 2026-12-13 决定延后到本阶段）：candidate ON + Release 配置，需补 T-13 A/B/C 矩阵与安装/ABI/导出证据后接受；延后记录见 [Stage 7-RR 阶段验收](../../completed/stage-07-rr/acceptance.md#延后记录)。
 - 关闭后的交接边界：Stage 9 可消费稳定的 v5 Presentation/Requirement 边界，Stage 10 可开始正式 Studio authoring；v5 提供无二维遮罩的当前目标样谱和播放、判定及回放结果，供 [Stage 9 的视觉遮罩](../stage-09/plan.md)与 [Stage 11 的基础判定裁切](../stage-11/plan.md)分别作回归对照。遮罩的格式和能力声明由对应阶段定义。
 - 详细格式工作包见 [Chart v5 format plan](../../active/chart-format-update-for-v5/plan.md)。
 
 ## 入口条件
 
 - Chart Format Foundation 与 Stage 6 owner acceptance 可得。
-- 消费 [RR 裁定 §24](../../active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)对应的实际验收与交接：绑定实现提交、当前目标通过/拒绝组合、CXT2 Animation/Animator 与 capability 正反例、版本识别和未知/旧输入拒绝证据，列明未覆盖项。当前裁定及候选合同不能代替这些成果；缺项作为本阶段对应工作包的入口缺口登记。
+- 消费 [RR 裁定 §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)对应的实际验收与交接：绑定实现提交、当前目标通过/拒绝组合、CXT2 Animation/Animator 与 capability 正反例、版本识别和未知/旧输入拒绝证据，列明未覆盖项。当前裁定及候选合同不能代替这些成果；缺项作为本阶段对应工作包的入口缺口登记。
 - Stage 7A 的旧内容合同只作为历史输入；本阶段不新增旧谱兼容、旧规则运行或通用跨代迁移开发。现役旧路径仍按原构建、测试、安装消费者和阶段门禁处理，既有缺证不转为通过或不阻塞；只有代码实际退役且调用清理后才结束对应门禁。
 - RR 的 v3 作者编译、共享时间、准备运行表、等级/计分、资源与 FactBinding、源/两种成品一致性完成实际验收；Stage 7.5 须完成其计划完整范围的验收与接受，发行仅选其中已验能力并按该正式化主线交接，不能以发行暂未选入为由跳过其验收。
 - 诊断码正式化独立前置 N0–N3 退出；Stage 7 受限关闭及 RPA／PD／原 S7A-9 交接完成（原未认证范围保留）。
@@ -41,11 +41,11 @@ authority: none
 
 ## 已确认约束
 
-正式 Player 支持表承接 [Stage 7-RR S3](../../active/stage-07-rr/acceptance.md#延后记录) 和 [Stage 7.5 GE-R](../../active/stage-07-5/plan.md#8-ge-r局部重构与性能稳定)。启用每行前须核实容量证据与适用设备，运行发行包正反例并确认测试行和 `testOnly` 参数无法进入发行路径。覆盖目标设备的认证和发行资格由本阶段验收，证据不足时保持相应组合拒绝。
+正式 Player 支持表承接 [Stage 7-RR S3](../../completed/stage-07-rr/acceptance.md#延后记录) 和 [Stage 7.5 GE-R](../../active/stage-07-5/plan.md#8-ge-r局部重构与性能稳定)。启用每行前须核实容量证据与适用设备，运行发行包正反例并确认测试行和 `testOnly` 参数无法进入发行路径。覆盖目标设备的认证和发行资格由本阶段验收，证据不足时保持相应组合拒绝。
 
-2026-11-23 责任衔接：CXT2 Animation 源导入与既有 Animator 绑定由 [RR T-13](../../active/stage-07-rr/tasks/T-13.md)提前交付；取得实际验收后，Stage 8 复用同一适配及 BHV1/ANI1 成品路径，完成正式 v5/v3 默认能力、Writer 与发行验收。旧 ANM0 等不再新增长期兼容开发义务；只要旧路径仍在受支持构建或被调用，就保留原有验证，实际退役并清理调用后才可调整专属项。正式 wire 仍须接受，当前不称已实现。
+2026-11-23 责任衔接：CXT2 Animation 源导入与既有 Animator 绑定由 [RR T-13](../../completed/stage-07-rr/tasks/T-13.md)提前交付；取得实际验收后，Stage 8 复用同一适配及 BHV1/ANI1 成品路径，完成正式 v5/v3 默认能力、Writer 与发行验收。旧 ANM0 等不再新增长期兼容开发义务；只要旧路径仍在受支持构建或被调用，就保留原有验证，实际退役并清理调用后才可调整专属项。正式 wire 仍须接受，当前不称已实现。
 
-2026-11-23 owner 最新裁定取代同日此前“v2 正式目标、v3 仅实验”的发行安排；[RR 决策](../../active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)与[运行合同](../../active/stage-07-rr/contracts/runtime-timing.md#范围与授权)承接实施和实验验收，正式化归本阶段。该决定不自动把实验构建变成发行支持，也不自动晋升 Judgement 默认 SDK 或删除旧 API；成熟度、实际过渡发布和逐组退役仍独立取证。
+2026-11-23 owner 最新裁定取代同日此前“v2 正式目标、v3 仅实验”的发行安排；[RR 决策](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)与[运行合同](../../completed/stage-07-rr/contracts/runtime-timing.md#范围与授权)承接实施和实验验收，正式化归本阶段。该决定不自动把实验构建变成发行支持，也不自动晋升 Judgement 默认 SDK 或删除旧 API；成熟度、实际过渡发布和逐组退役仍独立取证。
 
 - 支持集只含当前一份 Chart 与一份 Gameplay；本阶段的发行矩阵验证该目标的能力、载体、构建配置和消费者，不维护跨代 Chart×Gameplay 组合兼容。旧格式直接退出新主线支持，不要求通用迁移或旧版本回退。
 - Chart v5 outer `version = 5` 与 `gameplay.version = 3` 分层，CXT2/Clip2/Event2 版本不随之改变。切换后的当前主线入口只接受 Chart v5＋Gameplay v3；旧格式、旧玩法组合和未知版本稳定拒绝。旧代码可在隔离路径中保留，不据此形成持续兼容承诺。
@@ -54,7 +54,7 @@ authority: none
 - Packed Chart 是物理编码，不是 Chart v6；正式主线以 RR 实际接受的 Capsule rev5 / Graph2 为收敛基础，两个入口恢复同一拥有型表现/时间/玩法运行表并进入共同 prepare/执行路径。Graph2 不通过旧 v2 作者图重新装配；正式 header、encoding/profile、身份与拒绝集合在本阶段冻结。
 - 成品编码不得改变 v3 的时间量化、窗口/等级、计分、资源与触发表现语义；当前目标样谱须对正例、失败、取消、关闭和回放行为给出独立预期。
 - Stage 7.5 未纳入发行矩阵的 RequirementKind/capability 必须继续稳定拒绝，不得因出现在候选格式字段而获得默认支持，也不得为关闭本阶段伪装成已支持能力。
-- 正式发行包中，作者 JSON、CXT source 与原始导入文件作为 Source Project 或显式 source entry 保留，正式 Playback entry 不靠 source 重编译；RR 的显式源编译入口按其[成品合同](../../active/stage-07-rr/contracts/prepared-artifact.md#源输入与-lowering)独立验收，不因本条被取消或自动成为正式播放入口；16 MiB Packed-file 门禁只适用于 `packed-chart` artifact，不套用到独立 `gameplay-graph` entry。
+- 正式发行包中，作者 JSON、CXT source 与原始导入文件作为 Source Project 或显式 source entry 保留，正式 Playback entry 不靠 source 重编译；RR 的显式源编译入口按其[成品合同](../../completed/stage-07-rr/contracts/prepared-artifact.md#源输入与-lowering)独立验收，不因本条被取消或自动成为正式播放入口；16 MiB Packed-file 门禁只适用于 `packed-chart` artifact，不套用到独立 `gameplay-graph` entry。
 - CXT 不访问 Judgement 内部状态、不读取上一帧结果、不生成运行时对象；参数改变须显式重编。旧 CXT Requirement `effects` 仅按其版本合同作为 source-only 字段处理，非空值须显式 lowering 到表现；不能由旧兼容字段反推 v3 接受集或把表现写入判定/计分。
 - 展开禁止任意表达式、Lua/JavaScript/C++、任意 while/for 循环、递归 Pattern、运行时随机、上一帧状态、Judgement 内部状态读取、宿主 API 与逐帧对象生成；合同规定为无序的输入与参数/引用解析须确定，保留声明序参与的身份，不把所有数组一律重排；checked arithmetic 无溢出，展开深度/数量/时间与 decoded bytes 有界。
 - 正式表现编码以 RR 实际验收的 SCN1/BHV1/ANI1 及 generated-target 绑定为基础，补齐适用字段、capability、golden 与正式拒绝矩阵。旧 BEH0/BHD0/ANM0/FXS0 不新增正式化开发义务；仍在构建或被调用的旧路径保留原测试及缺证，真实退役后才调整专属项。当前目标未支持项继续稳定拒绝。
@@ -70,10 +70,10 @@ authority: none
 - 语义合同与发行矩阵：以 RR v3 的作者拍位、共享 TimingMap、编译运行表、等级/计分、资源与 FactBinding 为基线，接入 Stage 7.5 实际获选能力。正式组合与未选入能力分别列明身份、预算、能力、普通播放/判定支持及拒绝行为。
 - CXT v2 Core 与 Animation Extension：消费 RR T-13 实际通过的 module/export/Animator 绑定和拒绝集合，复用适配器，补正式 v5/v3 与 CXT Writer 差量；保留 `cuexis.animation-template` format、既有参数白名单及 Core/Animation 独立校验、计数，不引入另一套作者语言或运行时。
 - 有限展开与确定性：源 typed read → module/绑定校验 → 有限展开 → 共享时间与玩法编译 → 完整规范化声明/运行表 → 身份终结 → Capsule rev5 或 Graph2。纯成品 Reader 只校验/准备已编译表，不读取 CXT AST 或重跑作者编译；源与两种成品使用同一执行实现。
-- 成品物理合同：基于 RR [成品合同](../../active/stage-07-rr/contracts/prepared-artifact.md)实际验收的 Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等统一收敛，正式接受其适用 header/目录、校验、identity、索引与预算。不得为了旧 v2 正式目标强制并行新建旧编码；实验通过也不免除正式 wire 和跨消费者验证。
+- 成品物理合同：基于 RR [成品合同](../../completed/stage-07-rr/contracts/prepared-artifact.md)实际验收的 Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等统一收敛，正式接受其适用 header/目录、校验、identity、索引与预算。不得为了旧 v2 正式目标强制并行新建旧编码；实验通过也不免除正式 wire 和跨消费者验证。
 - 容量与预算分层：Authoring、Packed Entry、Chart Closure 与 Expanded Runtime 四类预算分别定义；40,000 按语义实体计数，不能以 Packed record 数或隐藏 Pattern 事件规避；source/build provenance、expanded semantic、Packed artifact 与 prepared/replay identity 分开验证。
 - CXC v1 entry 区分：source entry、compiled Packed Chart entry、compiled Gameplay Graph entry、playback entry、source/compiled/artifact identity、compiler profile、expanded entity/event counts、Ruleset binding、capability/resource closure；正式 Playback entry 不读取 source entry，显式源编译仍按 RR 的独立入口合同处理。
-- 默认 Writer 与拒绝边界：消费 [RR T-16](../../active/stage-07-rr/tasks/T-16.md)实际内部 Writer、字段损失与原子提交验证，继续交付正式 v5 Writer 并切换新创作默认；T-16 不代表该 Writer 或默认切换完成。不为旧版本输出、旧 Writer 或通用跨代转换器新增开发与验收项；在役旧路径原有测试、安装消费者和阶段门禁保持，实际退役并清理调用后才可调整专属项。切换后的当前目标 Reader/prepare 明确拒绝未知/旧输入，编译和打包使用原子输出。
+- 默认 Writer 与拒绝边界：消费 [RR T-16](../../completed/stage-07-rr/tasks/T-16.md)实际内部 Writer、字段损失与原子提交验证，继续交付正式 v5 Writer 并切换新创作默认；T-16 不代表该 Writer 或默认切换完成。不为旧版本输出、旧 Writer 或通用跨代转换器新增开发与验收项；在役旧路径原有测试、安装消费者和阶段门禁保持，实际退役并清理调用后才可调整专属项。切换后的当前目标 Reader/prepare 明确拒绝未知/旧输入，编译和打包使用原子输出。
 
 ## 待决问题（启动前必须回答）
 

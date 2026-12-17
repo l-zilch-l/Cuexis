@@ -39,7 +39,7 @@ STAGE_PLAN_REQUIREMENTS = (
     ("stage_plans/completed/chart-format-foundation-hardening/plan.md", ("completed",)),
     ("stage_plans/completed/stage-06/plan.md", ("completed",)),
     ("stage_plans/completed/stage-07/plan.md", ("completed",)),
-    ("stage_plans/active/stage-07-rr/plan.md", ("active",)),
+    ("stage_plans/completed/stage-07-rr/plan.md", ("completed",)),
     ("stage_plans/active/stage-07-5/plan.md", ("active",)),
     ("stage_plans/future/stage-08/plan.md", ("future",)),
     ("stage_plans/future/stage-11/plan.md", ("future",)),
@@ -72,7 +72,7 @@ DIRECTORY_INDEXES = (
     "stage_reports/stages/stage-07/06-b/README.md",
     "stage_reports/stages/stage-07/05-rpa-new/README.md",
     "stage_plans/completed/stage-07/README.md",
-    "stage_plans/active/stage-07-rr/README.md",
+    "stage_plans/completed/stage-07-rr/README.md",
     "stage_plans/active/stage-07-5/README.md",
     "stage_reports/stages/stage-07/03-rpa-legacy/README.md",
     "stage_reports/stages/stage-07/04-pd/README.md",
@@ -81,7 +81,7 @@ DIRECTORY_INDEXES = (
 STAGE_NAVIGATION_INDEXES = {
     "stage_plans/README.md",
     "stage_plans/completed/stage-07/README.md",
-    "stage_plans/active/stage-07-rr/README.md",
+    "stage_plans/completed/stage-07-rr/README.md",
     "stage_plans/active/stage-07-5/README.md",
     "stage_plans/completed/stage-07/01-a/README.md",
     "stage_plans/completed/stage-07/06-b/README.md",
@@ -209,7 +209,7 @@ def check_stage7_rr_plan_schedule(
         return
     checker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checker)
-    stage_dir = docs_dir / "stage_plans" / "active" / "stage-07-rr"
+    stage_dir = docs_dir / "stage_plans" / "completed" / "stage-07-rr"
     for path, message in checker.validate_stage_dir(stage_dir):
         failures.append(CheckFailure(path, message))
 
@@ -243,6 +243,23 @@ def is_within(path: Path, parent: Path) -> bool:
     return True
 
 
+def archived_evidence_target(source: Path, target: Path) -> Path:
+    """Resolve only recorded plan moves in hash-bound RR attachments."""
+    plans = DOCS / "stage_plans"
+    previous = plans / "active" / "stage-07-rr"
+    evidence = DOCS / "stage_reports" / "stages" / "stage-07-rr" / "evidence"
+    if not is_within(source, evidence) or not is_within(target, previous):
+        return target
+    old = target.relative_to(plans).as_posix()
+    new = "completed/stage-07-rr/" + target.relative_to(previous).as_posix()
+    mappings = plans / "legacy-paths.md"
+    if mappings.is_file():
+        for line in mappings.read_text(encoding="utf-8").splitlines():
+            if line.startswith(f"| `{old}` |") and line.endswith(f"]({new}) |"):
+                return (plans / new).resolve()
+    return target
+
+
 def check_h1_and_links(files: list[Path], failures: list[CheckFailure]) -> dict[Path, set[Path]]:
     graph: dict[Path, set[Path]] = {path: set() for path in files}
     known = {path.resolve() for path in files}
@@ -259,6 +276,8 @@ def check_h1_and_links(files: list[Path], failures: list[CheckFailure]) -> dict[
             resolved = (path.parent / target).resolve()
             if not is_within(resolved, ROOT):
                 continue
+            if not resolved.exists():
+                resolved = archived_evidence_target(path, resolved)
             if not resolved.exists():
                 failures.append(CheckFailure(path, f"broken relative link: {target}"))
                 continue

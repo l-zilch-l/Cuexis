@@ -23,7 +23,7 @@ date: 2026-12-03
 
 ## 范围与方法
 
-本次以 [ResourceScope 合同](../../../../stage_plans/active/stage-07-rr/contracts/render-player-writer.md#resourcescope-实现去重f207)第 187–193 行为验收基线，逐项对照 [T-06 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-06.md)、[登记册 §40 与 §49](../../../../stage_plans/active/stage-07-rr/findings.md#40-t-06-第三轮诊断资源去重与-retained-用例2026-11-24)、[较早 F207 结果](../evidence/t-06/2026-12-02/f207-results.txt)和[较早验收专项复核](2026-12-02-t-06-acceptance-review.md)。
+本次以 [ResourceScope 合同](../../../../stage_plans/completed/stage-07-rr/contracts/render-player-writer.md#resourcescope-实现去重f207)第 187–193 行为验收基线，逐项对照 [T-06 卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-06.md)、[登记册 §40 与 §49](../../../../stage_plans/completed/stage-07-rr/findings.md#40-t-06-第三轮诊断资源去重与-retained-用例2026-11-24)、[较早 F207 结果](../evidence/t-06/2026-12-02/f207-results.txt)和[较早验收专项复核](2026-12-02-t-06-acceptance-review.md)。
 
 事实执行发生在 2026-12-02；本报告于 2026-12-03 归档。Kuhn 完成最终独立验证并由 owner 回传结果，文档代理读取了 `tests/assets` 专用对象、生成器、注册代码与 `out/review/stage-07-rr/T-06/20261202-f207` 回执，没有重跑构建、CTest 或产品测试。
 

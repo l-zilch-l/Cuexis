@@ -151,6 +151,6 @@ shared 唯一失败项与已知红定性：
 
 ## 对登记册与合同的影响
 
-- 登记册无新增、无改动：[RR-F549](../../../../stage_plans/active/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 与 [RR-F550](../../../../stage_plans/active/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 保持已核实／已修，[RR-F551](../../../../stage_plans/active/stage-07-rr/findings.md#55-t-15-暂停重载首帧前混入非零音频2026-12-11) 保持已核实／开放。WSL shared 的 staging 失败按 hosted KR-3 既有红记录，不新开 finding 行。
+- 登记册无新增、无改动：[RR-F549](../../../../stage_plans/completed/stage-07-rr/findings.md#53-t-13-成品准备预算首错2026-12-10) 与 [RR-F550](../../../../stage_plans/completed/stage-07-rr/findings.md#54-t-13-成品结构诊断上下文2026-12-10) 保持已核实／已修，[RR-F551](../../../../stage_plans/completed/stage-07-rr/findings.md#55-t-15-暂停重载首帧前混入非零音频2026-12-11) 保持已核实／开放。WSL shared 的 staging 失败按 hosted KR-3 既有红记录，不新开 finding 行。
 - 合同无修订。
-- [T-13 任务卡](../../../../stage_plans/active/stage-07-rr/tasks/T-13.md) 同日新增 hosted/WSL 证据段并更新剩余工作清单；卡级状态保持 active／部分成立，owner 接受为部分成立，不写 completed。
+- [T-13 任务卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-13.md) 同日新增 hosted/WSL 证据段并更新剩余工作清单；卡级状态保持 active／部分成立，owner 接受为部分成立，不写 completed。

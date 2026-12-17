@@ -10,7 +10,7 @@ status: active
 authority: index
 -->
 
-返回[报告总索引](../../README.md)；阶段范围见[RR 计划](../../../stage_plans/active/stage-07-rr/plan.md)，当前进度见 [CURRENT_STATUS](../../../CURRENT_STATUS.md)。报告记录当时的实施、研究及验证，不能替代当前合同或授权。
+返回[报告总索引](../../README.md)；阶段范围见[RR 计划](../../../stage_plans/completed/stage-07-rr/plan.md)，当前进度见 [CURRENT_STATUS](../../../CURRENT_STATUS.md)。报告记录当时的实施、研究及验证，不能替代当前合同或授权。
 
 ## 准入与准备
 
@@ -86,7 +86,8 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
-| 2026-12-17 | [两轮真机记录](evidence/2026-12-17-device/owner-device-summary.json)及[重载错误页复验](evidence/2026-12-17-device/verification.json) | owner 确认六项完成，四项通过、两项接受。[最终裁决](../../../stage_plans/active/stage-07-rr/acceptance.md#最终接受裁决)单独记录。 |
+| 2026-12-17 | [最终接受与交接](handoffs/2026-12-17-final-acceptance.md) | A-05 成立。受验实现、构建复验、owner 裁决和两项保留范围。 |
+| 2026-12-17 | [两轮真机记录](evidence/2026-12-17-device/owner-device-summary.json)及[重载错误页复验](evidence/2026-12-17-device/verification.json) | owner 确认六项完成，四项通过、两项接受。[最终裁决](../../../stage_plans/completed/stage-07-rr/acceptance.md#最终接受裁决)单独记录。 |
 | 2026-12-17 | [T-09 基线技术核对](handoffs/2026-12-17-exit-and-handoff.md) | `22fe33f3` 的 A-01–A-10、F506/F551、写回及反向检查。报告早于两轮真机验证。 |
 | 2026-12-17 | [历史证据索引与收口顺序](handoffs/2026-12-14-exit-and-handoff.md#2026-12-17-当前状态与收口顺序) | `22fe33f3` 的直接迁移范围和当时的交接顺序 |
 | 2026-12-16 | [Stage 7-RR 退出与交接（2026-12-16 历史工作树快照）](handoffs/2026-12-14-exit-and-handoff.md) | A-01 限范围接受。补入 T-07 逐项核对、F506 进程、真实设备、Retry、R14、D-16、P4-12 和 F420 复验。A-05 不成立，阶段仍 active；当前收口状态见 2026-12-17 摘要 |

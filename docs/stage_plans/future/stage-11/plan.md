@@ -23,7 +23,7 @@ authority: none
 ## 范围与边界
 
 - 前置基线为 Stage 8 正式验收的 Chart v5＋Gameplay v3、Stage 9 的 Chart v6 / Model v1 / Presentation Foundation，以及 Stage 10 Studio MVP 中预览或创作所需能力。
-- 继承 Stage 8/9 对 [RR 架构](../../active/stage-07-rr/plan.md)的实际交接，曲线与 line 接入已有会话、求值和帧提交边界；离线几何准备放在工具侧，Player 不增加第二条控制链。
+- 继承 Stage 8/9 对 [RR 架构](../../completed/stage-07-rr/plan.md)的实际交接，曲线与 line 接入已有会话、求值和帧提交边界；离线几何准备放在工具侧，Player 不增加第二条控制链。
 - Chart v7 采用后替换 Chart v6 成为最新目标，不自动提高 Gameplay 版本；不新增旧 Reader/Writer、旧谱直读或跨代迁移开发；现役旧路径测试缺口仍按原门禁处理。
 - 曲线形变和几何资源归 Presentation。二维判定遮罩由 Gameplay 在既有空间检查时求值，可独立于视觉遮罩使用。
 - 与 Stage 13 的边界：双轴形变和内置后处理执行归 Stage 13，且保持 v7 identity 不变；本阶段冻结的表现接口涵盖单轴形变与 `shader.json` 声明。

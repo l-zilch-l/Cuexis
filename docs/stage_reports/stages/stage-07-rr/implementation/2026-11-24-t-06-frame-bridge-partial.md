@@ -18,7 +18,7 @@ date: 2026-11-24
 
 ## 范围与方法
 
-按 [T-06 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-06.md) 实施 Playback 侧帧对象与 render_opengl 实验桥，承接 T-05 的几何与 `composeFrameProjection`，不重做几何。构建使用 `debug`（真实 GL）、`candidate-debug`（帧对象与能力检查）、`candidate-headless-debug`（宿主协议与观测用例）与两个 shared 预设（导出面）。命令统一经 vcvars 包装，精确用例名取自 `ctest -N`。
+按 [T-06 卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-06.md) 实施 Playback 侧帧对象与 render_opengl 实验桥，承接 T-05 的几何与 `composeFrameProjection`，不重做几何。构建使用 `debug`（真实 GL）、`candidate-debug`（帧对象与能力检查）、`candidate-headless-debug`（宿主协议与观测用例）与两个 shared 预设（导出面）。命令统一经 vcvars 包装，精确用例名取自 `ctest -N`。
 
 ## 执行记录
 

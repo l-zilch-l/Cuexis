@@ -1,12 +1,12 @@
 # Stage 7-RR 发现登记册
 
-状态：active；登记原始发现、核验与处置，不代替修复证据或实施授权
+状态：completed；登记原始发现、核验与处置，不代替修复证据或实施授权
 
 更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.findings
-status: active
+status: completed
 authority: owns
 -->
 
@@ -698,12 +698,12 @@ owner 要求先解决影响 T-01–T-17 一同实施的未裁定事项，再安�
 <!-- cuexis-findings: definitions -->
 | ID | 原始发现 | 原始依据 | 核验状态 | 处置状态 | 责任/任务 | 当前处置依据 |
 | --- | --- | --- | --- | --- | --- | --- |
-| RR-F547 | owner 明确沿用原 [Chart v5 设计](../chart-format-update-for-v5/plan.md)，判定新候选的旧语法特许为错误；[成品合同](contracts/prepared-artifact.md#源输入与-lowering)、T-11/T-13 与夹具须统一为 CXT v2、Clip v2、Behavior Event v2 和 render.alpha，旧格式独立兼容 | 原议题：v5 作者表现语法（RR-F547）<br>原状态：2026-11-23 已裁定，合同与任务已订正；产品未实施 | 已核实 | 已修 | T-11/T-13 | 依据：§24 与 T-11/T-13；复核者：Lead（2026-12-16）；复核证据：[逐项复核](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/review.json)、[matrix](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json)；理由：候选 v5 loader 以 v5 语法读取本地 Clip2 与 Behavior Event2，动画属性使用 render.alpha，CXT2 adapter 强制 version 2，旧 Clip1/Event1/keyframe/opacity 语法分别被拒绝。；决定依据：[阶段验收](acceptance.md) A-07，限已核对范围；改动修订：受验源码 `9f8fffd0`；实际验证：V5 Behavior alpha uses integers、cuexis_rr_compiled_capsule_contract；核验边界：仅证明 candidate v5 路径与 CXT2/Clip2 接受集，旧 v4/CXT1/keyframe 的原支持入口仍保留，不能据此宣称 Stage 8 正式 v3 成品收敛、默认 SDK 晋升或删除旧兼容项。责任 T-11/T-13/T-09。 |
+| RR-F547 | owner 明确沿用原 [Chart v5 设计](../../active/chart-format-update-for-v5/plan.md)，判定新候选的旧语法特许为错误；[成品合同](contracts/prepared-artifact.md#源输入与-lowering)、T-11/T-13 与夹具须统一为 CXT v2、Clip v2、Behavior Event v2 和 render.alpha，旧格式独立兼容 | 原议题：v5 作者表现语法（RR-F547）<br>原状态：2026-11-23 已裁定，合同与任务已订正；产品未实施 | 已核实 | 已修 | T-11/T-13 | 依据：§24 与 T-11/T-13；复核者：Lead（2026-12-16）；复核证据：[逐项复核](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/review.json)、[matrix](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json)；理由：候选 v5 loader 以 v5 语法读取本地 Clip2 与 Behavior Event2，动画属性使用 render.alpha，CXT2 adapter 强制 version 2，旧 Clip1/Event1/keyframe/opacity 语法分别被拒绝。；决定依据：[阶段验收](acceptance.md) A-07，限已核对范围；改动修订：受验源码 `9f8fffd0`；实际验证：V5 Behavior alpha uses integers、cuexis_rr_compiled_capsule_contract；核验边界：仅证明 candidate v5 路径与 CXT2/Clip2 接受集，旧 v4/CXT1/keyframe 的原支持入口仍保留，不能据此宣称 Stage 8 正式 v3 成品收敛、默认 SDK 晋升或删除旧兼容项。责任 T-11/T-13/T-09。 |
 
 | 议题 | 当前依据与处理 | 状态 |
 | --- | --- | --- |
 | 新旧玩法与发行范围 | owner 在后续路线续议中接受 v3 为 Stage 8 正式主线，替代先前 A 方案的 v2 正式目标；RR 仍完整实现并实验验证 v3，Stage 8 完成正式化，已承诺旧内容兼容保留。详见下文及[运行合同](contracts/runtime-timing.md#范围与授权) | 2026-11-23 续议已接受；实现与正式验收未完成 |
-| v5 作者表现语法（RR-F547） | owner 明确沿用原 [Chart v5 设计](../chart-format-update-for-v5/plan.md)，判定新候选的旧语法特许为错误；[成品合同](contracts/prepared-artifact.md#源输入与-lowering)、T-11/T-13 与夹具须统一为 CXT v2、Clip v2、Behavior Event v2 和 render.alpha，旧格式独立兼容 | 2026-12-05 部分关闭：合同级参数/mask exact 位与负例已补，本地 Clip2 prefix 归 T-11；证据见 rr-findings-fix 20261205T013000 |
+| v5 作者表现语法（RR-F547） | owner 明确沿用原 [Chart v5 设计](../../active/chart-format-update-for-v5/plan.md)，判定新候选的旧语法特许为错误；[成品合同](contracts/prepared-artifact.md#源输入与-lowering)、T-11/T-13 与夹具须统一为 CXT v2、Clip v2、Behavior Event v2 和 render.alpha，旧格式独立兼容 | 2026-12-05 部分关闭：合同级参数/mask exact 位与负例已补，本地 Clip2 prefix 归 T-11；证据见 rr-findings-fix 20261205T013000 |
 | SDK 公开与旧 API 退役 | 沿用 [D-19](architecture-design.md#d-19-sdk-示例与宿主试用)已接受的实验入口、逐组兼容新增、实际过渡发布与稳定后退出规则；未发布、未取得消费者证据时不能宣布满足退出条件 | 既有设计已决；具体版本与退出证据在实际发布时核定 |
 | 临时覆盖失败语义（F203） | owner 选择登记前整批验证；失败不发布 token、不改变已有覆盖，合法 token 生命周期保持原规则，落实归 T-17 | 2026-11-23 已接受、未实现 |
 | 旧问题与兼容语料 | D-20 绑定 T-01/T-10/T-13；owner 选择方案 5，F302、F310、F313/F316、F207 的全面结构清理全部纳入本轮，补齐设计、任务与验收；旧公共 API 仍按既有兼容窗口退出 | 2026-11-23 范围已接受，技术细化与任务验收已纳入；未实施 |
@@ -954,7 +954,7 @@ T-10 第九轮（GP-04 多单元、最小 ReplayRecord/replay）与 T-12（timin
 
 PR 47 以 `662b03e7` 推送后，PR 事件与 push 事件共 7 类 job 变红。逐条核对完整 workflow 日志后归为三类，均已在本地修复，尚未推送。
 
-- Documentation contracts：`docs/api/realtime-host-boundary.md` 两处、`docs/stage_plans/active/stage-07-rr/findings.md` 一处用相对链接指向未入库的 `out/` 证据。改为纯文本路径后，带 git 历史的完整检查通过，不含 `out/` 的 HEAD 归档也不再报断链（只报无 `.git` 时保护检查不可用）。
+- Documentation contracts：`docs/api/realtime-host-boundary.md` 两处、`docs/stage_plans/completed/stage-07-rr/findings.md` 一处用相对链接指向未入库的 `out/` 证据。改为纯文本路径后，带 git 历史的完整检查通过，不含 `out/` 的 HEAD 归档也不再报断链（只报无 `.git` 时保护检查不可用）。
 - GCC Release、GCC Shared Release、MinGW release：同一用例 `F135 allocation probe fails every allocation and counts attempts`。用例里的 `new int(7); delete` 在 -O2 被整段优化，`threw` 与 `attempts` 都落空；MinGW release 的 job 日志被截断，看起来像测试中断，完整日志显示 1263 个用例都跑完，仅第 36 个失败。改用直接 `::operator new` 调用（`3af70852`）。
 - Clang ASan + UBSan（含 shader-tools、media-tools）：`Diagnostics sort by stable machine-readable fields` 触发 alloc-dealloc mismatch。探针只替换了 plain new/delete，而 libstdc++ 的 `stable_sort` 临时缓冲走 nothrow new、再经 sized delete 释放。把 nothrow new/delete 与 sized delete 一并替换后，分配与释放成对（同提交）。
 

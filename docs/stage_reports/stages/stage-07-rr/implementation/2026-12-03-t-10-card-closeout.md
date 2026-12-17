@@ -26,7 +26,7 @@ T-10 完成只关闭本卡，不代表 Stage 7-RR 通过。T-11 仍在途；T-13
 
 ## 范围与方法
 
-依据为 [T-10 任务卡](../../../../stage_plans/active/stage-07-rr/tasks/T-10.md)、[runtime/timing 合同](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md)、[T-14 任务卡](../../../../stage_plans/active/stage-07-rr/tasks/T-14.md)、两份仓内动态复核报告及 Franklin 的安装消费者日志。没有修改产品源码、合同或 T-13/T-14 文档。
+依据为 [T-10 任务卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-10.md)、[runtime/timing 合同](../../../../stage_plans/completed/stage-07-rr/contracts/runtime-timing.md)、[T-14 任务卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-14.md)、两份仓内动态复核报告及 Franklin 的安装消费者日志。没有修改产品源码、合同或 T-13/T-14 文档。
 
 受验源码以 HEAD `0063dfb91f66d981e4db7c66a4f516973412ad92` 为 Git 基线，证据分两层：
 

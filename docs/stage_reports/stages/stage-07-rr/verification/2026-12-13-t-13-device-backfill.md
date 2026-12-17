@@ -14,7 +14,7 @@ date: 2026-12-13
 ## 结论
 
 - **部分成立。** 2026-12-12 owner 在 `336d8532` 的 `candidate-shared-debug` 上完成 T-13 真实设备结果包：自动套件 4/5 项判据成立（00 preflight、01 gl-smoke、03 r5-real-gl、04 gl-known-red），02 audio-smoke 命中已知签名、README 文档门禁不成立（KNOWN）；第二次人工会话（`stage1d-30s`）机器侧事实成立；两次 `observations.md` 九项逐栏空白，人工听感/交互无法核实；owner 口头“运行结果符合预期”单列。
-- 本文件是随仓证据索引：只登记外部证据根、结果包与整理文件的路径、字节数与 SHA256，以及结论口径和边界；不复制日志、不做新验证、不改写任何历史报告结论。T-13 卡面回填见 [T-13 证据段](../../../../stage_plans/active/stage-07-rr/tasks/T-13.md#2026-12-13-真实设备验证与回填部分成立)，卡级保持 active／部分成立。
+- 本文件是随仓证据索引：只登记外部证据根、结果包与整理文件的路径、字节数与 SHA256，以及结论口径和边界；不复制日志、不做新验证、不改写任何历史报告结论。T-13 卡面回填见 [T-13 证据段](../../../../stage_plans/completed/stage-07-rr/tasks/T-13.md#2026-12-13-真实设备验证与回填部分成立)，卡级保持 active／部分成立。
 
 ## 范围与方法
 
@@ -96,6 +96,6 @@ CMakeCache 六项：CUEXIS_IMPLEMENTATION_SHA=336d8532…、CUEXIS_LIBRARY_TYPE=
 
 ## 对登记册与合同的影响
 
-- 登记册无状态变更。[RR-F551](../../../../stage_plans/active/stage-07-rr/findings.md#55-t-15-暂停重载首帧前混入非零音频2026-12-11) 保持已核实／开放，责任任务 T-15；本次只补充暂停态重载的机器侧观察，首帧前听感与端点回录仍未验，不能据本索引关闭。端点回录的可听性另见[暂停重载 WASAPI 实测](2026-12-11-paused-reload-wasapi.md)的限制段。
-- 合同无修订。[T-13 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-13.md#2026-12-13-真实设备验证与回填部分成立)新增 2026-12-13 真实设备证据段并更新剩余清单；卡级保持 active／部分成立，不写 completed、不写阶段接受。
+- 登记册无状态变更。[RR-F551](../../../../stage_plans/completed/stage-07-rr/findings.md#55-t-15-暂停重载首帧前混入非零音频2026-12-11) 保持已核实／开放，责任任务 T-15；本次只补充暂停态重载的机器侧观察，首帧前听感与端点回录仍未验，不能据本索引关闭。端点回录的可听性另见[暂停重载 WASAPI 实测](2026-12-11-paused-reload-wasapi.md)的限制段。
+- 合同无修订。[T-13 卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-13.md#2026-12-13-真实设备验证与回填部分成立)新增 2026-12-13 真实设备证据段并更新剩余清单；卡级保持 active／部分成立，不写 completed、不写阶段接受。
 - 待 owner 决定：人工 observations 补填或书面接受、audio-smoke 已知问题 #1 的修复方向与承接、播放中 F5 与 30 秒连续播放是否补测。

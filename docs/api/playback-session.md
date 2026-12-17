@@ -173,7 +173,7 @@ resource closure、typed Asset index/provider、CPU资源与 exact content ident
 ### PreparedPlayback 有效性修订（F501，已接受、已实现）
 
 2026-11-23 owner 按 Stage 7-RR D-04 接受本节。2026-11-24 由
-[T-17](../stage_plans/active/stage-07-rr/tasks/T-17.md) 实现并以候选构建验证；证据见
+[T-17](../stage_plans/completed/stage-07-rr/tasks/T-17.md) 实现并以候选构建验证；证据见
 `out/review/stage-07-rr/T-17/report.md`。候选路径对原会话的内部解引用另加最小寿命守卫，失效时
 返回既有 `host.rpa.context_stale`，不改变公共所有权边界。
 

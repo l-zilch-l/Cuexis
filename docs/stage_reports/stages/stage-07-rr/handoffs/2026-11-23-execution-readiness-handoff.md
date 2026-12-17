@@ -42,18 +42,18 @@ python -B tools/verification/test_check_plan_schedule.py
 
 | 发现及修订 | 依据与落点 | 复查结论 |
 | --- | --- | --- |
-| 旧 API 退出被统一推到 Stage 14，且要求预填目标版本；改为按组登记当前动作、缺证据与恢复条件 | [验收：发布与迁移门禁](../../../../stage_plans/active/stage-07-rr/acceptance.md#发布与迁移门禁)、已接受 [D-19](../../../../stage_plans/active/stage-07-rr/architecture-design.md#d-19-sdk-示例与宿主试用) | 成立 |
-| plan 把已裁定清理与一般批次推进写成再次接受；明确原裁定直接执行，新规则/范围才询问，保留阶段退出和长任务门禁 | [计划 §11](../../../../stage_plans/active/stage-07-rr/plan.md#11-证据与报告计划)、[采用入口](../../../../stage_plans/active/stage-07-rr/plan.md#唯一派单授权入口) | 成立 |
-| P4/P5 合同与方案索引残留单独授权/移交口径；改为本轮统一安排 | [呈现合同](../../../../stage_plans/active/stage-07-rr/contracts/render-player-writer.md)、[方案索引 P6](../../../../stage_plans/active/stage-07-rr/simplification-proposal.md#p6-迁移与验收) | 成立 |
-| T-01 只查 RR 目录未跟踪输入会漏报告，哈希不能还原文件；改为全仓清点相关输入并交付补丁、原文和哈希 | [T-01 步骤](../../../../stage_plans/active/stage-07-rr/tasks/T-01.md#步骤) | 成立 |
-| 旧兼容语料缺口缺少具体起查入口及适用性说明；补格式/政策/现有金样起点，区分有依据的不适用与承诺内缺证据，后者不能按通过退出 | [T-01](../../../../stage_plans/active/stage-07-rr/tasks/T-01.md)、[T-09](../../../../stage_plans/active/stage-07-rr/tasks/T-09.md) | 成立 |
-| T-10 的分配禁止范围过宽；限定为 seal 后结果交付投影，保留 prepare、内核草稿/Fold 原分配失败边界 | [T-10](../../../../stage_plans/active/stage-07-rr/tasks/T-10.md)、[运行合同](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#prepared-与当次推进) | 成立 |
-| T-11 错误要求零奖励行，并拒绝可复用 NoteType 的无关 phase；改按合同保留全正奖励及类型复用，实例关系交 T-12 | [T-11](../../../../stage_plans/active/stage-07-rr/tasks/T-11.md)、[作者规则](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md#作者版本stop比例和最小多等级)及 GP-01 | 成立 |
-| T-10–T-13 新用例的测试源、所属构建目标与执行入口未全部点名；补创建责任、构建、非零注册和直接 test-dir 调用 | [T-10](../../../../stage_plans/active/stage-07-rr/tasks/T-10.md#任务级验收)、[T-11](../../../../stage_plans/active/stage-07-rr/tasks/T-11.md#任务级验收)、[T-12](../../../../stage_plans/active/stage-07-rr/tasks/T-12.md#任务级验收)、[T-13](../../../../stage_plans/active/stage-07-rr/tasks/T-13.md#任务级验收) | 成立 |
-| T-05/T-06/T-14/T-15 的测试目标、GL 环境与 candidate 执行入口不完整；补实际目标、构建/注册及直接 test-dir，合同命令同步 | 对应四卡的任务级验收与[呈现验收入口](../../../../stage_plans/active/stage-07-rr/contracts/render-player-writer.md#拆分与门禁) | 成立 |
-| T-07 仍称 F207 设计待补；改指已有五类加载/fallback 合同与 T-06 实际证据 | [T-07 步骤](../../../../stage_plans/active/stage-07-rr/tasks/T-07.md#步骤) | 成立 |
-| T-17 写域未承接 T-04 拆出的候选 hook；补实际归属及 T-04 前置，并令共享写域的 T-06 等 T-17 交付 | [T-17 写域](../../../../stage_plans/active/stage-07-rr/tasks/T-17.md#写域)、[调度](../../../../stage_plans/active/stage-07-rr/schedule.md)；波次不变，仅补输入与共享写域所需的前置边 | 成立 |
-| player_support 整体迁移与全库禁用 JSON DOM 冲突；按原配置解析实现限定为对外纯值边界，内部复用 json_support | [应用分层合同](../../../../stage_plans/active/stage-07-rr/contracts/render-player-writer.md#应用分层与内部入口f313f316)、`engine/player_support/CMakeLists.txt` 与 `src/config_json.hpp` | 成立 |
+| 旧 API 退出被统一推到 Stage 14，且要求预填目标版本；改为按组登记当前动作、缺证据与恢复条件 | [验收：发布与迁移门禁](../../../../stage_plans/completed/stage-07-rr/acceptance.md#发布与迁移门禁)、已接受 [D-19](../../../../stage_plans/completed/stage-07-rr/architecture-design.md#d-19-sdk-示例与宿主试用) | 成立 |
+| plan 把已裁定清理与一般批次推进写成再次接受；明确原裁定直接执行，新规则/范围才询问，保留阶段退出和长任务门禁 | [计划 §11](../../../../stage_plans/completed/stage-07-rr/plan.md#11-证据与报告计划)、[采用入口](../../../../stage_plans/completed/stage-07-rr/plan.md#唯一派单授权入口) | 成立 |
+| P4/P5 合同与方案索引残留单独授权/移交口径；改为本轮统一安排 | [呈现合同](../../../../stage_plans/completed/stage-07-rr/contracts/render-player-writer.md)、[方案索引 P6](../../../../stage_plans/completed/stage-07-rr/simplification-proposal.md#p6-迁移与验收) | 成立 |
+| T-01 只查 RR 目录未跟踪输入会漏报告，哈希不能还原文件；改为全仓清点相关输入并交付补丁、原文和哈希 | [T-01 步骤](../../../../stage_plans/completed/stage-07-rr/tasks/T-01.md#步骤) | 成立 |
+| 旧兼容语料缺口缺少具体起查入口及适用性说明；补格式/政策/现有金样起点，区分有依据的不适用与承诺内缺证据，后者不能按通过退出 | [T-01](../../../../stage_plans/completed/stage-07-rr/tasks/T-01.md)、[T-09](../../../../stage_plans/completed/stage-07-rr/tasks/T-09.md) | 成立 |
+| T-10 的分配禁止范围过宽；限定为 seal 后结果交付投影，保留 prepare、内核草稿/Fold 原分配失败边界 | [T-10](../../../../stage_plans/completed/stage-07-rr/tasks/T-10.md)、[运行合同](../../../../stage_plans/completed/stage-07-rr/contracts/runtime-timing.md#prepared-与当次推进) | 成立 |
+| T-11 错误要求零奖励行，并拒绝可复用 NoteType 的无关 phase；改按合同保留全正奖励及类型复用，实例关系交 T-12 | [T-11](../../../../stage_plans/completed/stage-07-rr/tasks/T-11.md)、[作者规则](../../../../stage_plans/completed/stage-07-rr/contracts/runtime-timing.md#作者版本stop比例和最小多等级)及 GP-01 | 成立 |
+| T-10–T-13 新用例的测试源、所属构建目标与执行入口未全部点名；补创建责任、构建、非零注册和直接 test-dir 调用 | [T-10](../../../../stage_plans/completed/stage-07-rr/tasks/T-10.md#任务级验收)、[T-11](../../../../stage_plans/completed/stage-07-rr/tasks/T-11.md#任务级验收)、[T-12](../../../../stage_plans/completed/stage-07-rr/tasks/T-12.md#任务级验收)、[T-13](../../../../stage_plans/completed/stage-07-rr/tasks/T-13.md#任务级验收) | 成立 |
+| T-05/T-06/T-14/T-15 的测试目标、GL 环境与 candidate 执行入口不完整；补实际目标、构建/注册及直接 test-dir，合同命令同步 | 对应四卡的任务级验收与[呈现验收入口](../../../../stage_plans/completed/stage-07-rr/contracts/render-player-writer.md#拆分与门禁) | 成立 |
+| T-07 仍称 F207 设计待补；改指已有五类加载/fallback 合同与 T-06 实际证据 | [T-07 步骤](../../../../stage_plans/completed/stage-07-rr/tasks/T-07.md#步骤) | 成立 |
+| T-17 写域未承接 T-04 拆出的候选 hook；补实际归属及 T-04 前置，并令共享写域的 T-06 等 T-17 交付 | [T-17 写域](../../../../stage_plans/completed/stage-07-rr/tasks/T-17.md#写域)、[调度](../../../../stage_plans/completed/stage-07-rr/schedule.md)；波次不变，仅补输入与共享写域所需的前置边 | 成立 |
+| player_support 整体迁移与全库禁用 JSON DOM 冲突；按原配置解析实现限定为对外纯值边界，内部复用 json_support | [应用分层合同](../../../../stage_plans/completed/stage-07-rr/contracts/render-player-writer.md#应用分层与内部入口f313f316)、`engine/player_support/CMakeLists.txt` 与 `src/config_json.hpp` | 成立 |
 
 独立回执（本次审查后随本文交付）：
 
@@ -69,4 +69,4 @@ future 提纲的发行能力矩阵、容量/平台和具体发布版本由对应
 
 ## 对登记册与合同的影响
 
-[登记册 §25](../../../../stage_plans/active/stage-07-rr/findings.md#25-实施接手复查2026-11-23)记录本次复查、修订和证据边界。所有修订依据既有已接受设计，未新设产品行为、版本、默认超时或兼容例外。接手信息集中在 [HANDOFF](../../../../HANDOFF.md)，当前状态链接本报告；历史报告保留原结论。
+[登记册 §25](../../../../stage_plans/completed/stage-07-rr/findings.md#25-实施接手复查2026-11-23)记录本次复查、修订和证据边界。所有修订依据既有已接受设计，未新设产品行为、版本、默认超时或兼容例外。接手信息集中在 [HANDOFF](../../../../HANDOFF.md)，当前状态链接本报告；历史报告保留原结论。

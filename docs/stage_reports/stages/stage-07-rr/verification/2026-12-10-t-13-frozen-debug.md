@@ -51,4 +51,4 @@ Headless 的两个跳过来自目录符号链接不可用及未设置 `CUEXIS_S2
 
 ## 对登记册与合同的影响
 
-[RR-F548](../../../../stage_plans/active/stage-07-rr/findings.md#52-t-13-普通源入口的-profile-准入2026-12-10) 已核实且开放。[成品合同](../../../../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#身份终结) 要求宿主声明与成品匹配。普通 `t4-k4.v1` 的现有成品 `beat-us.v1` 拼写由实测向量确认，具体映射待 owner 裁定。
+[RR-F548](../../../../stage_plans/completed/stage-07-rr/findings.md#52-t-13-普通源入口的-profile-准入2026-12-10) 已核实且开放。[成品合同](../../../../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#身份终结) 要求宿主声明与成品匹配。普通 `t4-k4.v1` 的现有成品 `beat-us.v1` 拼写由实测向量确认，具体映射待 owner 裁定。

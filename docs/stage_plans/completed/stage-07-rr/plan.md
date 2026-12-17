@@ -1,19 +1,20 @@
 # Stage 7-RR Plan: Review and Refactoring After Stage-7
 
-状态：active；Stage 7 与 Stage 7.5 之间的独立复核与架构减重重构阶段
+状态：completed；Stage 7 与 Stage 7.5 之间的独立复核与架构减重重构阶段
 
 更新日期：2026-12-11
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.plan
-status: active
+status: completed
 authority: owns
-topics: gameplay-v3.legacy-compatibility
 -->
 
 本计划覆盖 Stage 7 受限退出之后、Stage 7.5 产品实施之前的复核、合同收敛、架构减重、Gameplay v3 实验实现与交接；不覆盖 Stage 7.5 的能力演进、GE-R 性能整改与发布。阶段进度以 [CURRENT_STATUS](../../../CURRENT_STATUS.md) 为准，当前任务与下一步以 [HANDOFF](../../../HANDOFF.md) 为准；问题清单以[发现登记册](findings.md)为准，报告入口见 [Stage 7-RR 报告索引](../../../stage_reports/stages/stage-07-rr/README.md)。
 
-2026-11-29 owner 接受 [ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md)，当前选定的维护目标是 Chart v5＋Gameplay v3，后继版本替换前任。本文仍独占 `gameplay-v3.legacy-compatibility` 主题；该主题现行正文表示旧兼容维护承诺已撤销，并要求当前目标显式识别版本、拒绝旧或不支持输入。撤项不改写旧代码、旧发现和原验证结果，也不删除或降级现役构建、测试、安装消费者门禁。
+本阶段已按[最终接受裁决](acceptance.md#最终接受裁决)关闭。以下计划与状态记录保留各自时点的范围。
+
+2026-11-29 owner 接受 [ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md)，当前选定的维护目标是 Chart v5＋Gameplay v3，后继版本替换前任。归档后由 ADR 0048 维护 `gameplay-v3.legacy-compatibility` 主题；该主题现行正文表示旧兼容维护承诺已撤销，并要求当前目标显式识别版本、拒绝旧或不支持输入。撤项不改写旧代码、旧发现和原验证结果，也不删除或降级现役构建、测试、安装消费者门禁。
 
 归档来源：2026-11-17 全项目只读复核的 10 份子代理报告与 owner 抽查记录（会话内记录，未逐份入库；结论逐条转写进 [findings](findings.md)并标注是否经独立复核）；同日 8 份架构研究子代理报告（依赖分层、双产品线、格式线、时间源、渲染路径、会话层次、文档与注释、公共 API 面）；上一轮[源码拆分安全网独立审计](../../../stage_reports/stages/stage-07/90-shared/source-split-audit/index.md)；[Stage 7 受限退出与缺陷交接](../../../stage_reports/stages/stage-07/05-rpa-new/r4/2026-11-14-limited-exit-and-defect-handoff.md)。本阶段已落盘的研究、证据与审计报告见第 11 节；返回[阶段计划索引](../../README.md)。
 
@@ -27,12 +28,12 @@ topics: gameplay-v3.legacy-compatibility
 7. 预算、上限与版本数字的权威源在哪？本计划只链接，不复述。
 8. 会产出哪些报告、放在哪、用哪个模板？见第 11 节。
 ## 1. 计划定位与边界
-`RR` 只表达路线位置（Stage 7 之后、Stage 7.5 之前），不是 Stage 7 的子阶段，也不改变 Stage 8–14 的编号；与 [Stage 7-RPA 计划](../../completed/stage-07/05-rpa-new/plan.md)不是同一对象。本阶段不重开 Stage 7 的受限退出判定，不改写其历史失败、未认证范围或 testOnly 状态。
+`RR` 只表达路线位置（Stage 7 之后、Stage 7.5 之前），不是 Stage 7 的子阶段，也不改变 Stage 8–14 的编号；与 [Stage 7-RPA 计划](../stage-07/05-rpa-new/plan.md)不是同一对象。本阶段不重开 Stage 7 的受限退出判定，不改写其历史失败、未认证范围或 testOnly 状态。
 
 ```text
 Stage 7（受限退出） -> Stage 7-RR（本阶段） -> Stage 7.5（Gameplay Evolution） -> Stage 8
 ```
-[Stage 7.5 计划](../stage-07-5/plan.md)的入场前置已包含“本阶段当前计划范围完成并取得 owner 接受”；本阶段交付复核、合同收敛、结构清理与已接受的新玩法实验实现，不决定 Stage 7.5 的能力范围或实施顺序。
+[Stage 7.5 计划](../../active/stage-07-5/plan.md)的入场前置已包含“本阶段当前计划范围完成并取得 owner 接受”；本阶段交付复核、合同收敛、结构清理与已接受的新玩法实验实现，不决定 Stage 7.5 的能力范围或实施顺序。
 
 - [发现登记册](findings.md)是问题与证据状态的唯一清单；本计划不复制其正文，只用 ID 引用。`docs/stage_reports/stages/stage-07-rr/` 下的报告是证据，不是权威。
 - 本计划唯一确定实施范围与授权；调度、任务步骤和阶段验收各由 §6、§7、§9 路由；发现仍回写 findings。
@@ -61,7 +62,7 @@ Stage 7（受限退出） -> Stage 7-RR（本阶段） -> Stage 7.5（Gameplay E
 | SDK API | 版本文件为准 | [CuexisVersion.cmake](../../../../cmake/CuexisVersion.cmake) | 停止安装面/ABI 批次，先取得版本决定 |
 | 日期构建 | 当前权威 | 同上；早期报告中的构建字面量是历史写作时点 | 以版本文件为准，不回写旧报告 |
 | Stage 7 受限退出交接 | 已接受 | [R4 交接](../../../stage_reports/stages/stage-07/05-rpa-new/r4/2026-11-14-limited-exit-and-defect-handoff.md) | 不重开判定；受影响批次改为只登记、不改写 |
-| Stage 7.5 入场前置 | 待本阶段接受 | [Stage 7.5 计划](../stage-07-5/plan.md) | 本阶段未取得 owner 接受前，7.5 不开始产品实施 |
+| Stage 7.5 入场前置 | 待本阶段接受 | [Stage 7.5 计划](../../active/stage-07-5/plan.md) | 本阶段未取得 owner 接受前，7.5 不开始产品实施 |
 | 文档门禁与证据 | 已接入 | [BUILDING](../../../guides/BUILDING.md)、[发现登记册](findings.md)、[报告索引](../../../stage_reports/stages/stage-07-rr/README.md) | 门禁失败即停该批；条目未复核或报告缺失时，不据此删代码、不改合同 |
 
 ### 入场门禁（代码开始门槛）

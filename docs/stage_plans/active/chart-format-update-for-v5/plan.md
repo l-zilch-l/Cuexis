@@ -15,7 +15,7 @@ Stage 7A、RPA、Stage 7-RR、Stage 7.5和Stage 8分别按各自计划执行；�
 
 更新日期：2026-11-29
 
-2026-11-23 owner 最新裁定：Chart v5 + Gameplay v3 为 Stage 8 正式主线，面向新创作默认与验证过的播放组合；取代此前同日“完整 v2 正式化、v3 仅实验”的发行目标。RR 仍按[运行合同](../stage-07-rr/contracts/runtime-timing.md#范围与授权)完整实现并实验验证 v3，Stage 7.5 完成其计划完整范围的验收与接受，Stage 8 从已验能力中选择发行组合并完成正式化。CXT2/Clip2/Event2/render.alpha 的 v5 作者规则保持。
+2026-11-23 owner 最新裁定：Chart v5 + Gameplay v3 为 Stage 8 正式主线，面向新创作默认与验证过的播放组合；取代此前同日“完整 v2 正式化、v3 仅实验”的发行目标。RR 仍按[运行合同](../../completed/stage-07-rr/contracts/runtime-timing.md#范围与授权)完整实现并实验验证 v3，Stage 7.5 完成其计划完整范围的验收与接受，Stage 8 从已验能力中选择发行组合并完成正式化。CXT2/Clip2/Event2/render.alpha 的 v5 作者规则保持。
 
 2026-11-29 [ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md) 将维护范围收束到当前 Chart v5＋Gameplay v3，并部分替代本计划下方的旧兼容、旧 Reader/Writer 保留和跨代迁移必交语句；历史决定与原失败保留。本计划仅维护当前一份 Chart 与一份 Gameplay，旧格式直读、旧 Writer 兼容窗口和跨代兼容矩阵退出后续交付。正文仍保留既有字段语义和测试向量，现役旧路径的构建、测试、安装消费者和阶段门禁继续执行，既有测试缺口保持开放；这些检查不恢复旧格式的持续支持承诺。旧代码暂不主动删除。
 
@@ -33,7 +33,7 @@ SDK 版本遵循 [版本规范](../../../guides/VERSIONING.md)。本文“v5 发
 前置交接为7A既有成果 → 诊断独立前置N3退出 → RPA 受限退出及明确交接 → Stage 7-RR 实际验收 → [Stage 7.5](../stage-07-5/plan.md)实施与验收
 → Stage 8发行收敛。本跨阶段工作包不复制分册计划，也不因归属调整接受生产预算。
 
-2026-11-23 衔接：RR [T-13](../stage-07-rr/tasks/T-13.md)承担 [CXT2 Animation 源适配与 Animator 绑定](../../../formats/CXT_V2_FORMAT.md#91-chart-v5-动画导入与-animator-映射)及 v3 实验成品。Stage 8 消费实际验收的 Capsule rev5/Graph2、BHV1/ANI1 等统一路径，完成正式 wire、能力、Writer 和默认组合验收；旧 ANM0 等只在仍被构建或调用时保留原有检查，不为旧 v2 正式目标强制双套新实现。当前设计接受不代表已实现或已正式发行。
+2026-11-23 衔接：RR [T-13](../../completed/stage-07-rr/tasks/T-13.md)承担 [CXT2 Animation 源适配与 Animator 绑定](../../../formats/CXT_V2_FORMAT.md#91-chart-v5-动画导入与-animator-映射)及 v3 实验成品。Stage 8 消费实际验收的 Capsule rev5/Graph2、BHV1/ANI1 等统一路径，完成正式 wire、能力、Writer 和默认组合验收；旧 ANM0 等只在仍被构建或调用时保留原有检查，不为旧 v2 正式目标强制双套新实现。当前设计接受不代表已实现或已正式发行。
 
 ## 计划定位
 
@@ -59,7 +59,7 @@ Stage 8 的新创作默认和正式播放目标改为 Chart v5 / Gameplay v3。R
 
 Stage 7A 的 v2、Release/tail、early/late bridge 与 capacity=1 resource 等旧合同保留原有语义和承诺范围，兼容验收不能用 v3 输出替代独立预期。更高能力按 Stage 7.5 的已接受成果纳入，不因新主线自动扩大。
 
-源规则沿 [CXT v2](../../../formats/CXT_V2_FORMAT.md)，新成品设计沿 RR [成品合同](../stage-07-rr/contracts/prepared-artifact.md)；[Packed Chart](../../../formats/PACKED_CHART_FORMAT.md) 中既有版本合同继续约束对应旧组合。正式化时同步相应 Spec/schema/版本及拒绝集合，本文不另造一套 wire。
+源规则沿 [CXT v2](../../../formats/CXT_V2_FORMAT.md)，新成品设计沿 RR [成品合同](../../completed/stage-07-rr/contracts/prepared-artifact.md)；[Packed Chart](../../../formats/PACKED_CHART_FORMAT.md) 中既有版本合同继续约束对应旧组合。正式化时同步相应 Spec/schema/版本及拒绝集合，本文不另造一套 wire。
 
 本阶段负责 Chart v5 的格式合同、对象层整数 alpha、扩展后的 CXT v2、在沿用 v4 旋转与相机姿态语义
 前提下的作者可表达性、高密度谱面表达、默认 Writer 切换、旧输入拒绝与必要样谱重制。Foundation 先交付 Core/Packed 物理模型，Stage 6 负责 v5-first candidate path，Stage 7A
@@ -142,7 +142,7 @@ Additive opacity        已拒绝
 - Stage 6 的 candidate path 可以在本计划关闭前存在，但必须明确标记 candidate，不得把候选读取
   路径写成默认发行支持。
 - 对仓库内 v1/v2/v3/v4 fixture、示例、CXT、CXC 和外部 consumer 进行资产盘点，用于识别现役旧路径和需重制的当前目标样谱，不新增旧谱兼容或迁移入场要求。
-- 按 [RR §24](../stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)接收实际实现提交、v5/v3 源/成品与 capability 正反例、版本识别和未知/旧输入拒绝证据，注明适用组合及残余。现役旧路径原测试缺口继续开放。
+- 按 [RR §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)接收实际实现提交、v5/v3 源/成品与 capability 正反例、版本识别和未知/旧输入拒绝证据，注明适用组合及残余。现役旧路径原测试缺口继续开放。
 - 在改变默认 Writer 前，完成 v5 Schema、typed Reader/Writer、canonical identity、capability preflight
   和旧/未知输入稳定拒绝；通用 v4→v5 迁移不是本阶段关闭条件。
 - 对象 alpha 的作者边界已确认为整数 `[0,255]`。其余数值范围沿用 v4；实现期用 golden 验证，不得把
@@ -503,7 +503,7 @@ Seek、循环、零持续、相邻边界和 timeDiscontinuity 沿用既有绝对
 
 `gameplay.version=3` 与外层 Chart `version=5`、Capsule wire revision、Graph 编码版本、CXT2/Clip2/Event2、capability 和 Replay 版本分别派发，不能互相推断。RR 负责完整实现并实验验收，Stage 7.5 完成其计划完整范围的验收与接受，Stage 8 从已验能力中选择组合并负责正式 wire、默认创作和发行准入；发行范围的选择不豁免 Stage 7.5 完整门槛。
 
-新主线沿 RR [成品合同](../stage-07-rr/contracts/prepared-artifact.md)收敛：
+新主线沿 RR [成品合同](../../completed/stage-07-rr/contracts/prepared-artifact.md)收敛：
 
 ```text
 Chart v5 / Gameplay v3 source + CXT2 -> compile / finalize
@@ -660,7 +660,7 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 
 标题保留用于既有链接。ADR 0048 之后，本批次不再交付通用 v4→v5、CXT v1→v2 或旧 Gameplay→v3 迁移链，也不以兼容窗口退出作为关闭条件。
 
-- 消费 [RR T-16](../stage-07-rr/tasks/T-16.md)实际内部 Writer、字段损失和原子提交证据，交付当前目标 canonical v5 Writer；T-16 不代表正式 Writer 或默认切换完成。
+- 消费 [RR T-16](../../completed/stage-07-rr/tasks/T-16.md)实际内部 Writer、字段损失和原子提交证据，交付当前目标 canonical v5 Writer；T-16 不代表正式 Writer 或默认切换完成。
 - 新创作默认写出 Chart v5 / Gameplay v3；当前主线 Reader/prepare 只接受当前目标，旧格式、旧玩法组合和未知版本稳定拒绝。
 - 必要旧样谱重制为当前目标，绑定当前实现、独立行为预期和身份；原始文件不得静默覆盖，旧成绩与 Replay 不承诺等价。
 - 现役旧 Reader/Writer、迁移入口和 fixture 及其测试缺口保持原门禁；只有代码实际退役且调用清理后，才可撤除只覆盖退役路径的测试。

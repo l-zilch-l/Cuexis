@@ -21,7 +21,7 @@ authority: none
 ## 范围与边界
 
 - 前置基线为 Stage 8 正式验收目标、当前 CXT/Packed Chart 与 Stage 9 中首个 Studio 发行所需的 Presentation 扩展；新创作默认使用启动/发行时选定目标的正式 Writer 与已验证播放组合，在 Studio 集成处补消费与行为对照，不重建基础实现。
-- 按 [RR §24](../../active/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)承接届时实际接受的 Chart 基础/codec/tools 分层、资源生命周期、公共类型边界和单一会话 owner。RR 仍承担 v3 实验实现与验证，Stage 8 承担正式验收；Studio 以启动/发行时已选定的当前 Chart＋Gameplay 目标为准，不承担旧 Writer、旧谱读取或通用迁移；现役旧路径测试缺口保持开放。必要样谱重制为当前目标。所选额外实验组合须有独立试用依据，接口是否公开仍按 SDK 成熟度决定。
+- 按 [RR §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)承接届时实际接受的 Chart 基础/codec/tools 分层、资源生命周期、公共类型边界和单一会话 owner。RR 仍承担 v3 实验实现与验证，Stage 8 承担正式验收；Studio 以启动/发行时已选定的当前 Chart＋Gameplay 目标为准，不承担旧 Writer、旧谱读取或通用迁移；现役旧路径测试缺口保持开放。必要样谱重制为当前目标。所选额外实验组合须有独立试用依据，接口是否公开仍按 SDK 成熟度决定。
 - Studio 编辑当前 Chart 作者源和 CXT v2，Packed Chart 是确定性编译产物。若采用 [Stage 9](../stage-09/plan.md) 已接受的 Chart v6 二维渲染遮罩，Studio 整体使用 v6 Reader/Writer 保存轮廓、目标与拍位变换，不同时保留 v5 输出。
 - 预览工作台、发行工作流和资源工作流都必须复用 Player 已验收的求值路径；本阶段不因 Studio 需要而修改 Chart、Input、Judgement、Replay 或 FrameSnapshot 语义。
 - 与 Stage 11–14 的边界：本阶段不做曲线/高级表现、平台规模化、稳定 C ABI 或发行后的能力扩展。
@@ -42,8 +42,8 @@ authority: none
 - 采用 PD 基线时遵守 [PD 细则 §12.3](../../completed/stage-07/04-pd/design.md)：Undo/Redo 不使用 Runtime mutation guard 实现；编辑后沿共同 compile/prepare 构建带文档 revision/请求身份的候选，编译/prepare 失败不替换旧软件预览；软件已提交后设备激活失败保留实际软件版本与回执并进入 Suspended；结果不明时沿原操作查询/收束，不能把超时或取消请求当作已回滚；不承诺跨设备原子回滚。
 - 按 §12.3 收束设备阶段：旧编译结果在软件安装前复核请求身份，已产生副作用的旧操作必须收束，后续编辑不构成自动取消；恢复复用原合同允许的重试/重建/关闭，设备阶段重试不得重做软件提交；重新选择旧文档也须走合法新事务，不增加常驻第二套预览运行状态。
 - 作者文档版本、已提交软件预览版本、最后成功画面来源和可用状态分别显示；旧 CPU 图不证明旧预览仍有设备许可。全域确认后物化或首次 present 失败，不撤回软件提交或作者编辑。
-- 保存沿 [RR Writer 与显式迁移](../../active/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)分离文本/损失报告与文件发布；编辑器决定告知、覆盖、另存或取消，自动保存也遵守该决定。RR 内部 Writer 的同版 Chart v3/v4 支持不等于 v5 保存已实现；Studio 接入启动/发行时已选定当前 Chart＋Gameplay 目标的正式 Reader/Writer，并在选中 v6 时整体使用 v6 保存流程，不同时保留 v5 输出；复用已有保真、损失和发布机制，不另建通用写回框架。保存只面向当前目标；旧内容不新增迁移或兼容回写义务。旧路径仍在构建或当前调用时，其专属 Writer/迁移回归测试和既有缺口继续按原门禁处理；只有实际退役并清理调用后才可撤除。离线编译/打包仍拒绝有损交付，通用 SDK API/ABI 过渡窗口按各自合同保留。
-- 按 [D-19](../../active/stage-07-rr/architecture-design.md#d-19-sdk-示例与宿主试用)区分官方应用内部工具和第三方 SDK：内部 Writer、应用支持库与控制器不因 Studio 使用而安装或成为编辑器 SDK；第三方只用已安装公开面，实际缺口沿独立实验包试用与成熟度接受处理。预览复用已有会话控制实现，文档/Undo 状态归 Studio，不复制普通/判定两套控制权。
+- 保存沿 [RR Writer 与显式迁移](../../completed/stage-07-rr/contracts/render-player-writer.md#p5内部-writer-与显式迁移)分离文本/损失报告与文件发布；编辑器决定告知、覆盖、另存或取消，自动保存也遵守该决定。RR 内部 Writer 的同版 Chart v3/v4 支持不等于 v5 保存已实现；Studio 接入启动/发行时已选定当前 Chart＋Gameplay 目标的正式 Reader/Writer，并在选中 v6 时整体使用 v6 保存流程，不同时保留 v5 输出；复用已有保真、损失和发布机制，不另建通用写回框架。保存只面向当前目标；旧内容不新增迁移或兼容回写义务。旧路径仍在构建或当前调用时，其专属 Writer/迁移回归测试和既有缺口继续按原门禁处理；只有实际退役并清理调用后才可撤除。离线编译/打包仍拒绝有损交付，通用 SDK API/ABI 过渡窗口按各自合同保留。
+- 按 [D-19](../../completed/stage-07-rr/architecture-design.md#d-19-sdk-示例与宿主试用)区分官方应用内部工具和第三方 SDK：内部 Writer、应用支持库与控制器不因 Studio 使用而安装或成为编辑器 SDK；第三方只用已安装公开面，实际缺口沿独立实验包试用与成熟度接受处理。预览复用已有会话控制实现，文档/Undo 状态归 Studio，不复制普通/判定两套控制权。
 - StudioPreferences、布局、最近项目、自动保存和本机路径不得写入 ProjectConfig、Chart 或 CXC 内容语义。
 - 多视口不是本阶段隐含能力：若产品需要，另行比较独立 session 与共享 session 多端的运行状态、控制和资源成本；两者都使用同一求值实现，不能仅增加 ConsumerId 就宣称获得独立 Renderer。
 - Studio 不暴露 World、EnTT、OpenGL、JSON DOM 或 Packed 内部实体给公共 SDK。

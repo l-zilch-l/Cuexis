@@ -11,7 +11,7 @@ RPA Gameplay V2 capsule 和设备验收包。产物默认写入 `out/` 或参数
 
 在 Windows 上双击 [Start-RR-Device.cmd](Start-RR-Device.cmd)。需要 Python 3 和本轮已构建的 Player，默认使用 `out/build/candidate-debug/bin/cuexis_player.exe`。从仓库根目录运行 `tools\practice\Start-RR-Device.cmd --check` 可调用同目录的包校验器预检 A/B，不打开播放窗口。`--player` 可指定其他构建，`--output` 可换记录根目录。
 
-1. 先调低系统音量，确认默认音频输出。输入设备、显示器和缩放比，选择[六项清单](../../docs/stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)中的一项，按提示回车启动。普通播放使用 30 秒本地合成节拍和移动方块，不启用判定或模拟按键。
+1. 先调低系统音量，确认默认音频输出。输入设备、显示器和缩放比，选择[六项清单](../../docs/stage_plans/completed/stage-07-rr/acceptance.md#真实设备与主观体验复核)中的一项，按提示回车启动。普通播放使用 30 秒本地合成节拍和移动方块，不启用判定或模拟按键。
 2. 先让 Player 窗口获得焦点。空格暂停或继续，`R` 重开，`F5` 重载，左右方向键定位，`S` 停止，`Esc` 退出。最小化时收不到后台 `F5` 属于正常；恢复窗口并重新获得焦点后再按 `F5` 验证。偏好设置只写入当次记录子目录。
    - 第 3 项保持 Player 打开，切回脚本按提示替换当前副本。换为 B 后先按 `R`，观察是否仍为青色 A（日志应记录 `retry`），再按 `F5`。无效包重载应以错误页替换旧帧，并显示 `F5` 重试和 `Esc` 退出提示；继续按 `F5` 重试仍显示提示。换回有效 A 后按 `F5`，应静音暂停，再按空格继续。
    - 第 4 项断开正在出声的系统默认设备。切换音频设备时的短暂停顿已由 owner 接受，无需优化；若进程异常退出，先恢复设备，再启动下一轮。

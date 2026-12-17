@@ -8,6 +8,9 @@
 id: ADR-0048
 status: accepted
 authority: owns
+topics: gameplay-v3.legacy-compatibility
+topic_transfer_from: PLAN-active.stage-07-rr.plan
+topic_transfer_reason: RR 计划归档后由既有版本维护决策承接此主题，兼容边界保持不变。
 -->
 
 决策范围：当前验证开发线及其后继长期主线的谱面与玩法版本维护、旧内容兼容和阶段交接。
@@ -55,7 +58,7 @@ owner 计划在当前开发计划完成后冻结旧开发线，再基于验证�
 
 | 风险或待办 | 触发信号 | 责任入口 |
 | --- | --- | --- |
-| 旧路径未退役就跳过检查 | 仅修改计划即删除测试或豁免失败 | [RR 计划](../stage_plans/active/stage-07-rr/plan.md)与[验收](../stage_plans/active/stage-07-rr/acceptance.md) |
+| 旧路径未退役就跳过检查 | 仅修改计划即删除测试或豁免失败 | [RR 计划](../stage_plans/completed/stage-07-rr/plan.md)与[验收](../stage_plans/completed/stage-07-rr/acceptance.md) |
 | 删除共用实现破坏新路径 | 当前目标仍调用旧命名 helper | 对应实现任务核对调用关系并保留当前目标测试 |
 | 文档政策被误当作已实现 | 默认入口仍走旧路径 | [HANDOFF](../HANDOFF.md)记录切换与实测缺口 |
 | 历史输入被静默按新规则运行 | 版本或 profile 未在入口核验 | 当前目标 Reader/prepare 拒绝测试 |

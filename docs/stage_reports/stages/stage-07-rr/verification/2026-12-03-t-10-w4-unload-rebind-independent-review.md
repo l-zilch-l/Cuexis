@@ -22,7 +22,7 @@ date: 2026-12-03
 
 ## 范围与方法
 
-读取了 [T-10 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-10.md)、[T-14 卡](../../../../stage_plans/active/stage-07-rr/tasks/T-14.md)、[runtime/timing 合同](../../../../stage_plans/active/stage-07-rr/contracts/runtime-timing.md)、[render/player/writer 合同](../../../../stage_plans/active/stage-07-rr/contracts/render-player-writer.md)、当前 Playback/Judgement 源码、settlement 测试和历史 W4 回执。
+读取了 [T-10 卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-10.md)、[T-14 卡](../../../../stage_plans/completed/stage-07-rr/tasks/T-14.md)、[runtime/timing 合同](../../../../stage_plans/completed/stage-07-rr/contracts/runtime-timing.md)、[render/player/writer 合同](../../../../stage_plans/completed/stage-07-rr/contracts/render-player-writer.md)、当前 Playback/Judgement 源码、settlement 测试和历史 W4 回执。
 
 本轮代码切片只修改以下四个文件：
 

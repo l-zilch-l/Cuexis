@@ -130,7 +130,7 @@ F135 观测桥切片；其他宿主路径的稳定码变更仍须各自的合同
 
 验收由 `tests/rpa/rr_frame_observation_errors_tests.cpp` 的 `rr_frame_observation_errors` 覆盖，
 在 `cuexis_execution_host_tests` 注册；运行结果与覆盖差异见
-[登记册](../stage_plans/active/stage-07-rr/findings.md)。
+[登记册](../stage_plans/completed/stage-07-rr/findings.md)。
 
 ### 2.1 B1：owner 串行裁决 Apply 与 Cancel
 
