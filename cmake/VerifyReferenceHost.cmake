@@ -351,8 +351,17 @@ endforeach()
 # the exact Result reason while preserving active content. The script also runs
 # an absent-project negative case and self-tests the report predicate.
 # ---------------------------------------------------------------------------
+# The operation-failure script launches the staged host twice, so give that
+# child the same copied runtime directory used by the later host runs instead
+# of relying on the caller's loader path.
+set(operation_failure_launcher)
+if(CUEXIS_LIBRARY_TYPE STREQUAL "SHARED" AND NOT CMAKE_HOST_WIN32)
+    set(operation_failure_launcher
+        "${CMAKE_COMMAND}" -E env "LD_LIBRARY_PATH=${host_build}")
+endif()
 cuexis_host_run_checked(
     "Reference host operation failure"
+    ${operation_failure_launcher}
     "${CMAKE_COMMAND}"
     "-DCUEXIS_REFERENCE_HOST_EXE=${host_executable}"
     "-DCUEXIS_REFERENCE_HOST_CONTENT=${content_dir}/cfu_f_reference_project"

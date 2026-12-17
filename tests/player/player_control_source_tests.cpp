@@ -54,10 +54,12 @@ using cuexis::presentation_renderer::TestPresentationRenderer;
     return std::filesystem::path{CUEXIS_SOURCE_DIR} / "assets" / "charts" / name;
 }
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 [[nodiscard]] auto chartFixturePath(std::string_view name) -> std::filesystem::path {
     return std::filesystem::path{CUEXIS_SOURCE_DIR} / "tests" / "fixtures" / "chart_format_update" /
            "valid" / name;
 }
+#endif
 
 [[nodiscard]] auto makeBundle(const PlayerOptions& options, std::string locator)
     -> PlayerLoadBundle {
