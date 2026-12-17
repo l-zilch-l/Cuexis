@@ -2,7 +2,7 @@
 
 状态：current；覆盖 Stage 7-RR 的现行构建、安装与质量门禁规范
 
-更新日期：2026-12-04
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: GUIDE-BUILDING
@@ -651,6 +651,9 @@ ctest --preset debug -R cuexis_reference_host_staging --output-on-failure
 `CuexisConfig.cmake` 本身不含兼容性检查块。static 下另一条 `STATUS` 会说明这一点，
 而不是假装通过；static 的拒绝面由第 2 项（与 flavor 无关）承担。
 
+Linux SHARED 下，`cuexis_reference_host_staging` 会把 staging 前缀的 `lib/*.so*` 复制到
+`host-build` 目录，运行参考宿主和命令用例时把 `LD_LIBRARY_PATH` 指向该目录。
+
 **已记录的机制**（2026-09-28 起，见
 [Stage 6 复核修正计划](../stage_plans/reviews/stage-06-review-remediation/plan.md) 的 R1/SPEC-29）：
 `cmake/VerifyReferenceHost.cmake` 有两处**计划外但有意**的机制，此前只在批次报告里说明，
@@ -748,6 +751,12 @@ Linux/Clang ASan+UBSan with optional `shader-tools`、clang-tidy 和
 不低于 40% 的 engine 行覆盖率。100k Transform 稀疏
 更新与 FrameSnapshot 缓冲复用是确定性结构门禁；墙钟时间只作为趋势证据，不作为跨机器
 硬阈值。
+
+`windows-msvc.yml` 与 `windows-mingw.yml` 在 hosted `windows-latest` 的 CTest 前调用
+`.github/actions/windows-opengl`，为 SDL OpenGL 测试准备 Mesa `llvmpipe` 软件渲染。该动作把
+`opengl32.dll` 与 `libgallium_wgl.dll` 解压到 runner 临时目录，将 `SDL_OPENGL_LIBRARY` 指向该
+`opengl32.dll`，设置 `GALLIUM_DRIVER=llvmpipe`，MinGW 测试步骤再于 MSYS2 shell 中把该目录加入
+`PATH`。这套设置只服务 hosted CI，不代表真机 GPU 验收，也不增加本地用户的环境要求。
 
 WSL 或本地 Linux 可以提前发现跨编译器问题，但不能替代 hosted `ubuntu-latest` 发布证据。阶段
 完成报告只能引用包含当前实现 commit 的 workflow run URL；旧分支、旧 commit 或只有文档变更的

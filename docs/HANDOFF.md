@@ -2,7 +2,7 @@
 
 状态：active
 更新日期：2026-12-17
-工作区基线：`stage-7-rr` / `22fe33f339a9b8599a709180afabda19baea13ab`
+修复前的 CI 提交：`stage-7-rr` / `37d2835c9282ebc82641d6b4426eac2e714cebcd`
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -12,24 +12,23 @@ authority: owns
 
 ## 当前任务
 
-owner 已确认六项真机验证完成。Stage 7-RR 保持 **active**，A-05 仅待 owner 最终接受裁决。
+Stage 7-RR 保持 **active**。owner 已确认[六项真机验证](stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)完成。核对 [PR #47 最新检查](https://github.com/l-zilch-l/Cuexis/pull/47/checks)对 MinGW 链接修正的复验结果，再由 owner 裁决 A-05。
 
 ## 验证状态
 
-- 2026-12-17 [真机验证](stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)共四项通过、两项由 owner 接受。首轮第 1、5、6 项通过。owner 确认最小化时不应占用后台 F5，接受切换音频设备时的短暂停顿。第 3 项在修复后的工作区构建上复测通过，无效包重载和重试均显示[错误页](stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/invalid-cxc.png)，换回有效包后恢复。
-- 修复后的 Candidate Debug [定向回归](stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/verification.json)通过 Static 20/20、Shared 2/2。虚拟音频复验确认恢复时暂停在 0 ms，音频队列为空。
-- 修复前的[退出核对](stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md)覆盖五配置[直接迁移选定回归](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/matrix.json) 765/765、候选 Player 定向复验 85/85 和 Candidate Static F506 连续 50/50。旧二进制第 44 次复现的故障仍保留为未归因历史事件。
+- [退出核对](stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md)对应 `22fe33f3`。当时登记的 153 项发现均有处置，自动化范围与后续修订分开记录。
+- [真机两轮结果](stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/owner-device-summary.json)共四项通过、两项由 owner 接受。无效包重载和重试均显示错误页，换回有效包可恢复播放。修复后的[定向回归](stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/verification.json)通过 Static 20/20、Shared 2/2。
+- `37d2835c` 的 [MinGW Release 任务](https://github.com/l-zilch-l/Cuexis/actions/runs/50043498893/job/154271435531)在附加的 `debug-media-tools` 构建中失败。链接 `cuexis_media_importer_worker_probe` 时找不到 `WinMain`。已仅为该 MinGW 测试程序启用 Unicode 入口。本地链接及六个参数的回读检查通过，远端结果另核。
 
 ## 下一步
 
-1. 核对 PR #47 最新提交的 GitHub Actions 结果。
-2. owner 结合[退出核对报告](stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md)和[两轮真机结果](stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)明确接受或拒绝 Stage 7-RR。记录裁决人、日期和范围。
+1. 检查最新提交的 MinGW 媒体工具步骤和其余构建测试。如需再推送，先取消本分支及 PR 旧提交的在跑和排队任务，确认清空后再推送。
+2. 对照[验收范围](stage_plans/active/stage-07-rr/acceptance.md#最终接受裁决)复核受影响的检查，记录 owner 的决定、日期、提交和范围。明确接受前，Stage 7.5 保持阻断。
 
 ## 阻塞与待决
 
-- **仅待 owner 最终接受裁决**。明确接受前，Stage 7.5 入场前置保持阻断。
-- **已接受延期**：T-13 candidate Release 延至 Stage 8；S3 容量由 Stage 7.5 GE-R 测量、Stage 8 在启用正式支持行前复核。正式支持表保持为空，范围与恢复条件见[验收延期记录](stage_plans/active/stage-07-rr/acceptance.md#延后记录)。
-- 本轮只按 owner 裁决更改重载失败提示。计分和格式保持原样。直接迁移及其余已接受边界见[发布与迁移门禁](stage_plans/active/stage-07-rr/acceptance.md#发布与迁移门禁)。
+- A-05 尚未接受。既有两项[延期](stage_plans/active/stage-07-rr/acceptance.md#延后记录)保持原范围。没有新增延期。
+- PR 合并另需 [SDK 审批](guides/VERSIONING.md#windows-double-click-approval-assistant)和可信预合并检查通过。审批绑定最终提交与 UTC 日期，须经 owner 明确授权。阶段接受不代替审批、合并或发行授权。
 
 ## 接手沿用的产品决定
 
@@ -37,7 +36,7 @@ owner 已确认六项真机验证完成。Stage 7-RR 保持 **active**，A-05 �
 
 ## 最近改动
 
-已归档[首轮原始记录](stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/owner-device.zip)和[第 3 项复测记录](stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/owner-retest.zip)。[两轮汇总](stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/owner-device-summary.json)分别记录各次受验程序的 SHA-256 和 owner 的判断。[退出核对时的交接快照](stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/source/HANDOFF.txt)保留原始校验值。
+`f241df57` 纳入 Player 重载错误页及真机证据。后续提交更新日期构建、修正编译诊断，并调整 Windows CI 的软件 OpenGL 与 Linux 参考宿主的共享库加载路径。详见 [T-09](stage_plans/active/stage-07-rr/tasks/T-09.md#证据)。
 
 ## 工作区注意
 

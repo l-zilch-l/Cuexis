@@ -17,14 +17,13 @@ current_register: stage_plans/active/stage-07-rr/findings.md
 
 ## 当前任务
 
-Stage 7-RR 仍为 **active**。本轮工作区基于 `stage-7-rr` / `22fe33f339a9b8599a709180afabda19baea13ab`。T-09 已完成适用的非设备核对。owner 已确认六项真机验证完成，A-05 仅待 owner 最终接受裁决。
-
-重载错误页修复前的基线通过直接迁移五配置选定回归 **765/765** 和候选 Player 定向复验 **85/85**。源码身份与范围见[直接迁移矩阵](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/matrix.json)及[逐项复核](stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/review.json)。该基线的 Candidate Static F506 定向用例连续 **50/50** 通过；旧二进制第 44 次复现仍是未归因的历史失败，不按环境波动豁免，详情见[当前退出核对](stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md)。
+Stage 7-RR 保持 **active**。owner 已确认六项真机验证完成。[PR #47](https://github.com/l-zilch-l/Cuexis/pull/47) 的 `37d2835c` 暴露了 [MinGW 媒体工具测试程序链接失败](https://github.com/l-zilch-l/Cuexis/actions/runs/50043498893/job/154271435531)。测试程序入口修正已通过本地定向验证，仍须核对最新提交的远端结果。A-05 最终接受尚未裁决。
 
 ## 阶段状态
 
-1. [真机验证](stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)分两轮完成。第 1、5、6 项首轮通过。owner 认可最小化时不接收后台 F5，接受切换默认音频设备时的短暂停顿。第 3 项在包含重载错误页修复的工作区构建上复测通过。该修复的[定向回归](stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/verification.json)通过 Static 20/20、Shared 2/2。
-2. owner 根据本次 PR 的 CI 结果、退出证据和真机结果决定是否接受 Stage 7-RR，记录裁决人、日期和范围。明确接受前，Stage 7.5 入场前置保持阻断。
+1. [T-09 非设备核对](stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md)基于 `22fe33f3`。当时的 153 项发现中 76 项已修、77 项已处置。五配置直接迁移选定回归通过 765/765，候选 Player 定向复验通过 85/85。该基线的 F506 修正路径连续通过 50/50，旧二进制第 44 次失败的根因仍未知。
+2. [两轮真机验证](stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)共四项通过、两项由 owner 接受。第 3 项在重载错误页修复后复测通过。后续提交的验证范围见 [T-09 增量核对](stage_plans/active/stage-07-rr/tasks/T-09.md#证据)。
+3. [A-05 最终裁决](stage_plans/active/stage-07-rr/acceptance.md#最终接受裁决)由 owner 作出。明确接受前，Stage 7.5 保持阻断。PR 合并另按[版本门禁](guides/VERSIONING.md)执行。
 
 ## 当前遗留问题与生产关闭前置
 
@@ -32,7 +31,7 @@ Stage 7-RR 仍为 **active**。本轮工作区基于 `stage-7-rr` / `22fe33f339a
 
 - 765/765、85/85、F506 50/50 仅代表所列自动化用例；不代表完整 CTest、Release、全平台或发行认证。T-13 candidate Release 按 owner 已接受记录延期到 Stage 8。
 - S3 容量由 Stage 7.5 GE-R 测量，Stage 8 在启用正式支持行前复核；这是已接受延期，不因此扩大正式支持范围，正式支持表保持为空。
-- 实验 Gameplay 能力不等于已晋升或发行；不推送、不发行、不擅自关闭阶段。
+- 实验 Gameplay 仍为候选能力。阶段接受不授予正式晋升或发行资格。
 - 不增加新延期、不把 RR 遗留移交后续。任何会改变最终产品行为、计分或格式的决定，先停下询问 owner。
 
 ## 更新规则

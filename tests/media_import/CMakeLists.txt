@@ -26,6 +26,10 @@ if(WIN32)
 
     add_executable(cuexis_media_importer_worker_probe media_importer_worker_probe.cpp)
     target_compile_features(cuexis_media_importer_worker_probe PRIVATE cxx_std_20)
+    if(MINGW)
+        # Use the Unicode startup routine for the probe's wmain entry point.
+        target_link_options(cuexis_media_importer_worker_probe PRIVATE -municode)
+    endif()
     add_dependencies(cuexis_media_import_tests cuexis_media_importer_worker_probe)
     target_compile_definitions(cuexis_media_import_tests PRIVATE
         CUEXIS_MEDIA_IMPORTER_WORKER_PROBE="$<TARGET_FILE:cuexis_media_importer_worker_probe>"
