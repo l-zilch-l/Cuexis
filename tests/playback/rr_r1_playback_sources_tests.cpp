@@ -136,9 +136,10 @@ TEST_CASE("rr_r1_playback_sources", "[playback][r1][isolation]") {
             },
             "compiled prepare capability/lowering/GameplayOnly order");
 
-        const auto candidate = sourceSegment(prepare, "if (candidateSource) {",
-                                             "compiledAnimation = animation::AnimationProgram{};");
-        requireOrdered(candidate,
+        const auto candidateBranch =
+            sourceSegment(prepare, "if (candidateSource) {",
+                          "compiledAnimation = animation::AnimationProgram{};");
+        requireOrdered(candidateBranch,
                        {
                            "if (!gameplayOnly &&",
                            "preflightCapabilities(chart::ChartDocument{}, additionalCapabilities",

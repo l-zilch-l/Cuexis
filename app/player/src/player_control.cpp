@@ -115,6 +115,7 @@ constexpr std::size_t chartInputMaxBytes = 16U * 1024U * 1024U;
     return nullptr;
 }
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 [[nodiscard]] auto judgementIdentity(const PlayerOptions& options) -> PlayerContentIdentity {
     PlayerContentIdentity identity;
     if (options.chartPath)
@@ -139,7 +140,6 @@ constexpr std::size_t chartInputMaxBytes = 16U * 1024U * 1024U;
     return identity;
 }
 
-#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 [[nodiscard]] auto explicitJudgementValidationMode(const PlayerOptions& options) noexcept
     -> std::optional<playback::PlaybackMode> {
     if (options.clock) {

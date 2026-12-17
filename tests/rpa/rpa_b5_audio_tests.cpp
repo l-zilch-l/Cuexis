@@ -17,6 +17,7 @@
 using namespace cuexis;
 using namespace cuexis::playback::detail;
 namespace {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 auto receive(AudioWorker& worker, std::uint64_t id) -> AudioWorkerReply {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
     while (std::chrono::steady_clock::now() < deadline) {
@@ -32,6 +33,7 @@ auto receive(AudioWorker& worker, std::uint64_t id) -> AudioWorkerReply {
     }
     FAIL("Audio owner did not publish a terminal reply");
 }
+#endif
 struct Device final : OwnedAudioDevice {
     explicit Device(audio::AudioClipStore& store, std::atomic<unsigned>& destroyed,
                     bool sampled = false)
@@ -284,7 +286,7 @@ auto finishReply(AudioWorker& worker, std::uint64_t id) -> core::Result<AudioWor
 auto finishRequest(AudioWorker& worker, std::uint64_t id) -> core::Result<AudioWorkerReply> {
     auto reply = finishReply(worker, id);
     REQUIRE(reply);
-    return std::move(reply);
+    return reply;
 }
 auto makePlayingRecordingDevice(audio::AudioClipStore& store, DeviceOperationLog& operations,
                                 DeviceOperationGate& gate, DeviceFaults& faults, unsigned instance)
