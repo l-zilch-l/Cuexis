@@ -1,8 +1,8 @@
-# Chart v5 CXT 调用合同（候选设计，未实现）
+# Chart v5 CXT 调用早期提案（历史设计）
 
 状态：candidate
 
-更新日期：2026-11-17
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: PROPOSAL-CXT-CHART-V5-INVOCATION
@@ -12,7 +12,7 @@ authority: none
 
 本文原为 `docs/formats/CXT_V2_FORMAT.md` §6，2026-11-17 因“全仓无 `cxtImports` /
 `cxtInstances` 的 reader、writer 或 validator”而移出格式合同，保留为候选设计输入。
-它不是现行合同；实现前不得据此改代码或宣称能力（RR-F115）。
+上述判断仅适用于当时的代码（RR-F115）。Stage 7-RR 已交付候选 Core 导入与实例读取，现行字段和边界见 [CXT v2 §6](../../formats/CXT_V2_FORMAT.md#6-chart-v5-调用合同候选)。下文仅保留早期设计。
 
 以下是 Chart v5 新的**候选 Core 集成字段片段**，不是完整合法 Chart：
 

@@ -64,7 +64,7 @@ Reader build-interface 只导出 Packed 的 `include` 根；将旧 `gameplay_cap
 
 ## 源输入与 lowering
 
-**2026-11-23 owner 裁定（RR-F547）：已接受，未实现。** 既有 Chart v5 表现规则为准；此前候选允许旧 CXT1/Clip1/Behavior Event1/Keyframe 作者语法的特许错误，予以删除。owner 的初次 A 选择增加 Gameplay v3 实验路线，后续已改为 Stage 8 正式 v3 主线；两次决定均不改变 v5 表现语言。缺失的 CXT2 Animation 接线由 T-13 按 [CXT2 §9.1](../../../../formats/CXT_V2_FORMAT.md#91-chart-v5-动画导入与-animator-映射)交付，Stage 8 负责将本链路收敛为正式 v3 成品；ANM0 等旧编码按实际旧内容兼容范围保留与回归，不再另建完整 v2 正式发行链。RR 编码仍为候选，正式化须取得 Stage 8 的合同与验收证据。
+**2026-11-23 owner 裁定（RR-F547）：当时已接受、尚未实现。** 2026-12-17 交接时，[候选实现与验收](../acceptance.md#最终接受裁决)已覆盖下述版本约束。 既有 Chart v5 表现规则为准；此前候选允许旧 CXT1/Clip1/Behavior Event1/Keyframe 作者语法的特许错误，予以删除。owner 的初次 A 选择增加 Gameplay v3 实验路线，后续已改为 Stage 8 正式 v3 主线；两次决定均不改变 v5 表现语言。缺失的 CXT2 Animation 接线由 T-13 按 [CXT2 §9.1](../../../../formats/CXT_V2_FORMAT.md#91-chart-v5-动画导入与-animator-映射)交付，Stage 8 负责将本链路收敛为正式 v3 成品；ANM0 等旧编码按实际旧内容兼容范围保留与回归，不再另建完整 v2 正式发行链。RR 编码仍为候选，正式化须取得 Stage 8 的合同与验收证据。
 
 候选 `cuexis.chart` v5/玩法 v3 的根外壳只由本节定义；内部玩法字段、窗口、档和计分由[作者玩法](runtime-timing.md#作者版本stop比例和最小多等级)定义。`engine/chart/src/chart_v5_loader.cpp` 提供 build-only 解析和表现 projection；`compiled_source.cpp` 读取 Gameplay DTO、展平玩法引用、连接时间和终结。两者同步处理同一个有界源快照；Chart 不依赖 Judgement。根 `additionalProperties:false`：
 

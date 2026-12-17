@@ -8,7 +8,7 @@ authority: owns
 
 状态：现行项目指南
 
-更新日期：2026-11-17
+更新日期：2026-12-17
 
 本文是项目入口，不再保存完整路线、格式字段或阶段测试日志。整理前的完整长版快照见
 [archive/PROJECT_GUIDE_LEGACY_2026-08-10.md](archive/PROJECT_GUIDE_LEGACY_2026-08-10.md)。
@@ -96,10 +96,11 @@ Chart v5/CXT v2/Packed Chart formal release -> Stage 9 Presentation/Chart v6 -> 
 -> Stage 14 稳定 ABI。
 诊断码正式化N0–N3归[独立前置工作包](stage_plans/completed/stage-07/02-diagnostics/plan.md)，
 退出先于RPA新架构原型及A4–A6；Stage 7-RPA承担实时架构、实体设备/同步及原S7A-9矩阵、预算和关闭。
-Stage 7 受限交接后，先由[Stage 7-RR](stage_plans/completed/stage-07-rr/plan.md)登记并处置
-2026-11-17 的全项目复核发现（[发现登记册](stage_plans/completed/stage-07-rr/findings.md)），
-再由[独立 Stage 7.5](stage_plans/active/stage-07-5/plan.md)完成能力演进、局部重构和性能稳定；
-其当前计划范围完成并接受后进入 Stage 8，后续 Stage 8–14 编号不变。
+Stage 7 受限交接后，[Stage 7-RR](stage_plans/completed/stage-07-rr/plan.md) 已完成复核并归档
+[发现登记册](stage_plans/completed/stage-07-rr/findings.md)。owner 已接受
+[最终交接](stage_reports/stages/stage-07-rr/handoffs/2026-12-17-final-acceptance.md)。
+[独立 Stage 7.5](stage_plans/active/stage-07-5/plan.md) 正准备接手能力演进、局部重构和性能稳定工作；
+本阶段完成并获接受后进入 Stage 8，后续 Stage 8–14 编号不变。
 Stage 8发行矩阵另行决定能力的默认选入。
 Chart Format Foundation [计划](stage_plans/completed/chart-format-foundation/plan.md) 已完成并归档；
 其后的 [Foundation 交接加固](stage_plans/completed/chart-format-foundation-hardening/plan.md)

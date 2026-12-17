@@ -2,7 +2,7 @@
 
 状态：现行 v5 候选作者指南；不是正式发行 Schema 或实现完成声明。
 
-更新日期：2026-12-04。按 owner 要求由原 v4 指南更新；
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: GUIDE-CHART_V5_AUTHORING
@@ -22,11 +22,11 @@ authority: owns
 
 | 路径 | 当前可用范围 | 不能推断 |
 | --- | --- | --- |
-| v5 Foundation 静态 candidate | Canonical Entity、Transform、Renderable、Camera、资源闭包、Packed、显式 Playback entry | 不代表 v5 Behavior/Animator 已实现 |
+| v5 Foundation 静态 candidate | Canonical Entity、Transform、Renderable、Camera、资源闭包、Packed、显式 Playback entry | 该静态路径不包含 Behavior/Animator |
 | v5 Gameplay inline author candidate | 已有版本化 author schema、静态 `entities` 与 Gameplay V2 typed assembly | 文件 version=5 不自动选择 RPA profile 或完成设备验收 |
 | CXT v2 Core candidate | 显式 invocation、有限展开；Foundation 仅支持已注册的受限字段和 integer/beat 输入 | 不代表完整 CXT v2 动画或所有长期类型可用 |
 | v5 Behavior source candidate | `objects`、Behavior event v2、位置/缩放/旋转/显隐及整数 alpha；显式 source-json entry | 不支持 Template、参数、Clip/Animator、CXT import 或 Gameplay Requirement |
-| 完整 v5 动态合同 | Clip v2、CXT v2 等长期语义 | 仍待对应实现门禁；不能在静态 Packed 塞未知段 |
+| Chart v5 / Gameplay v3 候选源 | 本地 Clip v2、Behavior Event v2、`render.alpha`、CXT v2 Core 调用和独立的动画导入，见 [CXT v2 §6、§9](../formats/CXT_V2_FORMAT.md) | 不扩展 Foundation 静态 Packed 或独立 Behavior profile 的接受集；正式发行由 Stage 8 验收 |
 
 当前 CanonicalComponent 是 Transform / Renderable / Camera。Behavior、Animator、字体布局、
 四轨规则不是该模型的默认组件。不得把不支持的字段藏在 extensions，或改用 Player 每帧绘制
@@ -144,7 +144,7 @@ Beat 写成约分的 numerator/denominator，denominator 正。生成固定四�
 ## 5. alpha、Behavior、Clip 与 CXT 的 v5 版本
 
 当前 `candidate.behavior-v2-v1` source-json profile 实现以下 Object/Behavior 子集；
-Clip/CXT 的长期规则仍不属于该 profile：
+Clip/CXT 由独立的 Chart v5 / Gameplay v3 候选源路径处理。编写时遵守以下版本规则：
 
 - 静态 Object Renderable 的 component version 仍为 1，alpha 是整数 `[0,255]`，省略默认 255。
 - 动态透明度属性名为 `render.alpha`；v5 源不得沿用旧透明度属性名或浮点作者端点。
@@ -308,4 +308,4 @@ v4→v5 是显式迁移，不是版本号替换。身份/结构要按目标 dial
 CXT import 版本必须同时按合同处理。没有已实现的迁移入口时，不能承诺命令已支持 --target 5。
 
 旧 v4 兼容写法继续见 [v4 原文](../archive/CHART_V4_AUTHORING_2026-09-02.md)。
-本指南更新不关闭 V5-F、Stage 8、RPA 或 B5 的实现与接受门禁。
+候选路径的验收范围见 [RR 最终交接](../stage_reports/stages/stage-07-rr/handoffs/2026-12-17-final-acceptance.md)；默认写出与正式发行按 Stage 8 计划验收。

@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-16
+更新日期：2026-12-17
 
 适用版本：SDK API `0.10.0`
 
@@ -69,8 +69,9 @@ canonical bytes/order 和合法输入结果是兼容合同。
   默认版本入口是 `computeFrameDigest`：它不接受版本入参，只返回 `algorithmVersion` 与 `value`；
   当前默认版本为 3。内部定版本比较（v1、v2、v3 分别固定）由
   `playback::detail::computeFrameDigestVersion` 承担，声明在
-  `engine/playback/src/frame_digest_internal.hpp`，不安装、不属于公开 API；测试为固定版本单独
-  编译 `src/frame_digest_version.cpp` 的安排归 T-04/RR-F214，不改变公开可达性。
+  `engine/playback/src/frame_digest_internal.hpp`，不安装、不属于公开 API。
+  `cuexis_playback_frame_helpers_object` 统一编译 `frame_digest_version.cpp` 和
+  `presentation_extraction.cpp`。共享库构建中，访问私有入口的测试复用这些对象。
 
 ## 时间线速查
 

@@ -21,7 +21,7 @@ authority: none
 ## 范围与边界
 
 - 前置基线为 Stage 8 正式验收目标、当前 CXT/Packed Chart 与 Stage 9 中首个 Studio 发行所需的 Presentation 扩展；新创作默认使用启动/发行时选定目标的正式 Writer 与已验证播放组合，在 Studio 集成处补消费与行为对照，不重建基础实现。
-- 按 [RR §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)承接届时实际接受的 Chart 基础/codec/tools 分层、资源生命周期、公共类型边界和单一会话 owner。RR 仍承担 v3 实验实现与验证，Stage 8 承担正式验收；Studio 以启动/发行时已选定的当前 Chart＋Gameplay 目标为准，不承担旧 Writer、旧谱读取或通用迁移；现役旧路径测试缺口保持开放。必要样谱重制为当前目标。所选额外实验组合须有独立试用依据，接口是否公开仍按 SDK 成熟度决定。
+- 按 [RR §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)承接已验收的 Chart 基础/codec/tools 分层、资源生命周期、公共类型边界和单一会话 owner。RR 仍承担 v3 实验实现与验证，Stage 8 承担正式验收；Studio 以启动/发行时已选定的当前 Chart＋Gameplay 目标为准，不承担旧 Writer、旧谱读取或通用迁移；现役旧路径测试缺口保持开放。必要样谱重制为当前目标。所选额外实验组合须有独立试用依据，接口是否公开仍按 SDK 成熟度决定。
 - Studio 编辑当前 Chart 作者源和 CXT v2，Packed Chart 是确定性编译产物。若采用 [Stage 9](../stage-09/plan.md) 已接受的 Chart v6 二维渲染遮罩，Studio 整体使用 v6 Reader/Writer 保存轮廓、目标与拍位变换，不同时保留 v5 输出。
 - 预览工作台、发行工作流和资源工作流都必须复用 Player 已验收的求值路径；本阶段不因 Studio 需要而修改 Chart、Input、Judgement、Replay 或 FrameSnapshot 语义。
 - 与 Stage 11–14 的边界：本阶段不做曲线/高级表现、平台规模化、稳定 C ABI 或发行后的能力扩展。

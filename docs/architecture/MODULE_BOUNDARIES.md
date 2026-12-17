@@ -2,7 +2,7 @@
 
 状态：现行模块边界摘要
 
-更新日期：2026-12-05
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: ARCH-MODULE_BOUNDARIES
@@ -68,7 +68,8 @@ Judgement 的 typed 准备和验证，不建立另一套 kernel；内部辅助�
 
 应用层（`app/`）不属于安装 SDK。`cuexis_execution_host` 只提供 worker/owner 通道、命令分发与观测，
 播放事务仍由 `cuexis_playback` 拥有；它不得依赖 SDL/GL/窗口，也不得直接 include
-`engine/*/src/` 或 `cuexis_internal/`（现存越界登记为 RR-F316，收敛前不得新增同类 include）。
+`engine/*/src/` 或 `cuexis_internal/`。应用层已移除对 `engine/*/src/` 的直接引用，
+架构测试检查应用层依赖和引擎到应用层的反向依赖。
 `app/player` 是组合根：SDL/OpenGL 类型只出现在装配与 smoke 源文件。`app/player_support`
 只提供纯值配置与命令表，不依赖 Playback、SDL 或 GL，头与跨目标签名不泄漏 JSON DOM。
 

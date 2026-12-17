@@ -21,7 +21,7 @@ authority: none
 ## 范围与边界
 
 - 前置基线为 Stage 8 正式验收的 Chart v5 + Gameplay v3、CXT v2 / Packed Chart 与所选 Stage 7.5 能力、Stage 9 Presentation Foundation、Stage 10 中测量场景所需的 Studio 工作流，以及 [Stage 11](../stage-11/plan.md) 的 Chart v7 几何合同（用于任何被测表现 profile）。只验证当前选定目标；不新增旧格式组合跨平台兼容义务，现役旧路径测试缺口仍按原门禁处理。
-- 基础架构承接 [RR §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)届时实际接受的时间、资源、构建分层和会话控制成果；RPA 历史材料保留原证据限制。本阶段只据真实瓶颈做规模与平台优化，不重建基础架构，也不沿用旧批次结果预认证新阈值、设备或后端。
+- 基础架构承接 [RR §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)已验收的时间、资源、构建分层和会话控制成果；RPA 历史材料保留原证据限制。本阶段只据真实瓶颈做规模与平台优化，不重建基础架构，也不沿用旧批次结果预认证新阈值、设备或后端。
 - 与 Stage 14 的边界：本阶段交付 [Stage 14](../stage-14/plan.md) 所需的真实 consumer 与部署证据，但稳定 C ABI 唯一归属 Stage 14，本阶段不定义。
 
 ## 入口条件

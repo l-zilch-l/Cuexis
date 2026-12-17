@@ -2,7 +2,7 @@
 
 状态：current
 
-更新日期：2026-10-10
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: GUIDE-reading-order
@@ -67,8 +67,8 @@ Gameplay I 的 [Gameplay Judgement Spec](../formats/GAMEPLAY_JUDGEMENT_SPEC.md)�
 **第 1–7 轮已全部裁定（无待裁定轮次）**，见[裁决清单](../proposals/gameplay-v2-acceptance/RULING_WORKSHEET.md) §3、§5、§7、§9
 与[第 7 轮收尾裁定记录](../stage_reports/stages/stage-07/01-a/s7a-7-8/2026-10-03-s7a-7-wrapup-rulings.md)；
 **裁定完成不等于实现完成**，实现状态以[CURRENT_STATUS](../CURRENT_STATUS.md)为准。
-原S7A-9收尾现由[RPA-F1–F4](../stage_plans/completed/stage-07/03-rpa-legacy/plan.md#综合收尾工作线原s7a-9)承接；
-RPA完成后进入 Stage 7-RR，再依次实施Stage 7.5、Stage 8。审查材料本身不构成已实施API证据。
+原 S7A-9 收尾由[RPA-F1–F4](../stage_plans/completed/stage-07/03-rpa-legacy/plan.md#综合收尾工作线原s7a-9)承接；
+Stage 7-RR 已接受并归档。当前交接见 [HANDOFF](../HANDOFF.md)，后续依次为 Stage 7.5 和 Stage 8。
 研究稿用于追溯推导、压测和取舍，不是第二份规范。
 
 ### 做诊断码正式化或接手RPA

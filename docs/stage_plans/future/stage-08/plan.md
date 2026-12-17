@@ -16,7 +16,7 @@ authority: none
 
 ## 阶段目标
 
-2026-11-23 owner 已接受 Chart v5 + Gameplay v3 为正式主线；2026-11-29 [ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md) 将维护范围收束到当前目标。RR 完整实现并实验验证 v3，Stage 7.5 仍须完成当前计划并接受，Stage 8 负责正式发行认证。当前目标为 Chart v5＋Gameplay v3；后继版本替换前任，不承诺多代 Reader/Writer、旧 Gameplay 规则、旧 Replay、旧成品直读或通用迁移。旧实现可在切换前保留但不再扩大维护承诺，必要时重制样谱。阶段尚未启动；本提纲不表示代码已切换或能力已发布，具体正式 wire、支持行、默认能力及发行证据仍须本阶段验证接受。
+2026-11-23 owner 已接受 Chart v5 + Gameplay v3 为正式主线；2026-11-29 [ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md) 将维护范围收束到当前目标。RR 已按约定范围完成 v3 实验验证，Stage 7.5 仍须完成当前计划并接受，Stage 8 负责正式发行认证。当前目标为 Chart v5＋Gameplay v3；后继版本替换前任，不承诺多代 Reader/Writer、旧 Gameplay 规则、旧 Replay、旧成品直读或通用迁移。旧实现可在切换前保留但不再扩大维护承诺，必要时重制样谱。阶段尚未启动；本提纲不表示代码已切换或能力已发布，具体正式 wire、支持行、默认能力及发行证据仍须本阶段验证接受。
 
 候选的发行判据为 40,000 个语义实体、Packed Chart 不超过 `16 * 1024 * 1024` bytes，以及 JSON/CXT/Packed/Runtime 语义等价；具体矩阵与证据形式在启动时由 owner 复核。
 
@@ -24,7 +24,7 @@ authority: none
 
 - 消费 [Stage 7.5 计划](../../active/stage-07-5/plan.md) 的完成、owner 接受与 Stage 8 交接；Stage 7 的受限关闭不代替本阶段发行所需的具体生产准入。
 - 诊断码正式命名由[诊断独立前置](../../completed/stage-07/02-diagnostics/plan.md)承接，实时架构与实体设备/实时同步验收由 [Stage 7-RPA 子阶段](../../completed/stage-07/03-rpa-legacy/plan.md) 承接；本阶段复用实际交接，完成 v3 正式化与发行兼容，不重复实时基础架构建设。
-- 前置交接包含诊断独立前置、RPA、Stage 7-RR 与 Stage 7.5；RR 的当前实施安排由其计划管理，本提纲不重复调度。规划登记不表示这些前置已完成。Stage 7.5 当前计划的真实功能验收不因本政策跳过。
+- [Stage 7-RR 最终交接](../../../stage_reports/stages/stage-07-rr/handoffs/2026-12-17-final-acceptance.md)已获 owner 接受。Stage 7.5 仍须完成其计划范围内的功能验收与交接。
 - 正式发行认证覆盖对外默认、发行组合和安装消费者承诺；Stage 7.5 → Stage 8 及后续阶段闭合要求保持不变。旧路径仍被构建或当前调用时，其专属测试继续运行；只有代码真正退役且调用清理后，才可撤除只覆盖退役路径的测试。
 - 承接 Stage 7-RR 延后的 candidate Release 接受（owner 2026-12-13 决定延后到本阶段）：candidate ON + Release 配置，需补 T-13 A/B/C 矩阵与安装/ABI/导出证据后接受；延后记录见 [Stage 7-RR 阶段验收](../../completed/stage-07-rr/acceptance.md#延后记录)。
 - 关闭后的交接边界：Stage 9 可消费稳定的 v5 Presentation/Requirement 边界，Stage 10 可开始正式 Studio authoring；v5 提供无二维遮罩的当前目标样谱和播放、判定及回放结果，供 [Stage 9 的视觉遮罩](../stage-09/plan.md)与 [Stage 11 的基础判定裁切](../stage-11/plan.md)分别作回归对照。遮罩的格式和能力声明由对应阶段定义。

@@ -2,7 +2,7 @@
 
 状态：现行格式索引
 
-更新日期：2026-11-29
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: INDEX-formats
@@ -10,7 +10,7 @@ status: active
 authority: index
 -->
 
-维护政策按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)：只维护当前选定的 Chart 与 Gameplay 目标，具体组合见 [CURRENT_STATUS](../CURRENT_STATUS.md)。下表中的旧格式实现记录用于解释现存代码与历史文件，不再承诺持续兼容；新目标尚待实际接线和验收。
+维护政策按 [ADR 0048](../adr/0048-latest-chart-gameplay-only.md)：只维护当前选定的 Chart 与 Gameplay 目标，具体组合见 [CURRENT_STATUS](../CURRENT_STATUS.md)。下表中的旧格式实现记录用于解释现存代码与历史文件，不再承诺持续兼容；当前目标已完成 RR 范围的候选验证，正式发行仍需 Stage 8 验收。
 
 Chart 与 Gameplay 的旧版本组合和兼容矩阵记录在 [Gameplay V2 Spec §2](GAMEPLAY_V2_SPEC.md#2-版本层级与兼容)；它们不再定义新主线支持集。后续仅保留当前一份 Chart 与一份 Gameplay 的接受/拒绝边界，不新增跨代兼容矩阵。当前目标的源/成品一致性、能力、预算与构建配置仍按原要求验证。
 
@@ -53,7 +53,7 @@ Compiled Runtime
 | Compiled Gameplay Graph JSON v1 | [GAMEPLAY_GRAPH_V1_FORMAT.md](GAMEPLAY_GRAPH_V1_FORMAT.md) | candidate；C78-05 / R78-08 首用物理合同，明确 typed SAX、完整静态 chart、整数与引用；实现和等价验收仍归现行状态 |
 | CXC v1 | [CXC_FORMAT.md](CXC_FORMAT.md) | accepted and implemented internally; archive/tools and Playback source/prepare/identity gates closed; no public CXC package API |
 | CXT v1 | [CXT_FORMAT.md](CXT_FORMAT.md) | accepted contract; Reader/Writer/lowering and prepare import/lookup implemented; CFU-F and G4 hosted gates closed; Stage 4 animation execution closed |
-| CXT v2 | [CXT_V2_FORMAT.md](CXT_V2_FORMAT.md) | candidate；Foundation F2 integer/beat reader/expander 已实现；Animation Extension 在 Stage 8 收敛；非生产 Schema，未接入默认 Playback |
+| CXT v2 | [CXT_V2_FORMAT.md](CXT_V2_FORMAT.md) | candidate；Foundation F2 integer/beat reader/expander 和候选动画导入已实现；Stage 8 负责正式验收；非生产 Schema，未接入默认 Playback |
 | Chart v6 / Model v1 | [Stage 9 plan](../stage_plans/future/stage-09/plan.md)；[历史输入](../stage_plans/historical-inputs/chart-format-update-for-v6/plan.md) | future；静态 glTF 2.0、内置网格、默认扁平片、submesh 槽与二维渲染遮罩；无生产 Spec |
 | Chart v7 | [Stage 11 plan](../stage_plans/future/stage-11/plan.md)；[历史输入](../stage_plans/historical-inputs/chart-format-update-for-v7/plan.md) | future；单轴曲线形变、line、`shader.json` 接口与独立的二维基础判定遮罩；后处理执行不在本阶段 |
 | Chart v8 | [Stage 13 plan](../stage_plans/future/stage-13/plan.md)；[历史输入](../stage_plans/historical-inputs/chart-format-update-for-v8/plan.md) | future；双轴贝塞尔、模型基本动画、内置后处理与确定性粒子 |
@@ -89,7 +89,7 @@ FrameSnapshot / FrameDigest v3 / seek-stop 等价。整包 CFU-D 已于 2026-08-
 或公共 package API。评审示例位于
 [examples/chart_format_update](../examples/chart_format_update/README.md)。
 
-Chart v5 与 CXT v2 的实现仍为候选，当前维护目标的接线与验证由 RR 等实际任务推进。
+Stage 7-RR 已验证 Chart v5 / Gameplay v3 的候选路径，包括 CXT v2 Core 调用和独立的动画导入。
 按 ADR 0048，停止为旧谱持续兼容新增维护义务；现有构建、测试、阶段交接和 Stage 8 正式发行门禁保持。
 实际默认 Writer、Playback 和构建选项切换仍须代码与完整适用测试证明，旧路径实际退役后才退出其专属检查。
 当前目标的成品入口沿 [RR 成品合同](../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md)验证；Packed Chart 不是独立语义版本。

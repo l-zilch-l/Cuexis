@@ -2,7 +2,7 @@
 
 状态：阶段 1C/1D 会话合同、阶段 2 Timing/Behavior/表现属性、阶段 3C portable Snapshot 与 F203 临时覆盖登记修订均已实现
 
-更新日期：2026-12-16
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: ARCH-RUNTIME_SESSION
@@ -93,8 +93,9 @@ callback 不得重入同一 Session，不得在返回后保留 World/Registry �
 
 RuntimeSession 不持有持久状态枚举：prepare/close 是事务阶段，不落成可查询状态。
 
-对外可见的状态只在 `PlaybackSession::SessionState`：`Empty`、`Ready`、`Running`
-（`Failed` 从未赋值，见 RR-F412）。Playback 的 SessionState 不包含 Paused；暂停属于
+`PlaybackSession::state()` 返回 `playback::SessionState`，可观察的状态为 `Empty`、`Ready`、`Running`。
+宿主通过操作返回的 `Result` 处理失败。`Failed` 属于 Player 层，不在 `playback::SessionState` 枚举中。
+Playback 的 SessionState 不包含 Paused；暂停属于
 SourceClockSample/AudioTransport，并通过 `simulationDeltaTimeMs = 0` 的 RuntimeFrame 表达。
 
 首次准备失败不发布半初始化 Session，只返回 Diagnostics。

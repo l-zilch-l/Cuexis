@@ -10,12 +10,12 @@ Chart v5 只改变要求描述的字段合同和 Packed Chart 物理编码，不
 Note 表现或渲染后端提升为核心玩法语义。判定域、动作、有限行为和表现环境应保持
 可分离，以便未来接入不同输入设备与 Presentation。
 
-状态：active；跨阶段 Chart v5 总工作包；不是当前下一实施阶段。Foundation、Stage 6、
-Stage 7A、RPA、Stage 7-RR、Stage 7.5和Stage 8分别按各自计划执行；正式发行门禁归 Stage 8
+状态：active；跨阶段 Chart v5 总工作包；不是当前下一实施阶段。Stage 7-RR 已接受并归档，
+Stage 7.5 处于交接准备期；正式发行门禁归 Stage 8。
 
-更新日期：2026-11-29
+更新日期：2026-12-17
 
-2026-11-23 owner 最新裁定：Chart v5 + Gameplay v3 为 Stage 8 正式主线，面向新创作默认与验证过的播放组合；取代此前同日“完整 v2 正式化、v3 仅实验”的发行目标。RR 仍按[运行合同](../../completed/stage-07-rr/contracts/runtime-timing.md#范围与授权)完整实现并实验验证 v3，Stage 7.5 完成其计划完整范围的验收与接受，Stage 8 从已验能力中选择发行组合并完成正式化。CXT2/Clip2/Event2/render.alpha 的 v5 作者规则保持。
+2026-11-23 owner 最新裁定：Chart v5 + Gameplay v3 为 Stage 8 正式主线，面向新创作默认与验证过的播放组合；取代此前同日“完整 v2 正式化、v3 仅实验”的发行目标。RR 已按[运行合同](../../completed/stage-07-rr/contracts/runtime-timing.md#范围与授权)完成约定的 v3 实验验证，Stage 7.5 完成其计划完整范围的验收与接受，Stage 8 从已验能力中选择发行组合并完成正式化。CXT2/Clip2/Event2/render.alpha 的 v5 作者规则保持。
 
 2026-11-29 [ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md) 将维护范围收束到当前 Chart v5＋Gameplay v3，并部分替代本计划下方的旧兼容、旧 Reader/Writer 保留和跨代迁移必交语句；历史决定与原失败保留。本计划仅维护当前一份 Chart 与一份 Gameplay，旧格式直读、旧 Writer 兼容窗口和跨代兼容矩阵退出后续交付。正文仍保留既有字段语义和测试向量，现役旧路径的构建、测试、安装消费者和阶段门禁继续执行，既有测试缺口保持开放；这些检查不恢复旧格式的持续支持承诺。旧代码暂不主动删除。
 
@@ -76,7 +76,7 @@ V5-0 门禁，不得把代码或文档写成正式发行支持；Foundation acce
 
 建立一个由 Stage 6 开始可验证消费、并在 Stage 8 正式发行的 Chart v5 谱面格式。Foundation
 accepted 后，本计划可以为 v5 Core/Packed candidate path 实施必要的 Schema、Reader、Writer
-和 validator；RR 负责 v3 实验实现与验证，Stage 7.5 完整验收后交接、发行仅选已验能力；Stage 8 关闭并经 owner acceptance 后，Chart v5 / Gameplay v3
+和 validator；RR 已交付 v3 实验实现与验证结果，Stage 7.5 完整验收后交接、发行仅选已验能力；Stage 8 关闭并经 owner acceptance 后，Chart v5 / Gameplay v3
 成为新创作默认与获准播放组合，新增能力不再写入 v4 或更旧格式。在 Stage 8 之前，Chart v4 仍是默认
 发行格式，v5 candidate 只能通过显式 candidate path 使用。v5 应当：
 
@@ -678,7 +678,7 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 
 ### V5-G：关闭和交接
 
-- 明确正式 Chart v5 / Gameplay v3 的新创作默认、Capsule/Graph wire/profile 与实际播放组合；旧格式退出新主线支持，现役旧路径继续执行原有测试。Judgement 默认 SDK 晋升独立接受；旧 API 逐组核对实际过渡发布、替代稳定和消费者证据，格式正式化不授权统一删除。
+- 明确正式 Chart v5 / Gameplay v3 的新创作默认、Capsule/Graph wire/profile 与实际播放组合；旧格式退出新主线支持，现役旧路径继续执行原有测试。Judgement 默认 SDK 晋升独立接受；已直接迁移的接口沿用 [RR 验收记录](../../completed/stage-07-rr/acceptance.md#发布与迁移门禁)。其余公共 API 按适用的版本和消费者门禁单独核验，格式正式化不授权统一删除。
 - 完成 focused、architecture、package、external consumer、跨平台和 deterministic 验证。
 - 在同一候选 SHA 上完成 hosted 验证。精度/确定性证据针对：`255/255 = 1.0`、`1/255` 的 Snapshot
   double 往返、半数远离零端点、斜率不缩放、默认 `255` 与 v4 默认 opacity 等价、合法 v4 输入的
@@ -785,7 +785,7 @@ Writer 默认 v5；旧目标输出不作为新增维护承诺
 纹理 pixel alpha 不得改写 Chart 对象 alpha 合同
 ```
 
-上述清单是 Stage 8 关闭后的正式 v5/v3 交接目标。RR 的实验成果是其输入，正式 wire、具体播放组合和默认能力必须在 Stage 8 验证接受；Judgement 默认 SDK 晋升另经成熟度决定，旧 API 逐组过渡发布、稳定和退役条件不变。旧内容不新增兼容或迁移承诺，现役旧路径在退役前继续执行原构建、测试和既有缺口门禁。
+上述清单是 Stage 8 关闭后的正式 v5/v3 交接目标。RR 的实验成果是其输入，正式 wire、具体播放组合和默认能力必须在 Stage 8 验证接受；Judgement 默认 SDK 晋升另经成熟度决定，后续公共 API 的退役条件按适用的版本政策核验。旧内容不新增兼容或迁移承诺，现役旧路径在退役前继续执行原构建、测试和既有缺口门禁。
 Stage 6 的 v5-first candidate path 使用 Foundation 已接受的 subset，保留当前 SDK API（见
 `cmake/CuexisVersion.cmake`）兼容基线；不得把主要开发基线改回 v4。正式默认 Writer 和发行入口仍要等 Stage 8 关闭。
 
