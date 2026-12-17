@@ -80,6 +80,7 @@ struct CxcSourceData final {
 [[nodiscard]] auto convertCxcAssets(const cxc::CxcPackage& package)
     -> core::Result<assets::AssetDatabase>;
 
-[[nodiscard]] auto convertCxcPackage(cxc::CxcPackage package) -> core::Result<CxcSourceData>;
+[[nodiscard]] auto convertCxcPackage(cxc::CxcPackage package, std::string_view lockedEntry = {})
+    -> core::Result<CxcSourceData>;
 
 } // namespace cuexis::playback

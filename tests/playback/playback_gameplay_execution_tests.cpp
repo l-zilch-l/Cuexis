@@ -1,4 +1,6 @@
 #include "playback_gameplay_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 using namespace playback_gameplay_fixture;
 
@@ -72,7 +74,7 @@ TEST_CASE("Candidate realtime execution uses explicit profile and coherent clock
     }
     auto provider = content::MemoryContentProvider::create({});
     REQUIRE(provider);
-    auto source = playback::PlaybackSource::fromGameplayPacked(
+    auto source = cuexis::playback::experimental::fromGameplayPacked(
         "b3", "compiled/main.packed", packed, f.config, {}, *provider,
         playback::GameplayPrepareIntent::GameplayOnly);
     REQUIRE(source);
@@ -81,12 +83,12 @@ TEST_CASE("Candidate realtime execution uses explicit profile and coherent clock
     const playback::GameplayExecutionContext scope{1, 1, 1};
     auto mismatchedMapping = mapping;
     mismatchedMapping.inputCompensationUs = {1, 1};
-    auto mismatch =
-        s.beginRealtimeGameplay({1000, 100, 64, "", true}, mismatchedMapping, scope, "test.clock");
+    auto mismatch = cuexis::playback::experimental::beginRealtimeGameplay(
+        s, {1000, 100, 64, "", true}, mismatchedMapping, scope, "test.clock");
     REQUIRE_FALSE(mismatch);
     CHECK(mismatch.error().code() == "host.rpa.calibration_mismatch");
-    REQUIRE(s.beginRealtimeGameplay({1000, 100, 64, "", true}, {{0, 1}, {0, 1}, {0, 1}, {1, 1}},
-                                    scope, "test.clock"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+        s, {1000, 100, 64, "", true}, {{0, 1}, {0, 1}, {0, 1}, {1, 1}}, scope, "test.clock"));
     const playback::ClockObservation observation{"test.clock",
                                                  1,
                                                  1,
@@ -101,81 +103,88 @@ TEST_CASE("Candidate realtime execution uses explicit profile and coherent clock
                                                  false,
                                                  false,
                                                  false};
-    auto r = s.requestGameplayAdvance({scope, 1, 0, {20}}, observation, 0);
+    auto r = cuexis::playback::experimental::requestGameplayAdvance(s, {scope, 1, 0, {20}},
+                                                                    observation, 0);
     REQUIRE(r);
     CHECK(r->disposition == playback::GameplayAdvanceDisposition::Waiting);
-    REQUIRE(s.deliverGameplayCapture(
-        {scope, 0, playback::GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{input(), 0}}}},
+    REQUIRE(cuexis::playback::experimental::deliverGameplayCapture(
+        s, {scope, 0, playback::GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{input(), 0}}}},
         observation, 0));
-    REQUIRE(s.deliverGameplayCapture({scope, 1, playback::GameplayCapturePrefix{{21}}}, observation,
-                                     1));
-    r = s.queryGameplayAdvance(1);
+    REQUIRE(cuexis::playback::experimental::deliverGameplayCapture(
+        s, {scope, 1, playback::GameplayCapturePrefix{{21}}}, observation, 1));
+    r = cuexis::playback::experimental::queryGameplayAdvance(s, 1);
     REQUIRE(r);
     CHECK(r->disposition == playback::GameplayAdvanceDisposition::Executed);
-    auto query = s.queryGameplay();
+    auto query = cuexis::playback::experimental::queryGameplay(s);
     REQUIRE(query);
     auto score = query->score();
     REQUIRE(score);
     CHECK(score->score == 2);
-    auto archive = s.archiveGameplay();
+    auto archive = cuexis::playback::experimental::archiveGameplay(s);
     REQUIRE(archive);
-    auto evaluation = s.evaluateGameplayReplay(*archive);
+    auto evaluation = cuexis::playback::experimental::evaluateGameplayReplay(s, *archive);
     REQUIRE(evaluation);
     REQUIRE(query->sameResult(evaluation->result));
     CHECK(*query->sameResult(evaluation->result));
-    auto lag = s.gameplayExecutionLag({23});
+    auto lag = cuexis::playback::experimental::gameplayExecutionLag(s, {23});
     REQUIRE(lag);
     CHECK(lag->horizonLag == 3);
     CHECK(lag->frontierLag == 3);
     CHECK(lag->foldedFactCursor == 1);
-    auto snapshot = s.snapshotGameplay();
+    auto snapshot = cuexis::playback::experimental::snapshotGameplay(s);
     REQUIRE(snapshot);
     auto bytes = snapshot->toBytes();
     REQUIRE(bytes);
     CHECK(std::to_integer<unsigned>((*bytes)[8]) == 3);
-    REQUIRE(s.retireGameplayAdvance(1));
-    r = s.requestGameplayAdvance({scope, 1, 0, {20}}, observation, 2000);
+    REQUIRE(cuexis::playback::experimental::retireGameplayAdvance(s, 1));
+    r = cuexis::playback::experimental::requestGameplayAdvance(s, {scope, 1, 0, {20}}, observation,
+                                                               2000);
     REQUIRE_FALSE(r);
     CHECK(r.error().code() == "host.rpa.request_retired");
     // Confirmed delivery retransmission returns its original acknowledgement without sampling
     // again.
-    REQUIRE(s.deliverGameplayCapture({scope, 1, playback::GameplayCapturePrefix{{21}}}, observation,
-                                     2000));
-    CHECK(*s.gameplayState() == playback::GameplayState::Running);
+    REQUIRE(cuexis::playback::experimental::deliverGameplayCapture(
+        s, {scope, 1, playback::GameplayCapturePrefix{{21}}}, observation, 2000));
+    CHECK(*cuexis::playback::experimental::gameplayState(s) == playback::GameplayState::Running);
     SECTION("Future closure revokes execution") {
-        auto future = s.deliverGameplayCapture({scope, 2, playback::GameplayCapturePrefix{{25}}},
-                                               observation, 1);
+        auto future = cuexis::playback::experimental::deliverGameplayCapture(
+            s, {scope, 2, playback::GameplayCapturePrefix{{25}}}, observation, 1);
         REQUIRE_FALSE(future);
         CHECK(future.error().code() == "host.rpa.message_conflict");
-        CHECK(*s.gameplayState() == playback::GameplayState::Suspended);
+        CHECK(*cuexis::playback::experimental::gameplayState(s) ==
+              playback::GameplayState::Suspended);
     }
     SECTION("Unacknowledged request identity conflict exposes Suspended") {
-        auto accepted = s.requestGameplayAdvance({scope, 2, 1, {21}}, observation, 1);
+        auto accepted = cuexis::playback::experimental::requestGameplayAdvance(
+            s, {scope, 2, 1, {21}}, observation, 1);
         REQUIRE(accepted);
         REQUIRE(accepted->disposition == playback::GameplayAdvanceDisposition::Executed);
-        auto conflict = s.requestGameplayAdvance({scope, 2, 1, {22}}, observation, 2000);
+        auto conflict = cuexis::playback::experimental::requestGameplayAdvance(
+            s, {scope, 2, 1, {22}}, observation, 2000);
         REQUIRE_FALSE(conflict);
         CHECK(conflict.error().code() == "host.rpa.message_conflict");
-        CHECK(*s.gameplayState() == playback::GameplayState::Suspended);
-        auto actual = s.queryGameplay();
+        CHECK(*cuexis::playback::experimental::gameplayState(s) ==
+              playback::GameplayState::Suspended);
+        auto actual = cuexis::playback::experimental::queryGameplay(s);
         REQUIRE(actual);
         auto actualState = actual->state();
         REQUIRE(actualState);
         CHECK(*actualState == playback::GameplayState::Suspended);
     }
     SECTION("Unconfirmed delivery conflict exposes Suspended") {
-        REQUIRE(s.deliverGameplayCapture({scope, 3, playback::GameplayCapturePrefix{{21}}},
-                                         observation, 1));
-        auto conflict = s.deliverGameplayCapture({scope, 3, playback::GameplayCapturePrefix{{20}}},
-                                                 observation, 1);
+        REQUIRE(cuexis::playback::experimental::deliverGameplayCapture(
+            s, {scope, 3, playback::GameplayCapturePrefix{{21}}}, observation, 1));
+        auto conflict = cuexis::playback::experimental::deliverGameplayCapture(
+            s, {scope, 3, playback::GameplayCapturePrefix{{20}}}, observation, 1);
         REQUIRE_FALSE(conflict);
-        CHECK(*s.gameplayState() == playback::GameplayState::Suspended);
+        CHECK(*cuexis::playback::experimental::gameplayState(s) ==
+              playback::GameplayState::Suspended);
     }
     SECTION("Rejected Resume leaves the new segment available") {
-        REQUIRE(s.acceptGameplayControl(scope, 1));
-        REQUIRE(s.deliverGameplayCapture({scope, 2, playback::GameplayEpochEnd{{21}, 1}},
-                                         observation, 1));
-        REQUIRE(s.pauseRealtimeGameplay());
+        REQUIRE(cuexis::playback::experimental::acceptGameplayControl(s, scope, 1));
+        REQUIRE(cuexis::playback::experimental::deliverGameplayCapture(
+            s, {scope, 2, playback::GameplayEpochEnd{{21}, 1}}, observation, 1));
+        REQUIRE(cuexis::playback::experimental::pauseRealtimeGameplay(s));
         const playback::GameplayReconciliation resume{{21}, 0, 1, 0, {}};
         auto first = observation;
         first.segment = 2;
@@ -183,41 +192,53 @@ TEST_CASE("Candidate realtime execution uses explicit profile and coherent clock
         first.source = first.presented;
         for (const auto invalid : {playback::GameplayExecutionContext{2, 2, 2},
                                    playback::GameplayExecutionContext{1, 2, 1}}) {
-            auto rejected = s.resumeRealtimeGameplay(resume, invalid, first, 1, true);
+            auto rejected = cuexis::playback::experimental::resumeRealtimeGameplay(
+                s, resume, invalid, first, 1, true);
             REQUIRE_FALSE(rejected);
             CHECK(rejected.error().code() == "host.rpa.context_stale");
-            CHECK(*s.gameplayState() == playback::GameplayState::Paused);
+            CHECK(*cuexis::playback::experimental::gameplayState(s) ==
+                  playback::GameplayState::Paused);
         }
         SECTION("Successful Resume conflict synchronizes Suspended") {
-            REQUIRE(s.resumeRealtimeGameplay(resume, {1, 2, 2}, first, 1, true));
-            CHECK(*s.gameplayState() == playback::GameplayState::Running);
+            REQUIRE(cuexis::playback::experimental::resumeRealtimeGameplay(s, resume, {1, 2, 2},
+                                                                           first, 1, true));
+            CHECK(*cuexis::playback::experimental::gameplayState(s) ==
+                  playback::GameplayState::Running);
             auto conflict = resume;
             ++conflict.pauseEpoch;
-            REQUIRE_FALSE(s.resumeRealtimeGameplay(conflict, {1, 2, 2}, first, 1, true));
-            CHECK(*s.gameplayState() == playback::GameplayState::Suspended);
+            REQUIRE_FALSE(cuexis::playback::experimental::resumeRealtimeGameplay(
+                s, conflict, {1, 2, 2}, first, 1, true));
+            CHECK(*cuexis::playback::experimental::gameplayState(s) ==
+                  playback::GameplayState::Suspended);
         }
         SECTION("Aborted Resume remains observable after clock failure") {
             first.underrun = true;
-            REQUIRE_FALSE(s.resumeRealtimeGameplay(resume, {1, 2, 2}, first, 1, true));
-            CHECK(*s.gameplayState() == playback::GameplayState::ResumeAborted);
-            REQUIRE_FALSE(s.requestGameplayAdvance({scope, 2, 2, {22}}, first, 1));
-            CHECK(*s.gameplayState() == playback::GameplayState::ResumeAborted);
+            REQUIRE_FALSE(cuexis::playback::experimental::resumeRealtimeGameplay(
+                s, resume, {1, 2, 2}, first, 1, true));
+            CHECK(*cuexis::playback::experimental::gameplayState(s) ==
+                  playback::GameplayState::ResumeAborted);
+            REQUIRE_FALSE(cuexis::playback::experimental::requestGameplayAdvance(
+                s, {scope, 2, 2, {22}}, first, 1));
+            CHECK(*cuexis::playback::experimental::gameplayState(s) ==
+                  playback::GameplayState::ResumeAborted);
         }
     }
     SECTION("Different bound calibration rejects Snapshot and Replay") {
         auto otherConfig = f.config;
         otherConfig.calibration = *playback::RealtimeClock::calibrationIdentity(mismatchedMapping);
-        auto otherSource = playback::PlaybackSource::fromGameplayPacked(
+        auto otherSource = cuexis::playback::experimental::fromGameplayPacked(
             "b3-other", "compiled/main.packed", packed, otherConfig, {}, *provider,
             playback::GameplayPrepareIntent::GameplayOnly);
         REQUIRE(otherSource);
         playback::PlaybackSession other;
         REQUIRE(other.load(std::move(*otherSource), playback::PlaybackMode::ChartClock));
-        REQUIRE_FALSE(other.restoreGameplay(*snapshot, {20}, {20, 0, 0}));
+        REQUIRE_FALSE(
+            cuexis::playback::experimental::restoreGameplay(other, *snapshot, {20}, {20, 0, 0}));
         // Evaluation is self-contained; importing history into this session must reject it.
-        REQUIRE_FALSE(other.seekGameplay(*archive, {20}, {20}, {20, 0, 0}));
+        REQUIRE_FALSE(
+            cuexis::playback::experimental::seekGameplay(other, *archive, {20}, {20}, {20, 0, 0}));
     }
-    REQUIRE_FALSE(s.advanceGameplay({21}, {21}, {21, 0, 0}));
+    REQUIRE_FALSE(cuexis::playback::experimental::advanceGameplay(s, {21}, {21}, {21, 0, 0}));
     REQUIRE(s.unload());
     CHECK(archive->valid());
     auto wire = archive->toBytes();
@@ -257,29 +278,31 @@ TEST_CASE("R3b RPA checkpoint survives Playback wrapping and transactional repla
     auto archive = playback::detail::GameplayAccess::replay(*sourceArchive);
     auto provider = content::MemoryContentProvider::create({});
     REQUIRE(provider);
-    auto source = playback::PlaybackSource::fromGameplayPacked(
+    auto source = cuexis::playback::experimental::fromGameplayPacked(
         "r3b-wrapper", "compiled/main.packed", f.packed(), f.config, {}, *provider,
         playback::GameplayPrepareIntent::GameplayOnly);
     REQUIRE(source);
     playback::PlaybackSession session;
     REQUIRE(session.load(std::move(*source), playback::PlaybackMode::ChartClock));
-    auto checkpoint = session.checkpointGameplay(archive, {20});
+    auto checkpoint = cuexis::playback::experimental::checkpointGameplay(session, archive, {20});
     REQUIRE(checkpoint);
     REQUIRE(
         playback::detail::GameplayAccess::checkpoint(*checkpoint)->checkpoint.state->kernel.rpa);
     auto cut = archive.cutAt({22});
     REQUIRE(cut);
-    REQUIRE(session.seekGameplay(archive, {22}, *cut, {}, {22}, {0, 0, 1}));
-    auto origin = session.snapshotGameplay();
+    REQUIRE(cuexis::playback::experimental::seekGameplay(session, archive, {22}, *cut, {}, {22},
+                                                         {0, 0, 1}));
+    auto origin = cuexis::playback::experimental::snapshotGameplay(session);
     REQUIRE(origin);
-    auto oldResult = session.queryGameplay();
+    auto oldResult = cuexis::playback::experimental::queryGameplay(session);
     REQUIRE(oldResult);
-    REQUIRE(session.seekGameplay(archive, {22}, *cut, std::span{&*checkpoint, 1}, {22}, {0, 0, 2}));
-    auto restored = session.snapshotGameplay();
+    REQUIRE(cuexis::playback::experimental::seekGameplay(
+        session, archive, {22}, *cut, std::span{&*checkpoint, 1}, {22}, {0, 0, 2}));
+    auto restored = cuexis::playback::experimental::snapshotGameplay(session);
     REQUIRE(restored);
     CHECK(sameSnapshot(playback::detail::GameplayAccess::snapshot(*origin)->snapshot.state(),
                        playback::detail::GameplayAccess::snapshot(*restored)->snapshot.state()));
-    CHECK(*oldResult->sameResult(*session.queryGameplay()));
+    CHECK(*oldResult->sameResult(*cuexis::playback::experimental::queryGameplay(session)));
     REQUIRE(session.unload());
     CHECK(checkpoint->valid());
     REQUIRE(archive.toBytes());
@@ -313,15 +336,15 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
     auto provider = content::MemoryContentProvider::create({});
     REQUIRE(provider);
     auto packed = f.packed();
-    auto source =
-        PlaybackSource::fromGameplayPacked("b4", "compiled/main.packed", packed, f.config, {},
-                                           *provider, GameplayPrepareIntent::GameplayOnly);
+    auto source = cuexis::playback::experimental::fromGameplayPacked(
+        "b4", "compiled/main.packed", packed, f.config, {}, *provider,
+        GameplayPrepareIntent::GameplayOnly);
     REQUIRE(source);
     PlaybackSession session;
     REQUIRE(session.load(std::move(*source), PlaybackMode::ChartClock));
     const GameplayExecutionContext execution{1, 1, 1};
-    REQUIRE(
-        session.beginRealtimeGameplay({1000, 100, 64, "", true}, mapping, execution, "test.clock"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(
+        session, {1000, 100, 64, "", true}, mapping, execution, "test.clock"));
     ClockObservation clock{"test.clock",
                            1,
                            1,
@@ -336,7 +359,8 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
                            false,
                            false,
                            false};
-    REQUIRE(session.requestGameplayAdvance({execution, 1, 0, {20}}, clock, 0));
+    REQUIRE(cuexis::playback::experimental::requestGameplayAdvance(session, {execution, 1, 0, {20}},
+                                                                   clock, 0));
     HostContext hostContext{1, 1, 1, 0, 1, 1, {}};
     auto host = HostCoordinator::create(hostContext, 12, 1);
     auto capture = CaptureRouteOwner::create(execution, 24, 4);
@@ -359,9 +383,10 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
     invalid.context.sessionScope = 2;
     invalid.target.context = invalid.context;
     REQUIRE_FALSE(HostCoordinationAccess::acceptControl(session, *host, invalid));
-    CHECK(session.queryGameplayAdvance(1)->disposition == GameplayAdvanceDisposition::Waiting);
+    CHECK(cuexis::playback::experimental::queryGameplayAdvance(session, 1)->disposition ==
+          GameplayAdvanceDisposition::Waiting);
     REQUIRE(HostCoordinationAccess::acceptControl(session, *host, pause));
-    CHECK(session.queryGameplayAdvance(1)->disposition ==
+    CHECK(cuexis::playback::experimental::queryGameplayAdvance(session, 1)->disposition ==
           GameplayAdvanceDisposition::CanceledNotExecuted);
     auto accepted = host->query(1);
     REQUIRE(accepted);
@@ -375,25 +400,26 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
     auto deliveries = capture->pending();
     REQUIRE(deliveries);
     for (const auto& delivery : *deliveries)
-        REQUIRE(session.deliverGameplayCapture(delivery, clock, 0));
+        REQUIRE(
+            cuexis::playback::experimental::deliverGameplayCapture(session, delivery, clock, 0));
     REQUIRE(capture->acknowledge(execution, deliveries->back().deliverySequence));
     StepRequest sw{{1, 1, Participant::software, StepPhase::softwareCommit, 0}, pause.target};
     auto wrongCut = sw;
     wrongCut.target.tick = 999;
     REQUIRE_FALSE(HostCoordinationAccess::applyPause(session, *software, wrongCut));
     CHECK_FALSE(software->query(sw.key));
-    const auto stateBeforePause = session.gameplayState();
+    const auto stateBeforePause = cuexis::playback::experimental::gameplayState(session);
     REQUIRE(stateBeforePause);
     REQUIRE_FALSE(HostCoordinationAccess::applyPause(session, *software, sw));
     CHECK_FALSE(software->query(sw.key));
-    CHECK(session.gameplayState() == *stateBeforePause);
+    CHECK(cuexis::playback::experimental::gameplayState(session) == *stateBeforePause);
     auto pauseFence = HostCoordinationAccess::enterControlFence(session, *host->query(1));
     REQUIRE(pauseFence);
     REQUIRE_FALSE(session.update({20, 0, 0}));
     auto paused = HostCoordinationAccess::applyPause(session, *software, sw);
     REQUIRE(paused);
     REQUIRE(paused->status == StepStatus::applied);
-    CHECK(session.gameplayState() == GameplayState::Paused);
+    CHECK(cuexis::playback::experimental::gameplayState(session) == GameplayState::Paused);
     auto generation = HostCoordinationAccess::generation(session);
     REQUIRE(generation);
     REQUIRE(HostCoordinationAccess::applyPause(session, *software, sw));
@@ -402,7 +428,7 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
     REQUIRE(host->markSoftwareApplied());
     REQUIRE(host->finish());
     REQUIRE(HostCoordinationAccess::leaveFence(session, *pauseFence, *host->query(1)));
-    auto result = session.queryGameplay();
+    auto result = cuexis::playback::experimental::queryGameplay(session);
     REQUIRE(result);
     const auto ordinal = GameplayAccess::result(*result)->kernel.rpa->nextControlOrdinal;
     auto reconciliation = capture->trace(ordinal);
@@ -444,7 +470,7 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
     REQUIRE_FALSE(HostCoordinationAccess::applyResume(session, *software, sw, *reconciliation,
                                                       {1, 2, 2}, nextClock, 0, &*routeReceipt));
     CHECK_FALSE(software->query(sw.key));
-    CHECK(session.gameplayState() == GameplayState::Paused);
+    CHECK(cuexis::playback::experimental::gameplayState(session) == GameplayState::Paused);
     auto resumeFence = HostCoordinationAccess::enterControlFence(session, *host->query(2));
     REQUIRE(resumeFence);
     auto pending = HostCoordinationAccess::applyResume(session, *software, sw, *reconciliation,
@@ -465,7 +491,8 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
         REQUIRE(host->observe(*aborted));
         REQUIRE(host->abortResume());
         capture->abortResume();
-        CHECK(session.gameplayState() == GameplayState::ResumeAborted);
+        CHECK(cuexis::playback::experimental::gameplayState(session) ==
+              GameplayState::ResumeAborted);
         CHECK(capture->retained()->front().input.observationTick.value == 22);
         REQUIRE_FALSE(capture->enableOrdinary(*host->query(2)));
         REQUIRE(host->completeCleanup());
@@ -498,12 +525,13 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
         REQUIRE(HostCoordinationAccess::leaveFence(session, *resumeFence, *host->query(2)));
         REQUIRE(capture->enableOrdinary(*host->query(2)));
         CHECK(host->state() == HostState::running);
-        CHECK(session.gameplayState() == GameplayState::Running);
+        CHECK(cuexis::playback::experimental::gameplayState(session) == GameplayState::Running);
         auto advanceClock = nextClock;
         advanceClock.publicationSequence += 1;
         advanceClock.presented = ClockFramePosition{1020, 1000000};
         advanceClock.source = advanceClock.presented;
-        auto advance = session.requestGameplayAdvance({{1, 2, 2}, 2, 3, {1020}}, advanceClock, 0);
+        auto advance = cuexis::playback::experimental::requestGameplayAdvance(
+            session, {{1, 2, 2}, 2, 3, {1020}}, advanceClock, 0);
         if (!advance) {
             INFO(advance.error().code() << ": " << advance.error().message());
             REQUIRE(advance);
@@ -518,7 +546,7 @@ TEST_CASE("B4 actual K1 Pause and R2 Resume preserve exactly one software effect
         nextPause.target.tick = 1020;
         nextPause.target.pauseEpoch = 2;
         REQUIRE(HostCoordinationAccess::acceptControl(session, *host, nextPause));
-        CHECK(session.queryGameplayAdvance(2)->disposition ==
+        CHECK(cuexis::playback::experimental::queryGameplayAdvance(session, 2)->disposition ==
               GameplayAdvanceDisposition::CanceledNotExecuted);
     }
 }
@@ -550,7 +578,7 @@ TEST_CASE("Revision4 explicit entry reuses verified Header identity and rejects 
     const auto consume = [&](const json::Value& value) {
         const auto text = json::serialize(value);
         REQUIRE(text);
-        return playback::PlaybackSource::fromGameplayEntry(
+        return cuexis::playback::experimental::fromGameplayEntry(
             "revision4", *text, bytes, fixture.config, budget, graphBudget, {}, *provider,
             playback::GameplayPrepareIntent::GameplayOnly);
     };
@@ -591,7 +619,7 @@ TEST_CASE("Revision4 metadata faults precede a shared prepare failure",
             const auto consume = [&](const json::Value& value, const auto& configuration) {
                 const auto text = json::serialize(value);
                 REQUIRE(text);
-                return playback::PlaybackSource::fromGameplayEntry(
+                return cuexis::playback::experimental::fromGameplayEntry(
                     "metadata-order", *text, bytes, configuration, budget, graphBudget, {},
                     *provider, playback::GameplayPrepareIntent::GameplayOnly);
             };
@@ -665,7 +693,7 @@ TEST_CASE("Graph1 metadata faults retain their existing prepare rejection order"
     const auto consume = [&](const json::Value& value, const auto& configuration) {
         const auto text = json::serialize(value);
         REQUIRE(text);
-        return playback::PlaybackSource::fromGameplayEntry(
+        return cuexis::playback::experimental::fromGameplayEntry(
             "graph-order", *text, bytes, configuration, budget, graphBudget, {}, *provider,
             playback::GameplayPrepareIntent::GameplayOnly);
     };
@@ -691,11 +719,11 @@ TEST_CASE("Replay source binding owns only a token and preserves content validat
     const auto content = fixture.content();
     playback::PlaybackSession session;
     fixture.load(session);
-    REQUIRE(session.advanceGameplay({20}, {20}, {20, 0, 0}));
-    auto captured = session.archiveGameplay();
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 0}));
+    auto captured = cuexis::playback::experimental::archiveGameplay(session);
     REQUIRE(captured);
     auto copy = *captured;
-    auto separate = session.archiveGameplay();
+    auto separate = cuexis::playback::experimental::archiveGameplay(session);
     REQUIRE(separate);
     const auto identity = ReplayIdentityAccess::source(*captured);
     REQUIRE(identity);
@@ -720,12 +748,13 @@ TEST_CASE("Replay source binding owns only a token and preserves content validat
     auto corrupted = *bytes;
     corrupted.back() ^= std::byte{1};
     CHECK_FALSE(playback::GameplayReplay::fromBytes(corrupted, content, budget));
-    const auto before = session.queryGameplay();
+    const auto before = cuexis::playback::experimental::queryGameplay(session);
     REQUIRE(before);
     const auto cut = imported->cutAt({20});
     REQUIRE(cut);
-    REQUIRE(session.seekGameplay(*imported, {20}, *cut, {}, {20}, {20, 0, 1}));
-    CHECK(before->sameResult(*session.queryGameplay()).value());
+    REQUIRE(cuexis::playback::experimental::seekGameplay(session, *imported, {20}, *cut, {}, {20},
+                                                         {20, 0, 1}));
+    CHECK(before->sameResult(*cuexis::playback::experimental::queryGameplay(session)).value());
     // A source token identifies even an invalid internal test wrapper; it cannot certify it.
     auto mutableData = std::make_shared<ReplayData>(
         playback::detail::GameplayAccess::replay(*imported)->archive.data());
@@ -737,8 +766,9 @@ TEST_CASE("Replay source binding owns only a token and preserves content validat
     auto untrustedSource = ReplayIdentityAccess::source(untrusted);
     REQUIRE(untrustedSource);
     CHECK(replayBindingMatches(untrusted, {}, *untrustedSource).value());
-    CHECK_FALSE(session.seekGameplay(untrusted, {20}, *cut, {}, {20}, {20, 0, 1}));
-    CHECK(before->sameResult(*session.queryGameplay()).value());
+    CHECK_FALSE(cuexis::playback::experimental::seekGameplay(session, untrusted, {20}, *cut, {},
+                                                             {20}, {20, 0, 1}));
+    CHECK(before->sameResult(*cuexis::playback::experimental::queryGameplay(session)).value());
     const std::weak_ptr<const ReplayData> history =
         playback::detail::GameplayAccess::replay(*captured)->archive.anchor();
     REQUIRE_FALSE(history.expired());

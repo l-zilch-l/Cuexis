@@ -5,15 +5,15 @@
   "derived_from": {
     "profiles": {
       "path": "tools/verification/playback_performance/profiles.json",
-      "sha256": "834d9654b8ed048f0659e5c323be7cee4cb268fe67a9051729fc791de64941de"
+      "sha256": "1d432e023c575f32d1abbcf563190c193987015927d78d7aa8d5c745d049f39e"
     },
     "script": {
       "path": "tools/verification/playback_performance/memory_caps.py",
-      "sha256": "68e5c4fd508ad0352fe96672f0a5bfcf065479c717000443f29f92a0b4031d14"
+      "sha256": "ba8537ccf2bf789c1276885c75c38b91253dabb8494c2d0086b133931b74acd3"
     },
     "element_sizes": {
       "path": "tools/verification/playback_performance/element_sizes.v1.json",
-      "sha256": "6788ec77dfb790f85c2fcdae87b6c5942dbed2022d8222d92c6d3a3e81341216",
+      "sha256": "c652cc8c56235cd68647b31416d79167e25aaf0b30ca93a5cf1f805d44a34f97",
       "tool": "tools/verification/playback_performance/audit_element_sizes.py"
     },
     "checklist_source": "docs/stage_plans/completed/stage-07/pd5-measurement-proposal.md L119-120"
@@ -364,7 +364,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -399,7 +399,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 256,
-          "cap_requested_bytes": 53248,
+          "cap_requested_bytes": 61440,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -904,7 +904,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -939,7 +939,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 256,
-          "cap_requested_bytes": 53248,
+          "cap_requested_bytes": 61440,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -1444,7 +1444,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -1479,7 +1479,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 256,
-          "cap_requested_bytes": 53248,
+          "cap_requested_bytes": 61440,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -1984,7 +1984,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -2019,7 +2019,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 256,
-          "cap_requested_bytes": 53248,
+          "cap_requested_bytes": 61440,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -2524,7 +2524,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -3064,7 +3064,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -3099,7 +3099,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 32,
-          "cap_requested_bytes": 6656,
+          "cap_requested_bytes": 7680,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -3604,7 +3604,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -3639,7 +3639,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 32,
-          "cap_requested_bytes": 6656,
+          "cap_requested_bytes": 7680,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -4144,7 +4144,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -4179,7 +4179,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 64,
-          "cap_requested_bytes": 13312,
+          "cap_requested_bytes": 15360,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -4684,7 +4684,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -4719,7 +4719,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 26624,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -5224,7 +5224,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -5259,7 +5259,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 32,
-          "cap_requested_bytes": 6656,
+          "cap_requested_bytes": 7680,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -5764,7 +5764,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -5799,7 +5799,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 32,
-          "cap_requested_bytes": 6656,
+          "cap_requested_bytes": 7680,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -6304,7 +6304,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -6339,7 +6339,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 32,
-          "cap_requested_bytes": 6656,
+          "cap_requested_bytes": 7680,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -6844,7 +6844,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -6879,7 +6879,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 64,
-          "cap_requested_bytes": 13312,
+          "cap_requested_bytes": 15360,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -7384,7 +7384,7 @@
           "cell": "delivery.receipt",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 29696,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "profiles.json defaults.capacity.receipt_capacity × sizeof(std::optional<PresentReceipt>)",
@@ -7419,7 +7419,7 @@
           "cell": "history.request",
           "cap_kind": "both",
           "cap_count": 128,
-          "cap_requested_bytes": 26624,
+          "cap_requested_bytes": 30720,
           "proposed_cap_requested_bytes": null,
           "cap_storage_bytes": null,
           "basis": "capture_consumers × defaults.capacity.request_history（每个消费者一份定长 history）× sizeof(std::optional<RequestRecord>)",
@@ -7780,104 +7780,104 @@
       {
         "profile": "cpu-stream-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 67549184,
-        "declared_margin_bytes": 8443648,
-        "reference_workload_envelope_bytes": 75992832
+        "declared_capped_bytes": 67558400,
+        "declared_margin_bytes": 8444800,
+        "reference_workload_envelope_bytes": 76003200
       },
       {
         "profile": "cpu-controls-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 67549184,
-        "declared_margin_bytes": 8443648,
-        "reference_workload_envelope_bytes": 75992832
+        "declared_capped_bytes": 67558400,
+        "declared_margin_bytes": 8444800,
+        "reference_workload_envelope_bytes": 76003200
       },
       {
         "profile": "gpu-stream-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 67549184,
-        "declared_margin_bytes": 8443648,
-        "reference_workload_envelope_bytes": 75992832
+        "declared_capped_bytes": 67558400,
+        "declared_margin_bytes": 8444800,
+        "reference_workload_envelope_bytes": 76003200
       },
       {
         "profile": "gpu-controls-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 67549184,
-        "declared_margin_bytes": 8443648,
-        "reference_workload_envelope_bytes": 75992832
+        "declared_capped_bytes": 67558400,
+        "declared_margin_bytes": 8444800,
+        "reference_workload_envelope_bytes": 76003200
       },
       {
         "profile": "cpu-no-consumer-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 8775680,
-        "declared_margin_bytes": 1096960,
-        "reference_workload_envelope_bytes": 9872640
+        "declared_capped_bytes": 8776704,
+        "declared_margin_bytes": 1097088,
+        "reference_workload_envelope_bytes": 9873792
       },
       {
         "profile": "cpu-low-delivery-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 8782336,
-        "declared_margin_bytes": 1097792,
-        "reference_workload_envelope_bytes": 9880128
+        "declared_capped_bytes": 8784384,
+        "declared_margin_bytes": 1098048,
+        "reference_workload_envelope_bytes": 9882432
       },
       {
         "profile": "cpu-capture-1-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 8782336,
-        "declared_margin_bytes": 1097792,
-        "reference_workload_envelope_bytes": 9880128
+        "declared_capped_bytes": 8784384,
+        "declared_margin_bytes": 1098048,
+        "reference_workload_envelope_bytes": 9882432
       },
       {
         "profile": "cpu-capture-2-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 8788992,
-        "declared_margin_bytes": 1098624,
-        "reference_workload_envelope_bytes": 9887616
+        "declared_capped_bytes": 8792064,
+        "declared_margin_bytes": 1099008,
+        "reference_workload_envelope_bytes": 9891072
       },
       {
         "profile": "cpu-capture-4-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 8802304,
-        "declared_margin_bytes": 1100288,
-        "reference_workload_envelope_bytes": 9902592
+        "declared_capped_bytes": 8807424,
+        "declared_margin_bytes": 1100928,
+        "reference_workload_envelope_bytes": 9908352
       },
       {
         "profile": "cpu-sparse-v1",
         "content_entities": 200,
-        "declared_capped_bytes": 11431424,
-        "declared_margin_bytes": 1428928,
-        "reference_workload_envelope_bytes": 12860352
+        "declared_capped_bytes": 11433472,
+        "declared_margin_bytes": 1429184,
+        "reference_workload_envelope_bytes": 12862656
       },
       {
         "profile": "cpu-topology-v1",
         "content_entities": 201,
-        "declared_capped_bytes": 11444736,
-        "declared_margin_bytes": 1430592,
-        "reference_workload_envelope_bytes": 12875328
+        "declared_capped_bytes": 11446784,
+        "declared_margin_bytes": 1430848,
+        "reference_workload_envelope_bytes": 12877632
       },
       {
         "profile": "gpu-renderer-capture-1-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 8782336,
-        "declared_margin_bytes": 1097792,
-        "reference_workload_envelope_bytes": 9880128
+        "declared_capped_bytes": 8784384,
+        "declared_margin_bytes": 1098048,
+        "reference_workload_envelope_bytes": 9882432
       },
       {
         "profile": "gpu-renderer-capture-2-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 8788992,
-        "declared_margin_bytes": 1098624,
-        "reference_workload_envelope_bytes": 9887616
+        "declared_capped_bytes": 8792064,
+        "declared_margin_bytes": 1099008,
+        "reference_workload_envelope_bytes": 9891072
       },
       {
         "profile": "gpu-renderer-capture-4-v1",
         "content_entities": 1,
-        "declared_capped_bytes": 8802304,
-        "declared_margin_bytes": 1100288,
-        "reference_workload_envelope_bytes": 9902592
+        "declared_capped_bytes": 8807424,
+        "declared_margin_bytes": 1100928,
+        "reference_workload_envelope_bytes": 9908352
       }
     ],
     "worst": "cpu-stream-v1",
-    "worst_reference_workload_envelope_bytes": 75992832,
+    "worst_reference_workload_envelope_bytes": 76003200,
     "superseded_global_cpp_new_envelope": {
       "count": 2097152,
       "requested_bytes": 1073741824,

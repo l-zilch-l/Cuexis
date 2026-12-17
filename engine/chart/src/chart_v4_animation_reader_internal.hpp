@@ -10,13 +10,18 @@
 
 namespace cuexis::chart::detail {
 
+enum class AnimationAuthorSyntax { v4, v5 };
+
 [[nodiscard]] auto readAnimationClip(const json::Reader& reader, const ChartLimits& limits,
                                      core::Diagnostics& diagnostics, bool requireId,
-                                     std::string fallbackId = {}) -> std::optional<AnimationClip>;
+                                     std::string fallbackId = {},
+                                     AnimationAuthorSyntax syntax = AnimationAuthorSyntax::v4)
+    -> std::optional<AnimationClip>;
 
 [[nodiscard]] auto readAnimatorComponent(const json::Reader& reader, const ChartLimits& limits,
                                          core::Diagnostics& diagnostics,
-                                         std::vector<ParameterUse>& parameterUses)
+                                         std::vector<ParameterUse>& parameterUses,
+                                         AnimationAuthorSyntax syntax = AnimationAuthorSyntax::v4)
     -> std::optional<AnimatorComponent>;
 
 [[nodiscard]] auto readBlendMode(const json::Reader& reader, core::Diagnostics& diagnostics)

@@ -27,6 +27,11 @@ class PlayerAudioSeat {
     [[nodiscard]] virtual auto recheckBoundDevice() -> core::Result<void> = 0;
     [[nodiscard]] virtual auto prepareReplacement(audio::AudioClipHandle handle, double positionMs)
         -> core::Result<void> = 0;
+    // Drops an unactivated replacement without disturbing the active stream. Seats that do not
+    // keep a separately cancellable staging slot may keep this no-op default.
+    [[nodiscard]] virtual auto cancelReplacement() noexcept -> core::Result<void> {
+        return {};
+    }
     [[nodiscard]] virtual auto activateReplacement() -> core::Result<void> = 0;
     [[nodiscard]] virtual auto applyGain(float gain) -> core::Result<void> = 0;
     [[nodiscard]] virtual auto unload() -> core::Result<void> = 0;

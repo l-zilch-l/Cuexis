@@ -1,0 +1,68 @@
+T-10 installed facade continuation evidence
+date=2026-12-03
+status=current continuation evidence; old closeout and old 4/4 are preserved
+
+[source-and-prefix]
+source_head=0063dfb91f66d981e4db7c66a4f516973412ad92
+config=Windows MSVC candidate-shared-debug
+initial_prefix_id=6bc73c189516
+reproduction_prefix_id=6000a4731341
+prefix_manifest_sha256=DA36F88F32E9AC281663A1E3D06ABF194F918BF085F36160EE4C8E339C095B5C
+prefix_manifest_check=65 checked, 0 mismatch
+
+[public-sequence]
+GameplayContent::fromPacked
+-> PlaybackSource::fromGameplayPacked(..., GameplayOnly)
+-> PlaybackSession::prepareGameplayLoad
+-> PlaybackSession::commit
+-> experimental::prepareGameplaySettlementBuffer
+result=prepareGameplayLoad=ok commit=ok
+failure=session.mutation_rejected: the session has no bound v3 advance run
+run_exit=2
+red_log=out/review/stage-07-rr/T-10/20261203-build-verifier/logs/settlement-buffer-v3-run-public-api-red.log
+red_log_6000=out/review/stage-07-rr/T-10/20261203-build-verifier/logs/settlement-buffer-v3-6000-run-public-api-red.log
+red_log_sha256=B1559A677C72ECA8188ADDC3E31D5CDB8ECE44A37A2C673007BE2B1EC4E134B4
+probe_sha256=E3C94D54506497A7B6FAFAEDFC9F699DF0F00A7DD92A1F74E8C6A10DA1A92374
+receipt=out/review/stage-07-rr/T-10/20261203-build-verifier/red-settlement-buffer-v3-public-bind-receipt.txt
+receipt_sha256=274CD92638312AA4E4697047BE6E467A411C2896100486E79D1747FA267C18C1
+
+[code-cross-check]
+attach=engine/playback/src/playback_session_gameplay.cpp:44-45 sets gameplayContent on public prepareGameplayLoad
+commit=engine/playback/src/playback_session_prepare.cpp:577 (current tree) carries gameplayContent into PlaybackSession
+reject=engine/playback/src/playback_session_settlement.cpp:45 rejects gameplayContent.valid()
+seam=engine/playback/src/playback_settlement_internal.hpp internal attach leaves gameplayContent empty; no public production caller
+
+[historical-independent-result]
+four_test_set=4/4 passed, 17.60 s, exit=0
+tests=cuexis_gameplay_installed_consumer, cuexis_shared_export_surface, rr_settlement_buffer, cuexis_rr_advance_contract
+log=out/review/stage-07-rr/T-10/20261203-build-verifier/logs/t10-installed-consumer-four-msvc-recheck-20261203.log
+log_sha256=E8794DADEC05E3031D24F0380BB3AB94A7298FFC86B6B343EC73A8EE66C7314D
+meaning=historical local installation/export/Playback result; not proof of the task-card line 61 public facade path
+
+[task-card-line-61]
+public_buffer_construction=not reached
+move_construct_assign_at_dictionary_destructor=not reached
+public_API_annotation_removal=unverified; private detail symbol link negative passed; see [t13-installed-facade-probe]
+current_card_status=partial / active
+[t13-installed-facade-probe]
+status=negative export passed; public positive facade remains red
+test_source=E:\Cuexis-worktree (explicit later tests; not part of the frozen product snapshot manifest)
+probe_receipt=out/review/stage-07-rr/T-13/20261203-installed-facade/installed-facade-probe-receipt-20261203.txt
+probe_receipt_sha256=656DCD11B9A52C5D2F62D6ECA1A735D651F96B62FF70A51CB8C06EEFBF308BAA
+staged_red=staged-installed-consumer-explicit-later-tests-red8-20261203.log
+staged_red_sha256=3473FC9F07A186D762669B0B3CD8853007B0527A392E5FFDFBF2D541AF0DE509
+negative_raw=negative-export-raw-link-red8-prefix-8531eaaa5084-20261203.log
+negative_raw_sha256=E8E6407FF2CDA787B1808332514F2C8A9E7176F11097784B5D827A0DA1487D16
+negative_result=LNK2019 + LNK1120 on detail::GameplaySettlementAccess::prepareBuffer
+positive_red=session.mutation_rejected: the session has no bound v3 advance run
+prefix_manifest=65 files, 65 old vs 65 current parsed records, 0 mismatch
+prefix_manifest_sha256=E588AEA8341C242374AD64AE613B8D8C67E6A189C252A23D1A53D0E417A86710
+playback_dll_sha256=6B34928B0A6110AC55E72189D51A34DECE46AC07B28BEE53468FC4F3956C192B
+
+[t13-common-closure]
+real_v3_content_owner=T-13 source/Capsule5/Graph2 three-way content and Reader work
+common_points=actual v3 Prepared; single JudgementSession owner binding; public prepare/commit to settlement construction; move/at/dictionary/destructor; missing API negative link; same-prefix manifest binding; old 4/4 regression retained without becoming closure proof
+
+[curie-exchange]
+request=out/review/stage-07-rr/T-10/20261203-build-verifier/handoff-curie-installed-facade.md
+status=pending independent receipt

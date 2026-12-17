@@ -4,10 +4,20 @@
 #include <cuexis/judgement/publication.hpp>
 
 #include <thread>
+#include <utility>
 
 using namespace cuexis::judgement;
 using namespace cuexis::judgement::testing;
 namespace {
+template <class T>
+concept CanBorrowMetadata = requires(T&& read) { std::forward<T>(read).metadata(); };
+template <class T>
+concept CanBorrowFact = requires(T&& read) { std::forward<T>(read).fact(0); };
+static_assert(CanBorrowMetadata<const detail::PublicationRead&> &&
+              CanBorrowFact<const detail::PublicationRead&>);
+static_assert(!CanBorrowMetadata<detail::PublicationRead> &&
+              !CanBorrowFact<detail::PublicationRead>);
+
 struct PublicationFixture final {
     Fixture base;
     AssemblyRequest assembly{base.request()};
@@ -189,7 +199,8 @@ TEST_CASE("Publication bridge rejects scopes cursors owners and reentry",
         CHECK_FALSE(s.reset());
     }));
     CHECK_FALSE(view.metadata());
-    CHECK(read(s).metadata());
+    auto refreshed = read(s);
+    CHECK(refreshed.metadata());
 }
 
 TEST_CASE("Publication bridge invalidates reads on all session mutation paths",
@@ -207,6 +218,19 @@ TEST_CASE("Publication bridge invalidates reads on all session mutation paths",
     auto advanced = read(s);
     REQUIRE(s.advance(Tick{1103}));
     CHECK_FALSE(advanced.fact(0));
+    auto published = read(s);
+    std::uint64_t from{};
+    {
+        const auto metadata = published.metadata();
+        REQUIRE(metadata);
+        from = metadata->get().fromCursor;
+        const auto first = published.fact(from);
+        REQUIRE(first);
+        REQUIRE(first->requirement);
+    }
+    REQUIRE(s.submit({}));
+    CHECK_FALSE(published.metadata());
+    CHECK_FALSE(published.fact(from));
     auto controlled = read(s);
     CHECK_FALSE(s.controlRpa({RpaControlKind::pause, Tick{0}, 0, 1, 0, {}}));
     CHECK_FALSE(controlled.metadata());

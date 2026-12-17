@@ -2,7 +2,7 @@
 
 状态：accepted contract；格式 lowering 由 Stage Chart Format Update 实现，运行时求值已由 Stage 4 关闭
 
-更新日期：2026-08-27
+更新日期：2026-12-05
 
 <!-- cuexis-meta
 id: FORMAT-ANIMATION_MIXING
@@ -34,7 +34,9 @@ Entity Initial State
 -> PropertyResolver commit
 ```
 
-任何层不得绕过 PropertyResolver 直接写入同一可绑定属性。
+任何层不得绕过 PropertyResolver 直接写入同一可绑定属性。层域顺序由 `RuntimeSession` 帧求值中的
+显式 `PropertyResolver::applyLayer`/`applyOverrides` 调用序列决定（`engine/runtime/src/runtime_session.cpp`）；
+`PropertyLayer` 的物理 enum 值不参与排序。
 
 S7A-7/8 revision 1（2026-10-07）：GameplayOverride 是独立层域，不能以 Host priority
 模拟。现有 Host/Studio enum 的物理值保持，求值顺序按层域明确排列，不按 enum 整数排序。

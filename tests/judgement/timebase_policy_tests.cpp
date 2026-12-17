@@ -1,4 +1,5 @@
 #include "timebase_test_fixture.hpp"
+#include <cuexis/judgement/compile/legacy_beat_mapping.hpp>
 
 // Late policy, window commit, microsecond unit and rational cases.
 

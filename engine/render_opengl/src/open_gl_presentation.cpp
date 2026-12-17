@@ -2,6 +2,7 @@
 #include "../internal/cuexis_internal/pixel_probe.hpp"
 #include "open_gl_presentation_internal.hpp"
 #include "open_gl_presentation_units_internal.hpp"
+#include <cuexis/playback/prepared_presentation_access.hpp>
 #include <cuexis/playback/presentation_candidate.hpp>
 
 #include <cuexis/core/error.hpp>
@@ -85,7 +86,7 @@ auto detail::probeBuildDraws(const playback::FrameSnapshot& snapshot,
         snapshot, set.resources, set.manifest.entries.empty(), false, nullptr);
 }
 
-auto builtInPresentationCapabilities(std::uint32_t maxTextureDimension, bool debugPass) noexcept
+auto builtInPresentationCapabilities(std::uint32_t maxTextureDimension, bool debugPass)
     -> playback::PresentationCapabilities {
     playback::PresentationCapabilities capabilities{
         .version = 2,
@@ -102,7 +103,6 @@ auto builtInPresentationCapabilities(std::uint32_t maxTextureDimension, bool deb
         .maxTextureDimension = maxTextureDimension,
         .maxMeshVertices = 1'048'576,
         .maxMeshIndices = 3'145'728,
-        .builtInRendererProfileVersion = 1,
         .parameterizedMaterial = true,
         .shaderGlsl330 = true,
         .declaredVariants = true,
@@ -113,6 +113,8 @@ auto builtInPresentationCapabilities(std::uint32_t maxTextureDimension, bool deb
         .maxMaterialParameters = playback::presentationMaxMaterialParameters,
         .maxTextureBindings = playback::presentationMaxTextureBindings,
     };
+    // The adapter consumes the same-frame laid-out projection and clips to its content rect.
+    capabilities.hostExtensionIds.emplace_back("cuexis.presentation.frame-layout.v1");
 #ifdef CUEXIS_HAS_SHADER_TOOLS
     capabilities.shaderGlsl450Source = true;
     capabilities.shaderSpirv = true;
@@ -263,8 +265,8 @@ auto OpenGlBackend::preparePresentation(playback::PreparedPlayback& prepared,
     auto validation = prepared.validatePresentation(capabilities(), request);
     if (!validation.hasValue())
         return core::unexpected(validationError(validation));
-    auto input = prepared.materializePresentation(capabilities(), request, identity().instance,
-                                                  identity().generation, 1);
+    auto input = cuexis::playback::detail::PreparedPresentationAccess::build(
+        prepared, capabilities(), request, identity().instance, identity().generation, 1);
     if (!input)
         return core::unexpected(input.error());
     return preparePresentationOwned(*input);

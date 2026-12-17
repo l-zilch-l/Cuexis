@@ -1,0 +1,1034 @@
+{
+  "source": {
+    "head": "22fe33f339a9b8599a709180afabda19baea13ab",
+    "tree": "aa738da1a5f53a5d960acce0f77007aa8c6d178a"
+  },
+  "scope": "Windows MSVC Ninja Debug; earlier per-card fixtures and runs keep their recorded platform and revision. Changes since e98ea2b9 checked against source-and-f506.json and the named reruns. Status and evidence are working-tree additions.",
+  "T01": {
+    "baseline": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+    "ancestor": true,
+    "scope": [
+      "A-01 baseline reproducibility and dispatch range",
+      "a22e255f ancestor check",
+      "baseline report, independent cold-start and recheck",
+      "dispatch positive, reverse dependency, missing stop condition and restore checks"
+    ],
+    "exclusions": [
+      "Stage 7-RR stage acceptance",
+      "A-05 or T-09 completion",
+      "current product capability or release acceptance"
+    ],
+    "receipts": [
+      {
+        "path": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/a01-limited-acceptance.json",
+        "sha256": "06432359279b56266a5d25b48ce3ed75e829bf089484916399986d22516dbf03"
+      },
+      {
+        "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-01-baseline/manifest.json",
+        "sha256": "d492577c20a7846b75b61bbf00ee5c79bd7d90673fc8101b97beee8065f24268"
+      },
+      {
+        "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-01-baseline/adoption.md",
+        "sha256": "7677b187d595ac7cb1ba1eb34ab9d5760e9251e1893fe7c022013dc3f4d61e68"
+      },
+      {
+        "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-01-baseline/baseline.md",
+        "sha256": "3f321161604c9ffb0f6530d14bcf1b7829a5973485c667b22f45016610ba2629"
+      }
+    ]
+  },
+  "contract_revisions": {
+    "docs/DOCUMENTATION_POLICY.md": {
+      "commit": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "sha256": "aafefcbf57299688c0dc54ce3a8e482373bdfb9381140f9f3b8f4c6de468b0f9"
+    },
+    "docs/adr/0048-latest-chart-gameplay-only.md": {
+      "commit": "ef9793d78f293b95f7ee0a681e3adcce898d5f22",
+      "sha256": "7de98cf71377e89821134091d80798282c22e0d4839d29929f68f414565c16d3"
+    },
+    "docs/api/frames-digests-and-timelines.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "57735d3e21d6a60a24b436e9aa1fd200c747e52ecca1a7210c784622047de1c3"
+    },
+    "docs/api/gameplay-v2-execution-types.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "a73ad243ce6f5157d876e8c616e71d40762e81c4a52ddbb3c600b89863271138"
+    },
+    "docs/api/playback-session.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "74a339562492446f41b818a4365bd44ec5ec91061059b40bb0847b63ce416c15"
+    },
+    "docs/api/presentation-and-capabilities.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "b4aa63a7f019341ee56188bf5ee9eef43b9a53526c39695c49452f8de8e316e4"
+    },
+    "docs/api/realtime-host-boundary.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "e607c744b93778461ecc2e909d6f58204e888a7e1543da5a23c9f8f5907ba027"
+    },
+    "docs/architecture/PLAYER_APPLICATION.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "53bafe88c017400848fe181b486c913466d188157c8a4a8085d0dd397191e2bd"
+    },
+    "docs/architecture/RUNTIME_SESSION.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "6a545c0c19e36d35a7c456b1798c7271ba99fe109c0c6ff68f3195a69b871088"
+    },
+    "docs/formats/CHART_FORMAT.md": {
+      "commit": "87915bbb44999e23757355d83f7c7ae68b1d7e43",
+      "sha256": "e47192bf9083bf48dd6f64d2ef3a2bd9e549dc896f1154a7bc1e509076c76131"
+    },
+    "docs/formats/GAMEPLAY_V2_SPEC.md": {
+      "commit": "f62ef5824d3e0c437f27daff341d77e243b50375",
+      "sha256": "1bedba0017fc06aafed05dd44bba10511752a1483070ed6187bd10c47b1bbe3b"
+    },
+    "docs/formats/MATERIAL_SHADER.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "f01cc97aaba2b6bc2d1738f7b0bf0a6c458da97d3aba6e98455c1afe08a1f075"
+    },
+    "docs/guides/BUILDING.md": {
+      "commit": "947ff7040fbe48c0c71e60dc8e6ef21ec2d6d7ba",
+      "sha256": "f50d0360cdb34ae56382ac376efe5dc4846520561f8448bd1f5885d9d12d3a72"
+    },
+    "docs/guides/CODE_POLICY.md": {
+      "commit": "5dc55387ba7173ccfdf47b7d7aa512958ac1ff1e",
+      "sha256": "c3c9037dec351eb2d9cbc6dad7a7ef636108390beaddffdd840d13e5b1fd749e"
+    },
+    "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "64f24e7a498d6d0924090b695b5728fc7f3f72628a313885bf7c06611a7fbeaa"
+    },
+    "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md": {
+      "commit": "22fe33f339a9b8599a709180afabda19baea13ab",
+      "sha256": "6807f96efbd2eb6f78b5ac3d0e44f4ef120e30ca916a42c0901b80d95a6d2cf3"
+    }
+  },
+  "earlier_trace": {
+    "path": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/trace.json",
+    "sha256": "1ae737ce2aebf02739096dce6345e0b0fc6f0de3e4568f025e9646062bde861c"
+  },
+  "cards": {
+    "T-01": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-01.md#证据",
+      "history": [],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-01.md#停止条件"
+    },
+    "T-02": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-02.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-02-state-facts.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-02.md#停止条件"
+    },
+    "T-03": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-03.md#证据",
+      "history": [],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-03.md#停止条件"
+    },
+    "T-04": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-04.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-04-build-isolation.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-04.md#停止条件"
+    },
+    "T-05": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-05.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-05-frame-layout.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-05.md#停止条件"
+    },
+    "T-06": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-06.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json",
+        "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-06-frame-bridge-partial.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-02-t-06-acceptance-review.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-06.md#停止条件"
+    },
+    "T-07": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-07.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-findings/2026-12-14-t07-t08-static-review.md",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-07.md#停止条件"
+    },
+    "T-08": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-08.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-findings/2026-12-14-t07-t08-static-review.md",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/supplement.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/t-08/2026-12-03/final-matrix-summary.txt",
+        "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-08-rr4-surface.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-03-t-08-final-matrix-acceptance.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-08.md#停止条件"
+    },
+    "T-09": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/exit-gate-index.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/isolation.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/review.json",
+        "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-08-exit-and-handoff.md",
+        "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md#停止条件"
+    },
+    "T-10": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-10.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/supplement.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/t-10/2026-12-03/final-evidence-summary.txt",
+        "docs/stage_reports/stages/stage-07-rr/evidence/t-10/2026-12-03/installed-facade-continuation.txt",
+        "docs/stage_reports/stages/stage-07-rr/implementation/2026-12-03-t-10-card-closeout.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-10.md#停止条件"
+    },
+    "T-11": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-11.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/t-11/2026-12-03/single-input-scope.txt"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-11.md#停止条件"
+    },
+    "T-12": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-12.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/t-12/2026-12-03/card-coverage.txt"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-12.md#停止条件"
+    },
+    "T-13": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-13.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-findings/2026-12-14-rr-resume-evidence-summary.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/supplement.json",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-03-t-10-installed-facade-continuation.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-10-t-13-frozen-debug.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-10-t-13-option1-frozen-debug.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-hosted-wsl-lane.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-r5-option-a.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-acceptance.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-11-t-13-wave-11-reader-checkpoint.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-13-t-13-device-backfill.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-13.md#停止条件"
+    },
+    "T-14": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/player-tail.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/supplement.json",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-11-paused-reload-wasapi.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md#停止条件"
+    },
+    "T-15": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-15.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-findings/2026-12-14-rr-resume-evidence-summary.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-15-verification/f506-f551.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-15-verification/window-50.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/f506-recheck.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/player-tail.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/supplement.json",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-11-paused-reload-wasapi.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-12-13-t15-batch-b.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-15.md#停止条件"
+    },
+    "T-16": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json",
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md#停止条件"
+    },
+    "T-17": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/supplement.json",
+        "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md#停止条件"
+    },
+    "T-18": {
+      "task": "docs/stage_plans/active/stage-07-rr/tasks/T-18.md#证据",
+      "history": [
+        "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-23-documentation-governance.md"
+      ],
+      "rollback": "docs/stage_plans/active/stage-07-rr/tasks/T-18.md#停止条件"
+    }
+  },
+  "gates": {
+    "A-01": {
+      "tasks": [
+        "T-01"
+      ],
+      "criterion": "| A-01 可派单 | [T-01](tasks/T-01.md) | 基线和合同修订可复现。调度正反门禁与独立冷启动均通过。实施采用可逐卡定位 | 基线清单、正反调度日志、独立冷启动回执、采用记录 | owner |",
+      "findings": [
+        "RR-F534"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-01",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "基线与派单限范围成立。核对 a22e255f 祖先关系、冷启动回执、调度正反例和恢复。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-01",
+      "tasks_and_fixtures": [
+        "/cards/T-01"
+      ],
+      "status": "verified within stated scope"
+    },
+    "A-02": {
+      "tasks": [
+        "T-02",
+        "T-03"
+      ],
+      "criterion": "| A-02 事实与合同 | [T-02](tasks/T-02.md)、[T-03](tasks/T-03.md) | 现行事实与源码一致。合同裁定覆盖当前 Chart v5＋Gameplay v3 接受集、显式版本识别、不支持输入拒绝、稳定诊断和回滚证据；现役旧路径仍编译或被调用时必须保留原测试与安装消费者门禁。F135 已接受映射与旧实现分开登记，运行验收交 T-06 | 事实门禁、当前目标/拒绝 fixture 表、具名处置、F135 基线与合同移交、现役路径测试清单 | owner，CI 验证可机械项 |",
+      "findings": [
+        "RR-F001",
+        "RR-F002",
+        "RR-F101",
+        "RR-F102",
+        "RR-F103",
+        "RR-F104",
+        "RR-F105",
+        "RR-F111",
+        "RR-F112",
+        "RR-F113",
+        "RR-F114",
+        "RR-F116",
+        "RR-F131",
+        "RR-F132",
+        "RR-F311",
+        "RR-F424"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-02",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "现役格式与合同成立。按当前 Chart、CXC、版本拒绝及旧路径用例复核；T-03 身份历史对照只用于其原范围。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-02",
+      "tasks_and_fixtures": [
+        "/cards/T-02",
+        "/cards/T-03"
+      ],
+      "status": "verified within stated scope",
+      "named_rechecks": {
+        "run": {
+          "count": 12,
+          "examples": [
+            "PD3b committed descriptor has exact current version and genuine source absence",
+            "Legacy semantic identity uses full-fidelity canonical Chart source bytes",
+            "Legacy opaque Stage 1B resources remain loadable without a portable manifest",
+            "Shader preflight rejects an invalid version and includes without a compiler",
+            "V5 Behavior CXC owns and evaluates moving source across time discontinuities",
+            "PD projection rejects unsupported records and contradictory writes atomically",
+            "PB-01 Chart v4 legacy renderables are rejected before identity assembly",
+            "Playback legacy prepare reuses the initial Chart parse"
+          ]
+        },
+        "write-candidate-debug": {
+          "count": 20,
+          "examples": [
+            "Shared Chart dispatch preserves legacy and v4 routing",
+            "Canonical loader rejects unsupported chart versions",
+            "UUIDv7 validation enforces canonical text version and RFC variant",
+            "V5 Behavior alpha uses integers and rejects unsupported source forms",
+            "Legacy TimingMap preserves the historical positive BPM range",
+            "CXT import rejects an unsupported document version",
+            "Gameplay static preimage separates legacy domain and owner presence",
+            "UUIDv5 rejects malformed and non-RFC namespaces"
+          ]
+        },
+        "shared-final": {
+          "count": 2,
+          "examples": [
+            "ChartMigrator reports a conversion data loss instead of dropping template authoring data",
+            "ChartMigrator surfaces the same conversion loss when lifting v1 to v4"
+          ]
+        },
+        "static-final": {
+          "count": 35,
+          "examples": [
+            "rr_cxc_gameplay_unreachable_entry_reports_reason",
+            "rr_cxc_gameplay_normal_entry_metadata",
+            "rr_cxc_gameplay_normal_entry_digest",
+            "CXC validates resource closure for V4 legacy projection and animation clips",
+            "rr_cxc_gameplay_directory_count_limits",
+            "rr_cxc_gameplay_selected_compiled_entry_begins_realtime",
+            "rr_cxc_gameplay_normal_entry_budget",
+            "rr_cxc_gameplay_directory"
+          ]
+        }
+      },
+      "source_bound_migration_gates": {
+        "candidate-shared-debug": [],
+        "candidate-debug": [],
+        "shared-debug": [],
+        "candidate-headless-debug": [],
+        "debug": []
+      }
+    },
+    "A-03": {
+      "tasks": [
+        "T-04",
+        "T-05",
+        "T-06",
+        "T-07"
+      ],
+      "criterion": "| A-03 RR-3 | [T-04](tasks/T-04.md)、[T-05](tasks/T-05.md)、[T-06](tasks/T-06.md)、[T-07](tasks/T-07.md) | 核对 D-05 的 R1/R5/R6 及本轮 F302/F207 扩展。默认闭包隔离候选解码并保留通用整包校验；现役旧 Chart/候选/工具闭包与安装兼容在原路径仍编译或调用时继续取证，这类门禁不构成未来旧内容维护承诺。ResourceScope 五类加载去重保持回退、寿命和失败原子性。布局与帧交付、现役消费者和删并对象各有见证；F135 按 T-06 验证分配/容量分类、非致命观测丢失、OOM 报告可用及 submit/present 真实性 | 编译闭包、帧/宿主对照、F135 故障注入及无再分配证据、合同与注释删并清单、现役测试清单、RR-3/RR-5 报告 | owner，CI 验证可机械项 |",
+      "findings": [
+        "RR-F115",
+        "RR-F121",
+        "RR-F126",
+        "RR-F133",
+        "RR-F135",
+        "RR-F141",
+        "RR-F201",
+        "RR-F202",
+        "RR-F204",
+        "RR-F205",
+        "RR-F206",
+        "RR-F207",
+        "RR-F208",
+        "RR-F209",
+        "RR-F210",
+        "RR-F214",
+        "RR-F216",
+        "RR-F217",
+        "RR-F218",
+        "RR-F220",
+        "RR-F301",
+        "RR-F302",
+        "RR-F305",
+        "RR-F309",
+        "RR-F312",
+        "RR-F314",
+        "RR-F404",
+        "RR-F406",
+        "RR-F407",
+        "RR-F408",
+        "RR-F409",
+        "RR-F411",
+        "RR-F412",
+        "RR-F413",
+        "RR-F414",
+        "RR-F415",
+        "RR-F416",
+        "RR-F419",
+        "RR-F421",
+        "RR-F422",
+        "RR-F423",
+        "RR-F425",
+        "RR-F427",
+        "RR-F428",
+        "RR-F429",
+        "RR-F434",
+        "RR-F437",
+        "RR-F438",
+        "RR-F503",
+        "RR-F511",
+        "RR-F512",
+        "RR-F513",
+        "RR-F521",
+        "RR-F522",
+        "RR-F523",
+        "RR-F530",
+        "RR-F532",
+        "RR-F540",
+        "RR-F541"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-03",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "现行构建闭包、帧桥和资源路径成立。复核 T-07 的 20 条处置，F210/F408 按直接迁移后的记录。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-03",
+      "tasks_and_fixtures": [
+        "/cards/T-04",
+        "/cards/T-05",
+        "/cards/T-06",
+        "/cards/T-07"
+      ],
+      "status": "verified within stated scope",
+      "named_rechecks": {
+        "run": {
+          "count": 11,
+          "examples": [
+            "T-06 retained handles keep their mode in both directions",
+            "T-06 host finishes an empty laid-out target as skipped empty layout",
+            "F135 OwnerChannel poll copies interned errors with zero allocations",
+            "T-06 host samples and presents one laid-out owning frame",
+            "T-06 retained layout keeps the framing selection that produced it",
+            "T-06 host drops a deadline-expired attempt before any device call",
+            "T-06 host drops a changed target and keeps the old retained frame",
+            "PD3a ResourceScope moves transfer populated storage without allocating"
+          ]
+        },
+        "static-final": {
+          "count": 26,
+          "examples": [
+            "OpenGL draw preparation rejects late frame errors without a partial summary",
+            "A newer OpenGL configuration makes an older token stale",
+            "OpenGL draw preparation separates transparent commands and orders them by depth",
+            "F427 OpenGL candidate detach terminates off owner and permits owner control",
+            "OpenGL draw bounds tolerate an empty mesh and preserve its zero center",
+            "OpenGL draw bounds use a prepare-time cache and avoid frame resource scans",
+            "OpenGL does not keep a second draw builder, hasher, or summary type",
+            "rr_frame_layout"
+          ]
+        }
+      },
+      "source_bound_migration_gates": {
+        "candidate-shared-debug": [
+          "OpenGL owner close deletes the uploaded objects exactly once",
+          "OpenGL drops CPU ownership when its context cannot be made current"
+        ],
+        "candidate-debug": [
+          "OpenGL owner close deletes the uploaded objects exactly once",
+          "OpenGL drops CPU ownership when its context cannot be made current"
+        ],
+        "shared-debug": [
+          "OpenGL drops CPU ownership when its context cannot be made current",
+          "OpenGL owner close deletes the uploaded objects exactly once"
+        ],
+        "candidate-headless-debug": [],
+        "debug": [
+          "OpenGL owner close deletes the uploaded objects exactly once",
+          "OpenGL drops CPU ownership when its context cannot be made current"
+        ]
+      }
+    },
+    "A-04": {
+      "tasks": [
+        "T-08"
+      ],
+      "criterion": "| A-04 RR-4 | [T-08](tasks/T-08.md) | 默认/候选安装消费者、精确 shared 导出和仓内 shared Player 各有证据。F310 的完整类型/符号分类、可兼容清理和 F313/F316 的内部入口接线有对照；最终应用分层在 A-08 合验。逐组退役按[发布与迁移门禁](#发布与迁移门禁) | 安装清单、导出差分、消费者/Player 日志、分组处置 | owner，CI 验证可机械项 |",
+      "findings": [
+        "RR-F122",
+        "RR-F209",
+        "RR-F210",
+        "RR-F306",
+        "RR-F310",
+        "RR-F313",
+        "RR-F316",
+        "RR-F405",
+        "RR-F408",
+        "RR-F412",
+        "RR-F510",
+        "RR-F524",
+        "RR-F531",
+        "RR-F542"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-04",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "五配置适用安装消费者、参考宿主及两套 Shared 导出成立。T-08 按直接迁移规则核对，保留实验边界。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-04",
+      "tasks_and_fixtures": [
+        "/cards/T-08"
+      ],
+      "status": "verified within stated scope",
+      "named_rechecks": {
+        "static-final": {
+          "count": 1,
+          "examples": [
+            "cuexis_architecture_tests"
+          ]
+        }
+      },
+      "source_bound_migration_gates": {
+        "candidate-shared-debug": [
+          "cuexis_architecture_tests",
+          "cuexis_gameplay_installed_consumer",
+          "cuexis_rr_sdk_facade_compat",
+          "cuexis_reference_host_staging",
+          "cuexis_shared_export_surface"
+        ],
+        "candidate-debug": [
+          "cuexis_architecture_tests",
+          "cuexis_gameplay_installed_consumer",
+          "cuexis_rr_sdk_facade_compat",
+          "cuexis_reference_host_staging"
+        ],
+        "shared-debug": [
+          "cuexis_architecture_tests",
+          "cuexis_reference_host_staging",
+          "cuexis_shared_export_surface"
+        ],
+        "candidate-headless-debug": [
+          "cuexis_architecture_tests",
+          "cuexis_gameplay_installed_consumer",
+          "cuexis_rr_sdk_facade_compat",
+          "cuexis_reference_host_staging"
+        ],
+        "debug": [
+          "cuexis_architecture_tests",
+          "cuexis_reference_host_staging"
+        ]
+      }
+    },
+    "A-05": {
+      "tasks": [
+        "T-09"
+      ],
+      "criterion": "| A-05 RR-6 | [T-09](tasks/T-09.md) | A-01–A-04 与 A-06–A-10 的适用项有通过证据或事后明确接受的具名例外；T-10–T-16 和本轮全面结构清理均不得仅凭设计移交退出。ADR 0048 撤销的未来旧兼容、旧 Writer 新接口与通用迁移义务不算缺口；现役旧路径的测试/构建失败、当前目标正确性或拒绝失败不得被文档撤项关闭。P0/P1 各有处置，P2 延后有归属和恢复条件。T-09 和状态指针须绑定并复核当前 HEAD；最终接受由 owner 明确记录，Stage 7.5 前置与退出接受范围一致 | 当前 HEAD 的退出报告、A-01–A-10 证据索引、发现处置表、现役测试/安装消费者状态、状态 diff、owner 接受记录 | owner |",
+      "findings": [
+        "RR-F116",
+        "RR-F123",
+        "RR-F124",
+        "RR-F125",
+        "RR-F126",
+        "RR-F306",
+        "RR-F311",
+        "RR-F315",
+        "RR-F405",
+        "RR-F503",
+        "RR-F510",
+        "RR-F516",
+        "RR-F517",
+        "RR-F523",
+        "RR-F524",
+        "RR-F531",
+        "RR-F534",
+        "RR-F535",
+        "RR-F539",
+        "RR-F542"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-05",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "阶段接受不成立。材料完整性由隔离复核验证；owner 真机结果和最终接受记录尚缺。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-05",
+      "tasks_and_fixtures": [
+        "/cards/T-09"
+      ],
+      "status": "pending owner"
+    },
+    "A-06": {
+      "tasks": [
+        "T-17"
+      ],
+      "criterion": "| A-06 会话与覆盖正确性 | [T-17](tasks/T-17.md) | RR-F509 的 Prepared owner 生命周期、RR-F508 的 unload 清零各有正反用例；RR-F501 按已接受修订验证 Presentation/GameplayOnly 内容有效性、空/移后/错线程无效、内容与有/无音频访问、表现能力及独立提交门禁。valid 不保证 commit 成功。F203 验临时覆盖登记前整批验证、失败无新 token/无部分写入、既有覆盖仍有效，修正后可继续更新 | 生命周期、状态泄漏与 T-17 有效性/独立提交用例日志；2026-11-23 F501/F203 接受记录及合同修订。未执行不得以设计接受代替通过，延后须按本页逐项接受 | owner，CI 验证可机械项 |",
+      "findings": [
+        "RR-F203",
+        "RR-F435",
+        "RR-F501",
+        "RR-F508",
+        "RR-F509",
+        "RR-F540"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-06",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "会话、覆盖和寿命检查成立。当前 Static 复核 Prepared、卸载、提交与 Runtime 正反例。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-06",
+      "tasks_and_fixtures": [
+        "/cards/T-17"
+      ],
+      "status": "verified within stated scope",
+      "named_rechecks": {
+        "run": {
+          "count": 21,
+          "examples": [
+            "Playback RuntimeSession rejects StudioPreviewOverride",
+            "HostOverride restores the lower-layer result after release",
+            "RemainingFrames override expires on the next frame",
+            "UntilChartTimeMs override expires at the deadline",
+            "Runtime debug snapshots record animation and override sources",
+            "Same-priority runtime overrides discard the conflict write",
+            "rr_override_registration_validation",
+            "StudioPreviewOverride restores the lower-layer result after release"
+          ]
+        },
+        "write-candidate-debug": {
+          "count": 1,
+          "examples": [
+            "Chart v4 resolver applies defaults and host parameter overrides"
+          ]
+        },
+        "shared-final": {
+          "count": 2,
+          "examples": [
+            "rr_session_unload_lifecycle",
+            "rr_session_prepared_owner"
+          ]
+        }
+      },
+      "source_bound_migration_gates": {
+        "candidate-shared-debug": [
+          "prepared_bridge_invalid_context"
+        ],
+        "candidate-debug": [
+          "prepared_bridge_invalid_context"
+        ],
+        "shared-debug": [
+          "prepared_bridge_invalid_context"
+        ],
+        "candidate-headless-debug": [
+          "prepared_bridge_invalid_context"
+        ],
+        "debug": [
+          "prepared_bridge_invalid_context"
+        ]
+      }
+    },
+    "A-07": {
+      "tasks": [
+        "T-10",
+        "T-11",
+        "T-12",
+        "T-13"
+      ],
+      "criterion": "| A-07 实验内核、时间与成品 | T-10–T-13 | 纯运行头/链接边界、v3 判定与计分、共享时间、当前源/两种成品一致性、显式版本识别和不支持输入拒绝通过。v5 动画按原语法验收；现役旧 codec/Reader/Replay 测试照常运行，只有实现实际退役且调用清理后才可按证据不适用，不能把失败降级为撤项 | 运行/编译消费者、GP/TT/PA 向量、CXT2 动画正反例、当前成品等价与版本拒绝证据、现役旧路径测试 | owner，CI 验证可机械项 |",
+      "findings": [
+        "RR-F115",
+        "RR-F133",
+        "RR-F219",
+        "RR-F303",
+        "RR-F304",
+        "RR-F305",
+        "RR-F308",
+        "RR-F314",
+        "RR-F410",
+        "RR-F431",
+        "RR-F432",
+        "RR-F436",
+        "RR-F502",
+        "RR-F504",
+        "RR-F505",
+        "RR-F507",
+        "RR-F543",
+        "RR-F544",
+        "RR-F545",
+        "RR-F547",
+        "RR-F548",
+        "RR-F549",
+        "RR-F550"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-07",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "Debug 适用项成立。判定、时间、成品、编译打包与版本拒绝见本次补测；T-13 候选 Release 沿用既有例外。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-07",
+      "tasks_and_fixtures": [
+        "/cards/T-10",
+        "/cards/T-11",
+        "/cards/T-12",
+        "/cards/T-13"
+      ],
+      "status": "verified within stated scope",
+      "named_rechecks": {
+        "run": {
+          "count": 31,
+          "examples": [
+            "B3 rev3 replay wire rejects rev1 rev2 and retains all fields",
+            "B3 control and ControlDrain record golden fix rev3 field order",
+            "TT-05 loaded Chart Step boundary reaches RuntimeSession as a saved tick",
+            "Migrated v3 runtime matches v1 scalar Vec3 Quaternion and FOV sampling",
+            "CLK-02 StopCut query upper bound is used before advance",
+            "FrameDigest v3 hashes portable ref presence, type, ID, and identity",
+            "Default Playback seek, stop, discontinuity, and frame rate keep FrameDigest v3",
+            "Static v3 lift matches FrameSnapshot and FrameDigest v3"
+          ]
+        },
+        "write-candidate-debug": {
+          "count": 9,
+          "examples": [
+            "ChartMigrator preserves v3 tempoEvents and templates when lifting to v4",
+            "TT-05 presentation Step uses the saved beat-two boundary",
+            "ChartMigrator reuses v3 migration when lifting v1 to v4",
+            "Canonical Stage 2 example loads and compiles through the v3 route",
+            "ChartMigrator lifts a static v3 Chart to canonical empty-animation v4",
+            "TT-05 coincident Steps use the last authored beat at the saved tick",
+            "ChartMigrator rejects v3 sources without producing an artifact",
+            "Resolver revalidates the concrete v3 projection after parameter freezing"
+          ]
+        },
+        "shared-final": {
+          "count": 5,
+          "examples": [
+            "ChartMigrator reuses v3 migration when lifting v1 to v4",
+            "ChartMigrator rejects v4 sources and invalid v3 without producing an artifact",
+            "ChartMigrator lifts a static v3 Chart to canonical empty-animation v4",
+            "ChartMigrator rejects v3 sources without producing an artifact",
+            "ChartMigrator preserves v3 tempoEvents and templates when lifting to v4"
+          ]
+        },
+        "static-final": {
+          "count": 52,
+          "examples": [
+            "rr_compile_pack_cli",
+            "cuexis_candidate_cli",
+            "rr_cxc_gameplay_unreachable_entry_reports_reason",
+            "rr_cxc_gameplay_normal_entry_metadata",
+            "rr_cxc_gameplay_normal_entry_digest",
+            "rr_cxc_gameplay_directory_count_limits",
+            "rr_cxc_gameplay_selected_compiled_entry_begins_realtime",
+            "rr_cxc_gameplay_normal_entry_budget"
+          ]
+        }
+      },
+      "source_bound_migration_gates": {
+        "candidate-shared-debug": [],
+        "candidate-debug": [],
+        "shared-debug": [],
+        "candidate-headless-debug": [],
+        "debug": []
+      }
+    },
+    "A-08": {
+      "tasks": [
+        "T-14",
+        "T-15",
+        "T-08"
+      ],
+      "criterion": "| A-08 会话、Player 与应用分层 | T-14、T-15，T-08 提供内部入口 | 单一生产 owner 驱动普通/判定两用途；暂停、设备恢复、重开/重载、结算和输入路由通过。F313/F316 全部 app 消费经合法边界，player_support 归 app，engine 不反向创建或依赖 app；等待超时归 Player | 会话/窗口正反例、完整准入、安装/架构阴性、默认及实验 static/shared 与 headless 证据 | owner，设备项按适用环境取证 |",
+      "findings": [
+        "RR-F122",
+        "RR-F134",
+        "RR-F136",
+        "RR-F142",
+        "RR-F209",
+        "RR-F210",
+        "RR-F211",
+        "RR-F212",
+        "RR-F213",
+        "RR-F215",
+        "RR-F306",
+        "RR-F307",
+        "RR-F310",
+        "RR-F313",
+        "RR-F316",
+        "RR-F405",
+        "RR-F406",
+        "RR-F407",
+        "RR-F408",
+        "RR-F412",
+        "RR-F417",
+        "RR-F418",
+        "RR-F420",
+        "RR-F427",
+        "RR-F428",
+        "RR-F430",
+        "RR-F506",
+        "RR-F510",
+        "RR-F523",
+        "RR-F524",
+        "RR-F525",
+        "RR-F526",
+        "RR-F527",
+        "RR-F528",
+        "RR-F529",
+        "RR-F531",
+        "RR-F532",
+        "RR-F542",
+        "RR-F546",
+        "RR-F551"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-08",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "部分成立。会话、重试、重载、窗口恢复、静音首帧及故障分支通过；真机体验待 owner，S3 按原接受范围。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-08",
+      "tasks_and_fixtures": [
+        "/cards/T-14",
+        "/cards/T-15",
+        "/cards/T-08"
+      ],
+      "status": "pending owner",
+      "named_rechecks": {
+        "run": {
+          "count": 61,
+          "examples": [
+            "B4 canceled renderer Reload retains the old active combination",
+            "B4 audio Reload prepares owning candidate while old playback stays active",
+            "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+            "RuntimeSession reload publishes a complete replacement",
+            "PD3a public resource-backed reload contains preparation allocation failures",
+            "PD3a reload candidate allocation failures preserve the active World and permit retry",
+            "Stage 2 events freeze in Stops and direct seek matches playback and reload",
+            "Runtime reload publishes the candidate debug snapshot atomically"
+          ]
+        },
+        "shared-final": {
+          "count": 19,
+          "examples": [
+            "t14_r14_compiled_frozen_trace_normalizes_and_resumes",
+            "rr_f551 silent start presents zero without starting audio",
+            "t14_r14_compiled_frozen_source_class_conflict_aborts_resume",
+            "Reload commits paused at zero and Seek keeps the application state",
+            "PlayerController leaves a failed same-device Reload silent",
+            "rr_f506_candidate_source_keeps_the_first_snapshot_after_the_carrier_moves",
+            "rr_f506_ordinary_project_startup_resolves_once_and_uses_the_first_read",
+            "rr_f506_gameplay_packed_source_only_is_rejected_after_one_read"
+          ]
+        },
+        "static-final": {
+          "count": 1,
+          "examples": [
+            "Reload commits paused at zero and Seek keeps the application state"
+          ]
+        }
+      },
+      "source_bound_migration_gates": {
+        "candidate-shared-debug": [
+          "rr_player_realtime_positive_frozen_resume"
+        ],
+        "candidate-debug": [
+          "rr_player_realtime_positive_frozen_resume"
+        ],
+        "shared-debug": [],
+        "candidate-headless-debug": [],
+        "debug": []
+      }
+    },
+    "A-09": {
+      "tasks": [
+        "T-16"
+      ],
+      "criterion": "| A-09 写回安全与离线工具 | T-16 | 现役 Writer/migrator 按原 P5-01–07 验证字段保真、round-trip/golden、结构化损失、输出预算、异常映射、原子提交/恢复与工具错误；F143 Windows 路径参数编码保持。仅当对应旧实现实际退役、调用清理并通过原有适用构建/测试后，其专属项才可不适用；当前目标的共享功能完整保留 | P5 向量、文件前后对照、非 ASCII/空格参数进程证据、退役/调用清理记录 | owner，CI 验证可机械项 |",
+      "findings": [
+        "RR-F143",
+        "RR-F401",
+        "RR-F402",
+        "RR-F403",
+        "RR-F433",
+        "RR-F523"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-09",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "本机写回与离线工具适用项成立。两个候选配置各命中 17 条指定测试。F143 的四个 Windows worker 输入与原回执一致。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-09",
+      "tasks_and_fixtures": [
+        "/cards/T-16"
+      ],
+      "status": "verified within stated scope",
+      "named_rechecks": {
+        "write-candidate-debug": {
+          "count": 21,
+          "examples": [
+            "rr_chart_migrator_cli",
+            "Chart v4 canonical Writer sorts arrays and reduces Rational values",
+            "ChartMigrator preserves v3 tempoEvents and templates when lifting to v4",
+            "Chart v4 canonical Writer round-trips and emits one LF",
+            "ChartMigrator converts keyframes, bindings, templates, and reports deterministically",
+            "Canonical Writer does not reinterpret Rational-like opaque extension data",
+            "ChartMigrator reuses v3 migration when lifting v1 to v4",
+            "ChartMigrator reports a conversion data loss instead of dropping template authoring data"
+          ]
+        },
+        "shared-final": {
+          "count": 17,
+          "examples": [
+            "rr_chart_migrator_cli",
+            "ChartMigrator reuses v3 migration when lifting v1 to v4",
+            "ChartMigrator converts keyframes, bindings, templates, and reports deterministically",
+            "rr_chart_write",
+            "ChartMigrator rejects an unbound single-key Track without dropping data",
+            "ChartMigrator reports a conversion data loss instead of dropping template authoring data",
+            "ChartMigrator golden output and report remain byte-stable",
+            "Canonical Writer orders timing stops deterministically and rejects duplicate beats"
+          ]
+        },
+        "static-final": {
+          "count": 1,
+          "examples": [
+            "rr_chart_migrator_cli"
+          ]
+        }
+      },
+      "source_bound_migration_gates": {
+        "candidate-shared-debug": [],
+        "candidate-debug": [],
+        "shared-debug": [],
+        "candidate-headless-debug": [],
+        "debug": []
+      }
+    },
+    "A-10": {
+      "tasks": [
+        "T-18"
+      ],
+      "criterion": "| A-10 文档治理 | [T-18](tasks/T-18.md) | 分册适用正反例、发现历史保护、报告迁移和本地/CI 入口一致；实际功能的未实施/未覆盖边界明确，治理验收不替代产品验收 | 文档治理交付报告、原始输入、迁移清单、检查器自测及独立复核 | owner，CI 验证可机械项 |",
+      "findings": [
+        "RR-F426",
+        "RR-F514",
+        "RR-F515",
+        "RR-F518",
+        "RR-F519",
+        "RR-F520",
+        "RR-F533",
+        "RR-F536",
+        "RR-F537",
+        "RR-F538"
+      ],
+      "T01": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "contracts": "/contract_revisions",
+      "prior_trace": "/gates/A-10",
+      "rollback_comparison": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+      "current_evidence": "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md#结果与证据",
+      "review": "本地文档治理成立。文档、事实、调度、生成路由与自测见回执。",
+      "historical_pointer": "2026-12-16-closure/trace.json#/gates/A-10",
+      "tasks_and_fixtures": [
+        "/cards/T-18"
+      ],
+      "status": "verified within stated scope"
+    }
+  },
+  "input_hashes": {
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/regression.json": "3a858e6e20ee94c1c1746bdf1ac3e687603f773d9220663e2b36aa3a93e0f5c0",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/findings-index.json": "b694f999648e3d7bdf489797fbb5d94a078100c224c54f0b97dc3e8438db0a43",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/source-and-f506.json": "c29a4706677bcd133f888969c4416065238c4d6a57f631e7beab9f3b9f63949a",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/checks.json": "2416126dba0423d234b18224acba96310980cf137a7c70dffcc7aa2ecdeb8a8b",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/matrix.json": "378bfd27a0eace7b0d290367a076444b8f2c3307a71764acf493e7c0ab2287ae",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/matrix.json": "2927317dc6a46749ae73ccd2a787069c3b44c85d46ab6fb5ae2680abbbcd7563",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/review.json": "a7f79114134b9c4ec494af06b33ef7227ccf777e82749c2e0e840f6879639833",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-verification/supplement.json": "d388bed3d530338f1f34eebec20358ddee9d0303a6f184641e20757d3aca3f4c",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-15-verification/f506-f551.json": "33ff2333952a7ba956447514319f9ac8749d8479ee460ea4b02b61d8e97b7184",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/f506-recheck.json": "2c812badcf3a6f33551406934d7c8760142518bca04b24378afdbcdf780061fa",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/a01-limited-acceptance.json": "06432359279b56266a5d25b48ce3ed75e829bf089484916399986d22516dbf03"
+  },
+  "scope_notes": "A-01 and A-10: dispatch receipts and local selftests; A-05: isolation and status in t09-a05-review.json. Per-test names in regression.json, per-preset migration gate names in source-and-f506.json. Historical fixtures, rollback rules and reports are indexed by card and prior trace."
+}

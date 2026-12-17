@@ -54,9 +54,17 @@ owner runner 按需从 `tests/pd/` 加载既有 PD-0 support，没有迁移冻�
 `audit_element_sizes.py --check` 会重新编译尺寸探针并运行只输出 `sizeof` 的程序。
 `--generated` 必须指向含 `cuexis/playback/playback_export.hpp` 的 configured build generated
 目录；仅有一个完整候选时可省略，多个候选必须显式选择，不再按修改时间猜选。
-本次工具修复没有修改历史 `element_sizes.v1.json`、B0 caps、哈希或预算；该 JSON 的
-`tool_sha256` 仍是原审计脚本身份，不代表修复后脚本已重新审计。新审计须显式指定
-`--generated` 重新验证，不能把历史记录当成本次验证证据。
+owner 已批准以默认 VS2026 19.52 为新基线重冻结：`element_sizes.v1.json` 现记录
+`msc_full_version=195237029`（19.52.37029），尺寸与上一轮 VS2022 19.44 冻结一致，9 项仍不同于
+历史 19.51 记录（ControlRequest/StepRequest 616→640、ControlReceipt 35928→37232、
+StepReceipt 872→904、DeliveryFingerprint 160→192、PresentReceipt 224→232、
+SessionCommand 37680→39040、optional<RequestRecord> 208→240、optional<PresentReceipt>
+232→240），`tool_sha256` 同步为新审计脚本身份；`memory_caps.v1.json` 由
+`memory_caps.py --write` 重新生成，两者的 `--check` 均 exit 0。旧 JSON 的历史哈希与尺寸
+不再作为当前基准。
+`etw_safety/plan.json` 中的 `D:\Cuexis-worktree\...` 与 `element_sizes.v1.json` 中由 `VCPKG_ROOT`
+解析出的 `D:\vcpkg\installed\x64-windows\include`（以及同文件其它绝对路径）属生成/历史输入记录，
+不是项目配置中的机器路径；不得据此清理或改写这些文件及其哈希引用。
 
 ## 迁移与兼容
 
@@ -124,8 +132,10 @@ Reader/Writer 尚待合同接受，参见 docs/stage_plans/completed/stage-07/04
 
 ```powershell
 python -B tools/verification/playback_performance/prepare_etw_tools.py `
-    --output out/<全新目录> --wpr "D:\Windows Kits\10\Windows Performance Toolkit\wpr.exe"
+    --output out/<全新目录> --wpr "<Windows Kits>\10\Windows Performance Toolkit\wpr.exe"
 ```
+
+`--wpr` 用本机 Windows SDK 安装下的实际路径（如 `$env:ProgramFiles(x86)\Windows Kits\...`），不要把个人盘符路径写进脚本或提交。
 
 `--output` 必须是尚不存在的路径（create-new，已存在的封包不可更新），`--wpr` 必须与
 `plan.json` 的 `wpr.executable` 一致。封包不启动 WPR，不执行 Cuexis/F1，`executed: false`。

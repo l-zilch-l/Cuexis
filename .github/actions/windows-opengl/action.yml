@@ -1,0 +1,25 @@
+name: Windows software OpenGL
+description: Run SDL OpenGL tests on hosted Windows runners using Mesa llvmpipe
+runs:
+  using: composite
+  steps:
+    - name: Prepare software OpenGL for SDL
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $archive = Join-Path $env:RUNNER_TEMP 'mesa3d-26.2.8-release-msvc.7z'
+        $mesa = Join-Path $env:RUNNER_TEMP 'mesa3d'
+        $url = 'https://github.com/pal1000/mesa-dist-win/releases/download/26.2.8/mesa3d-26.2.8-release-msvc.7z'
+        curl.exe --fail --silent --show-error --location --retry 3 --max-time 180 --output $archive $url
+        if ($LASTEXITCODE) { throw 'Mesa download failed' }
+        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne 'e4d6da116961fc5ab94c0b94ec3717a2f1c6fb93571d39f7544a20bb56c13c53') {
+          throw 'Unexpected Mesa archive digest'
+        }
+        7z x -y "-o$mesa" $archive 'x64/opengl32.dll' 'x64/libgallium_wgl.dll' | Out-Null
+        if ($LASTEXITCODE) { throw 'Mesa extraction failed' }
+        $bin = Join-Path $mesa 'x64'
+        $driver = (Get-Item -LiteralPath (Join-Path $bin 'opengl32.dll')).FullName
+        if (!(Test-Path -LiteralPath (Join-Path $bin 'libgallium_wgl.dll'))) { throw 'Missing Mesa WGL driver' }
+        $bin >> $env:GITHUB_PATH
+        "SDL_OPENGL_LIBRARY=$driver" >> $env:GITHUB_ENV
+        'GALLIUM_DRIVER=llvmpipe' >> $env:GITHUB_ENV

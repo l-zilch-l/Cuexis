@@ -204,14 +204,27 @@ function(cuexis_dist_expect_failure label expected_code)
 endfunction()
 
 set(ENV{PATH} "${clean_path}")
+# The D-16 error window deliberately stays open until the user closes it, so a packaged Player run
+# against a missing chart cannot be waited on forever. TIMEOUT terminates the process after the
+# window has had time to open; the retained-window timeout is the expected result, while an early
+# non-zero close is also accepted. Either way the stable stderr diagnostic must be present.
 execute_process(
     COMMAND "${dist_copy}/cuexis_player.exe" --chart "missing-chart.json"
     WORKING_DIRECTORY "${dist_copy}"
     RESULT_VARIABLE chart_result
     OUTPUT_VARIABLE chart_output
-    ERROR_VARIABLE chart_error)
+    ERROR_VARIABLE chart_error
+    TIMEOUT 15)
 set(chart_combined "${chart_output}\n${chart_error}")
-if(NOT chart_result EQUAL 0)
+if(chart_result MATCHES "timeout")
+    if(chart_combined MATCHES "player.chart.open_failed")
+        message(STATUS
+            "Packaged Player kept the error window open and reported player.chart.open_failed")
+    else()
+        message(FATAL_ERROR
+            "The packaged Player kept the error window open without the stable diagnostic:\n${chart_combined}")
+    endif()
+elseif(NOT chart_result EQUAL 0)
     if(chart_combined MATCHES "player.chart.open_failed")
         message(STATUS "Packaged Player refused unreadable content with player.chart.open_failed")
     else()

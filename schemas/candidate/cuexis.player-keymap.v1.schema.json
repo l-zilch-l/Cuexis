@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cuexis.dev/schemas/candidate/cuexis.player-keymap.v1.schema.json",
+  "title": "Cuexis Player keymap v1 (candidate)",
+  "description": "Ordinary host keymap file for the formal judgement request: one closed binding list that covers the prepared content's keyboard (domain, channel) pairs exactly once. The Player reader validates the same shape, version, token table and logical pairs in code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "bindings"],
+  "properties": {
+    "format": {"const": "cuexis.player-keymap"},
+    "version": {"const": 1},
+    "bindings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 68,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "domain", "channel"],
+        "properties": {
+          "key": {"type": "string", "pattern": "^(Key[A-Z]|Digit[0-9]|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Space|Enter|Tab|Backspace|Escape|Left|Right|Up|Down|F[1-9]|F1[0-2])$"},
+          "domain": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,63}$"},
+          "channel": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.-]{0,63}$"}
+        }
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 状态：active；独立阶段规划与交接准备，尚未开始产品实施。
 
-更新日期：2026-11-23
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-5.plan
@@ -12,6 +12,8 @@ authority: owns
 
 返回[阶段计划索引](../../README.md)；报告入口见[独立阶段报告索引](../../../stage_reports/stages/stage-07-5/README.md)。
 当前进度唯一以[CURRENT_STATUS](../../../CURRENT_STATUS.md)为准。
+
+2026-11-29 [ADR 0048](../../../adr/0048-latest-chart-gameplay-only.md) 将维护范围收束到当前 Chart v5＋Gameplay v3。本阶段仍须完成当前计划的真实功能、构建、测试、安装消费者和阶段验收，不以政策替代验收；只撤下后续新增旧内容持续兼容与通用跨代迁移义务。现役旧路径的测试缺口保持开放，退役前按原门禁处理。
 
 ## 1. 阶段定位与范围
 
@@ -49,17 +51,14 @@ identity 及已接受合同不因本次拆分改名或重编号。
 RPA 入场前置按 owner 明确接受的受限退出满足。原性能／内存／GPU／设备限制、P8 历史缺口、F3 延期及 testOnly
 继续有效，拆分不扩大生产范围、不重置正式次数，也不把历史 fail／inconclusive／blocked 改成 pass。
 
-[Stage 7-RR](../stage-07-rr/plan.md) 的当前计划范围完成并取得 owner 接受，是本阶段的入场前置。
-RR 当前范围还包括统一会话、共享时间、v3 实验闭环以及完整结构清理，范围裁定见
-[登记册 §24](../stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)。本阶段在其实际验收成果上扩展高级输入能力，
+[Stage 7-RR](../../completed/stage-07-rr/plan.md) 于 2026-12-17 获 owner 接受，[实际交接](../../../stage_reports/stages/stage-07-rr/handoffs/2026-12-17-final-acceptance.md)已满足本阶段的 RR 入场前置。
+RR 已交接统一会话、共享时间、v3 实验验证和结构清理成果，范围裁定见
+[登记册 §24](../../completed/stage-07-rr/findings.md#24-统一实施前设计裁定2026-11-23)。本阶段在其实际验收成果上扩展高级输入能力，
 复用版本派发、成品 Reader、会话控制和已接受的时间映射；不另建时钟、会话 owner 或重复启动 Chart/应用分层清理。
-RR 设计已接受不代表成果已经可用，入场仍须取得实际交接，也不能替代本阶段 §5 的准入包与门禁。
+产品实施仍须按本阶段 §5 准备准入包并核验门禁。
 
-按 2026-11-23 owner 裁定，Stage 8 以 Chart v5 + Gameplay v3 为正式主线、新创作默认及已验证播放组合，
-不再完整新交付 v2 正式化；已承诺旧内容兼容继续保留。RR 承担 v3 实验实现与验证，本阶段以 v3 为主线扩展高级能力，
-Stage 8 完成正式验收；前两阶段完成均不替代正式发行门禁。
-每项新 capability 在准入包中明确适用的玩法版本和入口；v3 已有的等级、计分与时间规则按 RR 合同复用，
-旧 v2 规则按已承诺兼容范围验证，不回写为 v3 语义，也不默认向旧 v2 增加新 capability。
+Stage 8 以 Chart v5 + Gameplay v3 为当前目标、新创作默认及已验证播放组合。RR 已完成约定的 v3 实验验证，本阶段以 v3 为主线扩展高级能力；本阶段当前计划完成并接受后才进入 Stage 8，前两阶段完成均不替代正式发行门禁。
+每项新 capability 在准入包中明确适用的玩法版本和入口；v3 已有的等级、计分与时间规则按 RR 合同复用。旧 v2 规则不再新增兼容开发或验证义务；旧代码仍在役时保留原测试缺口和门禁，不能改记为通过或不阻塞。
 
 | 能力工作线 | 最低依赖 | 边界 |
 | --- | --- | --- |
@@ -81,7 +80,7 @@ phase/outcome、FactBinding／聚合、Snapshot／Replay 和表现预算的影�
 
 | 工作线 | 内容与退出 |
 | --- | --- |
-| GE-0 基线承接 | 接收 RR 实际验收成果与旧内容回归基线，固定源码／工具／内容／设备身份；逐项核对原性能缺陷仍存在的成本，维护本阶段门账及遗留责任 |
+| GE-0 基线承接 | 接收 RR 验收成果与现役路径回归基线，固定源码／工具／内容／设备身份；逐项核对原性能缺陷仍存在的成本，维护本阶段门账及遗留责任 |
 | S7B-0–4、S7C-1/2 | 按 §5–7 原有能力要求逐项准入、实施和验收，保留原批次 ID |
 | GE-R 局部重构与性能稳定 | 能力工作线之后集中处理输入历史复制、Replay 保活和 Gameplay evaluation 事务成本；见 §8 |
 | GE-F 独立最终接受 | 新实现身份的必要本地／hosted／消费者与预算验证、遗留处置和 Stage 8 交接，取得 owner 接受 |
@@ -186,7 +185,7 @@ proposal + threat model
 字节码。
 
 **退出。** 未知 capability、已知但未启用 capability、revision 不匹配、预算不足和旧 Replay
-在新引擎上的行为均稳定；7A capability 查询和拒绝回归保持全绿。
+均稳定拒绝；7A capability 查询和现役旧路径的既有回归/缺口继续按原门禁处理。
 
 ### S7B-1：连续输入、区域采样、Slide 和 handoff continuity（新增 capability）
 
@@ -268,7 +267,7 @@ grading 或有界重复的动作语义。7A 已支持的 Release/tail 仍是同�
 ### S7C-1：校准、设备延迟和 Judgement Policy
 
 基础实时架构归[Stage 7-RPA子阶段](../../completed/stage-07/03-rpa-legacy/plan.md)，正式命名迁移归[独立诊断前置](../../completed/stage-07/02-diagnostics/plan.md)。
-RR 的[共享时间与会话合同](../stage-07-rr/contracts/runtime-timing.md)承担本轮时间映射与基础校准接线；
+RR 的[共享时间与会话合同](../../completed/stage-07-rr/contracts/runtime-timing.md)承担本轮时间映射与基础校准接线；
 S7C-1 复用其实际交付，扩展校准参数及高级设备策略，不重做基础同步。设备等待的计时、超时判断和处置
 由各平台 Player 实现，SDK 不新增该机制；算法预算及判定窗口仍遵守各自合同。
 
@@ -308,7 +307,7 @@ Gameplay Evolution 的每一行都可以单独立项，但不能跳过 S7B-0 的
 | --- | --- | --- | --- |
 | S7B-0.1 | capability registry | 稳定 ID/revision、RequirementKind 表和查询 API | 已知/未知/编译但未启用三种状态可区分；查询为只读且不改变会话；ID/revision 进入 capability identity |
 | S7B-0.2 | prepare preflight | capability、预算、依赖和拒绝检查器 | 缺 capability、错误 revision、依赖未满足、预算超限和非法组合在 prepare 失败；无半准备状态 |
-| S7B-0.3 | 扩展版本策略 | capability/Replay revision、Replay header 和迁移/拒绝表 | additive 与 breaking 变化分类明确；不新增同义的 `semanticRevision` 字段；旧 Replay/旧 v5 在新引擎上的接受或拒绝稳定；禁止静默降级 |
+| S7B-0.3 | 扩展版本策略 | capability/Replay revision、Replay header 和拒绝表 | additive 与 breaking 变化分类明确；不新增同义的 `semanticRevision` 字段；旧 Replay/旧版本在当前目标上稳定拒绝；禁止静默降级。后续不新增跨代接受或迁移义务 |
 | S7B-0.4 | extension fixture harness | reference predicate、差分 runner、固定种子和报告格式 | 短轨迹穷举、边界负例、长轨迹固定种子、跨编译器逐行对照可重复；研究模型与产品 binary 分开 |
 | S7B-1.1 | 连续量规范格点 | 连续 position/amount event fixture | 同设备类别在最低上报率以上格点相同；插值误差、相位和最大延迟有声明上界；低速设备稳定拒绝 |
 | S7B-1.2 | 区域/轨迹判定域 | 2D region、corridor、segment 的 typed domain | 边界含义、局部坐标、半宽/长度量程和转换 identity 冻结；平方/乘加不溢出，超量程明确拒绝 |
@@ -349,7 +348,7 @@ Gameplay Evolution 的每一行都可以单独立项，但不能跳过 S7B-0 的
 
 以下选入以 Chart v5 + Gameplay v3 正式主线为目标，按玩法版本与 capability 分别核对。
 本阶段完成高级能力验收后，向 Stage 8 提交正式选入证据及拒绝范围；RR 实验结果不能替代该正式验收。
-旧 v2 及其他已承诺旧内容保留兼容验证，不要求重新完整交付 v2 正式化，也不将新能力回写旧规则。
+不新增旧 v2 或其他旧内容的兼容验证与迁移义务；现役旧路径仍按其原构建、测试和既有缺口门禁处理，只有代码实际退役且调用清理后才结束对应门禁。
 
 Stage 8启动须先取得本计划当前计划范围的完成与owner接受记录。
 发行矩阵只决定哪些已验收能力进入正式发行，不用于跳过尚未完成的Gameplay Evolution任务。选入必须同时满足：
@@ -358,7 +357,7 @@ Stage 8启动须先取得本计划当前计划范围的完成与owner接受记�
 - Chart v5/CXT v2/Packed/CXC 有明确编码、identity 和 resource closure；
 - 默认 Writer、candidate Writer、Playback preflight 和 Player 入口的支持/拒绝一致；
 - headless golden、Replay、snapshot/seek、budget、cross-toolchain 和 external consumer 证据齐全；
-- 迁移、旧版本拒绝和回滚路径可执行；
+- 当前目标版本识别、旧版本稳定拒绝和回滚路径可执行；
 - owner 在 Stage 8 发行矩阵中明确接受。
 
 已验收但未选入正式发行的能力只通过明确的candidate/capability入口使用；默认生产入口
@@ -368,11 +367,13 @@ Stage 8启动须先取得本计划当前计划范围的完成与owner接受记�
 ## 验收标准
 
 Stage 7.5 须完成 S7B-0–4、S7C-1/2 当前计划范围的逐项退出、GE-R 处置与 GE-F 最终接受，
-汇总实现、预算、拒绝、兼容、跨平台证据和 Stage 8 交接清单，并取得 owner 接受。范围调整须显式修订计划，
+汇总实现、预算、版本识别、拒绝、跨平台证据和 Stage 8 交接清单，并取得 owner 接受。范围调整须显式修订计划，
 不能以发行矩阵中的candidate/deferred代替未完成任务的验收。任何研究性 spike、
 单平台结果、只测正例的 golden 或历史报告都不能替代本计划要求的实现和验证证据。
 
 ## 8. GE-R：局部重构与性能稳定
+
+承接 [Stage 7-RR 的 S3 容量标定](../../completed/stage-07-rr/acceptance.md#延后记录)。按拟支持的内容、设备和时钟组合实测通道、队列、结果与解码容量，记录负载、适用范围、超限拒绝和证据标识，供 Stage 8 核验。缺乏实测依据的组合不得进入正式支持表，`testOnly` 限额不作发行依据。
 
 GE-0 先以 RR 交付后的实现复验原问题。RR 已完成的结构修正直接引用其证据，GE-R 只处理仍存在的成本及高级能力新增的成本；
 完整 Chart 隔离、公共类型分类、应用分层和资源加载去重不再另列为本阶段首次清理。原性能缺陷只有在适用负载的新测量支持时
@@ -383,7 +384,7 @@ GE-0 先以 RR 交付后的实现复验原问题。RR 已完成的结构修正�
 使用原有可复用表示与明确所有权，具体选型在实施前依据当前代码和独立对照确定；
 不以清空 Replay、删除历史、改变判定语义、弱化事务失败或事后提高 caps 换帧率。
 
-验证须保持旧 query／Snapshot／Replay 结果、页边界、故障／回滚和旧状态不可变语义；
+验证须保持当前目标 query／Snapshot／Replay 结果、页边界、故障／回滚和会话状态不可变语义；
 同内容、同输入、同适用环境分别比较 correctness、Advance／呈现耗时、输入累积斜坡、
 长活动内存与最终释放。进程 private commit 不代替完整语义 owning 图，present wall 不代替 GPU 时间。
 

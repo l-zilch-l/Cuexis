@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-17",
+  "base_head": "22fe33f339a9b8599a709180afabda19baea13ab",
+  "device": "USB 耳机，内屏，125%",
+  "config": {
+    "CMAKE_BUILD_TYPE": "Debug",
+    "CUEXIS_LIBRARY_TYPE": "STATIC",
+    "CUEXIS_VERSION_SUFFIX": "exp.candidate"
+  },
+  "sessions": [
+    {
+      "session": "20261217-144002-161645",
+      "archive": "owner-device.zip",
+      "player_sha256": "11ca2af6cf8ed9ed3916ff58cda4f9dc252c45bd267220de29c262964aecf0a8",
+      "latest": {
+        "1": "通过",
+        "2": "异常",
+        "3": "异常",
+        "4": "异常",
+        "5": "通过",
+        "6": "通过"
+      }
+    },
+    {
+      "session": "20261217-174826-250341",
+      "archive": "owner-retest.zip",
+      "player_sha256": "7501b515d7f1f2849c16a8b557a4cc629b5e5c2a7b3dc334d076468139ed53bb",
+      "latest": {
+        "1": "未测",
+        "2": "未测",
+        "3": "通过",
+        "4": "未测",
+        "5": "未测",
+        "6": "未测"
+      }
+    }
+  ],
+  "retest": {
+    "case": "3",
+    "scope": "基于同一 HEAD 的工作区构建，包含普通 Player 重载错误页修复。",
+    "log": "20261217-174826-250341/01-case3-1/player.log",
+    "events": [
+      {
+        "time": "2026-12-17T17:48:42+08:00",
+        "event": "B"
+      },
+      {
+        "time": "2026-12-17T17:48:48.207+08:00",
+        "event": "retry"
+      },
+      {
+        "time": "2026-12-17T17:48:58.449+08:00",
+        "event": "reload"
+      },
+      {
+        "time": "2026-12-17T17:48:58.449+08:00",
+        "event": "present"
+      },
+      {
+        "time": "2026-12-17T17:49:06.102+08:00",
+        "event": "play_pause"
+      },
+      {
+        "time": "2026-12-17T17:49:10+08:00",
+        "event": "无效"
+      },
+      {
+        "time": "2026-12-17T17:49:20.561+08:00",
+        "event": "invalid"
+      },
+      {
+        "time": "2026-12-17T17:49:20.564+08:00",
+        "event": "error_page"
+      },
+      {
+        "time": "2026-12-17T17:49:22.827+08:00",
+        "event": "invalid"
+      },
+      {
+        "time": "2026-12-17T17:49:22.829+08:00",
+        "event": "error_page"
+      },
+      {
+        "time": "2026-12-17T17:49:25+08:00",
+        "event": "A"
+      },
+      {
+        "time": "2026-12-17T17:49:30.907+08:00",
+        "event": "reload"
+      },
+      {
+        "time": "2026-12-17T17:49:30.907+08:00",
+        "event": "present"
+      },
+      {
+        "time": "2026-12-17T17:49:33.768+08:00",
+        "event": "play_pause"
+      }
+    ],
+    "exit": 0
+  },
+  "owner_device_review": {
+    "confirmed_complete": true,
+    "passed_first_session": [
+      "1",
+      "5",
+      "6"
+    ],
+    "passed_retest": [
+      "3"
+    ],
+    "accepted": {
+      "2": "前台输入符合预期，最小化后不占用 F5。",
+      "4": "owner 接受切换默认音频输出时的短暂停顿，未观察到丢帧。"
+    }
+  },
+  "stage_acceptance": null,
+  "files_sha256": {
+    "owner-device.zip": "0c30ba0f32fe0f1b50b8e19fe3c78ef8fbef7b1464134c94db60a22f29279327",
+    "owner-retest.zip": "6d2b2baad674c37b3b1050d63460e37372889fc8b05fefb2ea5cc5e4e599fe0e",
+    "verification.json": "3d7e68569435874c38f4287a76f4cec5968afb8fa51b39dd28fb658eff8810b5"
+  }
+}

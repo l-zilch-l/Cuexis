@@ -2,6 +2,7 @@
 #include <cuexis/player_support/config_location.hpp>
 #include <cuexis/player_support/resolved_config.hpp>
 #include <cuexis/player_support/user_preferences.hpp>
+#include <limits>
 
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -196,7 +197,7 @@ TEST_CASE("Audio profiles match exactly one device and keep correction arithmeti
     const auto negative = cuexis::player_support::correctedAudioPositionUs(1000000, -12500);
     REQUIRE(negative.has_value());
     CHECK(*negative == 1012500);
-    const auto seek = cuexis::player_support::reverseSeekSourcePositionUs(500000, 10000, -12500);
+    const auto seek = cuexis::player_support::reverseSeekSourcePositionFromMs(500.0, 10.0, -12500);
     REQUIRE(seek.has_value());
     CHECK(*seek == 497500);
 }
@@ -481,4 +482,26 @@ int main(int argc, char** argv) {
         return holdPreferencesLock(argc - 1, argv + 1);
     }
     return Catch::Session().run(argc, argv);
+}
+
+TEST_CASE("Audio seek rounds independent inputs and refuses unrepresentable microseconds",
+          "[player_support][seek]") {
+    using cuexis::player_support::reverseSeekSourcePositionFromMs;
+    const auto positive = reverseSeekSourcePositionFromMs(0.0005, 0.0005, 9);
+    REQUIRE(positive.has_value());
+    CHECK(*positive == 11);
+    const auto negative = reverseSeekSourcePositionFromMs(0.001, -0.0005, 0);
+    REQUIRE(negative.has_value());
+    CHECK(*negative == 0);
+    const double huge = std::numeric_limits<double>::max();
+    for (double invalid : {huge, -huge, 0x1p63 / 1000.0, std::numeric_limits<double>::infinity(),
+                           std::numeric_limits<double>::quiet_NaN()}) {
+        const auto rejected = reverseSeekSourcePositionFromMs(invalid, 0.0, 0);
+        REQUIRE_FALSE(rejected.has_value());
+        CHECK(rejected.error().code() == "player.command.seek_outside");
+        CHECK_FALSE(reverseSeekSourcePositionFromMs(0.0, invalid, 0).has_value());
+    }
+    CHECK_FALSE(
+        reverseSeekSourcePositionFromMs(0.001, 0.0, std::numeric_limits<std::int64_t>::max())
+            .has_value());
 }

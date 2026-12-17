@@ -2,6 +2,31 @@
 
 // Lifetime, pending reply, boundary cases and the seek matrix include.
 
+TEST_CASE("R1 lifetime bounds repeated cleanup failures before releasing the host",
+          "[rpa][r1][lifetime][failure]") {
+    presentation_renderer::TestPresentationRenderer renderer;
+    std::atomic<unsigned> pumps{};
+    unsigned attempts{};
+    auto wired = ports(pumps);
+    wired.beforeClosePhase = [&](player::ExecutionClosePhase phase) -> core::Result<void> {
+        // Allow an unbounded implementation to escape so this regression fails without hanging.
+        if (phase == player::ExecutionClosePhase::cleanup && ++attempts <= 70)
+            return core::unexpected(
+                core::Error{"test.close.cleanup", "Persistent cleanup failure"});
+        return {};
+    };
+    auto made = player::ExecutionHost::create(renderer, options(), std::move(wired));
+    REQUIRE(made);
+    auto host = std::move(*made);
+    REQUIRE(host->load(test_support::presentation()));
+    {
+        player::ExecutionHostLifetime lifetime{host};
+    }
+    CHECK_FALSE(host);
+    // The lifetime guard drains up to 64 times and the host destructor makes a final attempt.
+    CHECK(attempts == 65);
+}
+
 TEST_CASE("R1 application lifetime drains while callback captures survive exception unwinding",
           "[rpa][r1][lifetime][clock]") {
     struct Unwind {};
@@ -66,7 +91,7 @@ TEST_CASE("R1 application lifetime drains while callback captures survive except
         auto made = player::ExecutionHost::create(renderer, settings, std::move(wired));
         REQUIRE(made);
         host = std::move(*made);
-        // This is the same guard used by runExecutionPlayer, declared after its captures.
+        // Destroy the guard before its callback captures, including on exceptional exit.
         player::ExecutionHostLifetime lifetime{host};
         struct ArmUnwind {
             bool& value;

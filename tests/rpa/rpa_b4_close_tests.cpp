@@ -1,4 +1,5 @@
 #include "rpa_b4_fixture.hpp"
+#include <cuexis/playback/execution_host_access.hpp>
 
 // Close retirement, foreign owner and partial audio load cases.
 
@@ -8,7 +9,7 @@ TEST_CASE("R1 C7b records failed Close retirement at both direct owner entrances
     PlaybackSession session;
     auto prepared = preparedProject(session);
     REQUIRE(session.commit(std::move(prepared)));
-    auto before = session.executionOwnerState();
+    auto before = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     REQUIRE(before);
     auto request = control(ControlKind::close);
     request.context.sessionScope = before->sessionScope;
@@ -18,7 +19,8 @@ TEST_CASE("R1 C7b records failed Close retirement at both direct owner entrances
     request.target = {};
     request.target.context = request.context;
     request.target.participantGenerations[1] = before->generation;
-    auto decision = session.acceptExecutionControl(request);
+    auto decision =
+        cuexis::playback::detail::ExecutionHostAccess::acceptExecutionControl(session, request);
     REQUIRE(decision);
     auto proof = std::make_unique<ControlReceipt>();
     proof->request = request;
@@ -36,11 +38,12 @@ TEST_CASE("R1 C7b records failed Close retirement at both direct owner entrances
         code = result ? (result->cause ? std::string{result->cause->code()} : "none")
                       : std::string{result.error().code()};
     } else {
-        auto result = session.retireExecutionStep(retirement, *proof);
+        auto result = cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, retirement, *proof);
         accepted = bool(result);
         code = result ? "none" : std::string{result.error().code()};
     }
-    const auto after = session.executionOwnerState();
+    const auto after = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     REQUIRE(after);
     std::cout << "R1.C7b.layer=" << (useLedger ? "retireSoftware" : "retireExecutionStep")
               << ",accepted=" << accepted << ",error=" << code
@@ -57,7 +60,7 @@ TEST_CASE("R1 C10 a new Close with stale software generation cannot unload", "[r
     PlaybackSession session;
     auto prepared = preparedProject(session);
     REQUIRE(session.commit(std::move(prepared)));
-    const auto before = session.executionOwnerState();
+    const auto before = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     REQUIRE(before);
     auto request = control(ControlKind::close);
     request.context.sessionScope = before->sessionScope;
@@ -65,10 +68,12 @@ TEST_CASE("R1 C10 a new Close with stale software generation cannot unload", "[r
     request.target = {};
     request.target.context = request.context;
     request.target.participantGenerations[1] = before->generation - 1;
-    const auto decision = session.acceptExecutionControl(request);
+    const auto decision =
+        cuexis::playback::detail::ExecutionHostAccess::acceptExecutionControl(session, request);
     if (!decision) {
         CHECK(decision.error().code() == "host.rpa.context_stale");
-        CHECK(session.executionOwnerState()->generation == before->generation);
+        CHECK(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)
+                  ->generation == before->generation);
         CHECK(session.state() == SessionState::Ready);
         return;
     }
@@ -87,9 +92,10 @@ TEST_CASE("R1 C10 a new Close with stale software generation cannot unload", "[r
         CHECK_FALSE((result && result->status == StepStatus::applied));
         CHECK_FALSE((result && result->effects.referencesReleased));
     } else {
-        CHECK_FALSE(session.retireExecutionStep(retirement, *proof));
+        CHECK_FALSE(cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+            session, retirement, *proof));
     }
-    const auto after = session.executionOwnerState();
+    const auto after = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     REQUIRE(after);
     CHECK(after->generation == before->generation);
     CHECK(session.state() == SessionState::Ready);
@@ -101,7 +107,7 @@ TEST_CASE("R1 C2 foreign owner cannot retire an otherwise matching accepted Clos
     PlaybackSession session;
     auto prepared = preparedProject(session);
     REQUIRE(session.commit(std::move(prepared)));
-    const auto before = session.executionOwnerState();
+    const auto before = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     REQUIRE(before);
     auto request = control(ControlKind::close);
     request.context.sessionScope = before->sessionScope;
@@ -109,7 +115,8 @@ TEST_CASE("R1 C2 foreign owner cannot retire an otherwise matching accepted Clos
     request.target = {};
     request.target.context = request.context;
     request.target.participantGenerations[1] = before->generation;
-    const auto decision = session.acceptExecutionControl(request);
+    const auto decision =
+        cuexis::playback::detail::ExecutionHostAccess::acceptExecutionControl(session, request);
     REQUIRE(decision);
     auto proof = std::make_unique<ControlReceipt>();
     proof->request = request;
@@ -126,11 +133,13 @@ TEST_CASE("R1 C2 foreign owner cannot retire an otherwise matching accepted Clos
             rejected =
                 !HostCoordinationAccess::retireSoftware(session, *ledger, retirement, *proof);
         else
-            rejected = !session.retireExecutionStep(retirement, *proof);
+            rejected = !cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(
+                session, retirement, *proof);
     }};
     foreign.join();
     CHECK(rejected);
-    CHECK(session.executionOwnerState()->generation == before->generation);
+    CHECK(cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session)->generation ==
+          before->generation);
     CHECK(session.state() == SessionState::Ready);
     CHECK_FALSE(ledger->query(retirement.key));
 }

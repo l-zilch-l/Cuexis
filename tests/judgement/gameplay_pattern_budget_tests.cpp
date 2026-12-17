@@ -1,3 +1,4 @@
+#include "../../engine/judgement/src/pattern_dfa.hpp"
 #include "gameplay_pattern_compile_fixture.hpp"
 
 // State count bounds, working set, depth budget and containment cases.
@@ -619,5 +620,75 @@ TEST_CASE("S7A-3 compiled pattern declaration faults are stable rejections",
         REQUIRE_FALSE(compiled.has_value());
         expectRejection(compiled.error(), "judgement.domain.range_reversed", "budget_exceeded",
                         "repeatBounds");
+    }
+}
+
+TEST_CASE("F504 one DFA construction shares its budget across nodes",
+          "[judgement][s7a-3][pattern][budget][dfa]") {
+    //  Two identical sequence branches each need three constructed states. With a small test-only
+    //  limit, either branch is constructible alone, while both branches together must exhaust one
+    //  shared budget. The combined root is deliberately a choice over the two branches so this is
+    //  the same bottom-up construction shape as a compiled pattern, not a capacity probe.
+    using cuexis::judgement::detail::ConstructionBudget;
+    using cuexis::judgement::detail::DfaNode;
+    using cuexis::judgement::detail::DfaNodeKind;
+
+    const auto atom = [](std::size_t symbol) -> DfaNode {
+        return DfaNode{DfaNodeKind::atom, symbol, 0U, 0U, {}};
+    };
+    const auto sequence = [](std::size_t left, std::size_t right) -> DfaNode {
+        return DfaNode{DfaNodeKind::sequence, 0U, 0U, 0U, {left, right}};
+    };
+
+    const std::vector<DfaNode> firstBranch{atom(0U), atom(1U), sequence(0U, 1U)};
+    const std::vector<DfaNode> secondBranch{atom(0U), atom(1U), sequence(0U, 1U)};
+    const std::vector<DfaNode> combined{atom(0U), atom(1U), sequence(0U, 1U), sequence(0U, 1U),
+                                        DfaNode{DfaNodeKind::choice, 0U, 0U, 0U, {2U, 3U}}};
+
+    constexpr std::uint64_t kSmallStateLimit = 4U;
+    constexpr std::uint64_t kWorkLimit = std::numeric_limits<std::uint64_t>::max();
+
+    for (const std::vector<DfaNode>* branch : {&firstBranch, &secondBranch}) {
+        ConstructionBudget budget{true, kSmallStateLimit, kWorkLimit};
+        const auto built =
+            cuexis::judgement::detail::buildMinimalPatternDfa(*branch, 2U, 3U, budget);
+        REQUIRE(built.available);
+        CHECK(built.dfa.stateCount() == 3U);
+        CHECK(budget.ok());
+        CHECK(budget.states() <= kSmallStateLimit);
+    }
+
+    SECTION("both individually passing branches exceed the shared limit when combined") {
+        ConstructionBudget budget{true, kSmallStateLimit, kWorkLimit};
+        const auto built =
+            cuexis::judgement::detail::buildMinimalPatternDfa(combined, 4U, 3U, budget);
+        CHECK_FALSE(built.available);
+        CHECK_FALSE(budget.ok());
+        CHECK(budget.states() > kSmallStateLimit);
+    }
+
+    SECTION("measurement=false keeps the execution construction free of the measurement limits") {
+        ConstructionBudget budget{false, 1U, 1U};
+        const auto built =
+            cuexis::judgement::detail::buildMinimalPatternDfa(combined, 4U, 3U, budget);
+        CHECK(built.available);
+        CHECK(budget.ok());
+        CHECK(budget.states() > 1U);
+    }
+
+    SECTION("an abandoned measurement is still reported as unavailable") {
+        const std::vector<DfaNode> repeated{
+            atom(0U),
+            DfaNode{DfaNodeKind::repeat,
+                    0U,
+                    1U,
+                    cuexis::judgement::detail::kPatternDfaConstructionStates,
+                    {0U}},
+        };
+        ConstructionBudget budget{true, 1U, 1U};
+        const auto built =
+            cuexis::judgement::detail::buildMinimalPatternDfa(repeated, 1U, 2U, budget);
+        CHECK_FALSE(built.available);
+        CHECK_FALSE(budget.ok());
     }
 }

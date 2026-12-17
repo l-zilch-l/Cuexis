@@ -381,7 +381,7 @@ TEST_CASE("OpenGL summary characterization preserves command order and digest",
 TEST_CASE("OpenGL summary omission skips command copies and digest work",
           "[render][opengl][summary][characterization]") {
     const auto source = renderImplementationSource();
-    const auto body = functionRegion(source, "bool presentFrame");
+    const auto body = functionRegion(source, "OpenGlBackend::renderPresentation(");
     REQUIRE(body.has_value());
 
     // The adapter no longer re-derives ordering, split, or the digest. It consumes the neutral
@@ -414,7 +414,7 @@ TEST_CASE("OpenGL does not keep a second draw builder, hasher, or summary type",
 TEST_CASE("OpenGL frame scratch vectors persist in backend state",
           "[render][opengl][scratch][characterization]") {
     const auto source = renderImplementationSource();
-    const auto body = functionRegion(source, "bool presentFrame");
+    const auto body = functionRegion(source, "OpenGlBackend::renderPresentation(");
     REQUIRE(body.has_value());
 
     CHECK(body->find("state.opaqueScratch.clear()") != std::string_view::npos);
@@ -432,7 +432,7 @@ TEST_CASE("Player frame scene is persistent and cleared per frame",
     REQUIRE(loopBody.has_value());
 
     const auto sceneDeclaration = loopBody->find("render::RenderScene scene;");
-    const auto appendCall = loopBody->find("appendSnapshotAxes(snapshot, scene)");
+    const auto appendCall = loopBody->find("appendSnapshotAxes(frameSnapshot, scene)");
     const auto loopStart = loopBody->find("while (!quitRequested)");
     REQUIRE(sceneDeclaration != std::string_view::npos);
     REQUIRE(appendCall != std::string_view::npos);

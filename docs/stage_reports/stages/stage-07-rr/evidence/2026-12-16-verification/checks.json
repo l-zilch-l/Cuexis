@@ -1,0 +1,205 @@
+{
+  "source": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+  "checks": {
+    "final-test_check_docs_facts.log": {
+      "command": "python -B -X utf8 tools/verification/test_check_docs_facts.py",
+      "passed": 13,
+      "sha256": "bb9a29ae384f69d24a275114f5b8b31a169f85ba4e3b791d880542a92bf1982c"
+    },
+    "final-test_check_docs_governance.log": {
+      "command": "python -B -X utf8 tools/verification/test_check_docs_governance.py",
+      "passed": 51,
+      "sha256": "ef9b403ce7729e48f7e3716b1e9e0fd36529f5990546ff46519f11ed0c058083"
+    },
+    "final-test_check_findings.log": {
+      "command": "python -B -X utf8 tools/verification/test_check_findings.py",
+      "passed": 35,
+      "sha256": "ac0c5886f617cda7dd26cd040b55b2876ef6771b8e5cd470e9e057b073b4f356"
+    },
+    "final-test_check_plan_schedule.log": {
+      "command": "python -B -X utf8 tools/verification/test_check_plan_schedule.py",
+      "passed": 27,
+      "sha256": "7d228993e34aa1fb75f80c9aedb99ff2dd4ace15b916d23c87c747bc687557f9"
+    },
+    "final-test_check_source_naming.log": {
+      "command": "python -B -X utf8 tools/verification/test_check_source_naming.py",
+      "passed": 10,
+      "sha256": "2445ce64f92b492e0e2fada65c00ca615703a8a5025397817d3e26b8cb74a8ff"
+    },
+    "final-version.log": {
+      "command": "python -B tools/update_version.py --check",
+      "rc": 0,
+      "sha256": "f078b064931829234eb512421df035e128cb483200bcc9aeac4bd586f4114402"
+    },
+    "final-format.log": {
+      "command": "pwsh -NoProfile -File tools/with-msvc.ps1 cmake --build --preset candidate-debug --target cuexis_format_check",
+      "rc": 0,
+      "sha256": "bad74b43b72b6f9d8be8ad8531e0e368f295f43d6f6ee4ee11787dc9ab1e70ee"
+    },
+    "final-local-check_docs_section_contract_tests.log": {
+      "command": "python -B tools/verification/check_docs_section_contract_tests.py",
+      "rc": 0,
+      "sha256": "5327275aec9eaf0e9f21cc8cc90084aee03dcabfee193e5a7f2572f0e7ced231",
+      "passed": 19
+    },
+    "final-local-check_docs_status_contract_tests.log": {
+      "command": "python -B tools/verification/check_docs_status_contract_tests.py",
+      "rc": 0,
+      "sha256": "d72630850ab4bfa29337d4a2ac5fee0a754389b9be483d99435b1e64b26bd1b1",
+      "passed": 8
+    },
+    "final-local-check_docs_target_contract_tests.log": {
+      "command": "python -B tools/verification/check_docs_target_contract_tests.py",
+      "rc": 0,
+      "sha256": "4351ba9fc6303d31bbbc7296ce8b647208e6f8f2edb13c5a912f99e136ae736f",
+      "passed": 2
+    },
+    "final-local-check_tools_inventory.log": {
+      "command": "python -B tools/verification/check_tools_inventory.py",
+      "rc": 0,
+      "sha256": "939514fcdf25281149db08c88964acd22989b2158d60e0cb1c87a255e7211c91"
+    },
+    "final-local-execution.log": {
+      "command": "python -B -m unittest discover -s tools/verification/execution_acceptance -t . -p \"test_*.py\" -v",
+      "rc": 0,
+      "sha256": "fd8cf8dd77bde10d5cafe418ad8b7aa31af67b4ea7810241ab271c8a4233b2fd",
+      "passed": 124
+    },
+    "final-local-gen_docs_limits.log": {
+      "command": "python -B tools/verification/gen_docs_limits.py --check",
+      "rc": 0,
+      "sha256": "b8910b1b13a7937f1b3c3b6dbe7d1c795244b9a80da33ef8ab0f3fc0297fc168"
+    },
+    "final-local-generate_author_schema.log": {
+      "command": "python -B tools/gameplay/gameplay_assembler/generate_author_schema.py --check",
+      "rc": 0,
+      "sha256": "31cd8c4f56481fbf7dda1d6e88980cb5f52e33ff6bddf2d55439053343b10b7a"
+    }
+  },
+  "configurations": {
+    "candidate-debug": {
+      "compile_commands_sha256": "77afcfc494a5ef1585c505d29a3f0ebc039d8e4d3e96ed7b2d7dcd35af5fa8ac",
+      "cache_sha256": "e27a1ce05f0d0b247984e69494ad5fcfef8094516c27e6df1ddc4f953474e3ab",
+      "outputs": {
+        "frame_digest_version.cpp": [
+          "E:/Cuexis-latest/out/build/candidate-debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/frame_digest_version.cpp.obj"
+        ],
+        "presentation_extraction.cpp": [
+          "E:/Cuexis-latest/out/build/candidate-debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/presentation_extraction.cpp.obj"
+        ]
+      },
+      "options": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CUEXIS_BUILD_MEDIA_TOOLS": "OFF",
+        "CUEXIS_BUILD_OPENGL_ADAPTER": "ON",
+        "CUEXIS_BUILD_PLAYER": "ON",
+        "CUEXIS_BUILD_SHADER_TOOLS": "OFF",
+        "CUEXIS_ENABLE_CHART_V5_CANDIDATE": "ON",
+        "CUEXIS_LIBRARY_TYPE": "STATIC"
+      }
+    },
+    "candidate-shared-debug": {
+      "compile_commands_sha256": "b0d358f023d590a066aa682f48fb8bcf6ad05aafef5bdd958e36eecc52e9d1dd",
+      "cache_sha256": "4521d8289360a952eacf774cf39ba5bfa53318adf5a69e2ebd233417b1c138f7",
+      "outputs": {
+        "frame_digest_version.cpp": [
+          "E:/Cuexis-latest/out/build/candidate-shared-debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/frame_digest_version.cpp.obj"
+        ],
+        "presentation_extraction.cpp": [
+          "E:/Cuexis-latest/out/build/candidate-shared-debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/presentation_extraction.cpp.obj"
+        ]
+      },
+      "options": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CUEXIS_BUILD_MEDIA_TOOLS": "OFF",
+        "CUEXIS_BUILD_OPENGL_ADAPTER": "ON",
+        "CUEXIS_BUILD_PLAYER": "ON",
+        "CUEXIS_BUILD_SHADER_TOOLS": "OFF",
+        "CUEXIS_ENABLE_CHART_V5_CANDIDATE": "ON",
+        "CUEXIS_LIBRARY_TYPE": "SHARED"
+      }
+    },
+    "candidate-headless-debug": {
+      "compile_commands_sha256": "3926f55fe3de7a1bdd742e5f1daa412437fa0c9c3c26fbe593ff288b02cbcf6c",
+      "cache_sha256": "985cf72fc864900c328f37e831c218727da510c315d4f05886f2ea8957e4673f",
+      "outputs": {
+        "frame_digest_version.cpp": [
+          "E:/Cuexis-latest/out/build/candidate-headless-debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/frame_digest_version.cpp.obj"
+        ],
+        "presentation_extraction.cpp": [
+          "E:/Cuexis-latest/out/build/candidate-headless-debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/presentation_extraction.cpp.obj"
+        ]
+      },
+      "options": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CUEXIS_BUILD_MEDIA_TOOLS": "OFF",
+        "CUEXIS_BUILD_OPENGL_ADAPTER": "OFF",
+        "CUEXIS_BUILD_PLAYER": "OFF",
+        "CUEXIS_BUILD_SHADER_TOOLS": "OFF",
+        "CUEXIS_ENABLE_CHART_V5_CANDIDATE": "ON",
+        "CUEXIS_LIBRARY_TYPE": "STATIC"
+      }
+    },
+    "shared-debug": {
+      "compile_commands_sha256": "5ed6d4f03ee850a97f1616d733d9a18ab5a58d075ca91ccdf04d0736d6a72fae",
+      "cache_sha256": "b62775f12734fa7c3b092c2a1330d9205823ac06eac6474eb7d43f5f174479f3",
+      "outputs": {
+        "frame_digest_version.cpp": [
+          "E:/Cuexis-latest/out/build/shared-debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/frame_digest_version.cpp.obj"
+        ],
+        "presentation_extraction.cpp": [
+          "E:/Cuexis-latest/out/build/shared-debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/presentation_extraction.cpp.obj"
+        ]
+      },
+      "options": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CUEXIS_BUILD_MEDIA_TOOLS": "OFF",
+        "CUEXIS_BUILD_OPENGL_ADAPTER": "ON",
+        "CUEXIS_BUILD_PLAYER": "ON",
+        "CUEXIS_BUILD_SHADER_TOOLS": "OFF",
+        "CUEXIS_ENABLE_CHART_V5_CANDIDATE": "OFF",
+        "CUEXIS_LIBRARY_TYPE": "SHARED"
+      }
+    },
+    "debug": {
+      "compile_commands_sha256": "c4a6d4b8c94d9e8044d8a69d93f44e1871292afd48875c72198fa296feafb330",
+      "cache_sha256": "71ec579dae945c5297bd5adca0a85e13dd4daa36f2f5bf746e36c0f5913b147f",
+      "outputs": {
+        "frame_digest_version.cpp": [
+          "E:/Cuexis-latest/out/build/debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/frame_digest_version.cpp.obj"
+        ],
+        "presentation_extraction.cpp": [
+          "E:/Cuexis-latest/out/build/debug/engine/playback/CMakeFiles/cuexis_playback_frame_helpers_object.dir/src/presentation_extraction.cpp.obj"
+        ]
+      },
+      "options": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CUEXIS_BUILD_MEDIA_TOOLS": "OFF",
+        "CUEXIS_BUILD_OPENGL_ADAPTER": "ON",
+        "CUEXIS_BUILD_PLAYER": "ON",
+        "CUEXIS_BUILD_SHADER_TOOLS": "OFF",
+        "CUEXIS_ENABLE_CHART_V5_CANDIDATE": "OFF",
+        "CUEXIS_LIBRARY_TYPE": "STATIC"
+      }
+    }
+  },
+  "r4_static_review": {
+    "mapping_headers_sha256": {
+      "audit_layout.py": "82099665259b54551d83d97095a30bed22931a0619df977328170ef124e876b9",
+      "build.py": "96ace1dbeec67b2f136c342d396091801e60db249ea3d8bb5303d9f1f815a66d",
+      "capacity_evidence.py": "98214c991870c16664b5b15e6e3687760ef490f8a77fbc72f36b497946aea4fe",
+      "formalize.py": "0d1b67f3e9ca572ee94572eb90ee5120890bdbf3dd42107bd85ca7c85095eb4d",
+      "player_evidence.py": "a3c9a927a2a214d6755adb37bcf29fe0c235b6e3d851606ed3c67d4be77df26a",
+      "prepare_capacity.py": "6dc4f7aa9e5414fe837c59aa7dc912634f8725716ca72f5dc06fcc490309e7bc",
+      "prepare_controls.py": "7312bd638a9126a62753624439eaae166a2e858e8c08755e19a6da11fefb14f3",
+      "prepare_cpu.py": "d1ee65a63758f2f88676e1e4b015f6f89e7da9014c3713e1843e4e26951195f0",
+      "prepare_host.py": "bfd3761da12c4f82a17226b8c1358f2e5ddf8a31bf1771a9587430443cb1e234",
+      "prepare_probe.py": "9361a051942b80e7c18d5cb47faddb24294c25f51eec67dbcc72ba631afcccf7",
+      "prepare_seek.py": "d6d66f0735fb6e30757f9c2173588503fc9156fc8b7eb6a8115f3240260718d8",
+      "prepare_stream.py": "8d36df82a9ec7114a3ceb84e2433fd8fd2997e171fcb97516ba0976af4ac4af9",
+      "runner.py": "0f5660817f1d47d94e7601cf2c27a10fd8eaa8e83efc369d14f113086f94e866",
+      "stream_observers.py": "6106f8d1fdfd0533541a967f11be28261de69a586fdf5aa33854ea9d8743698b"
+    },
+    "scope": "Verified configurable tool paths. No replay of capacity workloads."
+  }
+}

@@ -80,9 +80,15 @@ void ExecutionKernel::Impl::endOwnership(RuntimeState& d, std::size_t i) const {
         auto resource = std::find_if(
             d.projection.resources.begin(), d.projection.resources.end(),
             [&](const auto& v) { return v.resourceId == found->lease->slot.resourceId; });
+        if (resource == d.projection.resources.end()) {
+            throw std::logic_error{"missing owned resource"};
+        }
         auto declaration =
             std::find_if(graph().resources.begin(), graph().resources.end(),
                          [&](const auto& v) { return v.ref.resourceId == resource->resourceId; });
+        if (declaration == graph().resources.end()) {
+            throw std::logic_error{"missing owned resource declaration"};
+        }
         resource->state = declaration->terminalAfterTermination ? ResourceState{Terminal{}}
                                                                 : ResourceState{Free{}};
     }
@@ -136,20 +142,32 @@ void ExecutionKernel::Impl::success(RuntimeState& d, std::vector<FactDescriptor>
                 d.projection.resources.begin(), d.projection.resources.end(), [&](const auto& v) {
                     return v.resourceId == r.resourceClaims.front().resourceRef.resourceId;
                 });
+            if (resource == d.projection.resources.end()) {
+                throw std::logic_error{"missing tap resource"};
+            }
             auto declaration = std::find_if(
                 graph().resources.begin(), graph().resources.end(),
                 [&](const auto& v) { return v.ref.resourceId == resource->resourceId; });
+            if (declaration == graph().resources.end()) {
+                throw std::logic_error{"missing tap resource declaration"};
+            }
             if (declaration->terminalAfterTermination) {
                 resource->state = Terminal{};
             }
         }
         return;
     }
+    if (!contact) {
+        throw std::logic_error{"head acquisition without physical contact"};
+    }
     std::optional<LeaseIdentity> lease;
     if (!r.resourceClaims.empty()) {
         const auto& claim = r.resourceClaims.front();
         auto declaration = std::find_if(graph().resources.begin(), graph().resources.end(),
                                         [&](const auto& v) { return v.ref == claim.resourceRef; });
+        if (declaration == graph().resources.end()) {
+            throw std::logic_error{"missing lease resource declaration"};
+        }
         lease =
             LeaseIdentity{{claim.resourceRef.resourceId, declaration->slotToken, 0},
                           r.identity,
@@ -157,6 +175,9 @@ void ExecutionKernel::Impl::success(RuntimeState& d, std::vector<FactDescriptor>
         auto resource = std::find_if(
             d.projection.resources.begin(), d.projection.resources.end(),
             [&](const auto& v) { return v.resourceId == claim.resourceRef.resourceId; });
+        if (resource == d.projection.resources.end()) {
+            throw std::logic_error{"missing lease resource"};
+        }
         resource->state = Held{r.identity, *lease, *contact};
     }
     d.projection.ownership.push_back({r.identity, *contact, tick, lease});

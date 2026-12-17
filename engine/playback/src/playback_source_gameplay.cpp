@@ -1,8 +1,20 @@
+#include "playback_candidate_access.hpp"
 #include "playback_source_internal.hpp"
 
+#include <cuexis/playback/experimental/gameplay.hpp>
 #include <cuexis/playback/playback_source.hpp>
 
 #include "playback_source_state.hpp"
+
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/compiled_source_access.hpp>
+#include <cuexis/playback/source_credential_access.hpp>
+
+#include "gameplay_selected_entry_internal.hpp"
+#include <cuexis/cxc/cxc_candidate.hpp>
+
+#include <limits>
+#endif
 
 #include <cuexis/assets/asset_database.hpp>
 #include <cuexis/chart/chart_v4_loader.hpp>
@@ -35,6 +47,98 @@
 #endif
 
 namespace cuexis::playback {
+
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto detail::CompiledSourceAccess::fromArtifact(std::string sourceId, std::string entryPath,
+                                                gameplay_packed::CompiledCapsule artifact,
+                                                std::vector<PlaybackAssetDescriptor> assets,
+                                                std::shared_ptr<content::IContentProvider> provider,
+                                                GameplayPrepareIntent intent,
+                                                std::optional<GameplayConfiguration> configuration)
+    -> core::Result<PlaybackSource> try {
+    if (intent != GameplayPrepareIntent::Presentation &&
+        intent != GameplayPrepareIntent::GameplayOnly)
+        return core::unexpected(core::Error{"playback.gameplay.invalid", "Unknown prepare intent"});
+    if (!isPortableSourceId(sourceId) || !isPortableProjectPath(entryPath)) {
+        return core::unexpected(
+            core::Error{"playback.source.invalid", "Compiled entry locator invalid"});
+    }
+    std::optional<assets::AssetDatabase> database;
+    if (!assets.empty()) {
+        auto converted = convertTypedAssets(assets);
+        if (!converted) {
+            return core::unexpected(std::move(converted.error()));
+        }
+        database.emplace(std::move(*converted));
+    }
+    std::map<std::string_view, const PlaybackAssetDescriptor*> descriptorsById;
+    for (const auto& descriptor : assets) {
+        descriptorsById.emplace(descriptor.id, &descriptor);
+    }
+    // Keep the exact bytes that were checked. A mutable provider must not be read again
+    // during candidate prepare.
+    std::vector<content::MemoryContentEntry> verified;
+    verified.reserve(artifact.resources.assets.size());
+    for (const auto& asset : artifact.resources.assets) {
+        const auto found = descriptorsById.find(asset.id);
+        const auto bytesMismatch = [&] {
+            return core::Error{"playback.source.compiled_asset_bytes_mismatch",
+                               "Provider bytes differ from the compiled entry"}
+                .withContext("assetId", asset.id);
+        };
+        const auto descriptorMismatch = [&] {
+            return core::Error{"playback.source.compiled_asset_descriptor_mismatch",
+                               "Asset descriptor differs from the compiled entry"}
+                .withContext("assetId", asset.id);
+        };
+        if (found == descriptorsById.end() || !provider) {
+            return core::unexpected(descriptorMismatch());
+        }
+        constexpr std::array types{PlaybackAssetType::Mesh, PlaybackAssetType::Material,
+                                   PlaybackAssetType::Texture, PlaybackAssetType::Audio,
+                                   PlaybackAssetType::Shader};
+        const auto type = static_cast<std::size_t>(asset.type);
+        const auto& descriptor = *found->second;
+        auto dependencies = descriptor.dependencies;
+        std::sort(dependencies.begin(), dependencies.end());
+        if (type >= types.size() || descriptor.type != types[type] ||
+            descriptor.rootId != asset.rootId || descriptor.logicalSource != asset.logicalSource ||
+            dependencies != asset.dependencies) {
+            return core::unexpected(descriptorMismatch());
+        }
+        if (asset.byteCount > (std::numeric_limits<std::size_t>::max)()) {
+            return core::unexpected(bytesMismatch());
+        }
+        auto blob = provider->readBlob(
+            {asset.rootId, asset.logicalSource, static_cast<std::size_t>(asset.byteCount)});
+        if (!blob) {
+            return core::unexpected(std::move(blob.error()));
+        }
+        if (blob->bytes.size() != asset.byteCount ||
+            core::detail::sha256(blob->span()) != asset.sha256) {
+            return core::unexpected(bytesMismatch());
+        }
+        verified.push_back(
+            {asset.rootId, asset.logicalSource, std::move(blob->bytes), blob->revision});
+    }
+    auto snapshot = content::MemoryContentProvider::create(std::move(verified));
+    if (!snapshot) {
+        return core::unexpected(std::move(snapshot.error()));
+    }
+    auto state = std::make_unique<PlaybackSource::State>();
+    state->sourceId = std::move(sourceId);
+    state->entryChartPath = std::move(entryPath);
+    state->database = std::move(database);
+    state->provider = std::move(*snapshot);
+    state->compiledArtifact.emplace(std::move(artifact));
+    if (configuration)
+        state->compiledConfiguration = std::move(*configuration);
+    state->gameplayIntent = intent;
+    return PlaybackSource{std::move(state)};
+} catch (...) {
+    return core::unexpected(sourceAllocationFailure("compiled_artifact"));
+}
+#endif
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
 namespace {
@@ -145,66 +249,259 @@ auto cxcGameplaySource(const cxc::CxcPackage& package, std::string_view entryPat
     auto database = convertCxcAssets(package);
     if (!database)
         return core::unexpected(std::move(database.error()));
-    return PlaybackSource::fromGameplayEntry(package.project().projectId, std::move(*metadata),
-                                             {bytes->begin(), bytes->end()}, configuration,
-                                             metadataBudget, graphBudget, descriptors(&*database),
-                                             package.contentProvider(), intent);
+    return detail::CandidateAccess::fromGameplayEntry(
+        package.project().projectId, std::move(*metadata), {bytes->begin(), bytes->end()},
+        configuration, metadataBudget, graphBudget, descriptors(&*database),
+        package.contentProvider(), intent);
 }
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+auto cxcGameplaySource(const cxc::GameplayPackage& selectedPackage, std::string_view entryPath,
+                       const GameplayConfiguration& configuration,
+                       GameplayConfigurationDecodeBudget metadataBudget,
+                       GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
+    -> core::Result<PlaybackSource> {
+    const auto& package = selectedPackage.package;
+    if (selectedPackage.entries.empty())
+        return cxcGameplaySource(package, entryPath, configuration, metadataBudget, graphBudget,
+                                 intent);
+    auto entry = selectedPackage.select(entryPath);
+    if (!entry)
+        return core::unexpected(std::move(entry.error()));
+    const auto bytes = package.entryBytes(entry->path);
+    if (!bytes)
+        return core::unexpected(selected_entry_internal::invalid("/entry/path", "missing_entry"));
+    auto database = convertCxcAssets(package);
+    if (!database)
+        return core::unexpected(std::move(database.error()));
+    return selected_entry_internal::fromSelected(
+        package.project().projectId, *entry, *bytes, package.projectDocuments(), configuration,
+        metadataBudget, graphBudget, descriptors(&*database), package.contentProvider(), intent);
+}
+#endif
+
 } // namespace
 
-auto PlaybackSource::fromCxcFileGameplayEntry(const std::filesystem::path& locator,
-                                              std::string entryPath,
-                                              const GameplayConfiguration& configuration,
-                                              GameplayConfigurationDecodeBudget metadataBudget,
-                                              GameplayGraphDecodeBudget graphBudget,
-                                              GameplayPrepareIntent intent)
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto detail::SourceCredentialAccess::resolveCxcFileCandidate(
+    const std::filesystem::path& locator, std::string_view entryPath,
+    const GameplayConfiguration* gameplayConfiguration,
+    GameplayConfigurationDecodeBudget metadataBudget, GameplayGraphDecodeBudget graphBudget,
+    GameplayPrepareIntent intent, bool admitPackedCandidateFallback)
+    -> core::Result<detail::CandidateCxcFileResolution> try {
+    const auto buildOrdinaryCandidate =
+        [&locator](cxc::CxcPackage package,
+                   std::string requestedEntry) -> core::Result<detail::CandidateCxcFileResolution> {
+        if (requestedEntry.empty()) {
+            auto converted = convertCxcPackage(std::move(package));
+            if (!converted)
+                return core::unexpected(std::move(converted.error()));
+            auto state = std::make_unique<PlaybackSource::State>();
+            state->sourceId = std::move(converted->sourceId);
+            state->entryChartPath = std::move(converted->entryChartPath);
+            state->credentialCarrier = detail::SourceCarrierKind::Cxc;
+            state->credentialLocator = locator.generic_string();
+            state->credentialEntryPath = state->entryChartPath;
+            state->projectDocuments = std::move(converted->projectDocuments);
+            state->database = std::move(converted->database);
+            state->provider = std::move(converted->provider);
+            state->cxcPackageIdentity = converted->packageIdentity;
+            detail::CandidateCxcFileResolution resolution;
+            resolution.entryPath = state->entryChartPath;
+            resolution.source.emplace(PlaybackSource{std::move(state)});
+            return resolution;
+        }
+        auto candidate = cxc::validateCandidateChartEntry(package, requestedEntry);
+        if (!candidate.hasValue()) {
+            // An explicit --entry may name the ordinary bootstrap rather than a candidate
+            // extension row. The existing package reader remains the authority for that path.
+            auto ordinary = convertCxcPackage(package, requestedEntry);
+            if (ordinary) {
+                auto state = std::make_unique<PlaybackSource::State>();
+                state->sourceId = std::move(ordinary->sourceId);
+                state->entryChartPath = std::move(ordinary->entryChartPath);
+                state->credentialCarrier = detail::SourceCarrierKind::Cxc;
+                state->credentialLocator = locator.generic_string();
+                state->credentialEntryPath = state->entryChartPath;
+                state->projectDocuments = std::move(ordinary->projectDocuments);
+                state->database = std::move(ordinary->database);
+                state->provider = std::move(ordinary->provider);
+                state->cxcPackageIdentity = ordinary->packageIdentity;
+                detail::CandidateCxcFileResolution resolution;
+                resolution.entryPath = state->entryChartPath;
+                resolution.source.emplace(PlaybackSource{std::move(state)});
+                return resolution;
+            }
+            return core::unexpected(firstDiagnosticError("playback.candidate.invalid",
+                                                         "Candidate Packed entry is invalid",
+                                                         candidate.diagnostics));
+        }
+        auto converted = convertCxcPackage(std::move(package));
+        if (!converted)
+            return core::unexpected(std::move(converted.error()));
+        auto state = std::make_unique<PlaybackSource::State>();
+        state->sourceId = std::move(converted->sourceId);
+        state->entryChartPath = std::move(converted->entryChartPath);
+        state->credentialCarrier = detail::SourceCarrierKind::Cxc;
+        state->credentialLocator = locator.generic_string();
+        state->credentialEntryPath = state->entryChartPath;
+        state->projectDocuments = std::move(converted->projectDocuments);
+        state->database = std::move(converted->database);
+        state->provider = std::move(converted->provider);
+        state->cxcPackageIdentity = converted->packageIdentity;
+        state->candidate = std::move(*candidate.candidate);
+        detail::CandidateCxcFileResolution resolution;
+        resolution.entryPath = state->entryChartPath;
+        resolution.source.emplace(PlaybackSource{std::move(state)});
+        return resolution;
+    };
+
+    if (gameplayConfiguration == nullptr) {
+        auto loaded = cxc::loadGameplayPackageFile(locator);
+        if (!loaded.package || loaded.diagnostics.hasErrors()) {
+            return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
+                                                         "CXC package loading produced errors",
+                                                         loaded.diagnostics));
+        }
+        // The gameplay-directory loader also accepts ordinary CXC packages. A non-empty directory
+        // is therefore the successor discriminator: never let it fall back to the old bootstrap.
+        if (!loaded.package->entries.empty()) {
+            if (entryPath.empty()) {
+                return core::unexpected(core::Error{
+                    "playback.gameplay.invalid", "A v2 gameplay package requires an explicit entry"}
+                                            .withContext("reason", "entry_required")
+                                            .withContext("fieldPath", "/entry/path"));
+            }
+            auto selected = loaded.package->select(entryPath);
+            if (!selected) {
+                return core::unexpected(core::Error{
+                    "playback.gameplay.invalid", "The requested v2 gameplay entry is not declared"}
+                                            .withContext("reason", "entry_not_declared")
+                                            .withContext("fieldPath", "/entry/path"));
+            }
+            detail::CandidateCxcFileResolution resolution;
+            resolution.entryPath = selected->path;
+            resolution.sourceJsonEntry = selected->encoding == cxc::GameplayEncoding::sourceJson;
+            if (resolution.sourceJsonEntry) {
+                return resolution;
+            }
+            return core::unexpected(
+                core::Error{"playback.gameplay.invalid",
+                            "Compiled v2 gameplay needs its prepared source configuration"}
+                    .withContext("reason", "prepared_source_required")
+                    .withContext("fieldPath", "/entry/encoding"));
+        }
+        return buildOrdinaryCandidate(std::move(loaded.package->package), std::string{entryPath});
+    }
+
+    auto loaded = cxc::loadGameplayPackageFile(locator);
+    if (!loaded.package || loaded.diagnostics.hasErrors()) {
+        return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
+                                                     "CXC package loading produced errors",
+                                                     loaded.diagnostics));
+    }
+
+    detail::CandidateCxcFileResolution resolution;
+    auto selected = loaded.package->select(entryPath);
+    if (!selected) {
+        if (!admitPackedCandidateFallback || !loaded.package->entries.empty())
+            return core::unexpected(std::move(selected.error()));
+        // --gameplay-packed keeps the ordinary candidate fallback only for legacy packages whose
+        // gameplay directory is absent. A present v2 directory never falls back to old metadata.
+        return buildOrdinaryCandidate(std::move(loaded.package->package), std::string{entryPath});
+    }
+
+    resolution.entryPath = selected->path;
+    resolution.sourceJsonEntry = selected->encoding == cxc::GameplayEncoding::sourceJson;
+    if (resolution.sourceJsonEntry) {
+        // A selected source-json successor is never a packed candidate fallback, even when the
+        // execution line supplied --gameplay-packed. The caller retains the stable Player error.
+        return resolution;
+    }
+
+    resolution.compiledGameplayEntry = true;
+    auto source = cxcGameplaySource(*loaded.package, selected->path, *gameplayConfiguration,
+                                    metadataBudget, graphBudget, intent);
+    if (!source)
+        return core::unexpected(std::move(source.error()));
+    source->state_->cxcPackageIdentity = loaded.package->package.identity().sha256;
+    resolution.source.emplace(std::move(*source));
+    return resolution;
+} catch (const std::bad_alloc&) {
+    return core::unexpected(sourceAllocationFailure("cxc_gameplay_file"));
+} catch (const std::exception& exception) {
+    return core::unexpected(sourceFailure("cxc_gameplay_file", &exception));
+} catch (...) {
+    return core::unexpected(sourceAllocationFailure("cxc_gameplay_file"));
+}
+#endif
+
+auto detail::CandidateAccess::fromCxcFileGameplayEntry(
+    const std::filesystem::path& locator, std::string entryPath,
+    const GameplayConfiguration& configuration, GameplayConfigurationDecodeBudget metadataBudget,
+    GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> try {
-    auto loaded = cxc::CxcPackageLoader::loadFile(locator);
-    if (!loaded.hasValue())
+    auto loaded = cxc::loadGameplayPackageFile(locator);
+    if (!loaded.package || loaded.diagnostics.hasErrors())
         return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
                                                      "CXC package loading produced errors",
                                                      loaded.diagnostics));
     auto source = cxcGameplaySource(*loaded.package, entryPath, configuration, metadataBudget,
                                     graphBudget, intent);
     if (source)
-        source->state_->cxcPackageIdentity = loaded.package->identity().sha256;
+        source->state_->cxcPackageIdentity = loaded.package->package.identity().sha256;
     return source;
 } catch (...) {
     return core::unexpected(sourceAllocationFailure("cxc_gameplay_file"));
 }
 
-auto PlaybackSource::fromCxcMemoryGameplayEntry(std::vector<std::byte> bytes, std::string entryPath,
-                                                const GameplayConfiguration& configuration,
-                                                GameplayConfigurationDecodeBudget metadataBudget,
-                                                GameplayGraphDecodeBudget graphBudget,
-                                                GameplayPrepareIntent intent)
-    -> core::Result<PlaybackSource> try {
-    auto loaded = cxc::CxcPackageLoader::loadMemory(std::move(bytes));
-    if (!loaded.hasValue())
+auto detail::CandidateAccess::fromCxcMemoryGameplayEntry(
+    std::vector<std::byte> bytes, std::string entryPath, const GameplayConfiguration& configuration,
+    GameplayConfigurationDecodeBudget metadataBudget, GameplayGraphDecodeBudget graphBudget,
+    GameplayPrepareIntent intent) -> core::Result<PlaybackSource> try {
+    auto loaded = cxc::loadGameplayPackage(std::move(bytes));
+    if (!loaded.package || loaded.diagnostics.hasErrors())
         return core::unexpected(firstDiagnosticError("playback.source.cxc_invalid",
                                                      "CXC package loading produced errors",
                                                      loaded.diagnostics));
     auto source = cxcGameplaySource(*loaded.package, entryPath, configuration, metadataBudget,
                                     graphBudget, intent);
     if (source)
-        source->state_->cxcPackageIdentity = loaded.package->identity().sha256;
+        source->state_->cxcPackageIdentity = loaded.package->package.identity().sha256;
     return source;
 } catch (...) {
     return core::unexpected(sourceAllocationFailure("cxc_gameplay_memory"));
 }
 
-auto PlaybackSource::fromFilesystemGameplayEntry(const std::filesystem::path& locator,
-                                                 std::string entryPath,
-                                                 const GameplayConfiguration& configuration,
-                                                 GameplayConfigurationDecodeBudget metadataBudget,
-                                                 GameplayGraphDecodeBudget graphBudget,
-                                                 GameplayPrepareIntent intent)
+auto detail::CandidateAccess::fromFilesystemGameplayEntry(
+    const std::filesystem::path& locator, std::string entryPath,
+    const GameplayConfiguration& configuration, GameplayConfigurationDecodeBudget metadataBudget,
+    GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> try {
     auto project = project::ProjectLoader::load(locator);
     if (!project.hasValue())
         return core::unexpected(firstDiagnosticError("playback.source.project_invalid",
                                                      "Project loading produced errors",
                                                      project.diagnostics));
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    using namespace selected_entry_internal;
+    try {
+        auto selected = projectSelection(project.project->config.extensions.canonicalText,
+                                         entryPath, metadataBudget);
+        if (selected) {
+            auto text = checked(readTextFile(project.project->projectRoot / selected->path,
+                                             project.project->projectRoot,
+                                             cxc::CxcPackageLimits{}.maxEntryBytes,
+                                             "playback.candidate", "selected gameplay entry"));
+            auto context = projectContext(*project.project, text, selected->encoding);
+            return fromSelected(project.project->config.projectId, *selected,
+                                std::as_bytes(std::span{text}), context.documents, configuration,
+                                metadataBudget, graphBudget, std::move(context.assets),
+                                std::move(context.provider), intent);
+        }
+    } catch (Rejection& rejected) {
+        return core::unexpected(std::move(rejected.error));
+    }
+#endif
     auto metadata = selectGameplayMetadata(project.project->config.extensions.canonicalText,
                                            entryPath, metadataBudget);
     if (!metadata)
@@ -212,7 +509,7 @@ auto PlaybackSource::fromFilesystemGameplayEntry(const std::filesystem::path& lo
     if (!isPortableProjectPath(entryPath))
         return core::unexpected(
             core::Error{"playback.gameplay.invalid", "Gameplay entry path invalid"});
-    auto base = fromFilesystemProject(locator);
+    auto base = PlaybackSource::fromFilesystemProject(locator);
     if (!base)
         return core::unexpected(std::move(base.error()));
     auto bytes = filesystem::readBoundedFile(
@@ -238,7 +535,7 @@ auto PlaybackSource::fromFilesystemGameplayEntry(const std::filesystem::path& lo
     return core::unexpected(sourceAllocationFailure("filesystem_gameplay_entry"));
 }
 
-auto PlaybackSource::fromGameplayEntry(
+auto detail::CandidateAccess::fromGameplayEntry(
     std::string sourceId, std::string metadataJson, std::vector<std::byte> entryBytes,
     const GameplayConfiguration& configuration, GameplayConfigurationDecodeBudget metadataBudget,
     GameplayGraphDecodeBudget graphBudget, std::vector<PlaybackAssetDescriptor> assets,
@@ -295,7 +592,7 @@ auto PlaybackSource::fromGameplayEntry(
     return core::unexpected(sourceAllocationFailure("gameplay_entry"));
 }
 
-auto PlaybackSource::fromGameplayEncoded(
+auto detail::CandidateAccess::fromGameplayEncoded(
     std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
     const GameplayConfiguration& configuration, std::vector<PlaybackAssetDescriptor> assets,
     std::shared_ptr<content::IContentProvider> provider, GameplayPrepareIntent intent,
@@ -310,6 +607,20 @@ auto PlaybackSource::fromGameplayEncoded(
     if (!isPortableProjectPath(entryPath))
         return core::unexpected(
             core::Error{"playback.source.entry_path_invalid", "Invalid Gameplay entry path"});
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    if (!graphBudget && detail::packedGameplayRevision(bytes) == 5) {
+        auto capsule =
+            detail::readPlaybackCapsule(bytes, configuration, expectedCompiledSemanticIdentity);
+        if (!capsule)
+            return core::unexpected(std::move(capsule.error()));
+        auto source = detail::CompiledSourceAccess::fromArtifact(
+            std::move(sourceId), std::move(entryPath), std::move(*capsule), std::move(assets),
+            std::move(provider), intent, configuration);
+        if (!source)
+            return source;
+        return source;
+    }
+#endif
     if (!provider)
         return core::unexpected(
             core::Error{"playback.source.provider_missing", "Gameplay provider missing"});
@@ -331,7 +642,7 @@ auto PlaybackSource::fromGameplayEncoded(
     auto identity = chart::packed::semanticIdentity(typed->capsule.chart);
     if (!identity)
         return core::unexpected(std::move(identity.error()));
-    auto state = std::make_unique<State>();
+    auto state = std::make_unique<PlaybackSource::State>();
     state->sourceId = std::move(sourceId);
     state->entryChartPath = entryPath;
     state->database = std::move(database);
@@ -353,29 +664,88 @@ auto PlaybackSource::fromGameplayEncoded(
     return core::unexpected(sourceAllocationFailure("gameplay_packed"));
 }
 
-auto PlaybackSource::fromGameplayPacked(std::string sourceId, std::string entryPath,
-                                        std::vector<std::byte> bytes,
-                                        const GameplayConfiguration& configuration,
-                                        std::vector<PlaybackAssetDescriptor> assets,
-                                        std::shared_ptr<content::IContentProvider> provider,
-                                        GameplayPrepareIntent intent)
+auto detail::CandidateAccess::fromGameplayPacked(
+    std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
+    const GameplayConfiguration& configuration, std::vector<PlaybackAssetDescriptor> assets,
+    std::shared_ptr<content::IContentProvider> provider, GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> {
     return fromGameplayEncoded(std::move(sourceId), std::move(entryPath), std::move(bytes),
                                configuration, std::move(assets), std::move(provider), intent,
                                std::nullopt);
 }
-auto PlaybackSource::fromGameplayGraph(std::string sourceId, std::string entryPath,
-                                       std::vector<std::byte> bytes,
-                                       const GameplayConfiguration& configuration,
-                                       GameplayGraphDecodeBudget budget,
-                                       std::vector<PlaybackAssetDescriptor> assets,
-                                       std::shared_ptr<content::IContentProvider> provider,
-                                       GameplayPrepareIntent intent)
+auto detail::CandidateAccess::fromGameplayGraph(std::string sourceId, std::string entryPath,
+                                                std::vector<std::byte> bytes,
+                                                const GameplayConfiguration& configuration,
+                                                GameplayGraphDecodeBudget budget,
+                                                std::vector<PlaybackAssetDescriptor> assets,
+                                                std::shared_ptr<content::IContentProvider> provider,
+                                                GameplayPrepareIntent intent)
     -> core::Result<PlaybackSource> {
     return fromGameplayEncoded(std::move(sourceId), std::move(entryPath), std::move(bytes),
                                configuration, std::move(assets), std::move(provider), intent,
                                budget);
 }
+
+// Experimental facade entries. Each one forwards the same-version candidate factory; the old
+// static members above keep their declarations, symbols and behavior during the compatibility
+// window.
+namespace experimental {
+auto fromCxcFileGameplayEntry(const std::filesystem::path& locator, std::string entryPath,
+                              const GameplayConfiguration& configuration,
+                              GameplayConfigurationDecodeBudget configurationBudget,
+                              GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
+    -> core::Result<PlaybackSource> {
+    return detail::CandidateAccess::fromCxcFileGameplayEntry(
+        locator, std::move(entryPath), configuration, configurationBudget, graphBudget, intent);
+}
+auto fromCxcMemoryGameplayEntry(std::vector<std::byte> packageBytes, std::string entryPath,
+                                const GameplayConfiguration& configuration,
+                                GameplayConfigurationDecodeBudget configurationBudget,
+                                GameplayGraphDecodeBudget graphBudget, GameplayPrepareIntent intent)
+    -> core::Result<PlaybackSource> {
+    return detail::CandidateAccess::fromCxcMemoryGameplayEntry(
+        std::move(packageBytes), std::move(entryPath), configuration, configurationBudget,
+        graphBudget, intent);
+}
+auto fromFilesystemGameplayEntry(const std::filesystem::path& locator, std::string entryPath,
+                                 const GameplayConfiguration& configuration,
+                                 GameplayConfigurationDecodeBudget configurationBudget,
+                                 GameplayGraphDecodeBudget graphBudget,
+                                 GameplayPrepareIntent intent) -> core::Result<PlaybackSource> {
+    return detail::CandidateAccess::fromFilesystemGameplayEntry(
+        locator, std::move(entryPath), configuration, configurationBudget, graphBudget, intent);
+}
+auto fromGameplayEntry(std::string sourceId, std::string metadataJson,
+                       std::vector<std::byte> entryBytes,
+                       const GameplayConfiguration& configuration,
+                       GameplayConfigurationDecodeBudget metadataBudget,
+                       GameplayGraphDecodeBudget graphBudget,
+                       std::vector<PlaybackAssetDescriptor> assets,
+                       std::shared_ptr<content::IContentProvider> provider,
+                       GameplayPrepareIntent intent) -> core::Result<PlaybackSource> {
+    return detail::CandidateAccess::fromGameplayEntry(
+        std::move(sourceId), std::move(metadataJson), std::move(entryBytes), configuration,
+        metadataBudget, graphBudget, std::move(assets), std::move(provider), intent);
+}
+auto fromGameplayPacked(std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
+                        const GameplayConfiguration& configuration,
+                        std::vector<PlaybackAssetDescriptor> assets,
+                        std::shared_ptr<content::IContentProvider> provider,
+                        GameplayPrepareIntent intent) -> core::Result<PlaybackSource> {
+    return detail::CandidateAccess::fromGameplayPacked(
+        std::move(sourceId), std::move(entryPath), std::move(bytes), configuration,
+        std::move(assets), std::move(provider), intent);
+}
+auto fromGameplayGraph(std::string sourceId, std::string entryPath, std::vector<std::byte> bytes,
+                       const GameplayConfiguration& configuration, GameplayGraphDecodeBudget budget,
+                       std::vector<PlaybackAssetDescriptor> assets,
+                       std::shared_ptr<content::IContentProvider> provider,
+                       GameplayPrepareIntent intent) -> core::Result<PlaybackSource> {
+    return detail::CandidateAccess::fromGameplayGraph(
+        std::move(sourceId), std::move(entryPath), std::move(bytes), configuration, budget,
+        std::move(assets), std::move(provider), intent);
+}
+} // namespace experimental
 
 #endif
 

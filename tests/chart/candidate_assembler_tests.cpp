@@ -3,6 +3,7 @@
 #include <cuexis/chart/candidate_assembler.hpp>
 #include <cuexis/chart/cxt_v2_loader.hpp>
 #include <cuexis/chart/packed_chart_tables.hpp>
+#include <cuexis/chart/packed_chart_writer.hpp>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -56,6 +57,22 @@ TEST_CASE("Candidate assembler derives actual requirements and canonical bytes",
     auto foreign = left;
     foreign[0].chartId.value = "019b0000-0000-7abc-8def-000000000002";
     CHECK_FALSE(assembleCandidateChart(base, foreign));
+}
+
+TEST_CASE("Candidate assembler prechecks effective Packed limits",
+          "[chart][candidate][budget][rr-f432]") {
+    auto fragment = metadata();
+    // More than the frozen 40,000-entity ceiling but inside the caller's relaxed request.
+    fragment.entities.resize(40001);
+    const std::array fragments{fragment};
+    auto relaxed = PackedChartLimits{};
+    relaxed.maxPackedEntities = 50000;
+    // The precheck must resolve min(requested, frozen) and reject before inserting any fragment
+    // entity; an encode-only rejection would surface as packed.budget.entities instead.
+    const auto result = assembleCandidateChart(metadata(), fragments, relaxed);
+    REQUIRE_FALSE(result);
+    CHECK(result.error().code() == "candidate.assembly.budget");
+    CHECK(result.error().code() != "packed.budget.entities");
 }
 
 TEST_CASE("Candidate CLI input is a real canonical Packed metadata artifact",

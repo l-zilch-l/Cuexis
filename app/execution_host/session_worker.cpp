@@ -42,6 +42,62 @@ auto SessionWorker::post(SessionCommand command, bool control) -> core::Result<s
         return core::unexpected(workerError("owner_closed", "Worker admission is closed"));
     return channel_.post(std::move(command), control);
 }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto SessionWorker::postSettlement(GameplaySettlementCommand& command)
+    -> core::Result<std::uint64_t> {
+    if (shutdown_.load(std::memory_order_acquire))
+        return core::unexpected(workerError("owner_closed", "Worker admission is closed"));
+    return channel_.postFactory(
+        [&] {
+            return SessionCommand{std::make_shared<GameplaySettlementCommand>(std::move(command))};
+        },
+        false);
+}
+auto SessionWorker::pollProjected(std::uint64_t id) -> core::Result<SessionSettlementStatus> {
+    auto published = channel_.poll(id);
+    if (!published)
+        return core::unexpected(published.error());
+    SessionSettlementStatus status;
+    if (!*published)
+        return status;
+    status.terminal = true;
+    if (!**published)
+        return status;
+    const auto* settlement = std::get_if<std::shared_ptr<SessionSettlementReply>>(&***published);
+    if (settlement == nullptr)
+        return status;
+    status.ok = static_cast<bool>(*settlement);
+    if (status.ok) {
+        if (const auto& reply = **settlement; reply.advance)
+            status.advance = reply.advance->disposition;
+        else if (reply.step)
+            status.step = reply.step->status;
+    }
+    const std::lock_guard lock{settlementMutex_};
+    status.taken =
+        std::find(settlementTaken_.begin(), settlementTaken_.end(), id) != settlementTaken_.end();
+    return status;
+}
+auto SessionWorker::takeSettlement(std::uint64_t id)
+    -> core::Result<std::optional<SessionSettlementReply>> {
+    auto published = channel_.poll(id);
+    if (!published)
+        return core::unexpected(published.error());
+    if (!*published || !**published)
+        return std::nullopt;
+    const auto* settlement = std::get_if<std::shared_ptr<SessionSettlementReply>>(&***published);
+    if (settlement == nullptr || !*settlement)
+        return std::nullopt;
+    {
+        const std::lock_guard lock{settlementMutex_};
+        if (std::find(settlementTaken_.begin(), settlementTaken_.end(), id) !=
+            settlementTaken_.end())
+            return std::nullopt;
+        settlementTaken_.push_back(id);
+    }
+    return **settlement;
+}
+#endif
 auto SessionWorker::poll(std::uint64_t id)
     -> core::Result<std::optional<core::Result<SessionReply>>> {
     return channel_.poll(id);

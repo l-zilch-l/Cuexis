@@ -2,7 +2,7 @@
 
 状态：阶段 1C/1D 会话合同、阶段 2 Timing/Behavior/表现属性、阶段 3C portable Snapshot 与 F203 临时覆盖登记修订均已实现
 
-更新日期：2026-11-24
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: ARCH-RUNTIME_SESSION
@@ -12,6 +12,12 @@ topics: runtime.override-registration
 -->
 
 ## 职责与所有权
+
+`RuntimeSession` 的可变数据只由创建线程读取。跨线程调用 `empty`、`objectCount`、`resourceCount`、`baseRevision` 和 `activeDiagnostics` 时，Debug 断言，Release 报告空会话、零计数和版本、独立空诊断，不读取原会话数据。
+
+`kind()` 只读取构造时固定的会话类型，可跨线程调用。调用方须在构造完成后将对象安全发布给读取线程，并保证所有读取结束后才开始析构。
+
+两种 `reload` 在读取上一帧或替换内容之前先拒绝错误线程，并返回 `runtime.session.not_owner_thread`。
 
 一次 RuntimeSession 对应一次播放、Studio 预览或 headless SDK 会话的内部 Runtime 实例。它不是宿主直接集成的公共门面；ADR 0027 规定宿主、Player 和 Studio 统一通过 PlaybackSession 使用它。
 
@@ -63,11 +69,9 @@ Stage 2 的 Playback capability set version 1 使用
 资源请求和 World 发布前校验。缺少能力产生确定排序的 `playback.capability.unsupported`，不在
 运行中静默跳过属性，也不复用 Chart `requiredExtensions`。
 
-当前默认 FrameDigest algorithm version 3 在 version 2 的 Visibility、Material asset ID、opacity、
-tint 等字段上，增加 Mesh/Material ref presence、type、AssetId 和 32-byte semantic identity，并继续
-使用稳定 little-endian FNV-1a 64 编码。version 1/2 是保留不变的历史算法定义；比较历史 golden
-时必须显式选择对应内部兼容路径，当前 public `computeFrameDigest()` 返回
-`algorithmVersion == 3`。
+当前 public `computeFrameDigest()`（`engine/playback/include/cuexis/playback/frame_digest.hpp`）
+是两参入口并返回 `algorithmVersion == 3`。各版本的字段清单、编码和比较规则以
+[FrameDigest 合同](../api/frames-digests-and-timelines.md#framedigest-合同)为唯一权威，本节不再重复。
 
 阶段 1D 已增加 move-only、owner-thread 的 Prepared Playback load/reload。Prepared 对象内部持有
 候选 Runtime、AudioSourceLease 和 optional Prepared Presentation；公开 `PlaybackContentInfo`、调用期
@@ -89,8 +93,9 @@ callback 不得重入同一 Session，不得在返回后保留 World/Registry �
 
 RuntimeSession 不持有持久状态枚举：prepare/close 是事务阶段，不落成可查询状态。
 
-对外可见的状态只在 `PlaybackSession::SessionState`：`Empty`、`Ready`、`Running`
-（`Failed` 从未赋值，见 RR-F412）。Playback 的 SessionState 不包含 Paused；暂停属于
+`PlaybackSession::state()` 返回 `playback::SessionState`，可观察的状态为 `Empty`、`Ready`、`Running`。
+宿主通过操作返回的 `Result` 处理失败。`Failed` 属于 Player 层，不在 `playback::SessionState` 枚举中。
+Playback 的 SessionState 不包含 Paused；暂停属于
 SourceClockSample/AudioTransport，并通过 `simulationDeltaTimeMs = 0` 的 RuntimeFrame 表达。
 
 首次准备失败不发布半初始化 Session，只返回 Diagnostics。
@@ -163,7 +168,7 @@ destination 的 `extractFrame()` 不分配；包含 Animation 的会话遵循 St
 ### 临时覆盖登记修订（F203，已接受、已实现）
 
 2026-11-23 owner 已接受以下修订，2026-11-24 由
-[T-17](../stage_plans/active/stage-07-rr/tasks/T-17.md) 实现并以既有 Runtime 测试目标验证；
+[T-17](../stage_plans/completed/stage-07-rr/tasks/T-17.md) 实现并以既有 Runtime 测试目标验证；
 证据见 `out/review/stage-07-rr/T-17/report.md`。内部 `RuntimeSession::acquireOverride` 保持既有线程、重入、会话、覆盖种类、对象和 mask 检查，在登记前按现有属性类型/值域逻辑校验全部 writes；不另建值域规范。只有整批通过才发布可用 token 及覆盖；失败返回既有受检错误，不留下部分覆盖，不改变已有覆盖和可观察状态。拒绝批次无需 release 清理，之后仍可正常更新或登记合法覆盖。实现复用现有 `PropertyResolver` 捕获基线的类型/值域解析；校验入口只在非安装内部头，公共接口与布局不变。
 
 合法 token 的释放和 lifetime 沿 [HostOverride 合同](../formats/ANIMATION_MIXING.md#hostoverride)。登记前校验只保证当时可判定的类型/值域条件，不等同于完整求值校验，也不保证之后的 update 成功；对象后续失效、同优先级冲突等仍沿原求值规则处理。此修订不新增公共接口、回滚框架、token ID 连续性或全部内部计数不变的保证。

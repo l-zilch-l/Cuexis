@@ -8,7 +8,7 @@ authority: none
 
 状态：现行提案索引
 
-更新日期：2026-10-06
+更新日期：2026-12-17
 
 提案文档描述候选合同、已接受但未实施的方向或延期研究输入。它们不等同于生产 API；
 生产与候选边界以 [格式索引](../formats/README.md) 和 [当前状态](../CURRENT_STATUS.md) 为准。
@@ -37,7 +37,7 @@ Gameplay I 工作稿是**已被取代**的历史研究基线：取舍见 [ADR 00
 | Deferred inputs | `deferred/` | 尚未进入当前实施阶段的专题设计 |
 
 - [Chart v5 CXT invocation](deferred/cxt-chart-v5-invocation.md)：2026-11-17 从
-  [CXT v2 格式合同](../formats/CXT_V2_FORMAT.md) §6 移出的候选设计；实现前不得据此宣称能力。
+  [CXT v2 格式合同](../formats/CXT_V2_FORMAT.md) §6 移出的早期设计。RR 已交付的候选调用以现行格式合同为准。
 
 Gameplay 文件不是生产 API、已接受 Spec 或当前实现声明；旧研究文件以本索引顶部列出的 I 工作稿为准，
 Gameplay v2 目录则记录新的候选路线及其尚未闭合的实施合同。

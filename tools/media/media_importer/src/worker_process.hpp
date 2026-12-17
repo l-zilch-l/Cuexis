@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace cuexis::media_importer {
@@ -37,6 +38,22 @@ inline constexpr bool workerAddressSpaceCapSupported = true;
 #endif
 #else
 inline constexpr bool workerAddressSpaceCapSupported = true;
+#endif
+
+#if defined(_WIN32)
+// RR-F143: Windows argv is built from native wide character paths and arguments are converted from
+// the caller's UTF-8 encoding explicitly, then quoted with the CommandLineToArgvW rules. These
+// helpers are internal to the tool but exposed to the media import test target so the conversion
+// and quoting can be checked against the real Windows parser.
+namespace detail {
+
+[[nodiscard]] auto utf8ToWide(std::string_view text) -> core::Result<std::wstring>;
+[[nodiscard]] auto quoteWindowsArgument(std::wstring_view argument) -> std::wstring;
+[[nodiscard]] auto buildWindowsCommandLine(const std::filesystem::path& executable,
+                                           const std::vector<std::string>& arguments)
+    -> core::Result<std::wstring>;
+
+} // namespace detail
 #endif
 
 // Runs the importer again as a child process whose memory is capped by the operating system: a job

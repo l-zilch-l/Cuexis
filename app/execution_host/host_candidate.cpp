@@ -1,28 +1,21 @@
 #include "host_candidate.hpp"
-#include "../../engine/playback/src/replay_identity.hpp"
 #include "capture_route.hpp"
+#include <cuexis/playback/control_proof.hpp>
+#include <cuexis/playback/execution_host_access.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#include <cuexis/playback/prepared_presentation_access.hpp>
+#include <cuexis/playback/replay_identity.hpp>
 #include <cuexis_internal/execution_diagnostics.hpp>
 namespace cuexis::playback::detail {
 namespace {
-auto matchingStep(const ControlReceipt& proof, Participant participant, StepPhase phase)
-    -> const StepReceipt* {
-    const auto& step =
-        proof.steps[static_cast<unsigned>(participant)][static_cast<unsigned>(phase)];
-    if (!step || step->status != StepStatus::applied ||
-        step->request.target != proof.request.target ||
-        step->request.key.operationId != proof.request.operationId ||
-        step->request.key.participant != participant || step->request.key.phase != phase ||
-        step->request.key.sessionScope != proof.request.context.sessionScope)
-        return nullptr;
-    return &*step;
-}
 auto softwareReceipt(PlaybackSession& session, OwnerStepLedger& ledger, const StepRequest& request,
                      const core::Result<void>& result) -> core::Result<StepReceipt> {
     StepReceipt receipt{request,
                         result ? StepStatus::applied : StepStatus::failed,
                         {},
                         result ? std::optional<core::Error>{} : result.error()};
-    auto effects = session.executionStepEffects();
+    auto effects = cuexis::playback::detail::ExecutionHostAccess::executionStepEffects(session);
     if (!effects)
         return core::unexpected(effects.error());
     receipt.effects = *effects;
@@ -36,7 +29,7 @@ auto HostCoordinationAccess::validateControlProof(const PlaybackSession& session
                                                   const StepRequest& request,
                                                   const ControlReceipt& proof)
     -> core::Result<void> {
-    return session.validateExecutionControlProof(request, proof);
+    return ExecutionHostAccess::validateExecutionControlProof(session, request, proof);
 }
 
 auto HostCoordinationAccess::materialize(PreparedPlayback& prepared,
@@ -45,60 +38,65 @@ auto HostCoordinationAccess::materialize(PreparedPlayback& prepared,
                                          std::uint64_t rendererInstance,
                                          std::uint64_t rendererGeneration, std::uint64_t sequence)
     -> core::Result<PresentationCandidateInput> {
-    return prepared.materializePresentation(capabilities, request, rendererInstance,
-                                            rendererGeneration, sequence);
+    return cuexis::playback::detail::PreparedPresentationAccess::build(
+        prepared, capabilities, request, rendererInstance, rendererGeneration, sequence);
 }
 auto HostCoordinationAccess::enterFence(PlaybackSession& session,
                                         const PresentationCandidateInput& input)
     -> core::Result<CommitFence> {
-    return session.enterExecutionFence(input);
+    return cuexis::playback::detail::ExecutionHostAccess::enterExecutionFence(session, input);
 }
 auto HostCoordinationAccess::commit(PlaybackSession& session, PreparedPlayback&& prepared,
                                     CommitFence fence, const ControlReceipt& ready)
     -> core::Result<void> {
-    return session.commitExecutionCandidate(std::move(prepared), fence, ready);
+    return cuexis::playback::detail::ExecutionHostAccess::commitExecutionCandidate(
+        session, std::move(prepared), fence, ready);
 }
 auto HostCoordinationAccess::leaveFence(PlaybackSession& session, CommitFence fence,
                                         const ControlReceipt& confirmed) -> core::Result<void> {
-    return session.releaseExecutionFence(fence, confirmed);
+    return cuexis::playback::detail::ExecutionHostAccess::releaseExecutionFence(session, fence,
+                                                                                confirmed);
 }
 auto HostCoordinationAccess::validateControlBinding(const PlaybackSession& session,
                                                     const StepRequest& request)
     -> core::Result<void> {
-    return session.validateExecutionControlBinding(request);
+    return cuexis::playback::detail::ExecutionHostAccess::validateExecutionControlBinding(session,
+                                                                                          request);
 }
 auto HostCoordinationAccess::validateFrameContext(const PlaybackSession& session,
                                                   const HostContext& context)
     -> core::Result<void> {
-    return session.validateExecutionFrameContext(context);
+    return cuexis::playback::detail::ExecutionHostAccess::validateExecutionFrameContext(session,
+                                                                                        context);
 }
 auto HostCoordinationAccess::acceptControlAtOwner(PlaybackSession& session,
                                                   const ControlRequest& request)
     -> core::Result<std::uint64_t> {
-    return session.acceptExecutionControl(request);
+    return cuexis::playback::detail::ExecutionHostAccess::acceptExecutionControl(session, request);
 }
 auto HostCoordinationAccess::enterControlFence(PlaybackSession& session,
                                                const ControlReceipt& proof)
     -> core::Result<CommitFence> {
-    return session.enterExecutionFence(proof);
+    return cuexis::playback::detail::ExecutionHostAccess::enterExecutionFence(session, proof);
 }
 auto HostCoordinationAccess::currentFence(const PlaybackSession& session)
     -> core::Result<CommitFence> {
-    return session.executionFence();
+    return cuexis::playback::detail::ExecutionHostAccess::executionFence(session);
 }
 auto HostCoordinationAccess::completeClose(PlaybackSession& session, CommitFence fence,
                                            const ControlReceipt& proof) -> core::Result<void> {
-    return session.completeExecutionClose(fence, proof);
+    return cuexis::playback::detail::ExecutionHostAccess::completeExecutionClose(session, fence,
+                                                                                 proof);
 }
 auto HostCoordinationAccess::revokeRealtimePermission(PlaybackSession& session)
     -> core::Result<void> {
-    return session.invalidateGameplayClock();
+    return cuexis::playback::experimental::invalidateGameplayClock(session);
 }
 auto HostCoordinationAccess::advanceRetention(const PlaybackSession& session)
     -> core::Result<AdvanceRetentionProgress> {
     AdvanceRetentionProgress progress{};
-    auto read = session.executionAdvanceRetention(progress.identityContext, progress.lastAcceptedId,
-                                                  progress.reclaimedThrough);
+    auto read = ExecutionHostAccess::executionAdvanceRetention(
+        session, progress.identityContext, progress.lastAcceptedId, progress.reclaimedThrough);
     if (!read)
         return core::unexpected(read.error());
     return progress;
@@ -106,39 +104,43 @@ auto HostCoordinationAccess::advanceRetention(const PlaybackSession& session)
 auto HostCoordinationAccess::mapRealtimeClock(PlaybackSession& session,
                                               const ClockObservation& clock, std::int64_t now)
     -> core::Result<ClockTicks> {
-    return session.mapGameplayClock(clock, now);
+    return cuexis::playback::experimental::mapGameplayClock(session, clock, now);
 }
 auto HostCoordinationAccess::archiveCut(const PlaybackSession& session,
                                         const GameplayReplay& replay, GameplayTick horizon)
     -> core::Result<GameplayReplayCut> {
-    return session.gameplayReplayCut(replay, horizon);
+    return cuexis::playback::experimental::gameplayReplayCut(session, replay, horizon);
 }
 auto HostCoordinationAccess::feedbackMembership(const PlaybackSession& session, std::uint64_t scope)
     -> core::Result<std::vector<FeedbackObservation>> {
-    return session.gameplayFeedback(scope);
+    return cuexis::playback::experimental::gameplayFeedback(session, scope);
 }
 auto HostCoordinationAccess::samplePresentation(PlaybackSession& session,
                                                 GameplayPresentationTick tick,
                                                 const RuntimeFrame& frame) -> core::Result<void> {
-    return session.sampleGameplayPresentation(tick, frame);
+    return cuexis::playback::experimental::sampleGameplayPresentation(session, tick, frame);
 }
 auto HostCoordinationAccess::generation(const PlaybackSession& session)
     -> core::Result<std::uint64_t> {
-    auto owner = session.executionOwnerState();
+    auto owner = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!owner)
         return core::unexpected(owner.error());
     return owner->generation;
 }
+auto HostCoordinationAccess::executionOwnerState(const PlaybackSession& session)
+    -> core::Result<ExecutionOwnerState> {
+    return ExecutionHostAccess::executionOwnerState(session);
+}
 auto HostCoordinationAccess::sessionScope(const PlaybackSession& session)
     -> core::Result<std::uint64_t> {
-    auto owner = session.executionOwnerState();
+    auto owner = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!owner)
         return core::unexpected(owner.error());
     return owner->sessionScope;
 }
 auto HostCoordinationAccess::currentRuntimeFrame(const PlaybackSession& session)
     -> core::Result<RuntimeFrame> {
-    auto owner = session.executionOwnerState();
+    auto owner = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!owner)
         return core::unexpected(owner.error());
     if (!owner->runtimeFrame)
@@ -148,7 +150,7 @@ auto HostCoordinationAccess::currentRuntimeFrame(const PlaybackSession& session)
 }
 auto HostCoordinationAccess::reconciliationOrdinal(const PlaybackSession& session)
     -> core::Result<std::uint64_t> {
-    auto owner = session.executionOwnerState();
+    auto owner = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!owner)
         return core::unexpected(owner.error());
     if (!owner->reconciliationOrdinal)
@@ -158,12 +160,11 @@ auto HostCoordinationAccess::reconciliationOrdinal(const PlaybackSession& sessio
 auto HostCoordinationAccess::resumeIdentity(const PlaybackSession& session,
                                             const GameplayReconciliation& r)
     -> core::Result<PreparedSemanticIdentity> {
-    auto owner = session.executionOwnerState();
+    auto owner = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!owner)
         return core::unexpected(owner.error());
-    auto gameplay = session.queryGameplay();
-    if (!gameplay)
-        return core::unexpected(gameplay.error());
+    // The compiled v3 owner has no legacy Gameplay projection to query; the reconciliation carries
+    // the prepared identity, and ownerState already proves the live session.
     return reconciliationIdentity(r);
 }
 auto HostCoordinationAccess::acceptControl(PlaybackSession& session, HostCoordinator& host,
@@ -183,7 +184,7 @@ auto HostCoordinationAccess::commitOnce(PlaybackSession& session, OwnerStepLedge
                                         const StepRequest& request, PreparedPlayback&& prepared,
                                         CommitFence fence, const ControlReceipt& proof)
     -> core::Result<StepReceipt> try {
-    auto snapshot = session.executionOwnerState();
+    auto snapshot = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!snapshot)
         return core::unexpected(snapshot.error());
     const auto& s = *snapshot;
@@ -224,7 +225,7 @@ auto HostCoordinationAccess::commitOnce(PlaybackSession& session, OwnerStepLedge
 auto HostCoordinationAccess::retireSoftware(PlaybackSession& session, OwnerStepLedger& ledger,
                                             const StepRequest& request, const ControlReceipt& proof)
     -> core::Result<StepReceipt> try {
-    auto snapshot = session.executionOwnerState();
+    auto snapshot = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!snapshot)
         return core::unexpected(snapshot.error());
     const auto& s = *snapshot;
@@ -245,16 +246,7 @@ auto HostCoordinationAccess::retireSoftware(PlaybackSession& session, OwnerStepL
     const bool operationMatch = request.key.operationId == proof.request.operationId;
     const bool participantMatch = request.key.participant == Participant::software;
     const bool phaseMatch = request.key.phase == StepPhase::retire;
-    const bool captureCleared =
-        !proof.request.participants[0] ||
-        matchingStep(proof, Participant::capture, StepPhase::cut) != nullptr;
-    const bool audioCleared = [&] {
-        if (!proof.request.participants[2])
-            return true;
-        const auto* isolation = matchingStep(proof, Participant::audio, StepPhase::isolate);
-        return matchingStep(proof, Participant::audio, StepPhase::stop) != nullptr && isolation &&
-               isolation->effects.callbackIsolated;
-    }();
+    const auto [captureCleared, audioCleared] = retirementEvidence(proof);
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     if (auto* sink = internal::execution_diagnostics::rpa::fenceSink) {
         sink->permitAttempted = true;
@@ -288,7 +280,8 @@ auto HostCoordinationAccess::retireSoftware(PlaybackSession& session, OwnerStepL
     if (auto* sink = internal::execution_diagnostics::rpa::fenceSink)
         sink->permitLedgerStart = true;
 #endif
-    auto result = session.retireExecutionStep(request, proof);
+    auto result =
+        cuexis::playback::detail::ExecutionHostAccess::retireExecutionStep(session, request, proof);
     StepReceipt receipt{request,
                         result ? StepStatus::applied : StepStatus::failed,
                         {},
@@ -315,7 +308,7 @@ auto HostCoordinationAccess::applyPause(PlaybackSession& session, OwnerStepLedge
         request.key.phase != StepPhase::softwareCommit)
         return core::unexpected(
             core::Error{"host.rpa.context_stale", "Invalid software Pause step"});
-    auto snapshot = session.executionOwnerState();
+    auto snapshot = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!snapshot)
         return core::unexpected(snapshot.error());
     const auto& s = *snapshot;
@@ -342,14 +335,64 @@ auto HostCoordinationAccess::applyPause(PlaybackSession& session, OwnerStepLedge
     if (request.target.tailPauseAt && *request.target.tailPauseAt > now)
         return core::unexpected(
             core::Error{"host.rpa.clock_invalid", "Tail pause action is in the future"});
-    return softwareReceipt(
-        session, ledger, request,
-        session.pauseExecutionStep(request, request.target.tailPauseAt.value_or(now)));
+    return softwareReceipt(session, ledger, request,
+                           cuexis::playback::detail::ExecutionHostAccess::pauseExecutionStep(
+                               session, request, request.target.tailPauseAt.value_or(now)));
 } catch (...) {
     ledger.reportAllocationFailure(request.key);
     return core::unexpected(
         core::Error{"host.rpa.capacity_exceeded", "Software Pause publication failed"});
 }
+auto HostCoordinationAccess::applyPauseSettlement(PlaybackSession& session, OwnerStepLedger& ledger,
+                                                  const StepRequest& request, std::int64_t now,
+                                                  GameplaySettlementBuffer& buffer,
+                                                  std::optional<GameplayStepSettlement>& settlement,
+                                                  std::optional<core::Error>& error)
+    -> core::Result<StepReceipt> try {
+    if (request.key.participant != Participant::software ||
+        request.key.phase != StepPhase::softwareCommit)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Invalid software Pause step"});
+    auto snapshot = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
+    if (!snapshot)
+        return core::unexpected(snapshot.error());
+    const auto& s = *snapshot;
+    auto previous = ledger.query(request.key);
+    if (previous && previous->status != StepStatus::pending)
+        return ledger.apply(request);
+    if (!s.acceptedControl || s.acceptedControl->kind != ControlKind::pause ||
+        s.acceptedControl->operationId != request.key.operationId ||
+        s.acceptedControl->target != request.target || !s.pendingEpochEnd ||
+        request.target.tick != s.pendingEpochEnd->inclusiveTick.value ||
+        request.target.pauseEpoch != s.pendingEpochEnd->pauseEpoch)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Software Pause lacks the accepted cut"});
+    if (!s.fence || s.fence->scope() != request.key.sessionScope ||
+        s.fence->controlSequence() != request.target.context.controlSequence ||
+        s.fence->candidateId() != request.target.candidateId)
+        return core::unexpected(
+            core::Error{"host.rpa.device_pending", "Software Pause requires the control fence"});
+    auto started = ledger.start(request);
+    if (!started)
+        return core::unexpected(started.error());
+    if (!*started)
+        return ledger.query(request.key);
+    if (request.target.tailPauseAt && *request.target.tailPauseAt > now)
+        return core::unexpected(
+            core::Error{"host.rpa.clock_invalid", "Tail pause action is in the future"});
+    auto paused = ExecutionHostAccess::pauseSettlement(
+        session, request.target.tailPauseAt.value_or(now), buffer, settlement);
+    if (!paused) {
+        error = std::move(paused.error());
+        return softwareReceipt(session, ledger, request, core::unexpected(*error));
+    }
+    return softwareReceipt(session, ledger, request, {});
+} catch (...) {
+    ledger.reportAllocationFailure(request.key);
+    return core::unexpected(
+        core::Error{"host.rpa.capacity_exceeded", "Software Pause publication failed"});
+}
+
 auto HostCoordinationAccess::applyResume(PlaybackSession& session, OwnerStepLedger& ledger,
                                          const StepRequest& request,
                                          const GameplayReconciliation& reconciliation,
@@ -371,7 +414,7 @@ auto HostCoordinationAccess::applyResume(PlaybackSession& session, OwnerStepLedg
         request.key.phase != StepPhase::softwareCommit)
         return core::unexpected(
             core::Error{"host.rpa.context_stale", "Invalid software Resume target"});
-    auto snapshot = session.executionOwnerState();
+    auto snapshot = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!snapshot)
         return core::unexpected(snapshot.error());
     const auto& s = *snapshot;
@@ -424,8 +467,8 @@ auto HostCoordinationAccess::applyResume(PlaybackSession& session, OwnerStepLedg
         return core::unexpected(started.error());
     if (!*started)
         return ledger.query(request.key);
-    auto result =
-        session.resumeExecutionStep(request, reconciliation, context, clock, now, routeReceipt);
+    auto result = cuexis::playback::detail::ExecutionHostAccess::resumeExecutionStep(
+        session, request, reconciliation, context, clock, now, routeReceipt);
     if (!result && result.error().code() == "host.rpa.control_pending")
         return ledger.query(request.key);
     return softwareReceipt(session, ledger, request, result);
@@ -433,6 +476,145 @@ auto HostCoordinationAccess::applyResume(PlaybackSession& session, OwnerStepLedg
     ledger.reportAllocationFailure(request.key);
     return core::unexpected(
         core::Error{"host.rpa.capacity_exceeded", "Software Resume publication failed"});
+}
+auto HostCoordinationAccess::applyResumeSettlement(
+    PlaybackSession& session, OwnerStepLedger& ledger, const StepRequest& request,
+    const GameplayReconciliation& reconciliation, GameplayExecutionContext context,
+    const ClockObservation& clock, std::int64_t now, const StepReceipt* routeReceipt,
+    std::optional<std::int64_t> tailResumeAt, GameplaySettlementBuffer& buffer,
+    std::optional<GameplayStepSettlement>& settlement, std::optional<core::Error>& error)
+    -> core::Result<StepReceipt> try {
+    if (!request.target.nextContext ||
+        request.target.nextContext->sessionScope != context.sessionScope ||
+        request.target.nextContext->clockSegment != context.clockSegment ||
+        request.target.nextContext->runEpoch != context.runEpoch ||
+        request.target.tick != reconciliation.cutTick.value ||
+        request.target.pauseEpoch != reconciliation.pauseEpoch ||
+        (request.target.cut && request.target.cut != reconciliation.finalTraceCut) ||
+        (request.target.reconciliationOrdinal &&
+         request.target.reconciliationOrdinal != reconciliation.controlOrdinal) ||
+        (request.resumeTrace && request.resumeTrace->finalCut != reconciliation.finalTraceCut) ||
+        request.key.participant != Participant::software ||
+        request.key.phase != StepPhase::softwareCommit)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Invalid software Resume target"});
+    auto snapshot = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
+    if (!snapshot)
+        return core::unexpected(snapshot.error());
+    const auto& s = *snapshot;
+    auto previous = ledger.query(request.key);
+    if (previous && previous->status != StepStatus::pending) {
+        auto exact = resumeIdentity(session, reconciliation);
+        if (!exact || (request.resumeTrace ? std::optional{request.resumeTrace->identity}
+                                           : request.target.payloadIdentity) != *exact) {
+            ledger.reportConflict(request.key);
+            return core::unexpected(
+                core::Error{"host.rpa.message_conflict", "Repeated Resume trace differs"});
+        }
+        return ledger.apply(request);
+    }
+    if (!s.acceptedControl || s.acceptedControl->kind != ControlKind::resume ||
+        s.acceptedControl->operationId != request.key.operationId ||
+        s.acceptedControl->target != request.target)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Software Resume lacks accepted control"});
+    if (!routeReceipt || routeReceipt->status != StepStatus::applied ||
+        reconciliation.trace.size() < reconciliation.finalTraceCut)
+        return ledger.apply(request);
+    if (routeReceipt->request.key.participant != Participant::capture ||
+        routeReceipt->request.key.phase != StepPhase::resumeRoute ||
+        routeReceipt->request.key.operationId != request.key.operationId ||
+        routeReceipt->request.key.sessionScope != request.key.sessionScope ||
+        routeReceipt->request.target != request.target ||
+        routeReceipt->effects.cut != reconciliation.finalTraceCut ||
+        routeReceipt->effects.pauseEpoch != reconciliation.pauseEpoch ||
+        (request.resumeTrace &&
+         routeReceipt->effects.payloadIdentity != request.resumeTrace->identity))
+        return core::unexpected(core::Error{"host.rpa.message_conflict",
+                                            "Final route proof differs from software trace"});
+    auto identity = resumeIdentity(session, reconciliation);
+    if (!identity)
+        return core::unexpected(identity.error());
+    if ((request.resumeTrace ? std::optional{request.resumeTrace->identity}
+                             : request.target.payloadIdentity) != *identity) {
+        ledger.reportConflict(request.key);
+        return core::unexpected(
+            core::Error{"host.rpa.message_conflict", "Software Resume trace identity differs"});
+    }
+    if (!s.fence || s.fence->scope() != request.key.sessionScope ||
+        s.fence->controlSequence() != request.target.context.controlSequence ||
+        s.fence->candidateId() != request.target.candidateId)
+        return core::unexpected(
+            core::Error{"host.rpa.device_pending", "Software Resume requires the control fence"});
+    auto started = ledger.start(request);
+    if (!started)
+        return core::unexpected(started.error());
+    if (!*started)
+        return ledger.query(request.key);
+    auto result = ExecutionHostAccess::resumeSettlement(
+        session, reconciliation, context, clock, now, true, tailResumeAt, buffer, settlement);
+    if (!result && !settlement && result.error().code() == "host.rpa.control_pending")
+        return ledger.query(request.key);
+    if (!result) {
+        error = std::move(result.error());
+        return softwareReceipt(session, ledger, request, core::unexpected(*error));
+    }
+    return softwareReceipt(session, ledger, request, {});
+} catch (...) {
+    ledger.reportAllocationFailure(request.key);
+    return core::unexpected(
+        core::Error{"host.rpa.capacity_exceeded", "Software Resume publication failed"});
+}
+auto HostCoordinationAccess::applyRetry(PlaybackSession& session, OwnerStepLedger& ledger,
+                                        const StepRequest& request, const ControlReceipt& proof,
+                                        const SchedulingProfile& profile, const std::string& domain)
+    -> core::Result<StepReceipt> try {
+    auto previous = ledger.query(request.key);
+    if (previous && previous->status != StepStatus::pending)
+        return ledger.apply(request);
+    if (auto valid = validateControlProof(session, request, proof); !valid)
+        return core::unexpected(std::move(valid.error()));
+    auto started = ledger.start(request);
+    if (!started)
+        return core::unexpected(std::move(started.error()));
+    if (!*started)
+        return ledger.query(request.key);
+    return softwareReceipt(
+        session, ledger, request,
+        ExecutionHostAccess::resetPreparedRealtimeRun(session, request, proof, profile, domain));
+} catch (...) {
+    ledger.reportAllocationFailure(request.key);
+    return core::unexpected(core::Error{"host.rpa.capacity_exceeded", "Retry publication failed"});
+}
+auto HostCoordinationAccess::requestAdvanceSettlement(
+    PlaybackSession& session, GameplayAdvanceRequest request, const ClockObservation& clock,
+    std::int64_t now, GameplaySettlementBuffer& buffer,
+    std::optional<GameplaySealedSettlement>& prefix)
+    -> core::Result<GameplayAdvanceSettlementReply> {
+    return ExecutionHostAccess::requestAdvanceSettlement(session, request, clock, now, buffer,
+                                                         prefix);
+}
+auto HostCoordinationAccess::captureSettlement(PlaybackSession& session,
+                                               const GameplayCaptureDelivery& delivery,
+                                               const ClockObservation& clock, std::int64_t now,
+                                               GameplaySettlementBuffer& buffer,
+                                               std::optional<GameplaySealedSettlement>& prefix)
+    -> core::Result<GameplayCaptureSettlementReply> {
+    return ExecutionHostAccess::captureSettlement(session, delivery, clock, now, buffer, prefix);
+}
+auto HostCoordinationAccess::applyStopSettlement(PlaybackSession& session,
+                                                 const GameplayStopCut& cut,
+                                                 GameplaySettlementBuffer& buffer,
+                                                 std::optional<GameplayAdvanceOutcome>& prefix)
+    -> core::Result<void> {
+    auto outcome = experimental::advanceGameplayStopCut(session, cut, buffer);
+    if (!outcome)
+        return core::unexpected(std::move(outcome.error()));
+    prefix = std::move(*outcome);
+    if (prefix->status == GameplayAdvanceStatus::Faulted)
+        return core::unexpected(
+            core::Error{"host.rpa.settlement_faulted", "Gameplay Stop settlement seal faulted"});
+    return {};
 }
 auto HostCoordinationAccess::applySeek(PlaybackSession& session, OwnerStepLedger& ledger,
                                        const StepRequest& request, const ControlReceipt& proof,
@@ -442,7 +624,7 @@ auto HostCoordinationAccess::applySeek(PlaybackSession& session, OwnerStepLedger
                                        GameplayPresentationTick tick, const RuntimeFrame& frame,
                                        SchedulingProfile profile, ClockMappingConfiguration mapping,
                                        const std::string& domain) -> core::Result<StepReceipt> try {
-    auto snapshot = session.executionOwnerState();
+    auto snapshot = cuexis::playback::detail::ExecutionHostAccess::executionOwnerState(session);
     if (!snapshot)
         return core::unexpected(snapshot.error());
     const auto& s = *snapshot;
@@ -476,8 +658,9 @@ auto HostCoordinationAccess::applySeek(PlaybackSession& session, OwnerStepLedger
         return core::unexpected(started.error());
     if (!*started)
         return ledger.query(request.key);
-    auto result = session.seekExecutionStep(request, proof, archive, horizon, cut, checkpoints,
-                                            tick, frame, profile, mapping, domain);
+    auto result = cuexis::playback::detail::ExecutionHostAccess::seekExecutionStep(
+        session, request, proof, archive, horizon, cut, checkpoints, tick, frame, profile, mapping,
+        domain);
     auto receipt = softwareReceipt(session, ledger, request, result);
     return receipt;
 } catch (...) {

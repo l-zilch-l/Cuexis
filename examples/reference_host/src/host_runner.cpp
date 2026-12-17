@@ -1,7 +1,7 @@
 // Reference host legacy sequence: the scripted host clock, frame digests and the reload checks.
 
-#include "host_realtime.hpp"
 #include "host_runner.hpp"
+#include "host_realtime.hpp"
 #include "host_runner_internal.hpp"
 
 #include <cuexis/playback/frame_digest.hpp>
@@ -37,8 +37,6 @@ using cuexis::playback::SessionState;
         return "Ready";
     case SessionState::Running:
         return "Running";
-    case SessionState::Failed:
-        return "Failed";
     }
     return "Unknown";
 }
@@ -306,9 +304,11 @@ auto runHost(const HostOptions& options, HostReport& report) -> int {
     report.rejection("reload-failed", rejected.error().code());
     auto identityAfterFailure = activeIdentity(session, report, "reload-failed");
     auto stateAfterFailure = currentState(session, report, "reload-failed");
-    if (!identityAfterFailure || !stateAfterFailure ||
-        *identityAfterFailure != identityBeforeFailure ||
-        *stateAfterFailure == SessionState::Failed) {
+    const bool activeStatePreserved =
+        stateAfterFailure &&
+        (*stateAfterFailure == SessionState::Ready || *stateAfterFailure == SessionState::Running);
+    if (!identityAfterFailure || !activeStatePreserved ||
+        *identityAfterFailure != identityBeforeFailure) {
         report.failure("reload-failed", "active content was disturbed by a rejected reload");
         return 1;
     }

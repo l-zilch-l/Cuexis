@@ -1,0 +1,14 @@
+Test project E:/Cuexis-latest/out/build/candidate-shared-debug
+    Start 1783: rr_player_startup_reload_fail_after_success
+1/2 Test #1783: rr_player_startup_reload_fail_after_success ...   Passed    0.91 sec
+    Start 1784: rr_player_startup_reload_invalid_recovered
+2/2 Test #1784: rr_player_startup_reload_invalid_recovered ....   Passed    1.01 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Label Time Summary:
+player     =   1.92 sec*proc (2 tests)
+process    =   1.92 sec*proc (2 tests)
+startup    =   1.92 sec*proc (2 tests)
+
+Total Test time (real) =   2.04 sec

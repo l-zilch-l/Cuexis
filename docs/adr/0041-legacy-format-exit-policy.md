@@ -6,6 +6,8 @@ status: accepted
 authority: owns
 -->
 
+维护范围修订（2026-11-29）：本文部分条款已由 [ADR 0048](0048-latest-chart-gameplay-only.md) 取代。旧谱 Reader/迁移长期保留及兼容过渡发布义务已被替代；旧路径在役期间仍执行相关检查，实际退役后才移除其专属测试。原有构建/测试矩阵、未知输入明确拒绝、避免隐式 fallback 和通用 SDK API 版本纪律继续有效。
+
 日期：2026-08-30
 
 状态：已接受

@@ -1,80 +1,51 @@
+#include "playback_candidate_access.hpp"
 // PlaybackSession gameplay commands: the gameplay session, its projection and the publication.
 
+#include "playback_session_gameplay_hooks.hpp"
 #include "playback_session_internal.hpp"
 
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+
 #include <cmath>
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE) && defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/judgement/judgement_session_runtime.hpp>
+#endif
 
 namespace cuexis::playback {
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-auto validateGameplayFrame(const RuntimeFrame& frame, const std::optional<RuntimeFrame>& previous)
+auto detail::CandidateAccess::gameplayWriteGuard(const PlaybackSession& self)
     -> core::Result<void> {
-    // The frame has its own time domain. Never derive integer H or T from this double.
-    if (!std::isfinite(frame.chartTimeMs))
-        return core::unexpected(core::Error{"runtime.frame.chart_time_non_finite",
-                                            "RuntimeFrame chartTimeMs must be finite"});
-    if (!std::isfinite(frame.simulationDeltaTimeMs) || frame.simulationDeltaTimeMs < 0)
-        return core::unexpected(
-            core::Error{"runtime.frame.delta_invalid", "Invalid RuntimeFrame delta"});
-    if (previous) {
-        if (frame.timeDiscontinuityId == previous->timeDiscontinuityId &&
-            frame.chartTimeMs < previous->chartTimeMs)
-            return core::unexpected(core::Error{"runtime.frame.backward_seek_undeclared",
-                                                "Backward time requires discontinuity"});
-        if (frame.timeDiscontinuityId != previous->timeDiscontinuityId &&
-            frame.simulationDeltaTimeMs != 0)
-            return core::unexpected(core::Error{"runtime.frame.discontinuity_delta_nonzero",
-                                                "Discontinuity requires zero delta"});
-    }
-    return {};
-}
-auto makeGameplaySession(const GameplayContent& c) -> core::Result<judgement::JudgementSession> {
-    const auto* content = detail::GameplayAccess::content(c);
-    if (!content)
-        return core::unexpected(gameplayError("Empty Gameplay content"));
-    auto session = judgement::JudgementSession::create();
-    if (!session)
-        return core::unexpected(detail::projectGameplayError(std::move(session.error())));
-    if (auto r = session->configure(content->configuration); !r)
-        return core::unexpected(detail::projectGameplayError(std::move(r.error())));
-    if (auto r = session->prepare(content->capsule.gameplay); !r)
-        return core::unexpected(detail::projectGameplayError(std::move(r.error())));
-    return std::move(*session);
-}
-auto publicTick(std::optional<judgement::Tick> t) -> std::optional<GameplayTick> {
-    return t ? std::optional{GameplayTick{t->value()}} : std::nullopt;
-}
-auto publicFault(std::optional<judgement::FaultStage> s) -> std::optional<GameplayFaultStage> {
-    if (!s)
-        return {};
-    switch (*s) {
-    case judgement::FaultStage::kernel:
-        return GameplayFaultStage::Kernel;
-    case judgement::FaultStage::fold:
-        return GameplayFaultStage::Fold;
-    case judgement::FaultStage::control:
-        return GameplayFaultStage::Control;
-    }
-    return {};
-}
-auto PlaybackSession::gameplayWriteGuard() const -> core::Result<void> {
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("gameplay"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("gameplay"));
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-    if (state_->hostFence && !state_->hostCommitAuthorized)
+    if (self.state_->hostFence && !self.state_->hostCommitAuthorized)
         return core::unexpected(
             core::Error{"host.rpa.control_pending", "Commit fence blocks gameplay mutation"});
 #endif
-    if (state_->gameplayState == GameplayState::Faulted)
+    if (self.state_->gameplayState == GameplayState::Faulted)
         return core::unexpected(
             gameplayError("Faulted Gameplay is read-only until reset or replacement"));
     return {};
 }
-auto PlaybackSession::attachGameplay(PreparedPlayback& p, const GameplayContent& c)
-    -> core::Result<void> try {
-    SessionOperation operation{state_->operationActive};
+auto detail::CandidateAccess::attachGameplay(PlaybackSession& self, PreparedPlayback& p,
+                                             const GameplayContent& c) -> core::Result<void> try {
+    SessionOperation operation{self.state_->operationActive};
+#if defined(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    if (p.valid() && p.state_->gameplay && !p.state_->gameplayContent.valid()) {
+        const auto* expected = detail::GameplayAccess::compiledIdentity(c);
+        auto actual = judgement::detail::SessionAccess::preparedIdentity(*p.state_->gameplay);
+        if (!actual)
+            return core::unexpected(std::move(actual.error()));
+        if (!expected || *expected != *actual)
+            return core::unexpected(gameplayError("Compiled Gameplay identities differ"));
+        return {};
+    }
+#endif
     const auto* content = detail::GameplayAccess::content(c);
     if (!content || !p.valid())
         return core::unexpected(gameplayError("Empty Gameplay content or PreparedPlayback"));
@@ -93,35 +64,40 @@ auto PlaybackSession::attachGameplay(PreparedPlayback& p, const GameplayContent&
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay prepare allocation failed"));
 }
-auto PlaybackSession::prepareGameplayLoad(PlaybackSource&& source, PlaybackMode mode,
-                                          const GameplayContent& c)
+auto detail::CandidateAccess::prepareGameplayLoad(PlaybackSession& self, PlaybackSource&& source,
+                                                  PlaybackMode mode, const GameplayContent& c)
     -> core::Result<PreparedPlayback> {
-    auto p = prepareLoad(std::move(source), mode);
+    auto p = self.prepareLoad(std::move(source), mode);
     if (!p)
         return core::unexpected(detail::projectGameplayError(std::move(p.error())));
-    if (auto r = attachGameplay(*p, c); !r)
+    if (auto r = attachGameplay(self, *p, c); !r)
         return core::unexpected(detail::projectGameplayError(std::move(r.error())));
     return std::move(*p);
 }
-auto PlaybackSession::prepareGameplayReload(PlaybackSource&& source, const GameplayContent& c,
-                                            ReloadPolicy policy) -> core::Result<PreparedPlayback> {
-    if (!state_->ownerThread.isCurrent())
+auto detail::CandidateAccess::prepareGameplayReload(PlaybackSession& self, PlaybackSource&& source,
+                                                    const GameplayContent& c, ReloadPolicy policy)
+    -> core::Result<PreparedPlayback> {
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("prepare_gameplay_reload"));
-    const auto target = state_->lastFrame.value_or(RuntimeFrame{});
-    auto p = prepareReload(std::move(source), target, policy);
+    const auto target = self.state_->lastFrame.value_or(RuntimeFrame{});
+    auto p = self.prepareReload(std::move(source), target, policy);
     if (!p)
         return core::unexpected(detail::projectGameplayError(std::move(p.error())));
-    if (auto r = attachGameplay(*p, c); !r)
+    if (auto r = attachGameplay(self, *p, c); !r)
         return core::unexpected(detail::projectGameplayError(std::move(r.error())));
     return std::move(*p);
 }
-auto PlaybackSession::submitGameplay(std::span<const GameplayInput> inputs)
+auto detail::CandidateAccess::submitGameplay(PlaybackSession& self,
+                                             std::span<const GameplayInput> inputs)
     -> core::Result<void> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    SessionOperation operation{state_->operationActive};
-    if (!state_->gameplay || state_->gameplayState == GameplayState::Paused)
+    SessionOperation operation{self.state_->operationActive};
+    if (!self.state_->gameplay || self.state_->gameplayState == GameplayState::Paused)
         return core::unexpected(gameplayError("Gameplay must be active and unpaused"));
+    const auto* current = detail::GameplayAccess::content(self.state_->gameplayContent);
+    if (!current)
+        return core::unexpected(gameplayError("Legacy input requires a legacy Gameplay run"));
     std::vector<judgement::ClockedIngress> batch;
     batch.reserve(inputs.size());
     for (const auto& input : inputs) {
@@ -131,7 +107,6 @@ auto PlaybackSession::submitGameplay(std::span<const GameplayInput> inputs)
             return core::unexpected(detail::projectGameplayError(std::move(channel.error())));
         if (!source)
             return core::unexpected(detail::projectGameplayError(std::move(source.error())));
-        const auto* current = detail::GameplayAccess::content(state_->gameplayContent);
         if (source->token() != current->configuration.inputMapping.view().sourceClass.token())
             return core::unexpected(
                 gameplayError("Input source class does not match frozen mapping"));
@@ -168,52 +143,54 @@ auto PlaybackSession::submitGameplay(std::span<const GameplayInput> inputs)
                           judgement::ContinuityKind::discrete,
                           amount}});
     }
-    auto admitted = state_->gameplay->submit(std::move(batch));
+    auto admitted = self.state_->gameplay->submit(std::move(batch));
     if (!admitted)
         return core::unexpected(detail::projectGameplayError(std::move(admitted.error())));
     if (!inputs.empty())
-        state_->bumpGeneration();
+        self.state_->bumpGeneration();
     return {};
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay input allocation failed"));
 }
-auto PlaybackSession::advanceGameplay(GameplayTick h, GameplayPresentationTick t,
-                                      const RuntimeFrame& frame) -> core::Result<void> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+auto detail::CandidateAccess::advanceGameplay(PlaybackSession& self, GameplayTick h,
+                                              GameplayPresentationTick t, const RuntimeFrame& frame)
+    -> core::Result<void> try {
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    SessionOperation operation{state_->operationActive};
-    if (!state_->gameplay || state_->gameplayState == GameplayState::Paused)
+    SessionOperation operation{self.state_->operationActive};
+    if (!self.state_->gameplay || self.state_->gameplayState == GameplayState::Paused)
         return core::unexpected(gameplayError("Gameplay must be active and unpaused"));
-    if (auto valid = validateGameplayFrame(frame, state_->lastFrame); !valid)
+    if (auto valid = validateGameplayFrame(frame, self.state_->lastFrame); !valid)
         return valid;
-    if (state_->gameplayProjection.lastTick && t.value < state_->gameplayProjection.lastTick->value)
+    if (self.state_->gameplayProjection.lastTick &&
+        t.value < self.state_->gameplayProjection.lastTick->value)
         return core::unexpected(
             gameplayError("Presentation Tick rewind requires explicit recovery"));
-    auto selected = state_->gameplay->query();
+    auto selected = self.state_->gameplay->query();
     if (selected && selected->kernelView().rpa)
         return core::unexpected(
             gameplayError("Realtime profile requires the coordinated advance entry"));
-    auto previousReceipt = std::move(state_->gameplayReceipt);
-    state_->gameplayReceipt =
+    auto previousReceipt = std::move(self.state_->gameplayReceipt);
+    self.state_->gameplayReceipt =
         GameplayAdvanceReceipt{h, {}, {}, {}, 0, 0, false, {}, {}, false, {}, {}};
-    auto advanced = state_->gameplay->advance(judgement::Tick{h.value});
+    auto advanced = self.state_->gameplay->advance(judgement::Tick{h.value});
     // A successful kernel advance is already a mutation, even if the owning query allocates.
     if (advanced) {
-        state_->bumpGeneration();
-        state_->gameplayState = GameplayState::Running;
-        state_->gameplayReceipt->admitted = true;
+        self.state_->bumpGeneration();
+        self.state_->gameplayState = GameplayState::Running;
+        self.state_->gameplayReceipt->admitted = true;
     }
-    auto query = state_->gameplay->query();
+    auto query = self.state_->gameplay->query();
     if (!query)
         return core::unexpected(detail::projectGameplayError(std::move(query.error())));
     const auto& k = query->kernelView();
     if (!advanced && k.state != judgement::KernelSessionState::Faulted) {
-        state_->gameplayReceipt = std::move(previousReceipt);
+        self.state_->gameplayReceipt = std::move(previousReceipt);
         return core::unexpected(detail::projectGameplayError(std::move(advanced.error())));
     }
     if (!advanced)
-        state_->bumpGeneration();
-    state_->gameplayReceipt =
+        self.state_->bumpGeneration();
+    self.state_->gameplayReceipt =
         GameplayAdvanceReceipt{h,
                                publicTick(k.processedFrontier),
                                publicTick(k.lastAdvanceHorizon),
@@ -227,26 +204,27 @@ auto PlaybackSession::advanceGameplay(GameplayTick h, GameplayPresentationTick t
                                k.fold ? publicTick(k.fold->workTick) : std::nullopt,
                                {}};
     if (!advanced) {
-        state_->gameplayState = GameplayState::Faulted;
-        state_->gameplayReceipt->error = detail::projectGameplayError(advanced.error());
+        self.state_->gameplayState = GameplayState::Faulted;
+        self.state_->gameplayReceipt->error = detail::projectGameplayError(advanced.error());
         return core::unexpected(detail::projectGameplayError(std::move(advanced.error())));
     }
-    state_->gameplayState = GameplayState::Running;
+    self.state_->gameplayState = GameplayState::Running;
     auto failureStage = GameplayPublicationFailureStage::Projection;
-    auto published = detail::GameplayPublicationAccess::publish(*this, *state_->gameplay, t, frame,
-                                                                true, false, &failureStage);
+    auto published = detail::GameplayPublicationAccess::publish(self, *self.state_->gameplay, t,
+                                                                frame, true, false, &failureStage);
     if (!published) {
-        state_->gameplayReceipt->publicationFailureStage = failureStage;
-        state_->gameplayReceipt->error = published.error();
+        self.state_->gameplayReceipt->publicationFailureStage = failureStage;
+        self.state_->gameplayReceipt->error = published.error();
         return published;
     }
-    state_->gameplayReceipt->runtimeUpdated = static_cast<bool>(state_->runtimeSession);
+    self.state_->gameplayReceipt->runtimeUpdated = static_cast<bool>(self.state_->runtimeSession);
     return {};
 } catch (...) {
     auto error = gameplayError("Gameplay advance allocation failed");
-    if (state_->gameplayReceipt) {
-        state_->gameplayReceipt->publicationFailureStage = GameplayPublicationFailureStage::Result;
-        state_->gameplayReceipt->error = error;
+    if (self.state_->gameplayReceipt) {
+        self.state_->gameplayReceipt->publicationFailureStage =
+            GameplayPublicationFailureStage::Result;
+        self.state_->gameplayReceipt->error = error;
     }
     return core::unexpected(std::move(error));
 }
@@ -330,30 +308,8 @@ auto detail::GameplayPublicationAccess::publish(
         state_->gameplayProjectionIndex, projection, publication, t,
         [&](std::uint64_t ordinal) { return read->fact(ordinal); },
         [&](std::size_t index, std::string_view id) -> core::Result<bool> {
-            if (index >= state_->snapshotLayout.entities.size())
-                return false;
-            const auto& target = state_->snapshotLayout.entities[index];
-            if (target.id.value != id || !target.mesh)
-                return false;
-            auto current =
-                runtime::detail::PresentationAccess::state(std::as_const(*state_->runtimeSession));
-            if (!current)
-                return core::unexpected(std::move(current.error()));
-            bool present{};
-            auto checked = runtime::detail::PresentationAccess::read(
-                std::as_const(*state_->runtimeSession),
-                {state_->snapshotLayout.runtimeOwner, state_->snapshotLayout.runtimeLayout,
-                 current->stamp.version},
-                [&](const runtime::detail::PresentationRead& view) -> core::Result<void> {
-                    auto value = view.readObject(target.runtimeIndex);
-                    if (!value)
-                        return core::unexpected(std::move(value.error()));
-                    present = value->id == id && value->hasRenderable;
-                    return {};
-                });
-            if (!checked)
-                return core::unexpected(std::move(checked.error()));
-            return present;
+            return projectionTargetExists(state_->snapshotLayout, *state_->runtimeSession, index,
+                                          id);
         });
     if (!candidate)
         return core::unexpected(std::move(candidate.error()));
@@ -389,27 +345,28 @@ auto detail::GameplayPublicationAccess::publish(
     return core::unexpected(gameplayError("Gameplay projection allocation failed"));
 }
 
-auto PlaybackSession::gameplayState() const -> core::Result<GameplayState> {
-    if (!state_->ownerThread.isCurrent())
+auto detail::CandidateAccess::gameplayState(const PlaybackSession& self)
+    -> core::Result<GameplayState> {
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("gameplay_state"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("gameplay_state"));
-    return state_->gameplayState;
+    return self.state_->gameplayState;
 }
 
-auto PlaybackSession::queryGameplayPresentation() const
+auto detail::CandidateAccess::queryGameplayPresentation(const PlaybackSession& self)
     -> core::Result<GameplayPresentationMap> try {
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("gameplay_presentation_query"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("gameplay_presentation_query"));
-    if (!state_->gameplay)
+    if (!self.state_->gameplay)
         return core::unexpected(gameplayError("Gameplay must be explicitly active"));
-    const auto& projection = state_->gameplayProjection;
+    const auto& projection = self.state_->gameplayProjection;
     std::map<std::tuple<std::uint64_t, std::uint64_t, std::string>, GameplayPresentationSource>
         sources;
     for (const auto& scheduled : projection.active) {
-        const auto& b = state_->gameplayProjectionIndex.rows[scheduled.row].binding;
+        const auto& b = self.state_->gameplayProjectionIndex.rows[scheduled.row].binding;
         if (!scheduled.published || !projection.lastTick ||
             b.start.value > projection.lastTick->value ||
             (b.end && b.end->value <= projection.lastTick->value))
@@ -431,12 +388,14 @@ auto PlaybackSession::queryGameplayPresentation() const
     return core::unexpected(gameplayError("Gameplay source map query allocation failed"));
 }
 
-auto PlaybackSession::queryGameplayCapability(std::string_view id, std::string_view revision,
-                                              const GameplayConfiguration* pending) const
+auto detail::CandidateAccess::queryGameplayCapability(const PlaybackSession& self,
+                                                      std::string_view id,
+                                                      std::string_view revision,
+                                                      const GameplayConfiguration* pending)
     -> core::Result<GameplayCapabilityQuery> try {
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("gameplay_capability"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("gameplay_capability"));
     const auto refused = [&](GameplayCapabilityState status, std::string_view code,
                              std::string_view category) {
@@ -462,14 +421,14 @@ auto PlaybackSession::queryGameplayCapability(std::string_view id, std::string_v
     if (capability->revision != revision)
         return refused(GameplayCapabilityState::Unknown, "capability.revision_mismatch",
                        "unknown_capability");
-    const auto* content = detail::GameplayAccess::content(state_->gameplayContent);
+    const auto* content = detail::GameplayAccess::content(self.state_->gameplayContent);
     const auto enabled = pending   ? std::span<const std::string>{pending->enabledCapabilities}
                          : content ? std::span<const std::string>{content->enabledCapabilities}
                                    : std::span<const std::string>{};
     if (std::ranges::find(enabled, id) == enabled.end())
         return refused(GameplayCapabilityState::Disabled, "capability.disabled",
                        "capability_disabled");
-    bool matching = content && state_->gameplay;
+    bool matching = content && self.state_->gameplay;
     if (matching && pending) {
         auto config = encodeGameplayConfiguration(*pending);
         matching = config && *config == content->publicConfiguration;
@@ -482,70 +441,75 @@ auto PlaybackSession::queryGameplayCapability(std::string_view id, std::string_v
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay capability query allocation failed"));
 }
-auto PlaybackSession::queryGameplay() const -> core::Result<GameplayResult> try {
-    if (!state_->ownerThread.isCurrent())
+auto detail::CandidateAccess::queryGameplay(const PlaybackSession& self)
+    -> core::Result<GameplayResult> try {
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("query_gameplay"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("query_gameplay"));
-    if (!state_->gameplay)
+    if (!self.state_->gameplay)
         return core::unexpected(gameplayError("Gameplay inactive"));
-    auto q = state_->gameplay->query();
+    auto q = self.state_->gameplay->query();
     if (!q)
         return core::unexpected(detail::projectGameplayError(std::move(q.error())));
-    return detail::GameplayAccess::result(q->kernelView(), state_->gameplayState);
+    return detail::GameplayAccess::result(q->kernelView(), self.state_->gameplayState);
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay query allocation failed"));
 }
-auto PlaybackSession::gameplayAdvanceReceipt() const -> core::Result<GameplayAdvanceReceipt> try {
-    if (!state_->ownerThread.isCurrent())
+auto detail::CandidateAccess::gameplayAdvanceReceipt(const PlaybackSession& self)
+    -> core::Result<GameplayAdvanceReceipt> try {
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("gameplay_receipt"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("gameplay_receipt"));
-    if (!state_->gameplayReceipt)
+    if (!self.state_->gameplayReceipt)
         return core::unexpected(gameplayError("No admitted advance receipt"));
-    return *state_->gameplayReceipt;
+    return *self.state_->gameplayReceipt;
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay receipt allocation failed"));
 }
-auto PlaybackSession::archiveGameplay() const -> core::Result<GameplayReplay> try {
+auto detail::CandidateAccess::archiveGameplay(const PlaybackSession& self)
+    -> core::Result<GameplayReplay> try {
     const internal::pd::memory::ExecutionDomainScope memoryScope{
         internal::pd::memory::domainOwning};
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("archive_gameplay"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("archive_gameplay"));
-    if (!state_->gameplay)
+    if (!self.state_->gameplay)
         return core::unexpected(gameplayError("Gameplay inactive"));
-    auto a = state_->gameplay->archive();
+    auto a = self.state_->gameplay->archive();
     if (!a)
         return core::unexpected(detail::projectGameplayError(std::move(a.error())));
     return detail::GameplayAccess::replay(std::move(*a));
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay archive allocation failed"));
 }
-auto PlaybackSession::snapshotGameplay() const -> core::Result<GameplaySnapshot> try {
+auto detail::CandidateAccess::snapshotGameplay(const PlaybackSession& self)
+    -> core::Result<GameplaySnapshot> try {
     const internal::pd::memory::ExecutionDomainScope memoryScope{
         internal::pd::memory::domainOwning};
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("snapshot_gameplay"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("snapshot_gameplay"));
-    if (!state_->gameplay)
+    if (!self.state_->gameplay)
         return core::unexpected(gameplayError("Gameplay inactive"));
-    auto s = state_->gameplay->snapshot();
+    auto s = self.state_->gameplay->snapshot();
     if (!s)
         return core::unexpected(detail::projectGameplayError(std::move(s.error())));
     return detail::GameplayAccess::snapshot(std::move(*s));
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay snapshot allocation failed"));
 }
-auto PlaybackSession::evaluateGameplayReplay(const GameplayReplay& a) const
+auto detail::CandidateAccess::evaluateGameplayReplay(const PlaybackSession& self,
+                                                     const GameplayReplay& a)
     -> core::Result<GameplayReplayEvaluation> try {
     const internal::pd::memory::ExecutionDomainScope memoryScope{
         internal::pd::memory::domainOwning};
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("evaluate_gameplay"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("evaluate_gameplay"));
     const auto* archive = detail::GameplayAccess::replay(a);
     if (!archive)
@@ -561,13 +525,14 @@ auto PlaybackSession::evaluateGameplayReplay(const GameplayReplay& a) const
 } catch (...) {
     return core::unexpected(gameplayError("Replay evaluation allocation failed"));
 }
-auto PlaybackSession::restoreGameplay(const GameplaySnapshot& s, GameplayPresentationTick t,
-                                      const RuntimeFrame& frame) -> core::Result<void> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+auto detail::CandidateAccess::restoreGameplay(PlaybackSession& self, const GameplaySnapshot& s,
+                                              GameplayPresentationTick t, const RuntimeFrame& frame)
+    -> core::Result<void> try {
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    SessionOperation operation{state_->operationActive};
+    SessionOperation operation{self.state_->operationActive};
     const auto* snapshot = detail::GameplayAccess::snapshot(s);
-    const auto* content = detail::GameplayAccess::content(state_->gameplayContent);
+    const auto* content = detail::GameplayAccess::content(self.state_->gameplayContent);
     if (!snapshot || !content)
         return core::unexpected(gameplayError("Snapshot or current content absent"));
     auto restored = judgement::JudgementSession::recover(
@@ -579,33 +544,34 @@ auto PlaybackSession::restoreGameplay(const GameplaySnapshot& s, GameplayPresent
     if (!q)
         return core::unexpected(detail::projectGameplayError(std::move(q.error())));
     if (auto published =
-            detail::GameplayPublicationAccess::publish(*this, *candidate, t, frame, false, true);
+            detail::GameplayPublicationAccess::publish(self, *candidate, t, frame, false, true);
         !published)
         return published;
-    state_->gameplayState =
+    self.state_->gameplayState =
         q->kernelView().state == judgement::KernelSessionState::Faulted
             ? GameplayState::Faulted
             : (q->kernelView().rpa && q->kernelView().rpa->paused ? GameplayState::Paused
                                                                   : GameplayState::Running);
-    if (state_->executionScheduler)
-        state_->pendingRetiredRequestFloor =
-            state_->executionScheduler->retentionProgress().lastAcceptedId;
-    state_->executionScheduler.reset();
-    state_->realtimeClock.reset();
-    state_->executionContext.reset();
-    state_->realtimeWasStarted = false;
-    state_->gameplay.swap(candidate);
-    state_->gameplayReceipt.reset();
-    state_->bumpGeneration();
+    if (self.state_->executionScheduler)
+        self.state_->pendingRetiredRequestFloor =
+            self.state_->executionScheduler->retentionProgress().lastAcceptedId;
+    self.state_->executionScheduler.reset();
+    self.state_->realtimeClock.reset();
+    self.state_->executionContext.reset();
+    self.state_->realtimeWasStarted = false;
+    self.state_->gameplay.swap(candidate);
+    self.state_->gameplayReceipt.reset();
+    self.state_->bumpGeneration();
     return {};
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay restore allocation failed"));
 }
-auto PlaybackSession::checkpointGameplay(const GameplayReplay& a, GameplayTick h) const
+auto detail::CandidateAccess::checkpointGameplay(const PlaybackSession& self,
+                                                 const GameplayReplay& a, GameplayTick h)
     -> core::Result<GameplayCheckpoint> try {
-    if (!state_->ownerThread.isCurrent())
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("checkpoint_gameplay"));
-    if (state_->operationActive)
+    if (self.state_->operationActive)
         return core::unexpected(reentryError("checkpoint_gameplay"));
     const auto* archive = detail::GameplayAccess::replay(a);
     if (!archive)
@@ -618,6 +584,68 @@ auto PlaybackSession::checkpointGameplay(const GameplayReplay& a, GameplayTick h
 } catch (...) {
     return core::unexpected(gameplayError("Checkpoint allocation failed"));
 }
+
+// Experimental functions forward to the build-only candidate implementation.
+namespace experimental {
+auto prepareGameplayLoad(PlaybackSession& session, PlaybackSource&& source, PlaybackMode mode,
+                         const GameplayContent& content) -> core::Result<PreparedPlayback> {
+    return detail::CandidateAccess::prepareGameplayLoad(session, std::move(source), mode, content);
+}
+auto prepareGameplayReload(PlaybackSession& session, PlaybackSource&& source,
+                           const GameplayContent& content, ReloadPolicy policy)
+    -> core::Result<PreparedPlayback> {
+    return detail::CandidateAccess::prepareGameplayReload(session, std::move(source), content,
+                                                          policy);
+}
+auto submitGameplay(PlaybackSession& session, std::span<const GameplayInput> inputs)
+    -> core::Result<void> {
+    return detail::CandidateAccess::submitGameplay(session, inputs);
+}
+auto advanceGameplay(PlaybackSession& session, GameplayTick advancementTick,
+                     GameplayPresentationTick presentationTick, const RuntimeFrame& frame)
+    -> core::Result<void> {
+    return detail::CandidateAccess::advanceGameplay(session, advancementTick, presentationTick,
+                                                    frame);
+}
+auto gameplayState(const PlaybackSession& session) -> core::Result<GameplayState> {
+    return detail::CandidateAccess::gameplayState(session);
+}
+auto queryGameplayCapability(const PlaybackSession& session, std::string_view id,
+                             std::string_view revision, const GameplayConfiguration* pending)
+    -> core::Result<GameplayCapabilityQuery> {
+    return detail::CandidateAccess::queryGameplayCapability(session, id, revision, pending);
+}
+auto queryGameplay(const PlaybackSession& session) -> core::Result<GameplayResult> {
+    return detail::CandidateAccess::queryGameplay(session);
+}
+auto queryGameplayPresentation(const PlaybackSession& session)
+    -> core::Result<GameplayPresentationMap> {
+    return detail::CandidateAccess::queryGameplayPresentation(session);
+}
+auto gameplayAdvanceReceipt(const PlaybackSession& session)
+    -> core::Result<GameplayAdvanceReceipt> {
+    return detail::CandidateAccess::gameplayAdvanceReceipt(session);
+}
+auto archiveGameplay(const PlaybackSession& session) -> core::Result<GameplayReplay> {
+    return detail::CandidateAccess::archiveGameplay(session);
+}
+auto snapshotGameplay(const PlaybackSession& session) -> core::Result<GameplaySnapshot> {
+    return detail::CandidateAccess::snapshotGameplay(session);
+}
+auto evaluateGameplayReplay(const PlaybackSession& session, const GameplayReplay& replay)
+    -> core::Result<GameplayReplayEvaluation> {
+    return detail::CandidateAccess::evaluateGameplayReplay(session, replay);
+}
+auto restoreGameplay(PlaybackSession& session, const GameplaySnapshot& snapshot,
+                     GameplayPresentationTick presentationTick, const RuntimeFrame& frame)
+    -> core::Result<void> {
+    return detail::CandidateAccess::restoreGameplay(session, snapshot, presentationTick, frame);
+}
+auto checkpointGameplay(const PlaybackSession& session, const GameplayReplay& replay,
+                        GameplayTick horizon) -> core::Result<GameplayCheckpoint> {
+    return detail::CandidateAccess::checkpointGameplay(session, replay, horizon);
+}
+} // namespace experimental
 #endif
 
 } // namespace cuexis::playback

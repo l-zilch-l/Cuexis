@@ -2,6 +2,11 @@
 #include <cuexis/chart/chart_migrator.hpp>
 #include <cuexis/chart/chart_runtime.hpp>
 #include <cuexis/chart/chart_v4_loader.hpp>
+#include <cuexis/core/diagnostic.hpp>
+#include <cuexis/json/parse.hpp>
+#include <cuexis/json/value.hpp>
+
+#include "chart_migrator_internal.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -13,6 +18,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace {
 
@@ -33,6 +39,46 @@ namespace {
 [[nodiscard]] bool hasCode(const cuexis::core::Diagnostics& diagnostics, std::string_view code) {
     return std::any_of(diagnostics.items().begin(), diagnostics.items().end(),
                        [code](const auto& item) { return item.code() == code; });
+}
+
+[[nodiscard]] auto findDiagnostic(const cuexis::core::Diagnostics& diagnostics,
+                                  std::string_view code) -> const cuexis::core::Diagnostic* {
+    for (const auto& item : diagnostics.items()) {
+        if (item.code() == code) {
+            return &item;
+        }
+    }
+    return nullptr;
+}
+
+[[nodiscard]] auto contextValue(const cuexis::core::Diagnostic& diagnostic, std::string_view key)
+    -> std::string {
+    for (const auto& context : diagnostic.context()) {
+        if (context.key == key) {
+            return context.value;
+        }
+    }
+    return {};
+}
+
+// The stage2 v1 fixture expands its template away during migration; give that template real
+// extension content so the conversion has independent authoring data it cannot carry.
+[[nodiscard]] auto fixtureWithTemplateExtension() -> std::string {
+    const auto source = readFile(fixture("stage2_migration_v1.cuexis.chart.json"));
+    auto parsed = cuexis::json::parse(
+        source, cuexis::json::ParseLimits{source.size() + 1U, 128U, 8U * 1024U * 1024U});
+    REQUIRE(parsed.has_value());
+    auto* templates = parsed->find("templates");
+    REQUIRE((templates != nullptr && templates->array() != nullptr));
+    REQUIRE(!templates->array()->empty());
+    auto& first = (*templates->array())[0];
+    REQUIRE(first.object() != nullptr);
+    cuexis::json::Value::Object extension;
+    extension.emplace("org.example", cuexis::json::Value{cuexis::json::Value::Object{}});
+    first.object()->insert_or_assign("extensions", cuexis::json::Value{std::move(extension)});
+    auto serialized = cuexis::json::serialize(*parsed);
+    REQUIRE(serialized.has_value());
+    return *serialized;
 }
 
 } // namespace
@@ -102,6 +148,8 @@ TEST_CASE("ChartMigrator golden output and report remain byte-stable",
           readFile(fixture("stage2_migration_v3.golden.cuexis.chart.json")));
     CHECK(migrated.artifact->reportJson ==
           readFile(fixture("stage2_migration_report.golden.json")));
+    CHECK(migrated.artifact->report.discardedFields.empty());
+    CHECK_FALSE(hasCode(migrated.diagnostics, "chart.migration.data_loss"));
 }
 
 TEST_CASE("ChartMigrator rejects v3 sources without producing an artifact",
@@ -215,6 +263,7 @@ TEST_CASE("ChartMigrator reuses v3 migration when lifting v1 to v4",
     const auto source = readFile(fixture("stage2_migration_v1.cuexis.chart.json"));
     const auto first = cuexis::chart::ChartMigrator::migrateToV4(source);
     const auto second = cuexis::chart::ChartMigrator::migrateToV4(source);
+
     REQUIRE(first.hasValue());
     REQUIRE(second.hasValue());
     CHECK(first.artifact->chartJson == second.artifact->chartJson);
@@ -264,6 +313,8 @@ TEST_CASE("ChartMigrator preserves v3 tempoEvents and templates when lifting to 
     CHECK(migrated.artifact->chartJson.find("\"durationMs\": 250.0") != std::string::npos);
     CHECK(migrated.artifact->v4Document->parameters.empty());
     CHECK(migrated.artifact->v4Document->animationClips.empty());
+    CHECK(migrated.artifact->report.discardedFields.empty());
+    CHECK_FALSE(hasCode(migrated.diagnostics, "chart.migration.data_loss"));
 
     constexpr std::string_view templated = R"json({
   "format":"cuexis.chart",
@@ -314,4 +365,56 @@ TEST_CASE("ChartMigrator rejects v4 sources and invalid v3 without producing an 
     const auto rejectedInvalid = cuexis::chart::ChartMigrator::migrateToV4(invalidV3);
     REQUIRE_FALSE(rejectedInvalid.hasValue());
     CHECK_FALSE(rejectedInvalid.artifact.has_value());
+}
+TEST_CASE(
+    "ChartMigrator reports a conversion data loss instead of dropping template authoring data",
+    "[chart][migration][losses][v3]") {
+    const auto source = fixtureWithTemplateExtension();
+    const auto migrated = cuexis::chart::ChartMigrator::migrateToV3(source);
+    REQUIRE_FALSE(migrated.hasValue());
+    CHECK_FALSE(migrated.artifact.has_value());
+    const auto* loss = findDiagnostic(migrated.diagnostics, "chart.migration.data_loss");
+    REQUIRE(loss != nullptr);
+    CHECK(loss->severity() == cuexis::core::DiagnosticSeverity::Error);
+    CHECK(loss->fieldPath() == "$/templates/@019c0000-0000-7abc-8def-000000000220/extensions");
+    CHECK(contextValue(*loss, "kind") == "writer_not_faithful");
+    CHECK(contextValue(*loss, "detail") == "authoring_data_discarded");
+    CHECK(contextValue(*loss, "source") == "conversion");
+}
+
+TEST_CASE("ChartMigrator surfaces the same conversion loss when lifting v1 to v4",
+          "[chart][migration][losses][v4]") {
+    const auto source = fixtureWithTemplateExtension();
+    const auto migrated = cuexis::chart::ChartMigrator::migrateToV4(source);
+    REQUIRE_FALSE(migrated.hasValue());
+    CHECK_FALSE(migrated.artifact.has_value());
+    const auto* loss = findDiagnostic(migrated.diagnostics, "chart.migration.data_loss");
+    REQUIRE(loss != nullptr);
+    CHECK(loss->fieldPath() == "$/templates/@019c0000-0000-7abc-8def-000000000220/extensions");
+    CHECK(contextValue(*loss, "detail") == "authoring_data_discarded");
+    CHECK(contextValue(*loss, "source") == "conversion");
+}
+
+TEST_CASE("ChartMigrator loss merging folds duplicate stages and escapes locator segments",
+          "[chart][migration][losses]") {
+    using cuexis::chart::ChartWriteLoss;
+    using cuexis::chart::ChartWriteLossKind;
+    const ChartWriteLoss conversion{"$/metadata", "a~/b", ChartWriteLossKind::WriterNotFaithful,
+                                    "authoring_data_discarded"};
+    auto merged = cuexis::chart::detail::mergeMigrationLosses({conversion}, {conversion});
+    REQUIRE(merged.size() == 1);
+    CHECK(cuexis::chart::detail::lossFieldPath(merged[0].loss) == "$/metadata/a~0~1b");
+    CHECK(cuexis::chart::detail::migrationLossSource(merged[0]) == "conversion,writer");
+
+    auto distinct = cuexis::chart::detail::mergeMigrationLosses(
+        {ChartWriteLoss{"$/b", "f", ChartWriteLossKind::TargetUnrepresentable,
+                        "field_not_in_target"}},
+        {ChartWriteLoss{"$/a", "g", ChartWriteLossKind::WriterNotFaithful, "value_changed"},
+         ChartWriteLoss{"$/b", "f", ChartWriteLossKind::TargetUnrepresentable,
+                        "value_outside_target_domain"}});
+    REQUIRE(distinct.size() == 3);
+    CHECK(cuexis::chart::detail::lossFieldPath(distinct[0].loss) == "$/a/g");
+    CHECK(cuexis::chart::detail::lossFieldPath(distinct[1].loss) == "$/b/f");
+    CHECK(distinct[1].loss.detail == "field_not_in_target");
+    CHECK(cuexis::chart::detail::migrationLossSource(distinct[1]) == "conversion");
 }

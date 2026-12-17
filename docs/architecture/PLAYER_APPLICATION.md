@@ -2,7 +2,7 @@
 
 状态：现行应用结构
 
-更新日期：2026-10-28
+更新日期：2026-12-16
 
 <!-- cuexis-meta
 id: ARCH-PLAYER_APPLICATION
@@ -33,7 +33,9 @@ PlaybackSource
 
 CuexisAudio 使用后端无关的 `IAudioTransport`。SDL、OpenGL 和 AudioSDL 类型只出现在装配源文件和 smoke 源文件里。
 
-用户命令（包括 smoke 剧本）都产生同一个 `PlayerCommand`，交给 `PlayerController::apply`。唯一例外是启动 Load：它在设备创建前由 `preparePlayerLoadBundle` 准备，随后用 `adoptStartupLoad` 直接接管，不经过命令表。应用状态是 `Empty` / `Loaded` / `Playing` / `Paused` / `Stopped` / `Failed`，不扩展公共 `playback::SessionState`。命令表在 `cuexis_player_support`，控制器和固定事务顺序在 `player_control.cpp`。
+普通窗口和 smoke 剧本将控制动作转换为 `PlayerCommand`，交给 `PlayerController::apply`。启动时，`preparePlayerLoadBundle` 在创建设备前准备内容，`adoptStartupLoad` 直接接管。应用状态为 `Empty`、`Loaded`、`Playing`、`Paused`、`Stopped`、`Failed`，独立于公共 `playback::SessionState`。命令表位于 `cuexis_player_support`，事务实现在 `player_control_transaction.cpp`。
+
+显式 `--execution-test-only` 使用独立的候选控制循环，由实时 owner 消费控制命令。该入口只供实验验证，不能作为正式支持行或默认 SDK 的准入依据。
 
 ## 1. 依赖
 
@@ -49,6 +51,8 @@ cuexis_player 装配源文件与 smoke 源文件
 ```
 
 `cuexis_player_support` 拥有偏好、音频 profile、配置目录、session 配置身份和应用命令表。它不进入安装列表。它的源文件不包含 Playback、SDL、OpenGL、AudioSDL 或 nlohmann JSON DOM。Playback 不反向依赖 Player 或 `cuexis_player_support`。
+
+应用层支持库位于 `app/`：`app/player_support` 创建 `cuexis_player_support`，`app/execution_host` 创建 `cuexis_execution_host_support`。根 CMake 在 `engine` 之后按条件创建它们（Player 开启或其支持测试开启时创建 player_support；候选且 Player 或相关测试开启时创建 execution_host_support），`engine/CMakeLists.txt` 不创建任何 app 目标，Player OFF 的 headless 配置仍构建并测试 player_support。
 
 `cuexis_player` 直接链接 Playback、audio、AudioSDL、core、filesystem、platform_sdl、render、render_opengl、player_support 和 spdlog。`IPresentationRenderer` 经 `cuexis_render_opengl` 的公开依赖到达控制源文件，Player 不再为它增加一条直接 CMake 链接。
 
@@ -137,14 +141,14 @@ Player，并要求 `--bogus`、缺失 chart 参数与不可读 chart 分别返�
 - `makePlayerSurface` 返回 `SdlPlayerSurface`。`quitRequested` 每帧调用一次 `pollEvents`。
 - `SdlPlayerAudioSeat` 拥有 SDL subsystem 和 transport，把 `recheckBoundDevice`、`prepareReplacement`、`activateReplacement`、`applyGain` 和 `unload` 转到具体 transport。
 
-### 3.4 `cuexis_player_support` 命令表
+### 3.4 `app/player_support` 命令表
 
 `player_command.hpp` 只依赖 `cuexis_core`，因此应用状态机可以无 GPU、无窗口、无音频设备地测试。
 
 | 类型 | 内容 |
 | --- | --- |
 | `PlayerAppState` | `Empty` / `Loaded` / `Playing` / `Paused` / `Stopped` / `Failed` |
-| `PlayerCommandKind` | `Load` / `Play` / `Pause` / `Stop` / `Seek` / `Reload` / `Rebuild` |
+| `PlayerCommandKind` | `Load` / `Play` / `Pause` / `Stop` / `Seek` / `Retry` / `Reload` / `Rebuild` |
 | `PlayerReloadPolicy` | `KeepChartTime` / `RestartAtZero` |
 | `PlayerTransportObservation` | `None` / `Playing` / `Paused` / `Stopped` / `Ended` / `Error` |
 
@@ -158,23 +162,26 @@ Player，并要求 `--bogus`、缺失 chart 参数与不可读 chart 分别返�
 
 `PlayerController` 拥有活动 bundle、应用状态和固定事务顺序。这个翻译单元包含 Playback、presentation renderer、后端无关 audio 和 player_support。它不包含 SDL、`platform_sdl`、`render_opengl`、`audio_sdl` 或 GLAD。
 
-`apply` 先查命令表，再按 kind 分派到 `runLoad` / `runReload` / `runRebuild` / `runPlay` / `runPause` / `runStop` / `runSeek`。命令按值接收，因为显式 `PlaybackSource` 只能移动一次。只有成功时才发布 `decision.state`；失败保留原状态，除非该阶段已经显式进入 `Failed`。
+`apply` 先查命令表，再按 kind 分派到 `runLoad` / `runRetry` / `runReload` / `runRebuild` / `runPlay` / `runPause` / `runStop` / `runSeek`。命令按值接收，因为显式 `PlaybackSource` 只能移动一次。只有成功时才发布 `decision.state`；失败保留原状态，除非该阶段已经显式进入 `Failed`。
+
+`PlayerController` 在首次成功解析源后记录锁定身份：文件 Project 与文件 CXC 源携带 build-only 重开凭据（实际 carrier、原始载体路径、首次实际 entry），控制器把规范 locator `carrier:path|entry:entryPath` 存为会话身份。之后的 `Reload`/F5 只重开该 carrier 与该 entry 并重读字节，bootstrap 或配置路径变化不会改选其它 entry；首次解析后的 prepare 或设备接入失败不清除该身份。chart text、typed project、CXC memory 和候选 gameplay 载体没有文件凭据时保持原配置路径身份，显式 candidate entry 继续按 `|candidate:` 保留。该凭据入口不安装、不进入公共 SDK。
 
 命令语义：
 
 - `Load` 是显式替换。它建一个新的 `PlaybackSession`，按显式 mode 或默认 `ChartClock` 准备。准备阶段出现 `playback.mode.content_mismatch` 时**不重读来源、不二次 prepare、不推定 mode**，而是返回 `player.command.mode_required`；需要另一个时钟的内容必须在 `Load` 上自行命名 mode（CLI `--mode chart|host|audio`）。显式来源同样不能重读。这是切换有/无音轨内容的入口，也是 ADR 0042 `:210` 与 `:242` 拒绝"模式失败后自动重试"的直接落实。
   〔订正 2026-09-29：本行原写"遇到 `playback.mode.content_mismatch` 且来源是配置来源时重新读取并以 `CuexisAudio` 再准备一次"，描述的正是 ADR 0042 `:242` 明文拒绝的行为。该行为存在于 Stage 6 关闭基线 `eaaf375` 的 `app/player/src/player_control.cpp:403-421`，被独立复核登记为 `SPEC-18 [高 · 未声明]`，已由 R0-3 删除并代之以显式 mode。本行当时未随代码同步，因此长期与实现相反。〕
-- `Reload` 保持活动 `PlaybackMode`，位置由 `PlayerReloadPolicy` 决定。准备阶段出现 `playback.mode.content_mismatch` 时返回 `player.command.mode_change_requires_load`。
-- `Rebuild` 重建 renderer 和音频设备，再按 `KeepChartTime` 重载活动来源。它是 `Failed` 的唯一恢复入口：先 `renderer.rebuild()` 失效所有 token，再关闭现有 seat，让事务重新开设备。没有已发布 bundle 时，只有 `Failed` 会退化为一次 load 事务；其他状态返回 `player.command.not_loaded`。
+- `Retry` 复用已准备的活动内容，从零开始新一局。若有独立暂停请求则保持暂停。
+- `Reload` 重新读取配置来源，成功后在零点静音暂停。已有活动内容时保持其 `PlaybackMode`。准备阶段出现 `playback.mode.content_mismatch` 时返回 `player.command.mode_change_requires_load`。
+- `Rebuild` 需要已加载的内容。在正常状态下，它重建 renderer 和音频设备，按 `KeepChartTime` 重载来源。在 `Failed` 下，它只修复画面，保留内容和音频设备。纯画面故障前正在播放、已无暂停原因且没有实时判定时才自动续播。其他故障仍保留 `Failed`。没有已发布内容时，用已配置的来源执行 `Reload` 恢复。
 - `Play` / `Pause` / `Stop` / `Seek` 在 CuexisAudio 下转给 transport，在 ChartClock 下改控制器持有的时间。ChartClock 的 `Pause` 冻结上一帧的 chart time，`Play` 从该时间恢复，`Stop` 回到 chart time 0，`Seek` 设置目标；每次都发布一个 discontinuity。暂停中的 `Seek` 合法并保持暂停状态。
 
 `commitBundle` 是固定事务顺序，参数 `restartTimeline` 决定时间是否重来：
 
 1. 校验 prepared 元数据、冻结 timing offset 与 `ResolvedSessionConfig`，并复制/重置 `RuntimeTimeline`。失败不接触任何活动对象。
-2. `renderer.prepare` 取候选，然后 `prepareClip` 取新 clip；设备不变时再 `prepareReplacement` 完成同设备流准备。任何失败都 `discard` 候选和已注册 clip，旧内容、旧资源和旧播放不受影响。
+2. `renderer.prepare` 取得候选，`prepareClip` 准备新 clip。同设备替换还会调用 `prepareReplacement`。失败时丢弃候选并清理新 clip，保留旧内容和旧资源。输出状态由发起命令和失败阶段决定。
 3. 预检 `renderer.accepts`。owner、generation 或 token 过期时同样只丢弃候选。
 4. 激活音频。设备变化时 `openAudio` 开新设备并把 seat 暂存；设备不变时 `activateReplacement`。这是最后一个允许失败的物理步骤；失败时应用进入 `Failed`，已发布的内容、identity、音频句柄和 GPU cache 都不改，但设备可能已经被切换，因此不声称可以回滚硬件。
-5. 无失败交换：`PlaybackSession::commit`，然后 `renderer.activate`。commit 失败时同样 `discard` 候选并进入 `Failed`。
+5. 先调用 `PlaybackSession::commit`，再调用 `renderer.activate`。commit 失败时丢弃候选并进入 `Failed`。
 6. 发布 bundle：替换 `session_`、`activeMode_`、`sessionConfig_`、`timingOffsetMs_`，装好新的 `ChartClock`，换掉 seat 和活动 clip，移除上一个 clip，并置位 `consumeBundleReplaced`。ChartClock 会话把 `pendingChartSeekMs_` 设成 0（重来）或事务前的 chart time（保留）；音频会话交给 transport，新设备按同一位置开流。帧记录 `lastFrame_` 保持不变：它表示 session 真正收到的上一帧，既是后续 reload 的目标，也是下一帧 discontinuity 的基准。
 
 提交之后的失败（`submit` 或 `present` 返回错误）由 `markFailed` 发布 `Failed`。`presentation.renderer.surface.zero_size` 例外：它只跳过该帧，不进入故障状态。
@@ -203,13 +210,22 @@ Player，并要求 `--bogus`、缺失 chart 参数与不可读 chart 分别返�
 | ← | `SeekBackward` | `Seek` | 目标为 `max(0, 当前 chart time - 5000ms)` |
 | → | `SeekForward` | `Seek` | 目标为 `当前 chart time + 5000ms` |
 | S | `Stop` | `Stop` | ChartClock 回到 chart time 0 |
-| R | `Reload` | `Reload` | `RestartAtZero`：回到 chart time 0（smoke 第 4 帧亦按此断言） |
-| B | `Rebuild` | `Rebuild` | 只有 `Failed` 或已加载内容时才有意义 |
+| R | `Retry` | `Retry` | 复用已准备的内容，不重读来源 |
+| F5 | `Reload` | `Reload` | 重新读取来源，成功后在零点暂停 |
+| B | `Rebuild` | `Rebuild` | 需要已加载的内容，故障状态下只修复画面 |
 | Esc | `Quit` | 无 | 请求退出循环，不经过命令表 |
+
+实时游玩时左右键经同一命令表拒绝，返回 `player.command.seek_gameplay_unsupported`。显式测试模式的历史回放有独立的归档检查。
+
+普通音频定位使用 `reverseSeekSourcePositionFromMs`，将目标与谱面偏移分别换算为整数微秒，正负半微秒都向远离零的方向取整，再加输出校正。无法表示为有符号 64 位微秒的输入在调用音频设备前返回 `player.command.seek_outside`。加法仍使用原有的溢出检查。
+
+实时重开已切换新局、首帧显示前再次丢失可绘制窗口时，先确认暂停并停止采集。恢复时只为该局生成首帧；画面显示后等待显式继续。等待期间可退出，不重复重开、读取来源或结算上一局。等待暂停回执时继续处理窗口事件，退出时由关闭流程收束原请求。旧局排队的空格不能恢复新局。
+
+实时恢复已激活音频、后续确认失败时，宿主立即向音频线程请求停止，保留最初的恢复错误。未确认的请求仍由关闭流程负责，宿主保持挂起。
 
 暂停时按空格会恢复播放，播放时按空格暂停。空状态下按空格或 Seek 会被命令表拒绝，只记警告。SDL 只对持有键盘焦点的窗口上报按键，所以自动化验证需要先把窗口提到前台。
 
-诊断内容和正式内容在同一次 `submit` 里：调试轴走 `snapshot_scene.cpp` 的后端无关 `RenderScene`，正式内容走同一 `FrameSnapshot`。正式提交使用 `IPresentationRenderer::submit` 和 `present`。控制循环不调用 `renderPresentationFrame`。
+诊断内容和正式内容在同一次 `submit` 里：调试轴走 `snapshot_scene.cpp` 的后端无关 `RenderScene`，正式内容走同一 `FrameSnapshot`。正式提交使用 `IPresentationRenderer::submit` 和 `present`。启动时窗口外壳用 `presentStartupClear` 清屏并交换窗口；该入口不接收场景或快照，正式表现激活后拒绝调用。
 
 ### 3.6 `player_smoke.cpp`
 
@@ -222,7 +238,7 @@ smoke 剧本不再自己调用 Session、renderer 或音频 seat 来完成内容
 | 帧 | 行为 |
 | --- | --- |
 | 0 | 校验不透明中心像素；最小化再恢复，比较 digest 和中心像素，并在最小化后 drawable 为 0 时验证零尺寸 `submit` 被拒绝 |
-| 1 | 先用 `renderPresentationFrame` 比较省略场景、空场景和正式提交的 debug summary，再校验透明纹理像素和 digest |
+| 1 | 用 `beforeLaidOutSubmit` 借用同一布局帧，比较省略场景、空场景和正式提交的 debug summary，再校验透明纹理像素和 digest |
 | 2 | 校验不可见帧没有 presentation draw，中心像素保持清屏色 |
 | 3 | 非法来源的 `Reload` 必须失败并保留活动 GPU cache。随后拒绝不支持的 presentation 请求和 legacy candidate，且不 commit |
 | 4 | 第二个 renderer candidate 必须因 outstanding candidate 被拒绝。然后 `Reload{RestartAtZero}` 提交并 activate，timeline 重置后从 chart time 0 再 advance |
@@ -234,13 +250,13 @@ smoke 剧本不再自己调用 Session、renderer 或音频 seat 来完成内容
 | 帧 | 行为 |
 | --- | --- |
 | 15 | `Pause`，等待 2 秒，时钟状态、帧号、位置和 discontinuity 必须保持，然后 `Play` |
-| 30 | `Seek{500}`。控制器用 `reverseSeekSourcePositionUs` 把 chart time 换回 source，再 `seekMs` |
+| 30 | `Seek{500}`。控制器用 `reverseSeekSourcePositionFromMs` 把 chart time 换回 source，再 `seekMs` |
 | 45 | `Stop` |
 | 46 | `Play` |
 | 55 | 显式坏来源的 `Reload` 必须失败，活动内容和音频 snapshot 保持不变 |
 | 60 | `Reload{KeepChartTime}`：准备替换内容、renderer candidate 和音频 replacement，激活音频后再 commit 和 activate。然后 reset timeline，替换 clip，再 advance 一次 |
 
-像素探针和 `renderPresentationFrame` 留在这份文件里，因为它们是 `OpenGlBackend` 的探针，不是 `IPresentationRenderer` 的正式帧入口。
+像素探针读取正式帧的观测值。两次布局探针均不交换窗口，正式提交完成后再比较摘要。
 
 ## 4. 窄接口
 
@@ -267,10 +283,11 @@ smoke 剧本不再自己调用 Session、renderer 或音频 seat 来完成内容
 
 ## 6. 应用状态、故障状态与恢复
 
-- `Failed` 不是“内容消失”。它表示某次事务在不可回滚的步骤上失败，已发布的内容、identity、时间、GPU cache 和音频句柄保持不变，但设备可能已经变化。
-- 只有 `Load` 和 `Rebuild` 能离开 `Failed`；`Play`、`Pause`、`Stop`、`Seek`、`Reload` 都返回 `player.command.failed`。
-- 软件准备失败（来源、prepare、候选、precheck）不进入 `Failed`，只是拒绝本次命令并保留旧 bundle，旧播放允许自然前进。
-- `Reload` 从不改变 `PlaybackMode`；切换有/无音轨内容必须用 `Load`。`Rebuild` 保持活动 mode，但会重建 renderer 和音频设备。
+- `Failed` 记录事务故障。新内容提交前失败可保留已发布内容和相应句柄，设备状态可能已经改变。提交后才发生的判定初始化或表现终点故障以新内容为准。
+- `Failed` 下 `Play`、`Pause`、`Stop`、普通 `Seek` 拒绝。`Retry` 需要已准备的活动内容，`Reload` 需要已配置的来源。`Load` 和 `Rebuild` 仍按各自条件检查。
+- `Reload` 读取来源、解码或准备内容失败时，保留上次提交的内容，停止其输出并进入 `Failed`。模式不匹配直接拒绝。仅表现准备失败时保留原地恢复路径。退出取消按退出处理。
+- 普通播放窗口按 `F5` 重载进入 `Failed` 后，帧循环停止推进和提交原谱面。在原窗口用空场景和 SDL 字体绘制错误原因、`F5` 重试及 `Esc` 关闭提示。窗口最小化时等待可绘制尺寸，恢复后重绘。连续重载无效包仍显示错误页。修复文件后再按 `F5`，成功时以零点静音暂停的内容画面替换错误页。
+- 已有内容时 `Reload` 保持 `PlaybackMode`。切换有无音轨的模式须使用 `Load`。只有正常状态下的 `Rebuild` 才重建音频设备。
 - 应用状态不强迫公共 `playback::SessionState` 扩张；设备观察经 `observeTransportState` 折进应用状态。
 
 ## 7. 架构检查

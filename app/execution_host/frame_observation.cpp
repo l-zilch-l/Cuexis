@@ -1,12 +1,31 @@
 #include "frame_observation.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cuexis_internal/allocation_observer.hpp>
 #include <cuexis_internal/presentation_metrics.hpp>
 
 namespace cuexis::playback::detail {
 namespace {
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+std::atomic<FaultSlot::Stage> injectedAllocationFault{FaultSlot::Stage::none};
+std::atomic<FaultSlot::Stage> injectedCapacityFault{FaultSlot::Stage::none};
+std::atomic<std::uint64_t> injectedFaultAttempts{};
+#endif
 auto error(std::string_view code) -> core::Error {
     return {"host.rpa." + std::string{code}, "Frame observation protocol rejected"};
+}
+// Fixed, zero-allocation delivery for an actual allocation failure. The stage is read back from
+// the delivered Error and matches the value reported to the reserved fault slot.
+auto allocationFailure(core::ErrorStage stage) noexcept -> core::Error {
+    return core::Error::interned(core::intern("host.rpa.allocation_failed"),
+                                 core::intern("Frame observation operation could not allocate"),
+                                 stage);
+}
+auto capacityError() -> core::Error {
+    return core::Error::interned(
+        core::intern("host.rpa.capacity_exceeded"),
+        core::intern("Frame observation configured capacity cannot hold the fixed journal"),
+        FaultSlot::Stage::configure);
 }
 auto idBytes(const FeedbackId& id) noexcept -> std::size_t {
     return sizeof(FeedbackId) + id.targetId.capacity() + id.bindingId.capacity() + 2;
@@ -36,7 +55,38 @@ auto receiptBytes(const PresentReceipt& r) noexcept -> std::size_t {
     return bytes;
 }
 } // namespace
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+void armFrameObservationAllocationFault(FaultSlot::Stage stage) noexcept {
+    injectedAllocationFault.store(stage, std::memory_order_relaxed);
+}
+void armFrameObservationCapacityFault(FaultSlot::Stage stage) noexcept {
+    injectedCapacityFault.store(stage, std::memory_order_relaxed);
+}
+auto takeFrameObservationInjectedFault(FaultSlot::Stage stage) noexcept -> bool {
+    const auto allocation = injectedAllocationFault.load(std::memory_order_relaxed);
+    if (allocation != FaultSlot::Stage::none && allocation == stage) {
+        injectedAllocationFault.store(FaultSlot::Stage::none, std::memory_order_relaxed);
+        injectedFaultAttempts.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    const auto capacity = injectedCapacityFault.load(std::memory_order_relaxed);
+    if (capacity != FaultSlot::Stage::none && capacity == stage) {
+        injectedCapacityFault.store(FaultSlot::Stage::none, std::memory_order_relaxed);
+        injectedFaultAttempts.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    return false;
+}
+auto frameObservationInjectedFaultAttempts() noexcept -> std::uint64_t {
+    return injectedFaultAttempts.load(std::memory_order_relaxed);
+}
+#endif
 auto copyPresentReceipt(const PresentReceipt& input) -> core::Result<PresentReceipt> try {
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+    if (takeFrameObservationInjectedFault(FaultSlot::Stage::copyReceipt)) {
+        throw std::bad_alloc{};
+    }
+#endif
     std::array<const core::Error*, 16> chain{};
     std::size_t count = 0, bytes = 0;
     for (auto* e = input.cause ? &*input.cause : nullptr; e; e = e->cause()) {
@@ -70,7 +120,7 @@ auto copyPresentReceipt(const PresentReceipt& input) -> core::Result<PresentRece
     result.cause = std::move(cause);
     return result;
 } catch (...) {
-    return core::unexpected(error("capacity_exceeded"));
+    return core::unexpected(allocationFailure(FaultSlot::Stage::copyReceipt));
 }
 auto rematerializeRetainedSnapshot(const FrameSnapshot& retained, FrameViewport viewport)
     -> core::Result<FrameSnapshot> try {
@@ -105,6 +155,11 @@ auto FrameObservationLedger::configure(Limits limits) -> core::Result<void> try 
     if (!owner_.isCurrent() || !limits.bytes || !limits.tombstones || !limits.coverageIntervals ||
         !limits.members || limits.retentionUs <= 0 || limits.receiptDeadlineUs <= 0 || lastFrame_)
         return core::unexpected(error("profile_incomplete"));
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+    if (takeFrameObservationInjectedFault(FaultSlot::Stage::configure)) {
+        throw std::bad_alloc{};
+    }
+#endif
     std::vector<std::optional<FeedbackObservation>>(limits.tombstones).swap(tombstones_);
     feedbackTimes_.resize(feedback_.size());
     tombstoneTimes_.resize(limits.tombstones);
@@ -117,28 +172,70 @@ auto FrameObservationLedger::configure(Limits limits) -> core::Result<void> try 
         tombstones_.capacity() * sizeof(tombstones_[0]) +
         (feedbackTimes_.capacity() + tombstoneTimes_.capacity()) * sizeof(std::int64_t) +
         coverage_.capacity() * sizeof(Coverage);
-    if (journalBytes_ > limits.bytes)
-        return core::unexpected(error("profile_incomplete"));
+    if (journalBytes_ > limits.bytes) {
+        // A measured, configured budget that cannot hold the fixed journal is real capacity
+        // exhaustion, not a missing profile and not an allocation failure.
+        reportCapacityFailure(FaultSlot::Stage::configure);
+        return core::unexpected(capacityError());
+    }
     peakJournalBytes_ = journalBytes_;
     return {};
 } catch (...) {
-    return core::unexpected(error("capacity_exceeded"));
+    reportAllocationFailure(FaultSlot::Stage::configure);
+    return core::unexpected(allocationFailure(FaultSlot::Stage::configure));
 }
 void FrameObservationLedger::rememberLoss(std::uint64_t first, std::uint64_t last) noexcept {
     historyLost_ = true;
-    if (!first)
+    if (!first || last < first)
         return;
-    if (!coverage_.empty() &&
-        first <= coverage_.back().last + (coverage_.back().last != UINT64_MAX)) {
-        coverage_.back().last = std::max(last, coverage_.back().last);
-    } else if (coverage_.size() < limits_.coverageIntervals) {
-        coverage_.push_back({first, last});
-    } else {
-        // Collapse holes into a conservative incomplete interval, never an unbounded gap list.
-        coverage_.front().first = std::min(first, coverage_.front().first);
-        coverage_.front().last = std::max(last, coverage_.back().last);
-        coverage_.resize(1);
+
+    const auto touches = [](const Coverage& interval, std::uint64_t rangeFirst,
+                            std::uint64_t rangeLast) noexcept {
+        return (interval.last == UINT64_MAX || interval.last + 1 >= rangeFirst) &&
+               (rangeLast == UINT64_MAX || interval.first <= rangeLast + 1);
+    };
+
+    // Keep intervals sorted, disjoint and non-adjacent so an out-of-order loss can extend left,
+    // bridge several intervals, or sit before the current tail without swallowing a gap.
+    std::size_t begin = 0;
+    while (begin < coverage_.size() && coverage_[begin].last != UINT64_MAX &&
+           coverage_[begin].last + 1 < first)
+        ++begin;
+
+    std::size_t end = begin;
+    auto mergedFirst = first;
+    auto mergedLast = last;
+    while (end < coverage_.size() && touches(coverage_[end], mergedFirst, mergedLast)) {
+        mergedFirst = std::min(mergedFirst, coverage_[end].first);
+        mergedLast = std::max(mergedLast, coverage_[end].last);
+        ++end;
     }
+
+    if (end > begin) {
+        if (end > begin + 1) {
+            const auto removed = end - begin - 1;
+            for (std::size_t i = end; i < coverage_.size(); ++i)
+                coverage_[i - removed] = coverage_[i];
+            coverage_.resize(coverage_.size() - removed);
+        }
+        coverage_[begin] = {mergedFirst, mergedLast};
+        return;
+    }
+
+    if (coverage_.size() < limits_.coverageIntervals) {
+        // The vector was reserved to the configured bound, so this insertion never exceeds it.
+        coverage_.emplace_back();
+        for (std::size_t i = coverage_.size() - 1; i > begin; --i)
+            coverage_[i] = coverage_[i - 1];
+        coverage_[begin] = {first, last};
+        return;
+    }
+
+    // At the fixed capacity, a new disjoint interval keeps the existing conservative policy:
+    // collapse all recorded bounds and holes into one incomplete interval.
+    coverage_.front().first = std::min(first, coverage_.front().first);
+    coverage_.front().last = std::max(last, coverage_.back().last);
+    coverage_.resize(1);
 }
 void FrameObservationLedger::dropAttempt(std::size_t index) noexcept {
     auto& slot = frames_[index];
@@ -146,14 +243,22 @@ void FrameObservationLedger::dropAttempt(std::size_t index) noexcept {
         return;
     attemptsEvicted_ = true;
     rememberLoss(slot->frameId, slot->frameId);
+    // The evicted attempt is one individually identified missing record.
+    recordKnownLoss();
     if ((slot->submitted ||
          (slot->dispatch && slot->dispatch->state.load() != DispatchState::notSubmitted)) &&
         (!slot->receipt || slot->receipt->status == PresentStatus::unknown)) {
+        bool unknownEvidence = false;
         for (const auto& id : slot->membership)
             for (auto& f : feedback_)
-                if (f && f->id == id && f->status == FeedbackStatus::created)
+                if (f && f->id == id && f->status == FeedbackStatus::created) {
                     f->status = FeedbackStatus::unknownEvidence;
-        recordMissing();
+                    unknownEvidence = true;
+                }
+        // The known loss is counted, but a visible feedback observation left without present
+        // evidence is incomplete: the report must not claim an exact count for that state.
+        if (unknownEvidence)
+            recordMissing();
     }
     journalBytes_ -= slot->bytes;
     slot.reset();
@@ -163,7 +268,8 @@ void FrameObservationLedger::dropFeedback(std::size_t index) noexcept {
     if (!slot)
         return;
     feedbackEvicted_ = true;
-    recordMissing();
+    // The record moves into a still-queryable tombstone, so it is not missing yet. It is counted
+    // once only when the tombstone is overwritten here, trimmed, or expires in maintain().
     if (slot->id.projectionScope == scope_)
         feedbackLossCommitThrough_ = std::max(feedbackLossCommitThrough_, slot->id.commitId);
     if (slot->id.projectionScope == scope_)
@@ -171,8 +277,11 @@ void FrameObservationLedger::dropFeedback(std::size_t index) noexcept {
     if (slot->status == FeedbackStatus::created)
         slot->status = FeedbackStatus::unknownEvidence;
     auto& old = tombstones_[tombstoneNext_];
-    if (old)
+    if (old) {
+        // The overwritten tombstone can no longer be queried; count that missing record once.
+        recordKnownLoss();
         journalBytes_ -= feedbackBytes(*old);
+    }
     old = std::move(slot);
     tombstoneTimes_[tombstoneNext_] = feedbackTimes_[index];
     slot.reset();
@@ -189,7 +298,8 @@ void FrameObservationLedger::trim(std::size_t needed) noexcept {
         if (old) {
             journalBytes_ -= feedbackBytes(*old);
             old.reset();
-            recordMissing();
+            // A trimmed tombstone is one identified historical observation record lost.
+            recordKnownLoss();
         }
     }
 }
@@ -210,7 +320,8 @@ void FrameObservationLedger::maintain(std::int64_t now) noexcept {
             if (elapsed(f->insertedAt, limits_.receiptDeadlineUs) && !f->receipt &&
                 (f->submitted ||
                  (f->dispatch && f->dispatch->state.load() == DispatchState::transferred))) {
-                // Preserve the unknown receipt so an eventual success is only late evidence.
+                // Preserve the unknown receipt so an eventual success is only late evidence. The
+                // frame record still exists, so this is unknown evidence, not a missing record.
                 f->receipt = PresentReceipt{
                     f->context, f->frameId, f->projectionScope, PresentStatus::unknown, 0, {}};
                 for (const auto& id : f->membership)
@@ -227,7 +338,8 @@ void FrameObservationLedger::maintain(std::int64_t now) noexcept {
         if (tombstones_[i] && elapsed(tombstoneTimes_[i], limits_.retentionUs)) {
             journalBytes_ -= feedbackBytes(*tombstones_[i]);
             tombstones_[i].reset();
-            recordMissing();
+            // An expired tombstone is one identified historical observation record lost.
+            recordKnownLoss();
         }
 }
 auto FrameObservationLedger::coverage() const noexcept -> CoverageView {
@@ -237,7 +349,10 @@ auto FrameObservationLedger::coverage() const noexcept -> CoverageView {
             first = std::min(first, f->frameId);
             last = std::max(last, f->frameId);
         }
-    return {coverage_,        last ? first : 0, last,         unknownCount_, false,
+    // Exact only if every lost record was counted individually and the count did not saturate. A
+    // non-zero unknown marker keeps the report conservative; it is never added to lossEvents.
+    const bool exact = unknownCount_ == 0 && knownLosses_ != UINT64_MAX;
+    return {coverage_,        last ? first : 0, last,         knownLosses_,  exact,
             attemptsEvicted_, feedbackEvicted_, receiptLoss_, historyMisses_};
 }
 void FrameObservationLedger::recordMissing() noexcept {
@@ -245,11 +360,24 @@ void FrameObservationLedger::recordMissing() noexcept {
     if (unknownCount_ != UINT64_MAX)
         ++unknownCount_;
 }
+void FrameObservationLedger::recordKnownLoss() noexcept {
+    // Saturation is reported by exactLossCount=false; the count itself never wraps.
+    if (knownLosses_ != UINT64_MAX)
+        ++knownLosses_;
+}
 void FrameObservationLedger::coverageLost() noexcept {
     recordMissing();
+    // At least one record or operation outcome was lost; the cardinality beyond it is unknown.
+    recordKnownLoss();
     for (auto& f : feedback_)
         if (f && f->status == FeedbackStatus::created)
             f->status = FeedbackStatus::unknownEvidence;
+}
+void FrameObservationLedger::coverageLostForRange(std::uint64_t first,
+                                                  std::uint64_t last) noexcept {
+    coverageLost();
+    if (first && first <= last)
+        rememberLoss(first, last);
 }
 void FrameObservationLedger::receiptLost(std::uint64_t sessionFirst, std::uint64_t sessionLast,
                                          std::uint64_t scopeFirst, std::uint64_t scopeLast,
@@ -257,6 +385,9 @@ void FrameObservationLedger::receiptLost(std::uint64_t sessionFirst, std::uint64
                                          std::uint64_t frameLast) noexcept {
     receiptLoss_ = true;
     recordMissing();
+    // Receipt ranges are merged before they reach the ledger, so at least one receipt was lost but
+    // the exact number inside the ranges is not countable.
+    recordKnownLoss();
     for (const auto& f : frames_)
         if (f && f->context.sessionScope >= sessionFirst &&
             f->context.sessionScope <= sessionLast && f->projectionScope >= scopeFirst &&
@@ -279,6 +410,11 @@ auto FrameObservationLedger::create(HostContext c, std::uint64_t scope, std::siz
         internal::pd::memory::ownerPlaybackWorker, internal::pd::memory::domainJournal};
     if (!c.sessionScope || !scope || !fc || !bc || fc > SIZE_MAX - bc)
         return core::unexpected(error("profile_incomplete"));
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+    if (takeFrameObservationInjectedFault(FaultSlot::Stage::create)) {
+        throw std::bad_alloc{};
+    }
+#endif
     FrameObservationLedger result{c, scope, std::vector<std::optional<FrameRecord>>(fc),
                                   std::vector<std::optional<FeedbackObservation>>(bc)};
     auto configured = result.configure(Limits{});
@@ -286,7 +422,7 @@ auto FrameObservationLedger::create(HostContext c, std::uint64_t scope, std::siz
         return core::unexpected(configured.error());
     return result;
 } catch (...) {
-    return core::unexpected(error("capacity_exceeded"));
+    return core::unexpected(allocationFailure(FaultSlot::Stage::create));
 }
 auto FrameObservationLedger::feedback(FeedbackId id, std::int64_t created,
                                       std::optional<GameplayPresentationTick> expiry)
@@ -311,6 +447,11 @@ auto FrameObservationLedger::feedback(FeedbackId id, std::int64_t created,
         coverageLost();
         return {};
     }
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+    if (takeFrameObservationInjectedFault(FaultSlot::Stage::feedback)) {
+        throw std::bad_alloc{};
+    }
+#endif
     const auto initial = feedbackLossThrough_ && created <= *feedbackLossThrough_ &&
                                  id.commitId <= feedbackLossCommitThrough_
                              ? FeedbackStatus::unknownEvidence
@@ -370,59 +511,73 @@ auto FrameObservationLedger::publishImpl(FrameEnvelope frame, bool retained)
             (!f && !historyLost_))
             return core::unexpected(error("context_stale"));
     }
-    if (latest_) {
-        // This owning response has never been transferred: dropping it is not an unknown call.
-        latestFrame_.reset();
-        latest_.reset();
-    }
-    lastFrame_ = frame.frameId;
-    if (!retained && frame.presentationTick)
-        lastTick_ = frame.presentationTick;
-    const auto& members = frame.membershipView();
-    if (members.size() > limits_.members) {
-        coverageLost();
-        return {};
-    }
-    std::size_t bytes = sizeof(FrameRecord);
-    for (const auto& id : members) {
-        if (id.targetId.size() > 256 || id.bindingId.size() > 256) {
-            coverageLost();
+    const auto frameId = frame.frameId;
+    bool frameLossRecorded = false;
+    try {
+        if (latest_) {
+            // This owning response has never been transferred: dropping it is not an unknown call.
+            latestFrame_.reset();
+            latest_.reset();
+        }
+        lastFrame_ = frameId;
+        if (!retained && frame.presentationTick)
+            lastTick_ = frame.presentationTick;
+        const auto& members = frame.membershipView();
+        if (members.size() > limits_.members) {
+            coverageLostForRange(frameId, frameId);
             return {};
         }
-        bytes += sizeof(FeedbackId) + id.targetId.size() + id.bindingId.size() + 64;
-    }
-    dropAttempt(nextFrame_);
-    trim(bytes);
-    if (bytes > limits_.bytes || journalBytes_ > limits_.bytes - bytes) {
-        coverageLost();
+        std::size_t bytes = sizeof(FrameRecord);
+        for (const auto& id : members) {
+            if (id.targetId.size() > 256 || id.bindingId.size() > 256) {
+                coverageLostForRange(frameId, frameId);
+                return {};
+            }
+            bytes += sizeof(FeedbackId) + id.targetId.size() + id.bindingId.size() + 64;
+        }
+        dropAttempt(nextFrame_);
+        trim(bytes);
+        if (bytes > limits_.bytes || journalBytes_ > limits_.bytes - bytes) {
+            coverageLostForRange(frameId, frameId);
+            return {};
+        }
+        auto& slot = frames_[nextFrame_];
+        try {
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+            if (takeFrameObservationInjectedFault(FaultSlot::Stage::publish)) {
+                throw std::bad_alloc{};
+            }
+#endif
+            slot.emplace(FrameRecord{frame.context,
+                                     frameId,
+                                     frame.projectionScope,
+                                     members,
+                                     {},
+                                     false,
+                                     frame.dispatch,
+                                     frame.consumerId,
+                                     frame.requestId,
+                                     frame.source ? frame.source->resultVersion : 0,
+                                     frame.presentationTick,
+                                     0,
+                                     now_,
+                                     bytes});
+            journalBytes_ += bytes;
+            peakJournalBytes_ = std::max(peakJournalBytes_, journalBytes_);
+            latest_ = nextFrame_;
+            nextFrame_ = (nextFrame_ + 1) % frames_.size();
+        } catch (...) {
+            coverageLostForRange(frameId, frameId);
+            frameLossRecorded = true;
+            slot.reset();
+        }
+        latestFrame_.emplace(std::move(frame));
+        return {};
+    } catch (...) {
+        if (!frameLossRecorded)
+            coverageLostForRange(frameId, frameId);
         return {};
     }
-    auto& slot = frames_[nextFrame_];
-    try {
-        slot.emplace(FrameRecord{frame.context,
-                                 frame.frameId,
-                                 frame.projectionScope,
-                                 members,
-                                 {},
-                                 false,
-                                 frame.dispatch,
-                                 frame.consumerId,
-                                 frame.requestId,
-                                 frame.source ? frame.source->resultVersion : 0,
-                                 frame.presentationTick,
-                                 0,
-                                 now_,
-                                 bytes});
-        journalBytes_ += bytes;
-        peakJournalBytes_ = std::max(peakJournalBytes_, journalBytes_);
-        latest_ = nextFrame_;
-        nextFrame_ = (nextFrame_ + 1) % frames_.size();
-    } catch (...) {
-        coverageLost();
-        slot.reset();
-    }
-    latestFrame_.emplace(std::move(frame));
-    return {};
 } catch (...) {
     coverageLost();
     return {};
@@ -435,6 +590,11 @@ auto FrameObservationLedger::recordAttempt(const FrameEnvelope& frame) -> core::
     metadata.frameId = frame.frameId;
     metadata.projectionScope = frame.projectionScope;
     metadata.presentationTick = frame.presentationTick;
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+    if (takeFrameObservationInjectedFault(FaultSlot::Stage::recordAttempt)) {
+        throw std::bad_alloc{};
+    }
+#endif
     metadata.membership = frame.membershipView();
     metadata.dispatch = frame.dispatch;
     metadata.consumerId = frame.consumerId;
@@ -445,7 +605,13 @@ auto FrameObservationLedger::recordAttempt(const FrameEnvelope& frame) -> core::
     latest_.reset();
     return published;
 } catch (...) {
-    coverageLost();
+    // Only fill an incomplete interval when the attempt carries a reliable identity for this
+    // ledger; otherwise keep the unknown-source lower bound without fabricating a range or flag.
+    if (frame.frameId && frame.frameId > lastFrame_ && frame.projectionScope == scope_ &&
+        frame.context == context_)
+        coverageLostForRange(frame.frameId, frame.frameId);
+    else
+        coverageLost();
     return {};
 }
 auto FrameObservationLedger::takeLatest() -> core::Result<std::optional<FrameEnvelope>> {
@@ -465,6 +631,11 @@ auto FrameObservationLedger::observe(const PresentReceipt& r) -> core::Result<vo
     internal::pd::Timer measurement{internal::pd::Stage::receipt};
     if (!owner_.isCurrent())
         return core::unexpected(error("owner_mismatch"));
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+    if (takeFrameObservationInjectedFault(FaultSlot::Stage::observe)) {
+        throw std::bad_alloc{};
+    }
+#endif
     auto record = std::find_if(frames_.begin(), frames_.end(), [&](const auto& f) {
         return f && f->frameId == r.frameId && f->context == r.context &&
                f->projectionScope == r.projectionScope;
@@ -524,7 +695,8 @@ auto FrameObservationLedger::observe(const PresentReceipt& r) -> core::Result<vo
 } catch (...) {
     receiptLost(r.context.sessionScope, r.context.sessionScope, r.projectionScope,
                 r.projectionScope, r.frameId, r.frameId);
-    return core::unexpected(allocationFailure_);
+    reportAllocationFailure(FaultSlot::Stage::observe);
+    return core::unexpected(allocationFailure(FaultSlot::Stage::observe));
 }
 auto FrameObservationLedger::expire(std::int64_t tick) -> core::Result<void> try {
     if (!owner_.isCurrent())
@@ -549,7 +721,8 @@ auto FrameObservationLedger::expire(std::int64_t tick) -> core::Result<void> try
     return {};
 } catch (...) {
     coverageLost();
-    return core::unexpected(allocationFailure_);
+    reportAllocationFailure(FaultSlot::Stage::expire);
+    return core::unexpected(allocationFailure(FaultSlot::Stage::expire));
 }
 auto FrameObservationLedger::rebind(HostContext context) -> core::Result<void> {
     if (!owner_.isCurrent())
@@ -597,12 +770,18 @@ auto FrameObservationLedger::activate(HostContext context, std::uint64_t scope)
     return {};
 } catch (...) {
     coverageLost();
-    return core::unexpected(allocationFailure_);
+    reportAllocationFailure(FaultSlot::Stage::activate);
+    return core::unexpected(allocationFailure(FaultSlot::Stage::activate));
 }
 auto FrameObservationLedger::query(const FeedbackId& id) const
     -> core::Result<FeedbackObservation> try {
     if (!owner_.isCurrent())
         return core::unexpected(error("owner_mismatch"));
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+    if (takeFrameObservationInjectedFault(FaultSlot::Stage::query)) {
+        throw std::bad_alloc{};
+    }
+#endif
     for (const auto& f : feedback_)
         if (f && f->id == id)
             return *f;
@@ -611,6 +790,13 @@ auto FrameObservationLedger::query(const FeedbackId& id) const
             return *f;
     return core::unexpected(error("context_stale").withContext("history", "unavailable"));
 } catch (...) {
-    return core::unexpected(allocationFailure_);
+    reportAllocationFailure(FaultSlot::Stage::query);
+    return core::unexpected(allocationFailure(FaultSlot::Stage::query));
 }
+#if defined(CUEXIS_FRAME_OBSERVATION_FAULT_INJECTION)
+auto FrameObservationLedger::allocationFailureForTest(FaultSlot::Stage stage) noexcept
+    -> core::Error {
+    return allocationFailure(stage);
+}
+#endif
 } // namespace cuexis::playback::detail

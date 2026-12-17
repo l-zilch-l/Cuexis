@@ -1,0 +1,12 @@
+T-06 cuexis_format_check receipt summary (2026-12-02)
+
+Source receipt: out/review/stage-07-rr/T-06/20261202-smoke/cuexis_format_check.log
+Source SHA-256: 6D1F5C541351000AB594A00E6890BEECBDE8148C4F63E262A0499B5299E16034
+Observed: 2026-12-02 21:29 +08:00
+Scope: full repository
+Check: cuexis_format_check (CMake CheckFormatting)
+Exit: 0
+
+The raw receipt contained machine-local checkout and toolchain paths. This sanitized summary
+preserves the outcome while the source hash above binds the original receipt. The earlier
+format failure remains historical only.

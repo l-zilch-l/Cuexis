@@ -9,6 +9,7 @@
 #include <cuexis/json/value.hpp>
 
 #include "canonical_chart_loader_internal.hpp"
+#include "chart_limits_internal.hpp"
 #include "chart_parameter_resolver_internal.hpp"
 #include "chart_project_path_internal.hpp"
 #include "chart_v4_animation_reader_internal.hpp"
@@ -106,9 +107,8 @@ void validateClipBudget(const AnimationClip& clip, std::string_view diagnosticPa
     }
 }
 
-void validateProgram(const AnimationProgramInput& program, const ChartDocument& chart,
-                     const ProgramPaths& paths,
-                     const std::map<std::string, ImportedTemplate, std::less<>>& imports,
+void validateProgram(const AnimationProgramInput& program, std::span<const ChartObject> objects,
+                     const ProgramPaths& paths, const ProgramImports& imports,
                      const ChartLimits& limits, core::Diagnostics& diagnostics) {
     std::map<AnimationRecordIdentity, const AnimationClip*, std::less<>> clips;
     std::size_t totalTracks{};
@@ -127,7 +127,7 @@ void validateProgram(const AnimationProgramInput& program, const ChartDocument& 
     }
 
     std::map<std::string, const ObjectComponents*, std::less<>> componentsByObject;
-    for (const auto& object : chart.objects) {
+    for (const auto& object : objects) {
         componentsByObject.emplace(object.id.value, &object.components);
     }
     for (const auto& object : program.objects) {
@@ -345,7 +345,7 @@ namespace {
                                          std::span<const RequiredExtension> supportedExtensions,
                                          const ChartLimits& limits, core::Diagnostics diagnostics)
     -> ChartV4ResolveResult {
-    auto canonicalChart = detail::writeV4Value(parsed, limits);
+    auto canonicalChart = detail::writeV4Value(parsed);
     if (!canonicalChart) {
         addResolverError(diagnostics, canonicalChart.error(), "$");
     }
@@ -372,10 +372,15 @@ namespace {
     auto imports = loadImports(source, projectDocuments, supported, limits, diagnostics);
     auto chart = makeConcreteChart(parsed, limits, diagnostics);
     auto animators = concreteAnimators(parsed, limits, diagnostics);
-    auto program =
-        buildProgram(source, animators, imports, resolvedParameters.byId, limits, diagnostics);
+    ProgramImports programImports;
+    for (const auto& [id, item] : imports) {
+        programImports.emplace(id, ProgramTemplate{item.document, item.importFieldPath});
+    }
+    auto program = buildProgram(source.animationClips, animators, programImports,
+                                resolvedParameters.byId, limits, diagnostics);
     if (chart) {
-        validateProgram(program.program, *chart, program.paths, imports, limits, diagnostics);
+        validateProgram(program.program, chart->objects, program.paths, programImports, limits,
+                        diagnostics);
     }
 
     std::vector<CxtIdentityComponent> cxtIdentities;
@@ -406,7 +411,8 @@ auto ChartV4Resolver::resolve(const ChartV4SourceDocument& source,
                               std::span<const ChartParameterInput> parameters,
                               std::span<const ProjectDocument> projectDocuments,
                               std::span<const RequiredExtension> supportedExtensions,
-                              const ChartLimits& limits) -> ChartV4ResolveResult {
+                              const ChartLimits& requested) -> ChartV4ResolveResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartV4ResolveResult{std::nullopt, std::move(diagnostics)};
@@ -433,7 +439,8 @@ auto detail::resolveV4Parsed(const ChartV4SourceDocument& source,
                              std::span<const ChartParameterInput> parameters,
                              std::span<const ProjectDocument> projectDocuments,
                              std::span<const RequiredExtension> supportedExtensions,
-                             const ChartLimits& limits) -> ChartV4ResolveResult {
+                             const ChartLimits& requested) -> ChartV4ResolveResult {
+    const ChartLimits limits = limits_detail::effectiveLimits(requested);
     auto diagnostics = detail::makeDiagnostics(limits);
     if (detail::rejectInvalidDiagnosticLimit(diagnostics, limits)) {
         return ChartV4ResolveResult{std::nullopt, std::move(diagnostics)};

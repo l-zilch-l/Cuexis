@@ -45,7 +45,14 @@ template <typename M> void semanticRows(Output& a, M& m) {
     coordination(a, m);
 }
 
-template <typename T, typename F> auto boundary(F operation) -> core::Result<T> {
+template <typename T, typename F>
+auto boundary(F operation, void (*annotateError)(core::Error&) noexcept = nullptr)
+    -> core::Result<T> {
+    const auto reject = [annotateError](core::Error&& error) {
+        if (annotateError)
+            annotateError(error);
+        return core::unexpected(std::move(error));
+    };
     try {
         if constexpr (std::is_void_v<T>) {
             operation();
@@ -54,12 +61,12 @@ template <typename T, typename F> auto boundary(F operation) -> core::Result<T> 
             return operation();
         }
     } catch (detail::HashWorkFailure& error) {
-        return core::unexpected(std::move(error.error));
+        return reject(std::move(error.error));
     } catch (Failure& error) {
-        return core::unexpected(std::move(error.error));
+        return reject(std::move(error.error));
     } catch (const std::exception&) {
-        return core::unexpected(core::Error{"packed.requirements.invalid",
-                                            "Capsule could not produce an owning result"});
+        return reject(core::Error{"packed.requirements.invalid",
+                                  "Capsule could not produce an owning result"});
     }
 }
 

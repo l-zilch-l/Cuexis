@@ -6,6 +6,7 @@
 #include <cuexis/json/parse.hpp>
 #include <cuexis/json/value.hpp>
 
+#include "cxc_directory_internal.hpp"
 #include "cxc_hash_internal.hpp"
 #include "cxc_path_internal.hpp"
 #include "zip32_envelope_internal.hpp"
@@ -116,8 +117,8 @@ void addError(core::Diagnostics& diagnostics, const core::Error& error, std::str
     return result;
 }
 
-[[nodiscard]] auto writeImpl(CxcWriteRequest request, const CxcPackageLimits& limits)
-    -> CxcWriteResult {
+[[nodiscard]] auto writeImpl(CxcWriteRequest request, const CxcPackageLimits& limits,
+                             detail::DirectoryInspection directory) -> CxcWriteResult {
     auto diagnostics = makeDiagnostics(limits);
     if (limits.maxDiagnostics == 0 || limits.maxEntries < 2 || limits.maxPackageBytes == 0 ||
         limits.maxEntryBytes == 0 || limits.maxManifestBytes == 0 || limits.maxPathBytes == 0 ||
@@ -201,8 +202,7 @@ void addError(core::Diagnostics& diagnostics, const core::Error& error, std::str
         return {std::nullopt, std::move(diagnostics)};
     }
 
-    auto validation = CxcPackageLoader::loadMemory(
-        std::span<const std::byte>{archive->data(), archive->size()}, limits);
+    auto validation = detail::loadWithDirectory(*archive, limits, directory);
     const auto packageValid = validation.hasValue();
     static_cast<void>(diagnostics.append(std::move(validation.diagnostics)));
     diagnostics.sortDeterministically();
@@ -215,8 +215,12 @@ void addError(core::Diagnostics& diagnostics, const core::Error& error, std::str
 } // namespace
 
 auto CxcWriter::write(CxcWriteRequest request, const CxcPackageLimits& limits) -> CxcWriteResult {
+    return detail::writeWithDirectory(std::move(request), limits, {});
+}
+auto detail::writeWithDirectory(CxcWriteRequest request, const CxcPackageLimits& limits,
+                                DirectoryInspection directory) -> CxcWriteResult {
     try {
-        return writeImpl(std::move(request), limits);
+        return writeImpl(std::move(request), limits, directory);
     } catch (const std::bad_alloc&) {
         throw;
     } catch (const std::exception& exception) {

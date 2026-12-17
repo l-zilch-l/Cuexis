@@ -162,7 +162,7 @@ auto atomBinding(const J& j) -> AtomBinding {
     }
     return result;
 }
-auto requirement(const J& j) -> Requirement {
+auto requirementFields(const J& j, Timing time) -> Requirement {
     return {stable(j.at("stableId")),
             identity(j.at("identity")),
             strings(j, "requiredActions"),
@@ -182,32 +182,39 @@ auto requirement(const J& j) -> Requirement {
                              text(v.at("graceOverride"), "overrideToken")};
                  }),
             grace(j.at("grace")),
-            timing(j.at("timing")),
+            std::move(time),
             list(j, "atomBindings", atomBinding),
             text(j, "solverProfileRef"),
             text(j, "localClosePolicyToken"),
             strings(j, "factBindingRefs"),
             refs(j.at("requiredRefs"))};
 }
-auto common(const J& j) -> Common {
-    const auto& time = j.at("timebase");
+auto requirement(const J& j) -> Requirement {
+    return requirementFields(j, timing(j.at("timing")));
+}
+auto legacyTimebase(const J& time) -> Timebase {
+    return {text(time, "profileId"),
+            text(time, "unitToken"),
+            q(time.at("tickScale")),
+            q(time.at("originBeat")),
+            q(time.at("initialTempo")),
+            list(time, "tempoSections",
+                 [](const J& v) -> Tempo {
+                     return {q(v.at("startBeat")), q(v.at("durationPerBeat"))};
+                 }),
+            list(time, "stopSections", [](const J& v) -> Stop {
+                return {q(v.at("startBeat")), q(v.at("endBeat")), q(v.at("duration"))};
+            })};
+}
+auto commonFields(const J& j, std::string ruleset, Timebase time) -> Common {
     const auto& late = j.at("latePolicy");
     return {text(j, "chartEntryId"),
             u64(j, "graphRevision"),
-            text(j, "rulesetRef"),
+            std::move(ruleset),
             text(j, "normalizationProfileToken"),
             text(j, "coordinatorPolicy"),
             text(j, "executionProfile"),
-            {text(time, "profileId"), text(time, "unitToken"), q(time.at("tickScale")),
-             q(time.at("originBeat")), q(time.at("initialTempo")),
-             list(time, "tempoSections",
-                  [](const J& v) -> Tempo {
-                      return {q(v.at("startBeat")), q(v.at("durationPerBeat"))};
-                  }),
-             list(time, "stopSections",
-                  [](const J& v) -> Stop {
-                      return {q(v.at("startBeat")), q(v.at("endBeat")), q(v.at("duration"))};
-                  })},
+            std::move(time),
             {text(late, "mode"), i64(late.at("finalizationWatermark"), "value"),
              i64(late.at("maxQueueHop"), "value"), i64(late.at("windowCloseThreshold"), "value"),
              i64(late.at("windowOpenThreshold"), "value")},
@@ -326,6 +333,22 @@ void families(const J& nodes, std::string_view exportId, std::vector<RepeatCount
             families(n.at("body"), exportId, std::move(child), output);
         } else {
             throw Invalid{"op", "unknown CXT node"};
+        }
+    }
+}
+void readFamilies(const J& root, AuthorSource& result) {
+    for (const auto& p : root.at("parameters")) {
+        if (text(p, "type") == "integer") {
+            result.integerDefaults.push_back({text(p, "id"), rawInteger(p.at("default"))});
+        }
+    }
+    if (text(root, "moduleKind") == "prototype") {
+        for (const auto& e : root.at("exports")) {
+            result.emissionFamilies.push_back({text(e, "id"), {}, "__direct__"});
+        }
+    } else {
+        for (const auto& p : root.at("patterns")) {
+            families(p.at("nodes"), text(p, "id"), {}, result.emissionFamilies);
         }
     }
 }
@@ -455,6 +478,25 @@ auto reject(std::string path, std::string message) -> core::Error {
 }
 } // namespace
 
+auto readBeatGraphFields(const Value& payload, const Value* module)
+    -> core::Result<AuthorSource> try {
+    const auto j = detail::toNlohmann(payload);
+    AuthorSource result{};
+    result.kind = module ? SourceKind::cxtModule : SourceKind::chartInline;
+    result.sourceDocumentId = text(j, "sourceDocumentId");
+    result.common = commonFields(j.at("common"), {}, {});
+    result.requirements = list(j, "requirements", [](const J& row) {
+        return requirementFields(row, {}); // Beat timing is owned by Chart's typed projection.
+    });
+    result.rankAssignment = rank(j.at("rankAssignment"));
+    if (module)
+        readFamilies(detail::toNlohmann(*module), result);
+    return result;
+} catch (const Invalid& e) {
+    return core::unexpected(reject(e.path, e.reason));
+} catch (const std::exception& e) {
+    return core::unexpected(reject("gameplay", e.what()));
+}
 auto readAuthorSource(std::string_view original, SourceKind kind, SourceLimits limits)
     -> core::Result<AuthorSource> try {
     auto value = json::parse(original,
@@ -529,7 +571,8 @@ auto readAuthorSource(std::string_view original, SourceKind kind, SourceLimits l
     }
     AuthorSource result{kind,
                         text(payload, "sourceDocumentId"),
-                        common(payload.at("common")),
+                        commonFields(payload.at("common"), text(payload.at("common"), "rulesetRef"),
+                                     legacyTimebase(payload.at("common").at("timebase"))),
                         list(payload, "requirements", requirement),
                         rank(payload.at("rankAssignment")),
                         root.dump(),
@@ -538,20 +581,7 @@ auto readAuthorSource(std::string_view original, SourceKind kind, SourceLimits l
                         {},
                         std::move(inlineValues)};
     if (kind == SourceKind::cxtModule) {
-        for (const auto& p : root.at("parameters")) {
-            if (text(p, "type") == "integer") {
-                result.integerDefaults.push_back({text(p, "id"), rawInteger(p.at("default"))});
-            }
-        }
-        if (text(root, "moduleKind") == "prototype") {
-            for (const auto& e : root.at("exports")) {
-                result.emissionFamilies.push_back({text(e, "id"), {}, "__direct__"});
-            }
-        } else {
-            for (const auto& p : root.at("patterns")) {
-                families(p.at("nodes"), text(p, "id"), {}, result.emissionFamilies);
-            }
-        }
+        readFamilies(root, result);
     }
     return result;
 } catch (const Invalid& e) {

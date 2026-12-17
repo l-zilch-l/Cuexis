@@ -1,5 +1,7 @@
 #pragma once
 
+#include "canonical_chart_event_reader_internal.hpp"
+
 // The canonical chart reader is split into a primitive unit, two section units and the entry
 // point. This header names the readers the units share, so a value is read one way everywhere.
 
@@ -75,7 +77,8 @@ void addError(core::Diagnostics& diagnostics, const core::Error& error, std::str
                                      core::Diagnostics& diagnostics)
     -> std::optional<BehaviorValue>;
 
-[[nodiscard]] auto readEventProperty(const json::Reader& reader, core::Diagnostics& diagnostics)
+[[nodiscard]] auto readEventProperty(const json::Reader& reader, core::Diagnostics& diagnostics,
+                                     bool useAuthorAlpha = false)
     -> std::optional<BehaviorProperty>;
 
 [[nodiscard]] auto readStepProperty(const json::Reader& reader, core::Diagnostics& diagnostics)
@@ -87,16 +90,17 @@ void addError(core::Diagnostics& diagnostics, const core::Error& error, std::str
 [[nodiscard]] auto readComponentVersion(const json::Reader& reader, core::Diagnostics& diagnostics)
     -> bool;
 
+[[nodiscard]] auto parseStaticComponents(const json::Value& value, std::string path,
+                                         const ChartLimits& limits, core::Diagnostics& diagnostics,
+                                         bool concreteObject, bool candidate)
+    -> std::optional<ObjectComponents>;
+
 [[nodiscard]] auto parseComponents(const json::Value& value, std::string path,
                                    const ChartLimits& limits, core::Diagnostics& diagnostics,
                                    bool concreteObject) -> std::optional<ObjectComponents>;
 
 [[nodiscard]] auto parseBehaviors(const json::Reader& reader, const ChartLimits& limits,
                                   core::Diagnostics& diagnostics) -> std::vector<ChartBehavior>;
-
-[[nodiscard]] auto parseEventBehaviors(const json::Reader& reader, const ChartLimits& limits,
-                                       core::Diagnostics& diagnostics)
-    -> std::vector<ChartBehavior>;
 
 [[nodiscard]] auto parseObjects(const json::Reader& reader,
                                 const std::map<std::string, json::Value>& templates,
@@ -107,7 +111,7 @@ void addError(core::Diagnostics& diagnostics, const core::Error& error, std::str
                                const ChartLimits& limits, core::Diagnostics& diagnostics)
     -> std::optional<ChartTiming>;
 
-[[nodiscard]] auto readCamera(const json::Reader& reader, core::Diagnostics& diagnostics)
-    -> CameraData;
+[[nodiscard]] auto readCamera(const json::Reader& reader, core::Diagnostics& diagnostics,
+                              bool candidate = false) -> CameraData;
 
 } // namespace cuexis::chart

@@ -29,7 +29,7 @@ date: 2026-11-23
 
 ## 1. 判定口径
 
-D-20 要求对仍正式支持的判定组合，使用发行时交付的同一份谱面或成品，从相同初始状态，按相同判定/计分设置和同一组带时间与顺序的输入，复现已发布规则约定的逐音符结果与结算（[architecture-design.md §D-20](../../../../stage_plans/active/stage-07-rr/architecture-design.md#d-20-旧谱判定兼容)）。
+D-20 要求对仍正式支持的判定组合，使用发行时交付的同一份谱面或成品，从相同初始状态，按相同判定/计分设置和同一组带时间与顺序的输入，复现已发布规则约定的逐音符结果与结算（[architecture-design.md §D-20](../../../../stage_plans/completed/stage-07-rr/architecture-design.md#d-20-旧谱判定兼容)）。
 
 本清单把证据分成四类，缺口按类登记：
 

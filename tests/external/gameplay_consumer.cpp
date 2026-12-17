@@ -1,5 +1,7 @@
 // Independent installed-tree consumer. No internal execution headers or test framework.
 #include <cuexis/playback/content_provider.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 #include <cuexis/playback/gameplay_candidate.hpp>
 #include <cuexis/playback/playback_session.hpp>
 #include <cuexis/playback/playback_source.hpp>
@@ -118,43 +120,42 @@ int main(int argc, char** argv) try {
     expect(sourceFound, "Installed sourceCode did not use the formal internal reason");
 
     auto provider = take(MemoryContentProvider::create({}));
-    auto source = take(PlaybackSource::fromGameplayPacked(
+    auto source = take(cuexis::playback::experimental::fromGameplayPacked(
         "installed-fixture", "compiled/main.packed", bytes, configuration, {}, provider,
         GameplayPrepareIntent::GameplayOnly));
     PlaybackSession session{{.version = 1, .ids = {}}};
-    const auto owner = take(session.executionOwnerState());
-    expect(owner.sessionScope != 0 && !owner.fence, "Installed owner status is invalid");
-    expect(!session.releaseExecutionFence(ExecutionFence{}, {}),
-           "Installed SDK accepted an invalid fence");
-    expect(!session.pauseExecutionStep({}, 0), "Installed SDK accepted an unbound Pause");
-    PreparedPlayback empty;
-    expect(!empty.materializePresentation({}, {}, 1, 1, 1),
-           "Installed SDK materialized an empty candidate");
+    expect(take(session.state()) == SessionState::Empty, "New session is not empty");
+    expect(!session.commit(PreparedPlayback{}), "Empty candidate committed");
+    expect(take(session.state()) == SessionState::Empty, "Rejected commit changed state");
     auto prepared = take(session.prepareLoad(std::move(source), PlaybackMode::ChartClock));
     take(session.commit(std::move(prepared)));
-    expect(take(take(session.queryGameplay()).factCount()) == 0, "Unexpected initial Fact");
+    expect(take(take(cuexis::playback::experimental::queryGameplay(session)).factCount()) == 0,
+           "Unexpected initial Fact");
     const GameplayInput event{
         {5}, 1, GameplayInputAction::Press, "lane.one", "domain.binding.one", "keyboard", {}};
-    const auto initialResult = take(session.queryGameplay());
+    const auto initialResult = take(cuexis::playback::experimental::queryGameplay(session));
     const GameplayInput conflicting[] = {
         event,
         {{5}, 2, GameplayInputAction::Release, "lane.one", "domain.binding.one", "keyboard", {}}};
-    const auto rejected = session.submitGameplay(conflicting);
+    const auto rejected = cuexis::playback::experimental::submitGameplay(session, conflicting);
     expect(!rejected && rejected.error().code() == "judgement.input.same_tick_collision",
            "Installed collision reason differs");
-    expect(take(initialResult.sameResult(take(session.queryGameplay()))),
+    expect(take(initialResult.sameResult(
+               take(cuexis::playback::experimental::queryGameplay(session)))),
            "Rejected batch changed the full result");
-    take(session.submitGameplay(std::span{&event, 1}));
-    const auto pending = take(session.snapshotGameplay());
-    take(session.advanceGameplay({5}, {5}, {5, 0, 0}));
-    expect(take(take(session.queryGameplay()).factCount()) == 0, "Exact H bypassed F(H)");
-    take(session.advanceGameplay({20}, {20}, {20, 0, 0}));
-    const auto golden = take(session.queryGameplay());
+    take(cuexis::playback::experimental::submitGameplay(session, std::span{&event, 1}));
+    const auto pending = take(cuexis::playback::experimental::snapshotGameplay(session));
+    take(cuexis::playback::experimental::advanceGameplay(session, {5}, {5}, {5, 0, 0}));
+    expect(take(take(cuexis::playback::experimental::queryGameplay(session)).factCount()) == 0,
+           "Exact H bypassed F(H)");
+    take(cuexis::playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 0}));
+    const auto golden = take(cuexis::playback::experimental::queryGameplay(session));
     const auto score = take(golden.score());
     expect(score.score == 2 && score.combo == 1 && score.hits == 1 && score.misses == 0,
            "Manual Hit golden differs");
-    auto replay = take(session.archiveGameplay());
-    const auto evaluation = take(session.evaluateGameplayReplay(replay));
+    auto replay = take(cuexis::playback::experimental::archiveGameplay(session));
+    const auto evaluation =
+        take(cuexis::playback::experimental::evaluateGameplayReplay(session, replay));
     expect(evaluation.evidenceValid && take(golden.sameResult(evaluation.result)),
            "Complete Replay differs");
     const GameplayCodecBudget budget{1024 * 1024, 100, 100000, true};
@@ -170,17 +171,20 @@ int main(int argc, char** argv) try {
            "Installed Replay Reader accepted revision1");
     expect(!oldSnapshot && oldSnapshot.error().code() == "codec.version_unsupported",
            "Installed Snapshot Reader accepted revision1");
-    expect(take(golden.sameResult(take(session.queryGameplay()))),
+    expect(take(golden.sameResult(take(cuexis::playback::experimental::queryGameplay(session)))),
            "Failed Reader modified session result");
     auto archive = take(GameplayReplay::fromBytes(take(replay.toBytes()), content, budget));
     auto snapshot = take(GameplaySnapshot::fromBytes(take(pending.toBytes()), content, budget));
-    const auto checkpoint = take(session.checkpointGameplay(archive, {20}));
-    take(session.seekGameplay(archive, {20}, take(archive.cutAt({20})), std::span{&checkpoint, 1},
-                              {20}, {20, 0, 1}));
-    expect(take(golden.sameResult(take(session.queryGameplay()))), "Certified Seek differs");
-    take(session.restoreGameplay(snapshot, {0}, {0, 0, 2}));
-    const auto restoredResult = take(session.queryGameplay());
-    const auto unavailableHistory = session.archiveGameplay();
+    const auto checkpoint =
+        take(cuexis::playback::experimental::checkpointGameplay(session, archive, {20}));
+    take(cuexis::playback::experimental::seekGameplay(session, archive, {20},
+                                                      take(archive.cutAt({20})),
+                                                      std::span{&checkpoint, 1}, {20}, {20, 0, 1}));
+    expect(take(golden.sameResult(take(cuexis::playback::experimental::queryGameplay(session)))),
+           "Certified Seek differs");
+    take(cuexis::playback::experimental::restoreGameplay(session, snapshot, {0}, {0, 0, 2}));
+    const auto restoredResult = take(cuexis::playback::experimental::queryGameplay(session));
+    const auto unavailableHistory = cuexis::playback::experimental::archiveGameplay(session);
     expect(!unavailableHistory &&
                unavailableHistory.error().code() == "judgement.session.operation_state_invalid",
            "Restored owning state fabricated a complete Replay journal");
@@ -196,21 +200,23 @@ int main(int argc, char** argv) try {
                operationContext[3].value == "session" && operationContext[4].key == "field.path" &&
                operationContext[4].value == "query" && !unavailableHistory.error().cause(),
            "Restored archive rejection lost complete metadata");
-    expect(take(restoredResult.sameResult(take(session.queryGameplay()))),
+    expect(take(restoredResult.sameResult(
+               take(cuexis::playback::experimental::queryGameplay(session)))),
            "Unavailable journal query changed restored owning state");
 
-    take(session.advanceGameplay({20}, {20}, {20, 0, 2}));
-    expect(take(golden.sameResult(take(session.queryGameplay()))),
+    take(cuexis::playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 2}));
+    expect(take(golden.sameResult(take(cuexis::playback::experimental::queryGameplay(session)))),
            "Pending Snapshot reconstruction differs");
-    take(session.controlGameplay(GameplayControl::Pause));
-    expect(!session.submitGameplay(std::span{&event, 1}), "Paused submit accepted");
-    take(session.controlGameplay(GameplayControl::Resume));
-    take(session.controlGameplay(GameplayControl::Stop));
-    take(session.controlGameplay(GameplayControl::Resume));
-    take(session.advanceGameplay({20}, {20}, {20, 0, 2}));
-    expect(take(take(session.queryGameplay()).score()).misses == 1,
+    take(cuexis::playback::experimental::controlGameplay(session, GameplayControl::Pause));
+    expect(!cuexis::playback::experimental::submitGameplay(session, std::span{&event, 1}),
+           "Paused submit accepted");
+    take(cuexis::playback::experimental::controlGameplay(session, GameplayControl::Resume));
+    take(cuexis::playback::experimental::controlGameplay(session, GameplayControl::Stop));
+    take(cuexis::playback::experimental::controlGameplay(session, GameplayControl::Resume));
+    take(cuexis::playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 2}));
+    expect(take(take(cuexis::playback::experimental::queryGameplay(session)).score()).misses == 1,
            "Explicit zero-input Gameplay lost Miss");
-    take(session.controlGameplay(GameplayControl::Reset));
+    take(cuexis::playback::experimental::controlGameplay(session, GameplayControl::Reset));
     take(session.unload());
     expect(take(golden.score()).score == 2 && replay.valid() && snapshot.valid() &&
                checkpoint.valid(),
@@ -219,28 +225,33 @@ int main(int argc, char** argv) try {
     auto faultConfiguration = configuration;
     faultConfiguration.maximumScore = 1;
     auto faultProvider = take(MemoryContentProvider::create({}));
-    auto faultSource = take(PlaybackSource::fromGameplayPacked(
+    auto faultSource = take(cuexis::playback::experimental::fromGameplayPacked(
         "installed-fault-fixture", "compiled/main.packed", bytes, faultConfiguration, {},
         faultProvider, GameplayPrepareIntent::GameplayOnly));
     PlaybackSession faultSession;
     take(faultSession.load(std::move(faultSource), PlaybackMode::ChartClock));
-    take(faultSession.submitGameplay(std::span{&event, 1}));
-    const auto failedAdvance = faultSession.advanceGameplay({20}, {20}, {20, 0, 0});
+    take(cuexis::playback::experimental::submitGameplay(faultSession, std::span{&event, 1}));
+    const auto failedAdvance =
+        cuexis::playback::experimental::advanceGameplay(faultSession, {20}, {20}, {20, 0, 0});
     expect(!failedAdvance && failedAdvance.error().code() == "ruleset.transaction_failed",
            "Installed real Fold failure differs");
-    const auto faultReceipt = take(faultSession.gameplayAdvanceReceipt());
+    const auto faultReceipt =
+        take(cuexis::playback::experimental::gameplayAdvanceReceipt(faultSession));
     expect(faultReceipt.error.has_value(), "Installed fault receipt lost error");
     expectSameError(*faultReceipt.error, failedAdvance.error());
     expect(faultReceipt.admitted && faultReceipt.faultStage == GameplayFaultStage::Fold &&
                !faultReceipt.publicationFailureStage && !faultReceipt.runtimeUpdated &&
                faultReceipt.sealedFacts == 1 && faultReceipt.publishableFacts == 0,
            "Installed fault receipt lost execution phase or sealed prefix");
-    const auto faultResult = take(faultSession.queryGameplay());
-    auto faultArchive = take(faultSession.archiveGameplay());
-    const auto faultEvaluation = take(faultSession.evaluateGameplayReplay(faultArchive));
+    const auto faultResult = take(cuexis::playback::experimental::queryGameplay(faultSession));
+    auto faultArchive = take(cuexis::playback::experimental::archiveGameplay(faultSession));
+    const auto faultEvaluation =
+        take(cuexis::playback::experimental::evaluateGameplayReplay(faultSession, faultArchive));
     expect(faultEvaluation.evidenceValid && take(faultResult.sameResult(faultEvaluation.result)),
            "Installed full fault Replay differs");
-    expectSameError(*take(faultSession.gameplayAdvanceReceipt()).error, failedAdvance.error());
+    expectSameError(
+        *take(cuexis::playback::experimental::gameplayAdvanceReceipt(faultSession)).error,
+        failedAdvance.error());
     std::ifstream realtimeFile{argv[2], std::ios::binary | std::ios::ate};
     const auto realtimeSize = realtimeFile.tellg();
     expect(realtimeFile && realtimeSize >= 0 && realtimeSize < 16 * 1024 * 1024,
@@ -258,14 +269,14 @@ int main(int argc, char** argv) try {
     realtimeConfiguration.engine[5] = "late.window.batch.v1";
     realtimeConfiguration.enabledCapabilities = {"cuexis.gameplay.rpa.v1"};
     auto realtimeProvider = take(MemoryContentProvider::create({}));
-    auto realtimeSource = take(PlaybackSource::fromGameplayPacked(
+    auto realtimeSource = take(cuexis::playback::experimental::fromGameplayPacked(
         "installed-realtime", "compiled/main.packed", realtimeBytes, realtimeConfiguration, {},
         realtimeProvider, GameplayPrepareIntent::GameplayOnly));
     PlaybackSession realtime;
     take(realtime.load(std::move(realtimeSource), PlaybackMode::ChartClock));
     const GameplayExecutionContext context{7, 1, 1};
-    take(realtime.beginRealtimeGameplay({1000, 100, 64, "", true}, realtimeMapping, context,
-                                        "installed.clock"));
+    take(cuexis::playback::experimental::beginRealtimeGameplay(
+        realtime, {1000, 100, 64, "", true}, realtimeMapping, context, "installed.clock"));
     const ClockObservation clock{"installed.clock",
                                  1,
                                  1,
@@ -280,22 +291,26 @@ int main(int argc, char** argv) try {
                                  false,
                                  false,
                                  false};
-    expect(take(realtime.requestGameplayAdvance({context, 1, 0, {20}}, clock, 0)).disposition ==
-               GameplayAdvanceDisposition::Waiting,
+    expect(take(cuexis::playback::experimental::requestGameplayAdvance(
+                    realtime, {context, 1, 0, {20}}, clock, 0))
+                   .disposition == GameplayAdvanceDisposition::Waiting,
            "Realtime request did not wait");
-    take(realtime.deliverGameplayCapture(
-        {context, 0, GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{event, 0}}}}, clock, 0));
-    take(realtime.deliverGameplayCapture({context, 1, GameplayCapturePrefix{{21}}}, clock, 1));
-    expect(take(realtime.queryGameplayAdvance(1)).disposition ==
+    take(cuexis::playback::experimental::deliverGameplayCapture(
+        realtime, {context, 0, GameplayClosedBatch{{5}, {6}, 0, 0, 1, 1, {{event, 0}}}}, clock, 0));
+    take(cuexis::playback::experimental::deliverGameplayCapture(
+        realtime, {context, 1, GameplayCapturePrefix{{21}}}, clock, 1));
+    expect(take(cuexis::playback::experimental::queryGameplayAdvance(realtime, 1)).disposition ==
                GameplayAdvanceDisposition::Executed,
            "Verified realtime prefix did not execute");
-    const auto realtimeResult = take(realtime.queryGameplay());
+    const auto realtimeResult = take(cuexis::playback::experimental::queryGameplay(realtime));
     expect(take(realtimeResult.score()).score == 2, "Realtime score differs");
-    const auto realtimeArchive = take(realtime.archiveGameplay());
-    expect(take(realtimeResult.sameResult(
-               take(realtime.evaluateGameplayReplay(realtimeArchive)).result)),
-           "Realtime full Replay differs");
-    const auto realtimeSnapshot = take(realtime.snapshotGameplay());
+    const auto realtimeArchive = take(cuexis::playback::experimental::archiveGameplay(realtime));
+    expect(
+        take(realtimeResult.sameResult(
+            take(cuexis::playback::experimental::evaluateGameplayReplay(realtime, realtimeArchive))
+                .result)),
+        "Realtime full Replay differs");
+    const auto realtimeSnapshot = take(cuexis::playback::experimental::snapshotGameplay(realtime));
     expect(std::to_integer<unsigned>(take(realtimeSnapshot.toBytes())[8]) == 3,
            "Realtime Snapshot did not use revision 3");
     take(realtime.unload());

@@ -1,6 +1,10 @@
+#include "playback_candidate_access.hpp"
 // PlaybackSession gameplay commands: the gameplay session, its projection and the publication.
 
+#include "playback_session_gameplay_hooks.hpp"
 #include "playback_session_internal.hpp"
+
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 // Seek entry points and the public/private gameplay translators they share with the realtime
 // unit. Their declarations live in playback_session_internal.hpp.
@@ -8,27 +12,28 @@
 namespace cuexis::playback {
 
 #if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
-auto PlaybackSession::seekGameplay(const GameplayReplay& a, GameplayTick h,
-                                   GameplayPresentationTick t, const RuntimeFrame& frame)
-    -> core::Result<void> {
-    if (auto guard = gameplayWriteGuard(); !guard)
+auto detail::CandidateAccess::seekGameplay(PlaybackSession& self, const GameplayReplay& a,
+                                           GameplayTick h, GameplayPresentationTick t,
+                                           const RuntimeFrame& frame) -> core::Result<void> {
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
     const auto* archive = detail::GameplayAccess::replay(a);
     if (!archive)
         return core::unexpected(gameplayError("Empty Replay"));
     const auto cut = judgement::replayCutAt(archive->archive, judgement::Tick{h.value});
-    return seekGameplay(a, h, {cut.completeRecords, publicTick(cut.partialHorizon)}, {}, t, frame);
+    return seekGameplay(self, a, h, {cut.completeRecords, publicTick(cut.partialHorizon)}, {}, t,
+                        frame);
 }
-auto PlaybackSession::seekGameplay(const GameplayReplay& a, GameplayTick h,
-                                   const GameplayReplayCut& cut,
-                                   std::span<const GameplayCheckpoint> checkpoints,
-                                   GameplayPresentationTick t, const RuntimeFrame& frame)
+auto detail::CandidateAccess::seekGameplay(PlaybackSession& self, const GameplayReplay& a,
+                                           GameplayTick h, const GameplayReplayCut& cut,
+                                           std::span<const GameplayCheckpoint> checkpoints,
+                                           GameplayPresentationTick t, const RuntimeFrame& frame)
     -> core::Result<void> try {
-    if (auto guard = gameplayWriteGuard(); !guard)
+    if (auto guard = gameplayWriteGuard(self); !guard)
         return guard;
-    SessionOperation operation{state_->operationActive};
+    SessionOperation operation{self.state_->operationActive};
     const auto* archive = detail::GameplayAccess::replay(a);
-    if (!archive || !state_->gameplay)
+    if (!archive || !self.state_->gameplay)
         return core::unexpected(gameplayError("Replay or active Gameplay absent"));
     // Reuse the active run's validated identity and construct one independent Seek candidate.
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
@@ -39,7 +44,7 @@ auto PlaybackSession::seekGameplay(const GameplayReplay& a, GameplayTick h,
     {
         using Phase = internal::execution_diagnostics::rpa::SeekPhase;
         using Work = internal::execution_diagnostics::rpa::SeekWork;
-        const auto* content = detail::GameplayAccess::content(state_->gameplayContent);
+        const auto* content = detail::GameplayAccess::content(self.state_->gameplayContent);
         if (content != nullptr) {
             const auto& prepared = content->capsule.gameplay;
             internal::execution_diagnostics::rpa::seekSet(
@@ -94,8 +99,8 @@ auto PlaybackSession::seekGameplay(const GameplayReplay& a, GameplayTick h,
         &internal::execution_diagnostics::rpa::SeekWork::actualRecords,
         static_cast<std::uint64_t>(cut.completeRecords));
 #endif
-    auto candidate = state_->gameplay->forkForSeek(archive->archive, judgement::Tick{h.value},
-                                                   internalCut, certificates);
+    auto candidate = self.state_->gameplay->forkForSeek(archive->archive, judgement::Tick{h.value},
+                                                        internalCut, certificates);
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     using CandidatePhase = internal::execution_diagnostics::rpa::SeekPhase;
     using CandidateWork = internal::execution_diagnostics::rpa::SeekWork;
@@ -133,31 +138,32 @@ auto PlaybackSession::seekGameplay(const GameplayReplay& a, GameplayTick h,
         static_cast<std::uint64_t>(projection.facts.size()));
     internal::execution_diagnostics::rpa::seekSet(
         PublishPhase::s5PublishSwap, &PublishWork::copyAllocations, 1); // owning session
-    internal::execution_diagnostics::rpa::seekSet(
-        PublishPhase::s5PublishSwap, &PublishWork::oldOwnersRetained, state_->gameplay ? 1 : 0);
     internal::execution_diagnostics::rpa::seekSet(PublishPhase::s5PublishSwap,
-                                                  &PublishWork::releases, state_->gameplay ? 1 : 0);
+                                                  &PublishWork::oldOwnersRetained,
+                                                  self.state_->gameplay ? 1 : 0);
+    internal::execution_diagnostics::rpa::seekSet(
+        PublishPhase::s5PublishSwap, &PublishWork::releases, self.state_->gameplay ? 1 : 0);
 #endif
     if (auto published =
-            detail::GameplayPublicationAccess::publish(*this, *replacement, t, frame, false, true);
+            detail::GameplayPublicationAccess::publish(self, *replacement, t, frame, false, true);
         !published)
         return published;
-    if (state_->executionScheduler)
-        state_->pendingRetiredRequestFloor =
-            state_->executionScheduler->retentionProgress().lastAcceptedId;
-    state_->executionScheduler.reset();
-    state_->realtimeClock.reset();
-    state_->executionContext.reset();
-    state_->realtimeWasStarted = false;
-    state_->gameplay.swap(replacement);
+    if (self.state_->executionScheduler)
+        self.state_->pendingRetiredRequestFloor =
+            self.state_->executionScheduler->retentionProgress().lastAcceptedId;
+    self.state_->executionScheduler.reset();
+    self.state_->realtimeClock.reset();
+    self.state_->executionContext.reset();
+    self.state_->realtimeWasStarted = false;
+    self.state_->gameplay.swap(replacement);
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     s5.finish();
 #endif
-    state_->gameplayState = q->kernelView().rpa && q->kernelView().rpa->paused
-                                ? GameplayState::Paused
-                                : GameplayState::Running;
-    state_->gameplayReceipt.reset();
-    state_->bumpGeneration();
+    self.state_->gameplayState = q->kernelView().rpa && q->kernelView().rpa->paused
+                                     ? GameplayState::Paused
+                                     : GameplayState::Running;
+    self.state_->gameplayReceipt.reset();
+    self.state_->bumpGeneration();
     return {};
 } catch (...) {
     return core::unexpected(gameplayError("Gameplay Seek allocation failed"));
@@ -167,10 +173,9 @@ auto internalContext(GameplayExecutionContext c) -> judgement::RpaContext {
     return {c.sessionScope, c.clockSegment, c.runEpoch};
 }
 auto canonicalOccurrence(const GameplayOccurrence& occurrence,
-                         const judgement::SessionConfiguration& config)
+                         const judgement::InputMappingProfile& mapping)
     -> core::Result<judgement::CanonicalInput> try {
     const auto& input = occurrence.input;
-    const auto mapping = config.inputMapping.view();
     if (input.crossedSamplingGap || input.reconnected || input.droppedSamples)
         return core::unexpected(core::Error{"host.rpa.capture_gap", "Capture continuity lost"});
     if (input.sourceClass != mapping.sourceClass.token() ||
@@ -199,6 +204,34 @@ auto canonicalOccurrence(const GameplayOccurrence& occurrence,
 } catch (...) {
     return core::unexpected(gameplayError("Occurrence normalization allocation failed"));
 }
+auto canonicalOccurrence(const GameplayOccurrence& occurrence,
+                         const judgement::SessionConfiguration& config)
+    -> core::Result<judgement::CanonicalInput> {
+    return canonicalOccurrence(occurrence, config.inputMapping.view());
+}
+auto canonicalOccurrence(const GameplayOccurrence& occurrence, const GameplayConfiguration& config)
+    -> core::Result<judgement::CanonicalInput> try {
+    auto source = judgement::SourceClass::fromToken(config.sourceClass);
+    if (!source)
+        return core::unexpected(detail::projectGameplayError(std::move(source.error())));
+    judgement::InputMappingProfile mapping{config.mappingId, config.mappingVersion, *source, {}};
+    for (const auto& domain : config.domains) {
+        auto scale =
+            judgement::RationalDuration::create(domain.scale.numerator, domain.scale.denominator);
+        if (!scale)
+            return core::unexpected(detail::projectGameplayError(std::move(scale.error())));
+        mapping.domains.push_back(
+            {domain.id,
+             {*scale, domain.minimum, domain.maximum,
+              domain.inclusive ? judgement::AmountBoundaryPolicy::inclusive
+                               : judgement::AmountBoundaryPolicy::exclusive}});
+    }
+    if (auto valid = judgement::validateInputMapping(mapping); !valid)
+        return core::unexpected(detail::projectGameplayError(std::move(valid.error())));
+    return canonicalOccurrence(occurrence, mapping);
+} catch (...) {
+    return core::unexpected(gameplayError("Occurrence normalization allocation failed"));
+}
 auto publicDecision(const judgement::AdvanceDecision& decision) -> GameplayAdvanceDecision {
     const auto& r = decision.request;
     return {
@@ -220,6 +253,22 @@ auto publicDecision(const judgement::AdvanceDecision& decision) -> GameplayAdvan
         decision.error ? std::optional<core::Error>{detail::projectGameplayError(*decision.error)}
                        : std::nullopt};
 }
+
+// Both experimental overloads use the build-only candidate implementation.
+namespace experimental {
+auto seekGameplay(PlaybackSession& session, const GameplayReplay& replay, GameplayTick tick,
+                  GameplayPresentationTick presentationTick, const RuntimeFrame& frame)
+    -> core::Result<void> {
+    return detail::CandidateAccess::seekGameplay(session, replay, tick, presentationTick, frame);
+}
+auto seekGameplay(PlaybackSession& session, const GameplayReplay& replay, GameplayTick tick,
+                  const GameplayReplayCut& cut, std::span<const GameplayCheckpoint> checkpoints,
+                  GameplayPresentationTick presentationTick, const RuntimeFrame& frame)
+    -> core::Result<void> {
+    return detail::CandidateAccess::seekGameplay(session, replay, tick, cut, checkpoints,
+                                                 presentationTick, frame);
+}
+} // namespace experimental
 #endif
 
 } // namespace cuexis::playback

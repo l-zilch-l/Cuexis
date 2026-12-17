@@ -185,6 +185,7 @@ struct GameplayConfigurationDecodeBudget final {
     decodeGameplayConfiguration(std::string_view, GameplayConfigurationDecodeBudget)
         -> core::Result<GameplayConfiguration>;
 namespace detail {
+struct CandidateAccess;
 struct GameplayContentStorage;
 struct GameplayResultStorage;
 struct GameplayReplayStorage;
@@ -220,6 +221,7 @@ class CUEXIS_PLAYBACK_API GameplayContent final {
 
   private:
     friend struct detail::GameplayAccess;
+    friend struct detail::CandidateAccess;
     friend class PlaybackSession;
     std::shared_ptr<const detail::GameplayContentStorage> storage_;
 };

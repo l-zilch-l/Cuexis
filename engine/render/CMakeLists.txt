@@ -11,7 +11,6 @@ target_sources(cuexis_render
         BASE_DIRS include
         FILES
             include/cuexis/render/camera_component.hpp
-            include/cuexis/render/render_backend.hpp
             include/cuexis/render/render_scene.hpp
             include/cuexis/render/renderable_component.hpp
 )

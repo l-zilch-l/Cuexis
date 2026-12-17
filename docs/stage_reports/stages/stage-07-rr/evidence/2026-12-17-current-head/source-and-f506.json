@@ -1,0 +1,722 @@
+{
+  "source": {
+    "head": "22fe33f339a9b8599a709180afabda19baea13ab",
+    "tree": "aa738da1a5f53a5d960acce0f77007aa8c6d178a"
+  },
+  "baseline": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+  "commit_delta_after_baseline": [
+    "22fe33f3 fix(playback): migrate consumers and guard interrupted playback",
+    "947ff704 docs(rr): attach verified matrix for owner decision"
+  ],
+  "identity_method": "Working-tree SHA256 after git diff HEAD excluding docs was empty. Check all code deltas from e98ea2b9 against direct-migration and overlay; superseded Player inputs are not represented as original five-run results.",
+  "changed_files": {
+    "app/execution_host/host_candidate.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "03bace2d5b35e0c826a5c3c3f0fab18dd4552bd18d59a29566cbe7704f18554d"
+    },
+    "app/execution_host/host_protocol.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "7ab9fe6b1ef34f2bd57927603d3db99c9eecf89f5d0eb7091e6f3abf63740199"
+    },
+    "app/execution_host/session_worker_dispatch.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0feb036bea89a306859dcf7dddbc0ac6721de0289532599b6f80dc234727cdd2"
+    },
+    "app/player/src/execution_host.hpp": {
+      "source": "player_followup",
+      "sha256": "12d93f3b46b88abf0b55bbd8251b2ff9645b333033d5ca3f5ea613eb9899534a"
+    },
+    "app/player/src/execution_host_frame.cpp": {
+      "source": "player_followup",
+      "sha256": "f4e64361698854e67d6e7169c04349da1b9680711a3af182951860072e89dc99"
+    },
+    "app/player/src/player_app.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0dccb2b6b03d63019e1b15fe607a0a6dd2e82e4006089b4a89caa6eb8ef3e8d3"
+    },
+    "app/player/src/player_control.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "14f35daa9a723fdd33f75fe21d8b971ab39b6269fce6126ee969af618c21ec4a"
+    },
+    "app/player/src/player_control.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "14a852e6cf2271144594dd84777454293047786d832d995a0cd0568a54cf6a34"
+    },
+    "app/player/src/player_control_transaction.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "4e342a3ccd94b6e8af37e15a91147c3b22568bbd4568cc01c9767711e7f168e6"
+    },
+    "app/player/src/player_execution.cpp": {
+      "source": "player_followup",
+      "sha256": "6fb3183e48b0f81bf3be94fc4a20168dd6aebb223fa410cd49150b8b41fb3e5f"
+    },
+    "app/player/src/player_gameplay.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "5404dd3ef27d1cafdf642d1e94293327be324d78f3c50d26a30b4d8af0f1ccbd"
+    },
+    "app/player/src/player_gameplay.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "2fa4413e4bea9a158a55e2e63451cd3afb46648fa6e807d9c9e02c62f1be82e7"
+    },
+    "app/player/src/player_smoke.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "a6dde9dd0e610dd090d73b2362a9e035c92c79f375fc3bbd16a0505abecf753d"
+    },
+    "app/player_support/include/cuexis/player_support/audio_device_profile.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "861ef409604538834c844b1a766fd813de08949b96f4a3b020f3eeb70437988a"
+    },
+    "app/player_support/src/audio_device_profile.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "c32400b4225e6bb54dc40d69bb8d054ddad28c0bb452cd57e1b802656a4df81f"
+    },
+    "cmake/VerifyArchitecture.cmake": {
+      "source": "changed_sources_sha256",
+      "sha256": "e6cde694f5a5fd5d990c6cf4d9da357654de5c8d213fe9bdc4f20dbdf847216c"
+    },
+    "cmake/VerifySdkFacadeCompat.cmake": {
+      "source": "changed_sources_sha256",
+      "sha256": "6708ed370076db8ea01eaae11ad3352febcc7f1d9c0afa083c61bde79fee68c3"
+    },
+    "cmake/VerifySharedExports.cmake": {
+      "source": "changed_sources_sha256",
+      "sha256": "e76e6801c91557343dbb36042682b5eb73a30032e20f69576bf47281f5fa92c3"
+    },
+    "engine/chart/src/chart_v4_loader.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "68e31a1660d07c82a7c8e9538ff7a075902164bbc943c289038c65937ef1d900"
+    },
+    "engine/chart/src/chart_v4_resolver.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "7342d474f37492e6714317a39b563946bb953488c58fd403b2a4cf7276988f59"
+    },
+    "engine/chart/src/chart_writer.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "3e5b3a4331cdce2ec16cb60f542bc707e63c6e0c80c3e483cc115e75d298f01c"
+    },
+    "engine/chart/src/chart_writer_internal.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "134ba28e82d1243f5adba86328ca2e2eb2719ecd759b7ec1e19a09563206fb3c"
+    },
+    "engine/judgement/include/cuexis/judgement/kernel_types.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "6faea06ec2d0b0eff61cb5623dd0bf8b6b3624cd3f8437298f71203a8db3313b"
+    },
+    "engine/judgement/include/cuexis/judgement/timebase.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "11d08721f8816abc7ac4fc4a9407fa4370eb4c2d8b75af0c29e67cfd9783c028"
+    },
+    "engine/judgement/src/timebase.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "857e8ce7441d70c4cacbfabd1e70395f3482485279e9b09a1c0dc86113efe259"
+    },
+    "engine/judgement/src/timebase_detail.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "b3247797afa58abee0bdec61405b75be08b014a7d6a1b69b0467766a7c6240c0"
+    },
+    "engine/judgement_compile/CMakeLists.txt": {
+      "source": "changed_sources_sha256",
+      "sha256": "28c7e9dff4ef769372e22053097ec3e7c0ccd0d89f75fe3cca4d500eaa209f15"
+    },
+    "engine/judgement_compile/include/cuexis/judgement/compile/legacy_beat_mapping.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "96e2a1674e3f691957ef8a074738d0d61c14732984a44da8f3e6c689a66c08ce"
+    },
+    "engine/judgement_compile/src/legacy_beat_mapping.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "23a9f6c0900a5873d41a882847eba0635985f177cf1bd452308de00918d3a602"
+    },
+    "engine/playback/include/cuexis/playback/execution_control.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "799864436f3348a99ab00f582a66d5f0485c27c1793b6ec8e398d6e32ed28dd3"
+    },
+    "engine/playback/include/cuexis/playback/gameplay_candidate.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "74d2240ee5755fbd014ebaeca29735ff6d083bc1e336594d438843b55e668a57"
+    },
+    "engine/playback/include/cuexis/playback/playback_session.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "b9547a25dfc3e4cf7231b58e8f2441f779466097906ad28a0a4c004e9e818286"
+    },
+    "engine/playback/include/cuexis/playback/playback_source.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "c24044e0accd55bd4b171b177c08cd7cba81389d6d40d50038a2ed9000da6697"
+    },
+    "engine/playback/include/cuexis/playback/presentation.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0b8b77325ab626f60004a1b1f7b3399926f0b329226fb672d2afc7594f7daa25"
+    },
+    "engine/playback/internal/cuexis/playback/execution_host_access.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "01929b0c83ea5884015f9da6d90d6c38e4e34bd14d8238cddf0798f9b2082a71"
+    },
+    "engine/playback/internal/cuexis/playback/prepared_presentation_access.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "33b2884de1ef3f6768527d5751cd11c9269b53988a9caf0f41a512311fbfc29d"
+    },
+    "engine/playback/internal/cuexis/playback/source_credential_access.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "6410bbda851cd643aed0f08ab77e0f3613f0708300330fdeee09a24b6bcf9744"
+    },
+    "engine/playback/src/gameplay_entry_internal.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "00dfcf50d6bb2aa8828e6f31065d32f052808fdfc3ee80b939a14b44b3e9e1cf"
+    },
+    "engine/playback/src/gameplay_internal.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "6dbc51aaa5d98e471eb68f0a4e75e617dc54ae926ba120e73bd4cff83e6e3e75"
+    },
+    "engine/playback/src/playback_candidate_access.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "f1f1f9b9e0e9db32884fb2333bf1c789dba760254fb536bd2c3651c17782ebb1"
+    },
+    "engine/playback/src/playback_candidate_internal.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0cc5821bdb2b073b5e133824cbe79a0363f7f7cdb146f7b3a7f566592d6fd308"
+    },
+    "engine/playback/src/playback_session.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "32c60bccf5734d83a75489acca4116916c02aae9c18ecff03e6095cd17bacac9"
+    },
+    "engine/playback/src/playback_session_execution.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "82fb49857371bad90731a4ced1ee5e4d3c7886a36cbc9874301cb04426a08d79"
+    },
+    "engine/playback/src/playback_session_execution_host_access.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "94c9df74d1712d20580879af464ba13a89e36b7fd4fc8cd6529d8176561c9439"
+    },
+    "engine/playback/src/playback_session_gameplay.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "702c10b2fbb03335c1956a6836f393c645a8020ae4e8ac7db0d0cedba5faa045"
+    },
+    "engine/playback/src/playback_session_gameplay_seek.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "4e0ccc66cc22485958c0fd5f581e3132b420c7bc6f89fdc69a5a0599be046c75"
+    },
+    "engine/playback/src/playback_session_internal.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "09f41fb28252ae67e8d2ab0f4eb9737485d269e8036e15742b9a68439281f89d"
+    },
+    "engine/playback/src/playback_session_prepared.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "4fcd78154f28c0589575b1f166d89d0c657214eb1526e845b627a1b0f793396a"
+    },
+    "engine/playback/src/playback_session_realtime.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "242a26fab3f24a423c428fca6da9817c2a1d968a6fdf16d273ece9e8ee3f6280"
+    },
+    "engine/playback/src/playback_source_gameplay.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "93da1852ecc9416412b4686f7fa66d64acd99c44852d05a4fd42eb6cf5828e7a"
+    },
+    "engine/playback/src/playback_source_state.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0a6d07fb4bb178d8b39d8fcdd39e038965bfaa9c9aad9c560a86ce487fb5a896"
+    },
+    "engine/presentation_renderer/CMakeLists.txt": {
+      "source": "changed_sources_sha256",
+      "sha256": "50772c724806c4e1e74636395b30402383cb628a1e2b53f1bba2767b596b77e1"
+    },
+    "engine/presentation_renderer/src/presentation_renderer.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "d470f1439a6dd3a8ecb7064e37b0ba08c0bf6f703a639f88da4cf7b84efebdf7"
+    },
+    "engine/render/CMakeLists.txt": {
+      "source": "changed_sources_sha256",
+      "sha256": "85cb8070d4cd6aae3e542741e4d23192e757f0780322bc53fe8854a1b77a8ab2"
+    },
+    "engine/render/include/cuexis/render/render_backend.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "removed"
+    },
+    "engine/render/include/cuexis/render/render_scene.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "1e16dba488a3ed481b214ce8bf17dddd5fbeb8ce2476f55da23aaece6a19a24f"
+    },
+    "engine/render_opengl/CMakeLists.txt": {
+      "source": "changed_sources_sha256",
+      "sha256": "a37644a6fe0744317b97c605ae0df4adfebe89edd8bf3d7e86eaa75989a1506c"
+    },
+    "engine/render_opengl/include/cuexis/render_opengl/open_gl_backend.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "6789adc6f2c65b41736ca1bf88bf9b5955d7b2db61cf1c37a8c1c42a7402c4fb"
+    },
+    "engine/render_opengl/internal/cuexis_internal/gl_delete_probe.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "bd7870bd30190567ec238896ce27a6a528ea57d937c123a34e175521f6d212c1"
+    },
+    "engine/render_opengl/internal/cuexis_internal/pixel_probe.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "f8894965a8af13e8a5311e1f557ce8e09b7ac50a4526209debc03bfe1561cd70"
+    },
+    "engine/render_opengl/src/open_gl_backend.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "e5170e1c221b8784bd6a68aefaf80198481691413643f7c38f17c4fadf988be1"
+    },
+    "engine/render_opengl/src/open_gl_presentation.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "d02fe9bea6b3e2c11624143166725c33a22edd98f7e2979cade44a333c620fad"
+    },
+    "engine/render_opengl/src/open_gl_presentation_frame.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "596463d6b7050e79fa590f719dff8542d4b82b844ff89672cfd5b67448211014"
+    },
+    "engine/runtime/include/cuexis/runtime/runtime_session.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0d479f4d458a90be01d9505dd3ca595e9248545f1672ee607bebf1e9f8c0c645"
+    },
+    "engine/runtime/src/runtime_session.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "96dacc7c5a469e73be461672afbf61ba3324cf1f51fe10225dbb32c1312fc9c6"
+    },
+    "engine/runtime/src/runtime_session_overrides.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "d9d64f6cd73047ad323f562f2dc3dcf51ea87e83ca8510df23613486546622bd"
+    },
+    "examples/reference_host/README.md": {
+      "source": "changed_sources_sha256",
+      "sha256": "cbfdbc1220dd4d5fd4a6d3e6eb8874a8d7d3a68e360b6b5a99378963c5a909e3"
+    },
+    "examples/reference_host/src/host_content.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "5b21554c09ce9da2aeec7afd23ddc51614940479fdea386a5aa808f3309b0da7"
+    },
+    "examples/reference_host/src/host_gameplay.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "d213df5850124c2ac267ea60e0ec096f44e8cd5d528b284293ace2c36b3ce1ad"
+    },
+    "examples/reference_host/src/host_realtime.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "e2b47601901fa57ff72cc3c421e4ca8d91e5f20d2740b882fc682d7463826f5f"
+    },
+    "examples/reference_host/src/host_runner.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "7aefa06028cde011a1608943e847093b4641bc468aea9f22ee3875f6e7c4e78d"
+    },
+    "examples/reference_host/src/host_runner_command.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "2ebf53e8b13a1c10ef2aca158a7e10f9e3b1ca634554b66163ef37c6fa3a8a29"
+    },
+    "examples/reference_host/tests/verify_operation_failure.cmake": {
+      "source": "changed_sources_sha256",
+      "sha256": "eceba1cd0758df52cb89924e648b0aad64ce4af16f74082937d7ab1154cc6b18"
+    },
+    "tests/cxc/gameplay_package_playback_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "1d407364d3abeddd2805068d125c1eb75775ac1fb16a4ed487e5b4d0c61194a9"
+    },
+    "tests/external/gameplay_consumer.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0f56e874d424278f53afdbbb81f801b8ccc96aad6f26ca8279c9d82a6021675b"
+    },
+    "tests/external/gameplay_facade_consumer.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0c63fbb3aa2018a1eb7b071d6a615e07e54a68c4b89e209501e2c2370574c533"
+    },
+    "tests/external/playback_abi_consumer.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "5e72cb43cf3ae9c1079d7160af087bc303a92b16ea0cada282ad854892a4d2f7"
+    },
+    "tests/judgement/execution_kernel_phase_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "02d7c95484a28f22cb106988bd5a4ccf851995acce02e7de07cdbf18883a13a3"
+    },
+    "tests/judgement/rr_timing_contract_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "c8a421668694f5fe0a89612c6655f6f736a43aeb2f70e38ef2c68bc201038d27"
+    },
+    "tests/judgement/timebase_mapping_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "c46a9cd5073d56f9c0955921fab98e06a75d8716180df61b52a47c2317dface0"
+    },
+    "tests/judgement/timebase_policy_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "adbe9556e0785d133760433a44f0569a4e7542e8f1b1405491edd89991ddb80c"
+    },
+    "tests/judgement/timebase_test_fixture.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "4f8076f31886e33d4f7f0d9e73f2dd62cea32c3bd245acfb33c7aed627b506dd"
+    },
+    "tests/pd/coherent_retirement_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "e4f644ae5aea8056e65474335c1b1bf2a8c5ac489b99a45049bc6146568ab629"
+    },
+    "tests/pd/measurement_method_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "aec6d2bd378449d441f8a3b226e4644fa3dc8346a8f1102ae86b738b50be4e16"
+    },
+    "tests/pd/pd5_capacity_probe.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "7711f5cde3eec77826d85740350fcda60c09beceaa021cb555985e3b66ab97f3"
+    },
+    "tests/pd/pd5_host_probe.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "db354cf17667a2aa1006c2a8b293ca99c45f45e13a7935e2c28b976f991b2a63"
+    },
+    "tests/pd/pd_baseline_probe.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "86ddec160074b53eec07a8f8e78162602cabbe4e07cb7381d8590c5c1ff1f014"
+    },
+    "tests/pd/presentation_state_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "53a4487ccc403a3e58d4a36b640430b78f2acd6190f8421dd7ea7e0757ec6306"
+    },
+    "tests/pd/projection_integration_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "938792f16e8104792224b2f38d7e484b93251b21adedbe68d3e8906d782bb5ba"
+    },
+    "tests/pd/publication_integration_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "d21526c055c6f3e608c848e88e7e5c4eab6a23fc2adf38f51071422591e6b177"
+    },
+    "tests/pd/software_transaction_integration_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "f07d2db722936c4a912437466f92ef63fa3a112d8c4d0d2f55cc8801e26b5d45"
+    },
+    "tests/playback/frame_bridge_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "5dbb4f81b448b0d08c6a7231ee2e31212ee19ace25b9aad7fcdf50f8fc5deee2"
+    },
+    "tests/playback/playback_gameplay_contract_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "b12db4bea5319dc430afd102e4caec6a749386fe8d4441ce6f0585566cc5318f"
+    },
+    "tests/playback/playback_gameplay_diagnostics_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "d081c70feadb997c9c211314716dccf17fd1e79b754e7c6bee07f4ac94ff6dcd"
+    },
+    "tests/playback/playback_gameplay_execution_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "82a0a8efd2dc30710bd1b19b9a4defebdc5701980ba85876817b925b28835ca2"
+    },
+    "tests/playback/playback_gameplay_fixture.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "dbd766c41b786a038d252899b27867ea642dc2085a8b77fca2a5f0e02164bfe5"
+    },
+    "tests/playback/playback_gameplay_recovery_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "a20711261d57ca97ee677422c036982f55963a8db4b0652cc6324e51f9a466bb"
+    },
+    "tests/playback/playback_session_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "314060497abf2fc95a8d9d45b2c5090764666951e9dfc56ba042f1aff6f78a5f"
+    },
+    "tests/playback/presentation_shader_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "82de1dd377bb7b778d190827ad26609ac903145b41ef6050e6e4c28aac3218f1"
+    },
+    "tests/playback/rr_compiled_capsule_contract_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "41db3a91bc8d39e0eb6de51ba6affe97c5a535d7c3754c84bdba7b91911496f6"
+    },
+    "tests/playback/rr_compiled_host_settlement_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "cd2a38d2cc52d5fb2c66013afeca5999f85dd83bc1bcff02afdbd4ad57752029"
+    },
+    "tests/playback/rr_player_realtime_owner_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0b07a207156488e9e295a23f818ca723377656baabe9b374116b3ca674019e42"
+    },
+    "tests/playback/rr_safe_resume_tests.cpp": {
+      "source": "player_followup",
+      "sha256": "4b35f8a7b4afb66d495f59da10d17fa69483f22d0ce2d6f11ba75c5d3311e7e2"
+    },
+    "tests/playback/rr_session_unload_lifecycle_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "c4c549735de1d0411ffbe8fe68f32060acda4f64ae5a9670f5728303b6d72e54"
+    },
+    "tests/playback/rr_settlement_realtime_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "83f487df65b1235bc8a96788fc5de9b3252809a73c30d880b261c554e8a4ade5"
+    },
+    "tests/playback/rr_t17_session_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "516c5dfb25fdfda0490dd54217b3115460f0e7fb069fb75373c2f410b544bdea"
+    },
+    "tests/player/player_control_reload_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0c865bd970794a98a41132b147fac2a00485d3292abf8c4ffe46f27b6df1d968"
+    },
+    "tests/player/player_gameplay_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "8aaf997a551c009a83b9a0a297ac3d587eb074808e175792054863bf27f00218"
+    },
+    "tests/player/run_player_positive_realtime.ps1": {
+      "source": "player_followup",
+      "sha256": "01436013372e42f2145b0ce634ce1e12dab1f501eaf7e5461afb18b68e2365d3"
+    },
+    "tests/player_support/player_support_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "e0c7ef310ff1954a71e78ae20b2f389b3c0cd9d0d1376764ef4357dbc063f06f"
+    },
+    "tests/render/frame_bridge_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "87e68a368a874b396836806e1613974b34d6167a3ae486535a06daf8199d7410"
+    },
+    "tests/render/open_gl_config_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "0de11c7fa30971bb053da16226f5c5bf77f3f769dbf37e5c622e5841b788ab88"
+    },
+    "tests/render/open_gl_presentation_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "ab068ede58b3593fdcdee0a2f87da1505fd4602dbe8ee90ce60228b8c2549e46"
+    },
+    "tests/rpa/compiled_realtime_fixture.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "d2228c6bc0097dcf8e305519169f5c84fc77678f8eea7f2b7f0bcc1e3472a00e"
+    },
+    "tests/rpa/execution_boundary_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "cadffaed1d4c47fc6a584a4f825d90dd689fbb2894475e80100bcdc4b353089a"
+    },
+    "tests/rpa/execution_fixture.hpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "4592666cc6359206f28abbc014352e41e68ff60beb4e643ae9f75266b9fa9c5a"
+    },
+    "tests/rpa/rpa_b4_close_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "1d33de0e6c6accff48435bbc8cd435ce8b3d9bd5ef310443a9bb5bb74a980de4"
+    },
+    "tests/rpa/rr_sdk_execution_host_shared_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "d1b1685b8be53237b0e95703d9d97995194d4268bfb06f0d0f2feccae71859aa"
+    },
+    "tests/rpa/rr_session_control_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "86f1f100cb52103f566219d1180d6a7baea895e80f017830a6585c6d89c453c8"
+    },
+    "tests/runtime/runtime_session_tests.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "10cc7cde221a7e06ffbabfe2c819b7c3e8a6bdd78945d51a49f17cb2cad58904"
+    },
+    "tools/gameplay/gameplay_assembler/src/assembler_cli.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "b599eb41d0e3071d155571f5391087a6da7a568ee53b663b128fd6cac2c5fc06"
+    },
+    "tools/practice/compile_entity_practice.cpp": {
+      "source": "changed_sources_sha256",
+      "sha256": "7cd5165a3dc5c1b5b09fa0512be6f348c926edd5bda557356bae2f311163d776"
+    },
+    "app/player/src/execution_host_replay.cpp": {
+      "source": "player_followup",
+      "sha256": "65e0e62d26e2c486f058a2bf52fe472618602319cdaff2ab3f0826fd3469d6f5"
+    }
+  },
+  "matrix_sha256": "2927317dc6a46749ae73ccd2a787069c3b44c85d46ab6fb5ae2680abbbcd7563",
+  "review_sha256": "a7f79114134b9c4ec494af06b33ef7227ccf777e82749c2e0e840f6879639833",
+  "final_runs": {
+    "candidate-shared-debug": {
+      "run": "200346862399-candidate-shared-debug-postmapper",
+      "total": 18,
+      "passed": 18,
+      "log_sha256": "094b166bd9b2f12b62e692bfbc063db52335b640f7049f555f1991fe7e679c09",
+      "gates": [
+        "cuexis_architecture_tests",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging",
+        "cuexis_shared_export_surface",
+        "s2_carrier_generate",
+        "OpenGL owner close deletes the uploaded objects exactly once",
+        "OpenGL drops CPU ownership when its context cannot be made current",
+        "prepared_bridge_invalid_context",
+        "Audio seek rounds independent inputs and refuses unrepresentable microseconds",
+        "PlayerController silences audio and preserves the Gameplay Resume error",
+        "PlayerController cannot auto resume after the picture freeze failed to pause audio",
+        "PlayerController adopts a recovered startup at zero without starting audio",
+        "rr_player_startup_failed_recovered",
+        "rr_player_realtime_positive_frozen_resume"
+      ],
+      "exports": {
+        "file": "cuexis_playback-candidate-0.10d.dll",
+        "sha256": "1d3e54f80d38caabe62bc895eee2e678de5e9e8d6eb7cf9a010fef7a49a48705",
+        "mapBeatToTick": 0
+      }
+    },
+    "candidate-debug": {
+      "run": "200425079093-candidate-debug-postmapper",
+      "total": 454,
+      "passed": 454,
+      "log_sha256": "99215a7fae9d2c2dbcf5e62838f44240316b49e134ce85dc494646da3d4f152b",
+      "gates": [
+        "cuexis_architecture_tests",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging",
+        "s2_carrier_generate",
+        "OpenGL owner close deletes the uploaded objects exactly once",
+        "OpenGL drops CPU ownership when its context cannot be made current",
+        "prepared_bridge_invalid_context",
+        "Audio seek rounds independent inputs and refuses unrepresentable microseconds",
+        "PlayerController adopts a recovered startup at zero without starting audio",
+        "PlayerController silences audio and preserves the Gameplay Resume error",
+        "PlayerController cannot auto resume after the picture freeze failed to pause audio",
+        "rr_player_startup_failed_recovered",
+        "rr_player_realtime_positive_frozen_resume"
+      ]
+    },
+    "shared-debug": {
+      "run": "200838705707-shared-debug-postmapper",
+      "total": 12,
+      "passed": 12,
+      "log_sha256": "67076f7c142efac4572048c2646828a82bafc05906e6286c7eb1d148dafc881b",
+      "gates": [
+        "cuexis_architecture_tests",
+        "cuexis_reference_host_staging",
+        "cuexis_shared_export_surface",
+        "OpenGL drops CPU ownership when its context cannot be made current",
+        "OpenGL owner close deletes the uploaded objects exactly once",
+        "prepared_bridge_invalid_context",
+        "Audio seek rounds independent inputs and refuses unrepresentable microseconds",
+        "PlayerController adopts a recovered startup at zero without starting audio",
+        "PlayerController cannot auto resume after the picture freeze failed to pause audio",
+        "rr_player_startup_failed_recovered"
+      ],
+      "exports": {
+        "file": "cuexis_playback-0.10d.dll",
+        "sha256": "45b06fa4f589ccf551d515e7cd68e6e4b6be377307225dfab5f7f991dfa92ef8",
+        "mapBeatToTick": 0
+      }
+    },
+    "candidate-headless-debug": {
+      "run": "201038133627-candidate-headless-debug-postmapper",
+      "total": 9,
+      "passed": 9,
+      "log_sha256": "283ae816768203d344db18361bb45b17b49de9bfa2b5294eb88950d1d78f1a11",
+      "gates": [
+        "cuexis_architecture_tests",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging",
+        "s2_carrier_generate",
+        "prepared_bridge_invalid_context",
+        "Audio seek rounds independent inputs and refuses unrepresentable microseconds"
+      ]
+    },
+    "debug": {
+      "run": "201443716713-debug-postmapper",
+      "total": 272,
+      "passed": 272,
+      "log_sha256": "072baa7a271c30345ec9b410fedc5033d7add17a09151997fdf0a698371dfe71",
+      "gates": [
+        "cuexis_architecture_tests",
+        "cuexis_reference_host_staging",
+        "OpenGL owner close deletes the uploaded objects exactly once",
+        "OpenGL drops CPU ownership when its context cannot be made current",
+        "prepared_bridge_invalid_context",
+        "Audio seek rounds independent inputs and refuses unrepresentable microseconds",
+        "PlayerController adopts a recovered startup at zero without starting audio",
+        "PlayerController cannot auto resume after the picture freeze failed to pause audio",
+        "rr_player_startup_failed_recovered"
+      ]
+    }
+  },
+  "player_followup": {
+    "candidate-debug": {
+      "run": "202713465879-candidate-debug-player-guard",
+      "passed": 32,
+      "sha256": {
+        "build.log": "0209815f1f70a597c15de7067ec4b0d117c18dc3e10dbcaef56f961d2ffcc8d0",
+        "tests.log": "941248d5854ee3b6b058f826912838035645d338c7700af7da84040f6a40c788",
+        "tests.xml": "dd019644f967147266d49fc9d7fdd3234bda0cae74d7c4f76a89d6753f4785cb",
+        "cases.txt": "644a7cd8a63a50da3d26b55c1d67cd5dd6f1c3790077824b4df1f13bd35f360a",
+        "before.json": "b388e8032a38ec7b8d4865dfd7f7260fd3558851dda55a76179c4dabfc31fec7"
+      }
+    },
+    "candidate-shared-debug": {
+      "run": "202753887584-candidate-shared-debug-player-guard",
+      "passed": 31,
+      "sha256": {
+        "build.log": "725e9db7141b23ef4c0903b5fa6e0fb2ccdd8d64bdf69c632c97be40c833406d",
+        "tests.log": "ce78424867b1a19b234d5560029ee6210390d305548a0a9b215a504203024d56",
+        "tests.xml": "c346da05f039701752cdbbca58638e75da016f1430b01c1646e0772cea4afd83",
+        "cases.txt": "963e9069508099d9dc6bda6ae46b0af3f11cd8553743f7d9768882ab78a3bd10",
+        "before.json": "b388e8032a38ec7b8d4865dfd7f7260fd3558851dda55a76179c4dabfc31fec7"
+      }
+    },
+    "candidate-headless-debug": {
+      "run": "202834002840-candidate-headless-debug-player-guard",
+      "passed": 22,
+      "sha256": {
+        "build.log": "d0e6a5c45219536a3c8a1fd7e145313ec5f9f22240470980e467afe11c8911c8",
+        "tests.log": "b77d1896b0d488e3d3fd66dc3dd3630b6b3df353a544c0741b3b5f017e4e8afd",
+        "tests.xml": "2ef4ee81dfdf79f148e72b033cfd6c2306f602282fd522c49643447738b678a8",
+        "cases.txt": "0b4c88e2a4ed20c2a56e51a6bc74a5d6dc5a7d6748f42911f57db135e7c6be0a",
+        "before.json": "b388e8032a38ec7b8d4865dfd7f7260fd3558851dda55a76179c4dabfc31fec7"
+      }
+    }
+  },
+  "f506": {
+    "name": "rr_player_realtime_positive_f506_retry_reload_source_swap",
+    "build": "pwsh -NoProfile -File tools/with-msvc.ps1 cmake --build out/build/candidate-debug --target cuexis_player --parallel 8",
+    "test": "pwsh -NoProfile -File tools/with-msvc.ps1 ctest --test-dir out/build/candidate-debug --repeat until-fail:50 -VV -R ^rr_player_realtime_positive_f506_retry_reload_source_swap$",
+    "build_kind": "incremental; same player SHA-256 observed before and after",
+    "player_sha256": "11ca2af6cf8ed9ed3916ff58cda4f9dc252c45bd267220de29c262964aecf0a8",
+    "inputs": {
+      "tests/player/run_player_positive_realtime.ps1": "01436013372e42f2145b0ce634ce1e12dab1f501eaf7e5461afb18b68e2365d3",
+      "tests/player/fixtures/realtime-carrier/candidate-b.cxc": "dd0d2dbf9ed6411e078bdf9196e05cee0fd8d01b8cc211aba60e5c03b0a94ef4",
+      "tests/player/fixtures/realtime-carrier/candidate.cxc": "76d167c2693b70665aa686ecc1e2c9ca03ffbf6b8cc62c2d548fed4b32927d8e"
+    },
+    "logs": {
+      "f506-50x-ctest.log": "12d899defcfe0b2642e087f48b5c54f33ca7291f4edf238038d481ded2bc636f",
+      "f506-build.log": "c68f37ae72d50a18f7a472a08d70f77ff5eb280eeb0252d327b05942bb343528"
+    },
+    "passed": 50,
+    "gate_frames": [
+      30,
+      30,
+      19,
+      15,
+      21,
+      34,
+      29,
+      33,
+      31,
+      33,
+      23,
+      26,
+      32,
+      43,
+      36,
+      27,
+      19,
+      20,
+      21,
+      29,
+      37,
+      32,
+      34,
+      35,
+      53,
+      61,
+      44,
+      48,
+      34,
+      38,
+      35,
+      45,
+      44,
+      42,
+      27,
+      27,
+      16,
+      27,
+      23,
+      19,
+      22,
+      29,
+      28,
+      23,
+      26,
+      29,
+      20,
+      27,
+      29,
+      25
+    ],
+    "per_attempt": "A/A/B, logical reads 1/1/2, paused after reload, exit 0 and CTest Passed",
+    "historical_failure": "dd910547 initial failure, 43 passes then failed on attempt 44 after Retry, before confirmed Reload; cause unknown, no waiver",
+    "historical_receipt_sha256": "2c812badcf3a6f33551406934d7c8760142518bca04b24378afdbcdf780061fa"
+  }
+}

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "chart_v4_animation_reader_internal.hpp"
+
 #include <cuexis/chart/chart_document.hpp>
 #include <cuexis/chart/chart_v4_document.hpp>
 #include <cuexis/chart/limits.hpp>
@@ -27,9 +29,10 @@ namespace cuexis::chart::loader_internal {
                                         std::vector<ParameterUse>& parameterUses)
     -> std::optional<ChartDocument>;
 
-[[nodiscard]] auto readAnimators(const json::Reader& root, const ChartLimits& limits,
-                                 core::Diagnostics& diagnostics,
-                                 std::vector<ParameterUse>& parameterUses)
+[[nodiscard]] auto
+readAnimators(const json::Reader& root, const ChartLimits& limits, core::Diagnostics& diagnostics,
+              std::vector<ParameterUse>& parameterUses,
+              detail::AnimationAuthorSyntax syntax = detail::AnimationAuthorSyntax::v4)
     -> std::vector<AnimatorSource>;
 
 void validateParameterUses(const std::vector<ChartParameterDeclaration>& parameters,
@@ -38,6 +41,6 @@ void validateParameterUses(const std::vector<ChartParameterDeclaration>& paramet
 void validateAnimationReferences(const std::vector<AnimationTemplateImport>& imports,
                                  const std::vector<AnimationClip>& clips,
                                  const std::vector<AnimatorSource>& animators,
-                                 core::Diagnostics& diagnostics);
+                                 core::Diagnostics& diagnostics, bool validateClips = true);
 
 } // namespace cuexis::chart::loader_internal

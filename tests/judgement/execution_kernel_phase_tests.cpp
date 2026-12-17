@@ -8,6 +8,9 @@ TEST_CASE("T4 session head coverage and owner tail seal immutable projections",
     auto session = f.session();
     auto dormant = session.query();
     REQUIRE(dormant);
+    static_assert(static_cast<std::uint8_t>(KernelSessionState::Prepared) == 2);
+    static_assert(static_cast<std::uint8_t>(KernelSessionState::Faulted) == 3);
+    CHECK(dormant->kernelView().state == KernelSessionState::Prepared);
     CHECK(state(dormant->kernelView(), PhaseKind::head) == KernelPhaseState::Dormant);
     auto receipt =
         session.submit({input(900, 1, InputAction::press), input(1000, 2, InputAction::release)});

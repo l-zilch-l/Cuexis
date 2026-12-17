@@ -1,4 +1,5 @@
 #include "timebase_test_fixture.hpp"
+#include <cuexis/judgement/compile/legacy_beat_mapping.hpp>
 
 // Beat mapping, rounding, tempo, stop, arithmetic and canonical order cases.
 

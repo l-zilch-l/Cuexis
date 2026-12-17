@@ -1,0 +1,36 @@
+2026-12-17T15:13:39.410+08:00 [info] [Cuexis Player] [player.startup] Starting Cuexis Player 26.12.12-1-exp.candidate
+2026-12-17T15:13:39.411+08:00 [info] [Cuexis Player] [player.build_flavor] experimental
+2026-12-17T15:13:39.412+08:00 [info] [Cuexis Player] [player.config] Profile system-default, gain 1.000000
+2026-12-17T15:13:39.518+08:00 [info] [Cuexis Player] [player.startup_phase] content_resolved elapsed_us 106513 total_us 106514
+2026-12-17T15:13:39.518+08:00 [info] [Cuexis Player] [player.startup_phase] content_prepared elapsed_us 111 total_us 106625
+2026-12-17T15:13:39.585+08:00 [info] [Cuexis Player] [player.sdl] Video driver: windows
+2026-12-17T15:13:39.826+08:00 [info] [Cuexis Player] [player.startup_phase] window_created elapsed_us 307067 total_us 413692
+2026-12-17T15:13:39.898+08:00 [info] [Cuexis Player] [player.opengl] Version: 3.3.0 Core Profile Context 26.11.2.261114
+2026-12-17T15:13:39.898+08:00 [info] [Cuexis Player] [player.opengl] Vendor: ATI Technologies Inc.
+2026-12-17T15:13:39.898+08:00 [info] [Cuexis Player] [player.opengl] Renderer: AMD Radeon 780M Graphics
+2026-12-17T15:13:39.898+08:00 [info] [Cuexis Player] [player.startup_phase] backend_created elapsed_us 72330 total_us 486022
+2026-12-17T15:13:40.003+08:00 [info] [Cuexis Player] [player.audio] Source: 48000 Hz / 1 ch, device: 48000 Hz / 2 ch, buffer: 1024 frames, latency: 21.333333 ms
+2026-12-17T15:13:40.003+08:00 [info] [Cuexis Player] [player.config] Session identity ff578f4f42e5965528038780efa88b5ffab66513d4b49a2c255b889daeeecab5
+2026-12-17T15:13:40.003+08:00 [info] [Cuexis Player] [player.playback] Prepared objects: 2, behaviors: 1, resources: 3
+2026-12-17T15:13:40.003+08:00 [info] [Cuexis Player] [player.startup_phase] content_committed elapsed_us 105293 total_us 591316
+2026-12-17T15:13:40.003+08:00 [info] [Cuexis Player] [player.config] Effective window 1280x720, windowed, audio open
+2026-12-17T15:13:40.003+08:00 [info] [Cuexis Player] [player.startup_phase] transport_playing elapsed_us 193 total_us 591509
+2026-12-17T15:13:40.005+08:00 [info] [Cuexis Player] [player.startup_phase] first_frame_presented elapsed_us 1329 total_us 592839 opaque 1 transparent 0 render_us 303
+2026-12-17T15:13:40.005+08:00 [info] [Cuexis Player] [player.snapshot] Objects: 0, opaque draws: 1, transparent draws: 0, debug commands: 0
+2026-12-17T15:13:40.021+08:00 [warning] [Cuexis Player] [player.command] Application entered Failed: reload_source
+2026-12-17T15:13:40.021+08:00 [warning] [Cuexis Player] [player.command] Input action rejected: playback.source.cxc_invalid
+2026-12-17T15:13:40.023+08:00 [info] [Cuexis Player] [player.reload.error_page] message=Invalid CXC package F5: retry    Esc: close commands=1800
+2026-12-17T15:13:41.403+08:00 [warning] [Cuexis Player] [player.command] Application entered Failed: reload_source
+2026-12-17T15:13:41.403+08:00 [warning] [Cuexis Player] [player.command] Input action rejected: playback.source.cxc_invalid
+2026-12-17T15:13:41.405+08:00 [info] [Cuexis Player] [player.reload.error_page] message=Invalid CXC package F5: retry    Esc: close commands=1800
+2026-12-17T15:13:43.048+08:00 [info] [Cuexis Player] [player.config] Session identity ff578f4f42e5965528038780efa88b5ffab66513d4b49a2c255b889daeeecab5
+2026-12-17T15:13:43.048+08:00 [info] [Cuexis Player] [player.playback] Prepared objects: 2, behaviors: 1, resources: 3
+2026-12-17T15:13:43.048+08:00 [info] [Cuexis Player] [player.input] Applied user action: reload
+2026-12-17T15:13:43.048+08:00 [info] [Cuexis Player] [player.reload.frame] Begin audio service and timeline advance
+2026-12-17T15:13:43.049+08:00 [info] [Cuexis Player] [player.reload.frame] Audio service and timeline advance returned
+2026-12-17T15:13:43.049+08:00 [info] [Cuexis Player] [player.reload.frame] Runtime update returned
+2026-12-17T15:13:43.049+08:00 [info] [Cuexis Player] [player.reload.frame] Frame extraction returned
+2026-12-17T15:13:43.049+08:00 [info] [Cuexis Player] [player.reload.frame] Renderer submit returned
+2026-12-17T15:13:43.049+08:00 [info] [Cuexis Player] [player.reload.frame] Renderer present returned; first frame complete
+2026-12-17T15:13:43.049+08:00 [info] [Cuexis Player] [player.reload.recovered] state=paused positionMs=0
+2026-12-17T15:13:43.049+08:00 [info] [Cuexis Player] [player.audio] Final state: paused, queue: 0 frames, discontinuity: 2, underruns: 0

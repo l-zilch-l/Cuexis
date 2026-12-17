@@ -1,0 +1,306 @@
+{
+  "schema": "cuexis.stage7rr.findings-evidence-summary.v1",
+  "date": "2026-12-14",
+  "observed_local_date": "2026-12-15",
+  "stage": "stage-07-rr",
+  "repository": "E:/Cuexis-latest",
+  "branch": "stage-7-rr",
+  "base_head": "17a3318aed37dc0a34946fff8a6945623e0eb70e",
+  "base_tree": "086c3f501b87150bd147cdf0aff321c9bbf47ca5",
+  "working_tree_note": "Current working tree contains HEAD plus existing concurrent uncommitted changes. This review only wrote findings.md, T-13.md, T-15.md and this summary JSON; no code changed, no build run, no commit made.",
+  "source_evidence_root": "E:/cx13-evidence/stage7rr-resume-20261214",
+  "not_claimed": [
+    "stage acceptance or full matrix pass",
+    "candidate Release or formal entry acceptance",
+    "OS-level open count for RR-F506",
+    "strict item-by-item manual listening order for RR-F551",
+    "closure or owner disposition for RR-F506, RR-F551 or RR-F420/B6"
+  ],
+  "findings": [
+    {
+      "id": "RR-F506",
+      "owner_task": "T-15",
+      "verification": "已核实",
+      "disposition": "开放",
+      "established_scope": [
+        "Full-process probe.exe is linked from current candidate-debug Player objects plus one probe-instrumented copy of engine/cxc/src/cxc_package.cpp (reported exe sha256 8b366a32df3949b05dfd4213922269d99aaec10641c207920a5629f530708204; unmodified source sha256 12cef45e6f445f93015023a99fc42d663197e90782ff485537fa76675037723c).",
+        "All three chart-mode cases pass --candidate-entry assets/charts/aa-main.cuexis.chart.json.capsule.5 with --execution-test-only and the realtime-carrier fixture.",
+        "packed and detached include --gameplay-packed pointing to absent.capsule.5; no-packed omits --gameplay-packed.",
+        "All three cases exit 0, log no player.failure, and log exactly one probe.carrier.read call.",
+        "detached and no-packed rename the carrier immediately after that first filesystem::readBoundedFile call (probe.carrier.moved, moved=1) and still exit 0 without player.failure.",
+        "f506-a is retained as an invalid prior probe setup (probe dir lacked assets schema, causing player.failure with reads=0); it is not used as product evidence."
+      ],
+      "count_boundaries": [
+        "The probe counts only the instrumented filesystem::readBoundedFile call inside engine/cxc/src/cxc_package.cpp.",
+        "It is not an OS file-open count and does not measure other loaders or interfaces.",
+        "It does not cover arbitrary concurrent TOCTOU timing, cross-interface reuse, Reload/Retry read counts, Release builds, other platforms, or the full matrix."
+      ],
+      "process_cases": [
+        {
+          "case": "packed",
+          "gameplay_packed_flag": true,
+          "gameplay_packed_target": "absent.capsule.5",
+          "moved": 0,
+          "reads": 1,
+          "rc": 0,
+          "failure": false
+        },
+        {
+          "case": "detached",
+          "gameplay_packed_flag": true,
+          "gameplay_packed_target": "absent.capsule.5",
+          "moved": 1,
+          "reads": 1,
+          "rc": 0,
+          "failure": false
+        },
+        {
+          "case": "no-packed",
+          "gameplay_packed_flag": false,
+          "moved": 1,
+          "reads": 1,
+          "rc": 0,
+          "failure": false
+        }
+      ],
+      "related_named_passes": [
+        "rr_f506_ordinary_project_startup_resolves_once_and_uses_the_first_read",
+        "rr_f506_plain_chart_startup_resolves_once_and_uses_the_first_read",
+        "rr_f506_candidate_source_uses_the_first_snapshot_when_the_carrier_swaps",
+        "rr_f506_candidate_source_keeps_the_first_snapshot_after_the_carrier_moves",
+        "rr_f506_source_only_candidate_is_rejected_after_one_read",
+        "rr_f506_gameplay_packed_source_only_is_rejected_after_one_read",
+        "rr_f506_candidate_compiled_gameplay_entry_reads_the_package_once",
+        "rr_f506_gameplay_packed_compiled_candidate_resolves_once"
+      ],
+      "open_or_missing": [
+        "No OS-level open-count boundary or full-process count for all loaders.",
+        "No concurrent TOCTOU/race coverage or cross-interface reuse proof.",
+        "No Release/platform/full-matrix evidence and no owner/T-09 closure disposition."
+      ],
+      "evidence_files": [
+        "f506-b/result.json",
+        "f506-b/cc.txt",
+        "f506-b/ld.txt",
+        "f506-b/packed.log",
+        "f506-b/detached.log",
+        "f506-b/no-packed.log",
+        "f506-check.py",
+        "f506-a/result.json",
+        "f506-a/packed.log",
+        "resume-target-01.log"
+      ]
+    },
+    {
+      "id": "RR-F551",
+      "owner_task": "T-15/T-13",
+      "verification": "已核实",
+      "disposition": "开放",
+      "established_scope": [
+        "Candidate-shared-debug f551/pause-cut.log runs filter [f551] and passes 1 test case with 36 assertions; resume-target-01.log also lists rr_f551 silent start presents zero without starting audio as Passed.",
+        "Earlier f551/ctest-f551.log (#534) and f551/ctest-f551-debug-info.log (#595) failed at REQUIRE(paused) with host.rpa.clock_invalid; both failure logs are retained as history.",
+        "The current F551 owner test exercises a silent start at zero, initial presentation at zero, pause at zero and a final paused publication at zero on the test/fixture path.",
+        "device1 uses Debug build 26.12.12-1-dev, cuexis_player.exe sha256 C57F151B9E5984B4AA7E270260BBE8CFFE3B3520B60903F336CB9AE378077E6C, AMD Radeon 780M, 48000 Hz 2ch, 480-frame buffer, 10 ms latency; logs record two-second pause preserving audio clock, failed reload keeping A, F5 recovery as silent Paused@0, Play accepted after F5, 90 frame rows and 90 audio rows, dropped=0, truncated=false, underruns=0, gl exit=0, audio exit=0.",
+        "play1 is a 30-second Debug playback with same binary identity and 48000 Hz 2ch/480-frame/10 ms output, gain 0.002000, 7996 frame rows and 7996 audio rows, ended at positionMs=30000, dropped=0, truncated=false, underruns=0, discontinuity=1, exit 0; it is adjacent device playback evidence, not an F551 pause-reload proof."
+      ],
+      "manual_observation": {
+        "overall_listening": "normal",
+        "second_repeat": "partial operations only",
+        "strict_item_order": "not verified",
+        "source_note": "Recorded in T-13 2026-12-14 closeout and this dispatch; no raw listening log or capture is present in this evidence root."
+      },
+      "device_limits": [
+        "Single Windows machine, AMD Radeon 780M, one 48000 Hz stereo 480-frame 10 ms endpoint; Debug builds only.",
+        "play1 uses gain 0.002000; device1 uses gain 1.000000.",
+        "No candidate Release, multi-device matrix, formal entry, disk A/B switch, endpoint loopback, or failure-recovery proof is established by these traces."
+      ],
+      "open_or_missing": [
+        "Strict item-by-item operation order in the manual repeat is unverified.",
+        "Formal entry, disk A/B, endpoint loopback, failure recovery, Release/full matrix and multi-device coverage remain absent for this new evidence.",
+        "RR-F551 owner disposition and stage acceptance remain unrecorded; the finding stays open."
+      ],
+      "evidence_files": [
+        "f551/pause-cut.log",
+        "f551/ctest-f551.log",
+        "f551/ctest-f551-debug-info.log",
+        "f551/ctest-list-f551.log",
+        "resume-target-01.log",
+        "device1/identity.txt",
+        "device1/exit.txt",
+        "device1/audio.stdout",
+        "device1/audio.meta.json",
+        "device1/audio.audio.csv",
+        "device1/audio.frames.csv",
+        "device1/gl.stdout",
+        "play1/identity.txt",
+        "play1/exit.txt",
+        "play1/play.stdout",
+        "play1/play.meta.json",
+        "play1/play.audio.csv",
+        "play1/play.frames.csv"
+      ]
+    },
+    {
+      "id": "RR-F420",
+      "alias": "B6",
+      "owner_task": "T-14",
+      "verification": "已核实",
+      "disposition": "开放",
+      "original_issue": "exactLossCount was a literal false",
+      "established_scope": [
+        "Current app/execution_host/frame_observation.cpp coverage() computes exactLossCount as unknownCount_ == 0 and knownLosses_ != UINT64_MAX instead of a literal false; knownLosses_ saturates at UINT64_MAX.",
+        "Current working-tree contract docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md:262 defines lossEvents as known missing-record count, says a feedback record moved to a still-queryable tombstone is not yet missing and counts once only on actual eviction/expiry, and requires unknown coverageLost to add a known lower bound with exactLossCount=false while fabricating neither coverage interval nor source flag without reliable frame identity.",
+        "Current code matches that contract: dropAttempt records a known loss and only records unknown evidence when affected feedback becomes UnknownEvidence; dropFeedback defers the count until tombstone overwrite/trim/expiry; receiptLost adds a known lower bound plus an unknown marker; historyMiss adds only an unknown marker; coverageLostForRange records an incomplete interval only with a reliable frame identity.",
+        "current-candidate-debug-01-ctest.log records rr_frame_observation_errors and rr_session_control F420 reports exact coverage through SessionObservationQuery as Passed; shared-ctest.log also records both as Passed.",
+        "The named SessionObservationQuery test checks exactLossCount=false before any sample (conservative pre-ledger default), then after real sample/present checks lossEvents=0, incomplete empty, all four source flags false and exactLossCount=true.",
+        "The F420 sections in rr_frame_observation_errors_tests.cpp cover complete coverage, one identified attempt loss, unknown-cardinality coverageLost, saturation, receiptLost, historyMiss, unknown receipt, submitted attempt eviction with unknown receipt, queryable tombstone before one missing-record count, frame-identified coverage range, and failed record attempt range."
+      ],
+      "b6_notes": {
+        "contract_source": "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md:262 (current uncommitted working-tree diff)",
+        "code_source": "app/execution_host/frame_observation.cpp:203-267,308-365,477-579; app/execution_host/frame_observation.hpp:232-241,290-316",
+        "test_sources": "tests/rpa/rr_frame_observation_errors_tests.cpp:257-640; tests/rpa/rr_session_control_tests.cpp:95-134",
+        "card_discrepancy": "T-14.md:246,261,275-276 still records the 2026-12-13 loss-event/two-count wording and two owner contract gaps; that card section was not reconciled in the current working tree and is outside this write scope."
+      },
+      "open_or_missing": [
+        "No explicit owner/T-14/T-09 disposition, signature or stage acceptance; B6/RR-F420 remains open.",
+        "T-14 card still has stale B6 wording and prior open questions relative to the current contract/code; reconciliation is needed by the owning task/owner.",
+        "F420 evidence concerns observation-loss reporting only; it does not prove rendered/presented frame fidelity, all runtime failure paths, Release/platform matrix, or stage acceptance.",
+        "The selected F420 named checks are green in the cited logs; the full current-candidate-debug-01 run records other failures and is not claimed as a full pass."
+      ],
+      "evidence_files": [
+        "current-candidate-debug-01-ctest.log",
+        "current-candidate-debug-01.status",
+        "shared-ctest.log",
+        "device-evidence-check.json"
+      ]
+    }
+  ],
+  "locator_runs": {
+    "red": {
+      "log": "locator-red.log",
+      "build_dir": "out/build/debug",
+      "result": "1/1 failed",
+      "test": "t15_configured_entry_reopens_only_the_requested_project_or_cxc_chart",
+      "failure": "REQUIRE(openConfiguredPlaybackSourceAt(options, valid)) failed"
+    },
+    "green_build": {
+      "log": "locator-green-build.log",
+      "rebuilt_source": "app/player/src/player_control.cpp",
+      "result": "cuexis_player_control_tests relinked"
+    },
+    "green": {
+      "log": "locator-green.log",
+      "build_dir": "out/build/debug",
+      "result": "16/16 passed; only relevant named tests are listed",
+      "named_tests_relevant": [
+        "t15_configured_entry_reopens_only_the_requested_project_or_cxc_chart",
+        "t15_explicit_entry_reuses_the_old_project_bootstrap",
+        "t15_explicit_entry_keeps_the_old_cxc_bootstrap",
+        "t15_explicit_entry_undeclared_project_path_is_reported",
+        "t15_explicit_entry_reload_stays_on_the_original_bootstrap",
+        "t14_r16_project_v1_retry_reuses_a_and_reload_reads_the_changed_entry",
+        "t14_r16_cxc_carrier_retry_reuses_a_and_reload_reads_the_changed_entry",
+        "Production locator records the resolved project entry and reopens it",
+        "Production locator keeps the explicit candidate entry",
+        "Production source locator opens the locked carrier after options change",
+        "Production source locator rejects a deleted locked source",
+        "t14_r16_reload_failure_keeps_a_and_the_locked_carrier",
+        "t14_r16_first_device_failure_keeps_the_cxc_identity_for_the_recovery_reload"
+      ]
+    }
+  },
+  "resume_target": {
+    "log": "resume-target-01.log",
+    "summary": "29/31 tests passed, 2 failed",
+    "named_passed_relevant": [
+      {
+        "name": "rr_f551 silent start presents zero without starting audio",
+        "scope": "RR-F551 owner-level silent start/pause"
+      },
+      {
+        "name": "t14_t15_compiled_realtime_retry_reuses_A_and_starts_a_fresh_run",
+        "scope": "Retry reuses A in Playing/Ended audio states and starts fresh run epoch; earlier candidate-shared-targeted.log failure retained"
+      },
+      {
+        "name": "t15_configured_entry_reopens_only_the_requested_project_or_cxc_chart",
+        "scope": "--entry/locator Project and CXC reopen"
+      },
+      {
+        "name": "rr_f506_ordinary_project_startup_resolves_once_and_uses_the_first_read",
+        "scope": "RR-F506 ordinary project single resolve/read"
+      },
+      {
+        "name": "rr_f506_plain_chart_startup_resolves_once_and_uses_the_first_read",
+        "scope": "RR-F506 plain chart single resolve/read"
+      },
+      {
+        "name": "rr_f506_candidate_source_uses_the_first_snapshot_when_the_carrier_swaps",
+        "scope": "RR-F506 first snapshot retained on swap"
+      },
+      {
+        "name": "rr_f506_candidate_source_keeps_the_first_snapshot_after_the_carrier_moves",
+        "scope": "RR-F506 first snapshot retained after move"
+      },
+      {
+        "name": "rr_f506_source_only_candidate_is_rejected_after_one_read",
+        "scope": "RR-F506 source-only rejected after one read"
+      },
+      {
+        "name": "rr_f506_gameplay_packed_source_only_is_rejected_after_one_read",
+        "scope": "RR-F506 gameplay-packed source-only rejected after one read"
+      },
+      {
+        "name": "rr_f506_candidate_compiled_gameplay_entry_reads_the_package_once",
+        "scope": "RR-F506 compiled gameplay entry reads package once"
+      },
+      {
+        "name": "rr_f506_gameplay_packed_compiled_candidate_resolves_once",
+        "scope": "RR-F506 gameplay-packed compiled candidate resolves once"
+      },
+      {
+        "name": "rr_player_realtime_positive_stop_quit",
+        "scope": "process Stop then Quit"
+      },
+      {
+        "name": "rr_player_realtime_positive_quit_only",
+        "scope": "process Quit without Stop/CompletedRun"
+      },
+      {
+        "name": "rr_player_realtime_positive_stop_retry_ignored",
+        "scope": "process Retry after Stop is ignored"
+      },
+      {
+        "name": "rr_player_realtime_positive_retry_stop",
+        "scope": "process Retry then Stop"
+      },
+      {
+        "name": "rr_player_realtime_positive_retry_reload",
+        "scope": "process Retry then F5 Reload paused"
+      },
+      {
+        "name": "rr_player_realtime_positive_retry_cxc_entry",
+        "scope": "process CXC entry without --gameplay-packed, Retry then Stop"
+      },
+      {
+        "name": "rr_player_realtime_positive_close_failure",
+        "scope": "process close failure exits non-zero"
+      }
+    ],
+    "failed_retained": [
+      {
+        "name": "t14_events_foreign_identity_completed_reply_delivers_no_event_or_score",
+        "failure": "CHECK(delivered.size() == 3 + buffered.size()) expanded 3 == 6; REQUIRE(finished == 1) expanded 0 == 1"
+      },
+      {
+        "name": "p4_12_pause_tail_action_failure_faults_the_sealed_outcome_and_keeps_prefix",
+        "failure": "REQUIRE(tail) failed with message host.rpa.clock_invalid: tail transition rejected"
+      }
+    ],
+    "scope_note": "Only the named relevant Passed items are used as positive evidence; the 2 failures remain recorded and the 29/31 batch is not reported as a full pass."
+  },
+  "additional_evidence_history": {
+    "candidate-shared-targeted.log": "Earlier candidate-shared-debug targeted run retained: t14_r14_compiled_frozen_trace_normalizes_and_resumes and t14_t15_compiled_realtime_retry_reuses_A_and_starts_a_fresh_run failed. The later resume-target-01.log lists the Retry test Passed; the earlier failure is not erased.",
+    "current-candidate-debug-01-ctest.log": "The two F420 named tests passed; the full log still records other failures, so only those named passes are relied on.",
+    "f551 failure logs": "f551/ctest-f551.log and f551/ctest-f551-debug-info.log retain earlier host.rpa.clock_invalid failures; later f551/pause-cut.log and resume-target-01.log record the named F551 test Passed."
+  }
+}

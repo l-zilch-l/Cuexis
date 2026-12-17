@@ -1,0 +1,210 @@
+{
+  "source": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+  "scopes": {
+    "candidate-debug": {
+      "command": [
+        "cmake",
+        "--install",
+        "out\\build\\candidate-debug",
+        "--prefix",
+        "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/candidate-debug",
+        "--config",
+        "Debug"
+      ],
+      "install_log_sha256": "3a7a30dd554cc85831a0ab6d2baa74912782790599e5bc911e386ed637c66fd1",
+      "prefix": "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/candidate-debug",
+      "installed_files": 80,
+      "headers_ascii": 36,
+      "public_headers_sha256": {
+        "include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+        "include/cuexis/playback/presentation.hpp": "301f89908c995d749a1a15e03796304caa8c725a3cde6a7dbc31763935cc3b97"
+      },
+      "cmake_files": {
+        "lib/cmake/Cuexis/CuexisAudioSDLTargets-debug.cmake": "b2f8d5fe57decf2879dec6d54607ee1a6e211d84dfc5286277ddbb0981d0d29e",
+        "lib/cmake/Cuexis/CuexisAudioSDLTargets.cmake": "f1bb766bc824bcefadafb52162d2235c22f7769191bc2d4d4de2462e6e430a2d",
+        "lib/cmake/Cuexis/CuexisConfig.cmake": "c56769196bcc6789183d8dc579495c33dc3ed53a9574dd3fe164249cca14c95b",
+        "lib/cmake/Cuexis/CuexisConfigVersion.cmake": "159c67ce6b13b967a9be7842546ba317988b3983edd2e58cc23922aca84295b4",
+        "lib/cmake/Cuexis/CuexisTargets-debug.cmake": "bbe2fb2f59d56771d7dbe55a25a2f8a53ee56e2dad26333d55c56a2754fcb7b6",
+        "lib/cmake/Cuexis/CuexisTargets.cmake": "093779875fd89704685f5f8cca4dc0c82e00a66afda21a11b915ec285835bc2a"
+      },
+      "private_names_absent": [
+        "cuexis/chart/limits.hpp",
+        "control_proof.hpp",
+        "chart_limits_internal.hpp",
+        "gameplay_entry_internal.hpp",
+        "cuexis_playback_entry_object",
+        "cuexis_playback_frame_helpers_object",
+        "pattern_dfa_node.hpp",
+        "pattern_dfa.hpp",
+        "/cuexis_internal/"
+      ],
+      "entry_objects": [
+        "E:/Cuexis-latest/out/build/candidate-debug/engine/playback/CMakeFiles/cuexis_playback_entry_object.dir/src/gameplay_entry.cpp.obj"
+      ]
+    },
+    "candidate-headless-debug": {
+      "command": [
+        "cmake",
+        "--install",
+        "out\\build\\candidate-headless-debug",
+        "--prefix",
+        "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/candidate-headless-debug",
+        "--config",
+        "Debug"
+      ],
+      "install_log_sha256": "3d7e495e713cd176167e8841c37ef285481a88129327d0f05fde3f17eba1bab0",
+      "prefix": "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/candidate-headless-debug",
+      "installed_files": 73,
+      "headers_ascii": 33,
+      "public_headers_sha256": {
+        "include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+        "include/cuexis/playback/presentation.hpp": "301f89908c995d749a1a15e03796304caa8c725a3cde6a7dbc31763935cc3b97"
+      },
+      "cmake_files": {
+        "lib/cmake/Cuexis/CuexisConfig.cmake": "c56769196bcc6789183d8dc579495c33dc3ed53a9574dd3fe164249cca14c95b",
+        "lib/cmake/Cuexis/CuexisConfigVersion.cmake": "159c67ce6b13b967a9be7842546ba317988b3983edd2e58cc23922aca84295b4",
+        "lib/cmake/Cuexis/CuexisTargets-debug.cmake": "bbe2fb2f59d56771d7dbe55a25a2f8a53ee56e2dad26333d55c56a2754fcb7b6",
+        "lib/cmake/Cuexis/CuexisTargets.cmake": "093779875fd89704685f5f8cca4dc0c82e00a66afda21a11b915ec285835bc2a"
+      },
+      "private_names_absent": [
+        "cuexis/chart/limits.hpp",
+        "control_proof.hpp",
+        "chart_limits_internal.hpp",
+        "gameplay_entry_internal.hpp",
+        "cuexis_playback_entry_object",
+        "cuexis_playback_frame_helpers_object",
+        "pattern_dfa_node.hpp",
+        "pattern_dfa.hpp",
+        "/cuexis_internal/"
+      ],
+      "entry_objects": [
+        "E:/Cuexis-latest/out/build/candidate-headless-debug/engine/playback/CMakeFiles/cuexis_playback_entry_object.dir/src/gameplay_entry.cpp.obj"
+      ]
+    },
+    "candidate-shared-debug": {
+      "command": [
+        "cmake",
+        "--install",
+        "out\\build\\candidate-shared-debug",
+        "--prefix",
+        "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/candidate-shared-debug",
+        "--config",
+        "Debug"
+      ],
+      "install_log_sha256": "6e20b1ec0d81ef3df9e2e6eba09d4fd8b0f462f2cc5cbe024344510425f93fc1",
+      "prefix": "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/candidate-shared-debug",
+      "installed_files": 66,
+      "headers_ascii": 36,
+      "public_headers_sha256": {
+        "include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+        "include/cuexis/playback/presentation.hpp": "301f89908c995d749a1a15e03796304caa8c725a3cde6a7dbc31763935cc3b97"
+      },
+      "cmake_files": {
+        "lib/cmake/Cuexis/CuexisAudioSDLTargets-debug.cmake": "2d67b6e8a3463e95bd5ca40a5b68fb79e1bf69d014f3fd7683963e03dc099414",
+        "lib/cmake/Cuexis/CuexisAudioSDLTargets.cmake": "752779f9e852c89ba2671d9d54cb5c4f81a3d731ae97ecf17809421a283d0456",
+        "lib/cmake/Cuexis/CuexisConfig.cmake": "5de8be960be3406e4669d54f8957097bcd6d530071bdf2c2e8a4f8df05779226",
+        "lib/cmake/Cuexis/CuexisConfigVersion.cmake": "159c67ce6b13b967a9be7842546ba317988b3983edd2e58cc23922aca84295b4",
+        "lib/cmake/Cuexis/CuexisTargets-debug.cmake": "4c12298793cc48aef204525ef13ca2278e50ae9da61a64e319b0fe96e6a7dab2",
+        "lib/cmake/Cuexis/CuexisTargets.cmake": "c9f167b73a26757ac32839599630014ab9c99fdf44b3323b3627e75a2ace3282"
+      },
+      "private_names_absent": [
+        "cuexis/chart/limits.hpp",
+        "control_proof.hpp",
+        "chart_limits_internal.hpp",
+        "gameplay_entry_internal.hpp",
+        "cuexis_playback_entry_object",
+        "cuexis_playback_frame_helpers_object",
+        "pattern_dfa_node.hpp",
+        "pattern_dfa.hpp",
+        "/cuexis_internal/"
+      ],
+      "entry_objects": [
+        "E:/Cuexis-latest/out/build/candidate-shared-debug/engine/playback/CMakeFiles/cuexis_playback_entry_object.dir/src/gameplay_entry.cpp.obj"
+      ]
+    },
+    "debug": {
+      "command": [
+        "cmake",
+        "--install",
+        "out\\build\\debug",
+        "--prefix",
+        "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/debug",
+        "--config",
+        "Debug"
+      ],
+      "install_log_sha256": "93c817e3e69839c9295146a2bdcc8025dfe9e246822e614ec8958027e0fe218f",
+      "prefix": "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/debug",
+      "installed_files": 66,
+      "headers_ascii": 29,
+      "public_headers_sha256": {
+        "include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+        "include/cuexis/playback/presentation.hpp": "301f89908c995d749a1a15e03796304caa8c725a3cde6a7dbc31763935cc3b97"
+      },
+      "cmake_files": {
+        "lib/cmake/Cuexis/CuexisAudioSDLTargets-debug.cmake": "df878dd3094cb698a51df9f812188e3fe801d167c856aa41fa45a08b32618b63",
+        "lib/cmake/Cuexis/CuexisAudioSDLTargets.cmake": "f1bb766bc824bcefadafb52162d2235c22f7769191bc2d4d4de2462e6e430a2d",
+        "lib/cmake/Cuexis/CuexisConfig.cmake": "41d9cd63ff37cfb4deaabe43605398dff32a6f11e7d2dcbb1f388196c3c0bd18",
+        "lib/cmake/Cuexis/CuexisConfigVersion.cmake": "159c67ce6b13b967a9be7842546ba317988b3983edd2e58cc23922aca84295b4",
+        "lib/cmake/Cuexis/CuexisTargets-debug.cmake": "117e210640e2097c2f9aaf539d967eb8a31ee69e4859b0dbcd6fd5efee37e2a9",
+        "lib/cmake/Cuexis/CuexisTargets.cmake": "b2c1a3fad839277cc1612fe2807cd8a5b2cca26da698d34c9bdb06943c138087"
+      },
+      "private_names_absent": [
+        "cuexis/chart/limits.hpp",
+        "control_proof.hpp",
+        "chart_limits_internal.hpp",
+        "gameplay_entry_internal.hpp",
+        "cuexis_playback_entry_object",
+        "cuexis_playback_frame_helpers_object",
+        "pattern_dfa_node.hpp",
+        "pattern_dfa.hpp",
+        "/cuexis_internal/"
+      ],
+      "entry_objects": []
+    },
+    "shared-debug": {
+      "command": [
+        "cmake",
+        "--install",
+        "out\\build\\shared-debug",
+        "--prefix",
+        "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/shared-debug",
+        "--config",
+        "Debug"
+      ],
+      "install_log_sha256": "32f0e9ebac170f6707f02da8a1f63d177639ca35f7529d229ac59b6aba578659",
+      "prefix": "D:/cx13-evidence/stage7rr-20261216-e98ea2b9/installed/shared-debug",
+      "installed_files": 58,
+      "headers_ascii": 29,
+      "public_headers_sha256": {
+        "include/cuexis/playback/playback_session.hpp": "b0e8fb952d416c5991f994ea5d7275ba139638bdfb32aa3768dbd43359deb5b5",
+        "include/cuexis/playback/presentation.hpp": "301f89908c995d749a1a15e03796304caa8c725a3cde6a7dbc31763935cc3b97"
+      },
+      "cmake_files": {
+        "lib/cmake/Cuexis/CuexisAudioSDLTargets-debug.cmake": "3ff40f9125b474196650f0a3a1eb98f955105932abd4e30a1b138163aee5a6d4",
+        "lib/cmake/Cuexis/CuexisAudioSDLTargets.cmake": "752779f9e852c89ba2671d9d54cb5c4f81a3d731ae97ecf17809421a283d0456",
+        "lib/cmake/Cuexis/CuexisConfig.cmake": "899554d5f1258b6542eb22224693dc115436c226d17e6b87bb09a9fa9742bb6e",
+        "lib/cmake/Cuexis/CuexisConfigVersion.cmake": "159c67ce6b13b967a9be7842546ba317988b3983edd2e58cc23922aca84295b4",
+        "lib/cmake/Cuexis/CuexisTargets-debug.cmake": "29c6eec7fb0adb872e3c4c533baad1c31863337ca855a0ea38d04c22d5e0b21b",
+        "lib/cmake/Cuexis/CuexisTargets.cmake": "3f43266eeee74da2b6aeaeda123390226b2689546119d9381c501a74c20bf6de"
+      },
+      "private_names_absent": [
+        "cuexis/chart/limits.hpp",
+        "control_proof.hpp",
+        "chart_limits_internal.hpp",
+        "gameplay_entry_internal.hpp",
+        "cuexis_playback_entry_object",
+        "cuexis_playback_frame_helpers_object",
+        "pattern_dfa_node.hpp",
+        "pattern_dfa.hpp",
+        "/cuexis_internal/"
+      ],
+      "entry_objects": []
+    }
+  },
+  "assertions": [
+    "Fresh install from each completed Debug build",
+    "No internal headers or private object target in installed files or package metadata",
+    "Each installed header is ASCII",
+    "Installed Playback public headers match tracked sources. Internal Chart headers stay excluded."
+  ]
+}

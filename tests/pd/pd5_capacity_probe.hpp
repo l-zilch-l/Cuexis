@@ -1,5 +1,9 @@
 // Included by pd5_matrix_probe.cpp so the exact typed presentation generator is shared.
 #if defined(_WIN32)
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "pd5_capacity_r4_support.hpp"
 TEST_CASE("PD5 full content Snapshot Seek Replay boundary", "[.][pd][pd5][capacity]") {
     using namespace cuexis;

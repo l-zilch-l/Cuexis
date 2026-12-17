@@ -11,19 +11,22 @@
 #include "../support/environment.hpp"
 #include "gameplay_entry_internal.hpp"
 #include "gameplay_internal.hpp"
-#include "replay_identity.hpp"
 #include <algorithm>
 #include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <cuexis/chart/packed_chart_tables.hpp>
+#include <cuexis/chart/packed_chart_writer.hpp>
 #include <cuexis/content/content_provider.hpp>
 #include <cuexis/cxc/cxc_writer.hpp>
 #include <cuexis/gameplay_packed/gameplay_capsule.hpp>
 #include <cuexis/json/parse.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 #include <cuexis/playback/frame_digest.hpp>
 #include <cuexis/playback/playback_session.hpp>
+#include <cuexis/playback/replay_identity.hpp>
 #include <cuexis_internal/sha256.hpp>
 #include <filesystem>
 #include <fstream>
@@ -164,8 +167,8 @@ struct TestContent {
         return *c;
     }
     void load(playback::PlaybackSession& s) {
-        auto p =
-            s.prepareGameplayLoad(presentation(), playback::PlaybackMode::ChartClock, content());
+        auto p = cuexis::playback::experimental::prepareGameplayLoad(
+            s, presentation(), playback::PlaybackMode::ChartClock, content());
         if (!p) {
             auto d = s.lastOperationDiagnostics();
             REQUIRE(d);

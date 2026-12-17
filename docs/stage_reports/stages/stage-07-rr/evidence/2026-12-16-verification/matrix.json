@@ -1,0 +1,1101 @@
+{
+  "final_source": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+  "root": "E:\\cx13-evidence\\stage7rr-resume-20261214",
+  "driver_sha256": {
+    "lead-final-0235.ps1": "240496772ab6082fdc948d5ede87c840e642c77fed9b496ae48d26a840d2eafc",
+    "lead-frozen-20261216-001305-175.ps1": "38d6bd2174f78f88a61bc7d2f5b906b957c101f6d364d5373748675a5e7405cb",
+    "matrix-verified-20261216-001305-175.ps1": "859fac83343b39a8a74d881b0dd34a41e83caea2e38946e2c5e3d0ca06cb4963"
+  },
+  "commands": [
+    "pwsh -NoProfile -File tools/with-msvc.ps1 cmake --preset <preset>",
+    "pwsh -NoProfile -File tools/with-msvc.ps1 cmake --build --preset <preset> --parallel <jobs>",
+    "pwsh -NoProfile -File tools/with-msvc.ps1 ctest -C Debug --test-dir out/build/<preset> --no-tests=error --output-on-failure --output-junit <tag>-ctest.xml -j <parallel_tests> [selected only: -R <selection>]"
+  ],
+  "selection": "(cuexis_architecture_tests|cuexis_rr_playback_isolation|cuexis_rr_timing_install_isolation|rr_r1_playback_sources|rr_r1_cxc_package_integrity|rr_f302_chart_boundaries|cuexis_shared_export_surface|cuexis_shared_.*imports|rr_frame_layout_shared|CompiledSamplingAccess|rr_session_prepared_owner|rr_session_unload_lifecycle|rr_gameplay_only_accept|[Oo]verride|rr_chart_write|rr_chart_migrator_cli|rr2_contract_|[Pp]layer[Cc]ontrol|rr_player_startup_|rr_session_control|rr_safe_resume|t14_post_|t14_realtime_owner|cuexis_external_consumer_|cuexis_gameplay_installed_consumer|cuexis_reference_host_staging|cuexis_rr_sdk_facade_compat|cuexis_rr_chart_codec_consumer|F501 active fence|Player focus loss|Player freshly loaded|R1 C6|R1 lifetime|R1 application lifetime|SDL .*replacement|SDL published state|SDL .*clock snapshot|SDL effective settings|PB-03 capability|FrameDigest|HostClock|Shader profiles require|Shader preflight rejects|Host extension IDs|Parameterized preflight|Kind 4 shader|Publication bridge|Snapshot rejects a missing|T4 owner|T4 .*coverage|Held leases|projection adapter)",
+  "environment": "Windows MSVC Debug. CUEXIS_S2_CARRIER_DIR is a separate empty directory for each run. Each before/after manifest records tracked path, size and SHA-256. The commands field per run records start, return codes and local time. Examples are illustrative subsets of passed tests.",
+  "runs": [
+    {
+      "tag": "lead-frozen-candidate-debug-20261216-023502-994",
+      "preset": "candidate-debug",
+      "commit": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+      "tree": "d882be8e02290027ce7e6970efdda25c9627ffc0",
+      "manifest": "CA452DEF68875347880D85AA11740DBA047AD5DA9F8CA73F6161513DEDA2B869",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-debug 2026-12-16T02:35:04.6969571+08:00",
+        "config RC=0 2026-12-16T02:35:15.4551265+08:00",
+        "build RC=0 2026-12-16T02:36:41.4523627+08:00",
+        "ctest RC=0 2026-12-16T03:00:17.5097304+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "7d44d75e540150de9daed4b473b941f1a9e32fdd0f7784b0f3f3d8baa85e637b",
+        "-config.log": "f4c423ed87f24d97c3f354950029d2d0b4afa66457919cb514eb9bf122510095",
+        "-build.log": "61bb111bc692d9131424c2ee50ee177cabc675da43f4c3415715a1fd8b1c8d5e",
+        "-ctest.xml": "1f3ab0ca43186ae27d1f286996781d3da6b4ea2ea436cff0000ef87aa2c6f056",
+        "-ctest.log": "4b4683223643e4ddd5e9605d7e22152494e2ed498192a8748d5b003460f0d1d8"
+      },
+      "tests": 1842,
+      "passed": 1841,
+      "failed": [],
+      "skipped": {
+        "Secure file rejects physical containment escapes through symlinks": "Directory symlinks are unavailable in this test environment"
+      },
+      "passed_examples_by_gate": {
+        "A-02": [
+          "rr2_contract_packed",
+          "rr2_contract_beat",
+          "rr2_contract_entry",
+          "rr2_contract_input",
+          "cuexis_contract_version_gate"
+        ],
+        "A-03": [
+          "cuexis_architecture_tests",
+          "cuexis_rr_playback_isolation",
+          "rr_frame_layout_shared",
+          "F135 interned Error keeps its fixed code, message and stage",
+          "F135 interned Error construction and copy allocate nothing",
+          "F135 owning Error construction remains compatible and may allocate",
+          "F135 optional Result error-state copy allocates nothing",
+          "F135 interned Error move and copy stay usable under sustained OOM",
+          "F135 allocation probe records successful and failed allocation attempts",
+          "rr_f302_chart_boundaries",
+          "rr_r1_cxc_package_integrity",
+          "F135 OwnerChannel poll copies interned errors with zero allocations",
+          "rr_frame_layout",
+          "rr_frame_layout_gl_bridge",
+          "rr_frame_layout_geometry"
+        ],
+        "A-04": [
+          "cuexis_rr_timing_install_isolation",
+          "cuexis_rr_chart_codec_consumer",
+          "cuexis_external_consumer_add_subdirectory",
+          "cuexis_external_consumer_add_subdirectory_playback",
+          "cuexis_external_consumer_add_subdirectory_audio_sdl",
+          "cuexis_external_consumer_find_package",
+          "cuexis_external_consumer_find_package_playback",
+          "cuexis_external_consumer_find_package_core",
+          "cuexis_external_consumer_find_package_audio_sdl",
+          "cuexis_gameplay_installed_consumer",
+          "cuexis_rr_sdk_facade_compat",
+          "cuexis_reference_host_staging",
+          "cuexis_player_distribution",
+          "real Fold consumer preserves full u64 bonus mathematical range",
+          "PD4 storage credit follows the last reader across consumer retirement"
+        ],
+        "A-06": [
+          "Chart v4 resolver applies defaults and host parameter overrides",
+          "Override quaternion mixes after aligning to the minimum instance identity hemisphere",
+          "Override lerp uses group and layer weights against the layer input",
+          "Discrete override selects max weight then minimum instance identity",
+          "rr_session_control Stop without a completed-run port is refused before ACK",
+          "rr_session_control audio pending holds the Pause without failing the host",
+          "rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
+          "rr_session_control keeps the NEXT run key and rejects stale resume contexts",
+          "rr_session_control timed out Stop cleanup delivers the sealed prefix before ACK",
+          "rr_session_control pending session job drains without touching the audio owner",
+          "rr_session_control waits past the observation window when the Player sets no deadline",
+          "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+          "rr_session_control gives every owner request exactly one terminal and one ACK",
+          "rr_session_control P4-13 keepRun pause resume keeps the run and owner P slot",
+          "rr_session_control P4-11 real host waiting advance seals from capture once"
+        ],
+        "A-07": [
+          "rr_compile_pack_cli",
+          "cuexis_rr_timing_install_isolation",
+          "Packed writer sizes and atomically replaces an output",
+          "Candidate assembler prechecks effective Packed limits",
+          "Candidate CLI input is a real canonical Packed metadata artifact",
+          "R4 the CXT stair ladder expands and round-trips through Packed",
+          "Packed LEB128 and ZigZag round trip signed boundaries",
+          "Packed primitives use little endian fixed-width integers",
+          "Packed reader rejects an input larger than the configured file budget",
+          "Foundation Packed encoder rejects more than 40000 entities before publication",
+          "Packed reader restores a static tap requirement",
+          "rr2_contract_packed",
+          "Packed codecs reject truncation, overflow, and non-minimal varints",
+          "R1-H01 Packed writer publishes the recomputed semantic identity in the header",
+          "R3 a custom maxPackedSectionBytes is enforced by every entry point"
+        ],
+        "A-08": [
+          "rr_player_physical_keys",
+          "rr_player_reserved_scan_codes",
+          "rr_session_control Stop without a completed-run port is refused before ACK",
+          "rr_session_control audio pending holds the Pause without failing the host",
+          "R1 C6 failed accepted Load cleans its own identity before independent Close",
+          "rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
+          "rr_session_control keeps the NEXT run key and rejects stale resume contexts",
+          "rr_session_control timed out Stop cleanup delivers the sealed prefix before ACK",
+          "rr_session_control pending session job drains without touching the audio owner",
+          "rr_session_control waits past the observation window when the Player sets no deadline",
+          "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+          "rr_session_control gives every owner request exactly one terminal and one ACK",
+          "rr_session_control P4-13 keepRun pause resume keeps the run and owner P slot",
+          "rr_session_control P4-11 real host waiting advance seals from capture once",
+          "rr_session_control capture route keeps the NEXT epoch and advances the segment"
+        ],
+        "A-09": [
+          "rr_chart_migrator_cli",
+          "Packed writer sizes and atomically replaces an output",
+          "ChartMigrator preserves v3 tempoEvents and templates when lifting to v4",
+          "R3 the Writer budget gates run before any artifact or file output",
+          "R1 writer publishes the computed semantic identity in the header",
+          "ChartMigrator reports a conversion data loss instead of dropping template authoring data",
+          "Chart and CXT canonical Writers match committed byte goldens",
+          "CXT canonical Writer round-trips deterministically",
+          "Canonical Writer does not reinterpret Rational-like opaque extension data",
+          "Canonical Writer orders timing stops deterministically and rejects duplicate beats",
+          "Behavior candidate identity path uses the checked v4 Writer",
+          "ChartMigrator rejects v4 sources and invalid v3 without producing an artifact",
+          "ChartMigrator preserves the v2 main-music contract",
+          "Chart v4 canonical Writer sorts arrays and reduces Rational values",
+          "ChartMigrator golden output and report remain byte-stable"
+        ],
+        "A-10": []
+      },
+      "specific_checks": [
+        "cuexis_architecture_tests",
+        "rr_chart_migrator_cli",
+        "cuexis_rr_playback_isolation",
+        "cuexis_rr_timing_install_isolation",
+        "cuexis_rr_chart_codec_consumer",
+        "rr_frame_layout_shared",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging",
+        "cuexis_player_distribution",
+        "rr2_contract_packed",
+        "rr2_contract_beat",
+        "rr_chart_write",
+        "rr2_contract_entry",
+        "s2_carrier_generate",
+        "cuexis_rr_chart_beat_compile_ordinal",
+        "cuexis_rr_timing_contract",
+        "rr2_contract_input",
+        "R1 C6 failed accepted Load cleans its own identity before independent Close",
+        "Playback legacy prepare reuses the initial Chart parse",
+        "cuexis_rr_compiled_capsule_contract",
+        "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+        "cuexis_rr_advance_contract",
+        "Playback v4 prepare reuses the initial Chart parse",
+        "t14_post_host_no_audio_failure_retires_created_host",
+        "t14_post_open_realtime_worker_failure_rolls_back_audio_and_preserves_errors",
+        "PD3a extraction failure after install preserves committed state and override lifetime",
+        "PD3b materializer allocation failure retains the public extraction error boundary",
+        "PB-08 owning-copy queries contain allocation failures at the Playback boundary",
+        "cuexis_rr_compiled_clock_contract",
+        "PlayerController publishes B before reporting a post-commit gameplay control failure",
+        "rr_player_realtime_positive_stop_quit",
+        "rr_player_realtime_positive_quit_only",
+        "rr_player_realtime_positive_stop_retry_ignored",
+        "rr_player_realtime_positive_retry_stop",
+        "rr_player_realtime_positive_retry_reload",
+        "rr_player_realtime_positive_retry_cxc_entry",
+        "rr_player_realtime_positive_f506_retry_reload_source_swap",
+        "rr_player_realtime_positive_close_failure",
+        "rr_player_realtime_positive_close_budget_exhausted",
+        "rr_player_realtime_positive_frozen_resume",
+        "rr_player_realtime_positive_silent_natural",
+        "rr_player_realtime_positive_audio_wait_unbounded_retry",
+        "rr_player_realtime_positive_audio_wait_unbounded_quit",
+        "rr_player_realtime_positive_audio_wait_short_retry",
+        "rr_player_realtime_positive_audio_wait_short_quit",
+        "rr_player_realtime_positive_audio_wait_long_retry",
+        "rr_player_realtime_positive_audio_wait_long_quit"
+      ],
+      "scope": "full",
+      "jobs": 5,
+      "parallel_tests": 4,
+      "consumer_checks": [
+        "cuexis_architecture_tests",
+        "cuexis_rr_playback_isolation",
+        "cuexis_rr_timing_install_isolation",
+        "cuexis_rr_chart_codec_consumer",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging",
+        "cuexis_player_distribution"
+      ],
+      "cross_check_skips": {
+        "Secure file rejects physical containment escapes through symlinks": []
+      }
+    },
+    {
+      "tag": "lead-frozen-candidate-headless-debug-20261216-023530-844",
+      "preset": "candidate-headless-debug",
+      "commit": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+      "tree": "d882be8e02290027ce7e6970efdda25c9627ffc0",
+      "manifest": "CA452DEF68875347880D85AA11740DBA047AD5DA9F8CA73F6161513DEDA2B869",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-headless-debug 2026-12-16T02:35:33.3449306+08:00",
+        "config RC=0 2026-12-16T02:35:47.2304410+08:00",
+        "build RC=0 2026-12-16T02:38:30.4563253+08:00",
+        "ctest RC=0 2026-12-16T03:09:47.4373508+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "6178992fd7b94d25fe1d6e9552914ab4f57edf691742937c5c3436295d604e11",
+        "-config.log": "35b67294a193da62f63bbc286c26805611f8516ae10ed6155984d44a0102f6ea",
+        "-build.log": "4f0bb8cf6bba82c71a5830eafdf489e2b902c17daee0d5ca83a543a63990f31d",
+        "-ctest.xml": "02d2d40cbc06e385dc61293daaa1bc4bc4cd79f099c009c8ef372007a760aef3",
+        "-ctest.log": "b02343a3f9cb8212e96ea0f89ba08879f47bc806853b5bdda90718acb5932a07"
+      },
+      "tests": 112,
+      "passed": 112,
+      "failed": [],
+      "skipped": {},
+      "passed_examples_by_gate": {
+        "A-02": [
+          "rr2_contract_packed",
+          "rr2_contract_beat",
+          "rr2_contract_entry",
+          "rr2_contract_input"
+        ],
+        "A-03": [
+          "cuexis_architecture_tests",
+          "cuexis_rr_playback_isolation",
+          "rr_f302_chart_boundaries",
+          "rr_r1_cxc_package_integrity",
+          "rr_r1_playback_sources"
+        ],
+        "A-04": [
+          "cuexis_rr_timing_install_isolation",
+          "cuexis_rr_chart_codec_consumer",
+          "cuexis_external_consumer_add_subdirectory",
+          "cuexis_external_consumer_add_subdirectory_playback",
+          "cuexis_external_consumer_add_subdirectory_audio_sdl",
+          "cuexis_external_consumer_find_package",
+          "cuexis_external_consumer_find_package_playback",
+          "cuexis_external_consumer_find_package_core",
+          "cuexis_external_consumer_find_package_audio_sdl",
+          "cuexis_gameplay_installed_consumer",
+          "cuexis_rr_sdk_facade_compat",
+          "cuexis_reference_host_staging"
+        ],
+        "A-06": [
+          "Chart v4 resolver applies defaults and host parameter overrides",
+          "Override lerp uses group and layer weights against the layer input",
+          "Discrete override selects max weight then minimum instance identity",
+          "Override quaternion mixes after aligning to the minimum instance identity hemisphere",
+          "rr_session_control P4-13 keepRun pause resume keeps the run and owner P slot",
+          "rr_session_control P4-11 real host waiting advance seals from capture once",
+          "rr_session_control keeps the NEXT run key and rejects stale resume contexts",
+          "rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
+          "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+          "rr_session_control P4-05 real owner StopCut uses the reported ingress upper bound",
+          "rr_session_control timed out Stop cleanup delivers the sealed prefix before ACK",
+          "rr_session_control waits past the observation window when the Player sets no deadline",
+          "rr_session_control audio pending holds the Pause without failing the host",
+          "rr_session_control Stop without a completed-run port is refused before ACK",
+          "rr_session_control pending session job drains without touching the audio owner"
+        ],
+        "A-07": [
+          "cuexis_rr_timing_install_isolation",
+          "rr2_contract_packed"
+        ],
+        "A-08": [
+          "rr_session_control P4-13 keepRun pause resume keeps the run and owner P slot",
+          "rr_session_control P4-11 real host waiting advance seals from capture once",
+          "rr_session_control keeps the NEXT run key and rejects stale resume contexts",
+          "rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
+          "R1 C6 failed accepted Load cleans its own identity before independent Close",
+          "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+          "rr_session_control P4-05 real owner StopCut uses the reported ingress upper bound",
+          "rr_session_control timed out Stop cleanup delivers the sealed prefix before ACK",
+          "rr_session_control waits past the observation window when the Player sets no deadline",
+          "rr_session_control audio pending holds the Pause without failing the host",
+          "rr_session_control Stop without a completed-run port is refused before ACK",
+          "rr_session_control pending session job drains without touching the audio owner",
+          "rr_session_control gives every owner request exactly one terminal and one ACK",
+          "rr_session_control capture route keeps the NEXT epoch and advances the segment",
+          "rr_session_control audio pending drains through the budget after release"
+        ],
+        "A-09": [
+          "rr_chart_migrator_cli",
+          "rr_chart_write"
+        ],
+        "A-10": []
+      },
+      "specific_checks": [
+        "cuexis_architecture_tests",
+        "rr_chart_migrator_cli",
+        "cuexis_rr_playback_isolation",
+        "cuexis_rr_timing_install_isolation",
+        "cuexis_rr_chart_codec_consumer",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging",
+        "rr2_contract_packed",
+        "rr2_contract_beat",
+        "rr_chart_write",
+        "rr2_contract_entry",
+        "rr2_contract_input",
+        "R1 C6 failed accepted Load cleans its own identity before independent Close",
+        "t14_post_host_no_audio_failure_retires_created_host",
+        "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+        "t14_post_open_realtime_worker_failure_rolls_back_audio_and_preserves_errors",
+        "PD3a extraction failure after install preserves committed state and override lifetime"
+      ],
+      "scope": "selected",
+      "jobs": 3,
+      "parallel_tests": 2,
+      "consumer_checks": [
+        "cuexis_architecture_tests",
+        "cuexis_rr_playback_isolation",
+        "cuexis_rr_timing_install_isolation",
+        "cuexis_rr_chart_codec_consumer",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging"
+      ],
+      "cross_check_skips": {}
+    },
+    {
+      "tag": "lead-frozen-candidate-shared-debug-20261216-030019-481",
+      "preset": "candidate-shared-debug",
+      "commit": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+      "tree": "d882be8e02290027ce7e6970efdda25c9627ffc0",
+      "manifest": "CA452DEF68875347880D85AA11740DBA047AD5DA9F8CA73F6161513DEDA2B869",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-shared-debug 2026-12-16T03:00:21.4669883+08:00",
+        "config RC=0 2026-12-16T03:00:34.9660553+08:00",
+        "build RC=0 2026-12-16T03:06:31.9501632+08:00",
+        "ctest RC=0 2026-12-16T03:29:35.0307079+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "6edced37f693303648675aad0e03761436448cb2aaa9394d3a1e7877b6e92ff3",
+        "-config.log": "841e705abae860b95ae76f8543fbca709300f1d5a65442455b6933e84abb7e55",
+        "-build.log": "587b0352a397ec6e8c0fe8adc199610b51c22f75baeda7d204e2fecc576fdbbc",
+        "-ctest.xml": "b9e782f5dad43cd9b814d6133be90bb006221c0aebc7c8ff75fce00645bba5ac",
+        "-ctest.log": "233ac527ba0934265139b5810d17de4f87e612a288a089dd8e72b2f016418f36"
+      },
+      "tests": 1824,
+      "passed": 1818,
+      "failed": [],
+      "skipped": {
+        "Secure file rejects physical containment escapes through symlinks": "Directory symlinks are unavailable in this test environment",
+        "Playback legacy prepare reuses the initial Chart parse": "The test-only parse probe is private to each shared library.",
+        "Playback v4 prepare reuses the initial Chart parse": "The test-only parse probe is private to each shared library.",
+        "PD3a extraction failure after install preserves committed state and override lifetime": "Executable allocator injection does not intercept the shared Playback DLL.",
+        "PD3b materializer allocation failure retains the public extraction error boundary": "Executable allocator injection does not intercept the shared Playback DLL.",
+        "PB-08 owning-copy queries contain allocation failures at the Playback boundary": "PB-08 fault injection replaces the test executable allocator; shared Playback\n  DLL allocations are outside that boundary. Static builds provide the real\n  injection coverage."
+      },
+      "passed_examples_by_gate": {
+        "A-02": [
+          "rr2_contract_packed",
+          "rr2_contract_beat",
+          "rr2_contract_entry",
+          "rr2_contract_input",
+          "cuexis_contract_version_gate"
+        ],
+        "A-03": [
+          "cuexis_architecture_tests",
+          "cuexis_rr_playback_isolation",
+          "rr_frame_layout_shared",
+          "F135 interned Error keeps its fixed code, message and stage",
+          "F135 interned Error move and copy stay usable under sustained OOM",
+          "F135 allocation probe records successful and failed allocation attempts",
+          "F135 owning Error construction remains compatible and may allocate",
+          "F135 interned Error construction and copy allocate nothing",
+          "F135 optional Result error-state copy allocates nothing",
+          "rr_f302_chart_boundaries",
+          "rr_r1_cxc_package_integrity",
+          "F135 OwnerChannel poll copies interned errors with zero allocations",
+          "rr_frame_layout",
+          "rr_frame_layout_gl_bridge",
+          "rr_r1_playback_sources"
+        ],
+        "A-04": [
+          "cuexis_rr_chart_codec_consumer",
+          "cuexis_external_consumer_add_subdirectory",
+          "cuexis_external_consumer_add_subdirectory_playback",
+          "cuexis_external_consumer_add_subdirectory_audio_sdl",
+          "cuexis_external_consumer_find_package",
+          "cuexis_external_consumer_find_package_playback",
+          "cuexis_external_consumer_find_package_core",
+          "cuexis_external_consumer_find_package_audio_sdl",
+          "cuexis_gameplay_installed_consumer",
+          "cuexis_rr_sdk_facade_compat",
+          "cuexis_reference_host_staging",
+          "cuexis_player_distribution",
+          "cuexis_shared_export_surface",
+          "cuexis_shared_consumer_imports",
+          "cuexis_shared_playback_consumer_imports"
+        ],
+        "A-06": [
+          "Chart v4 resolver applies defaults and host parameter overrides",
+          "Override lerp uses group and layer weights against the layer input",
+          "Discrete override selects max weight then minimum instance identity",
+          "Override quaternion mixes after aligning to the minimum instance identity hemisphere",
+          "rr_session_control waits past the observation window when the Player sets no deadline",
+          "rr_session_control Stop without a completed-run port is refused before ACK",
+          "rr_session_control timed out Stop cleanup delivers the sealed prefix before ACK",
+          "rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
+          "rr_session_control pending session job drains without touching the audio owner",
+          "rr_session_control gives every owner request exactly one terminal and one ACK",
+          "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+          "rr_session_control keeps the NEXT run key and rejects stale resume contexts",
+          "rr_session_control P4-11 real host waiting advance seals from capture once",
+          "rr_session_control audio pending holds the Pause without failing the host",
+          "rr_session_control capture route keeps the NEXT epoch and advances the segment"
+        ],
+        "A-07": [
+          "rr_compile_pack_cli",
+          "rr2_contract_packed",
+          "Packed primitives use little endian fixed-width integers",
+          "R1-H01 Packed writer publishes the recomputed semantic identity in the header",
+          "Gameplay static Packed rejects inconsistent envelopes before typed consumption",
+          "R1-H01 Packed reader rejects a tampered semanticIdentity even with a valid header CRC",
+          "Packed Rational Beat atoms are lossless and canonical",
+          "Packed codecs reject truncation, overflow, and non-minimal varints",
+          "Candidate CLI input is a real canonical Packed metadata artifact",
+          "Gameplay static Packed sections support physical permutations and inspection",
+          "Packed writer sizes and atomically replaces an output",
+          "Packed reader rejects an input larger than the configured file budget",
+          "R3 a custom maxPackedSectionBytes is enforced by every entry point",
+          "Packed reader rejects truncated bytes before semantic publication",
+          "Candidate assembler prechecks effective Packed limits"
+        ],
+        "A-08": [
+          "rr_player_reserved_scan_codes",
+          "rr_player_physical_keys",
+          "rr_session_control waits past the observation window when the Player sets no deadline",
+          "rr_session_control Stop without a completed-run port is refused before ACK",
+          "rr_session_control timed out Stop cleanup delivers the sealed prefix before ACK",
+          "rr_session_control audio pending reaches the 1,024 drain cap within the wall budget",
+          "rr_session_control pending session job drains without touching the audio owner",
+          "rr_session_control gives every owner request exactly one terminal and one ACK",
+          "rr_session_control F420 reports exact coverage through SessionObservationQuery",
+          "t14_s2_try_sample_control_pending_with_real_pending_job_then_progress",
+          "rr_session_control keeps the NEXT run key and rejects stale resume contexts",
+          "R1 C6 failed accepted Load cleans its own identity before independent Close",
+          "rr_session_control P4-11 real host waiting advance seals from capture once",
+          "rr_session_control audio pending holds the Pause without failing the host",
+          "rr_session_control capture route keeps the NEXT epoch and advances the segment"
+        ],
+        "A-09": [
+          "rr_chart_migrator_cli",
+          "Canonical Writer orders timing stops deterministically and rejects duplicate beats",
+          "R2-H02 Range requirements outside the registered profile are refused by the Writer",
+          "ChartMigrator lifts a static v3 Chart to canonical empty-animation v4",
+          "rr_chart_write",
+          "ChartMigrator rejects v3 sources without producing an artifact",
+          "ChartMigrator loss merging folds duplicate stages and escapes locator segments",
+          "Behavior candidate identity path uses the checked v4 Writer",
+          "ChartMigrator preserves the v2 main-music contract",
+          "ChartMigrator rejects v4 sources and invalid v3 without producing an artifact",
+          "ChartMigrator reuses v3 migration when lifting v1 to v4",
+          "Chart v4 canonical Writer round-trips and emits one LF",
+          "ChartMigrator surfaces the same conversion loss when lifting v1 to v4",
+          "R1-H01 Packed writer publishes the recomputed semantic identity in the header",
+          "Chart and CXT canonical Writers match committed byte goldens"
+        ],
+        "A-10": []
+      },
+      "specific_checks": [
+        "cuexis_architecture_tests",
+        "rr_chart_migrator_cli",
+        "cuexis_rr_playback_isolation",
+        "cuexis_rr_chart_codec_consumer",
+        "rr_frame_layout_shared",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging",
+        "cuexis_player_distribution",
+        "cuexis_shared_export_surface",
+        "cuexis_shared_consumer_imports",
+        "cuexis_shared_playback_consumer_imports",
+        "rr_chart_write",
+        "rr2_contract_packed",
+        "rr2_contract_beat",
+        "rr2_contract_entry",
+        "s2_carrier_generate",
+        "cuexis_rr_timing_contract",
+        "rr2_contract_input",
+        "cuexis_rr_chart_beat_compile_ordinal",
+        "R1 C6 failed accepted Load cleans its own identity before independent Close",
+        "t14_post_open_realtime_worker_failure_rolls_back_audio_and_preserves_errors",
+        "t14_post_host_no_audio_failure_retires_created_host",
+        "cuexis_rr_advance_contract",
+        "t14_realtime_owner_silent_end_waits_for_natural_settlement_and_retry_resets",
+        "cuexis_rr_compiled_capsule_contract",
+        "cuexis_rr_compiled_clock_contract",
+        "PlayerController publishes B before reporting a post-commit gameplay control failure",
+        "rr_player_realtime_positive_stop_quit",
+        "rr_player_realtime_positive_quit_only",
+        "rr_player_realtime_positive_stop_retry_ignored",
+        "rr_player_realtime_positive_retry_stop",
+        "rr_player_realtime_positive_retry_reload",
+        "rr_player_realtime_positive_retry_cxc_entry",
+        "rr_player_realtime_positive_f506_retry_reload_source_swap",
+        "rr_player_realtime_positive_close_failure",
+        "rr_player_realtime_positive_close_budget_exhausted",
+        "rr_player_realtime_positive_frozen_resume",
+        "rr_player_realtime_positive_silent_natural",
+        "rr_player_realtime_positive_audio_wait_unbounded_retry",
+        "rr_player_realtime_positive_audio_wait_unbounded_quit",
+        "rr_player_realtime_positive_audio_wait_short_retry",
+        "rr_player_realtime_positive_audio_wait_short_quit",
+        "rr_player_realtime_positive_audio_wait_long_retry",
+        "rr_player_realtime_positive_audio_wait_long_quit"
+      ],
+      "scope": "full",
+      "jobs": 5,
+      "parallel_tests": 4,
+      "consumer_checks": [
+        "cuexis_architecture_tests",
+        "cuexis_rr_playback_isolation",
+        "cuexis_rr_chart_codec_consumer",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_gameplay_installed_consumer",
+        "cuexis_rr_sdk_facade_compat",
+        "cuexis_reference_host_staging",
+        "cuexis_player_distribution",
+        "cuexis_shared_export_surface",
+        "cuexis_shared_consumer_imports",
+        "cuexis_shared_playback_consumer_imports"
+      ],
+      "cross_check_skips": {
+        "Secure file rejects physical containment escapes through symlinks": [],
+        "Playback legacy prepare reuses the initial Chart parse": [
+          "candidate-debug"
+        ],
+        "Playback v4 prepare reuses the initial Chart parse": [
+          "candidate-debug"
+        ],
+        "PD3a extraction failure after install preserves committed state and override lifetime": [
+          "candidate-debug",
+          "candidate-headless-debug",
+          "debug"
+        ],
+        "PD3b materializer allocation failure retains the public extraction error boundary": [
+          "candidate-debug"
+        ],
+        "PB-08 owning-copy queries contain allocation failures at the Playback boundary": [
+          "candidate-debug"
+        ]
+      }
+    },
+    {
+      "tag": "lead-frozen-debug-20261216-032557-772",
+      "preset": "debug",
+      "commit": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+      "tree": "d882be8e02290027ce7e6970efdda25c9627ffc0",
+      "manifest": "CA452DEF68875347880D85AA11740DBA047AD5DA9F8CA73F6161513DEDA2B869",
+      "identity_verified": true,
+      "commands": [
+        "Start debug 2026-12-16T03:25:59.6518301+08:00",
+        "config RC=0 2026-12-16T03:26:12.3968369+08:00",
+        "build RC=0 2026-12-16T03:27:30.7770514+08:00",
+        "ctest RC=0 2026-12-16T03:39:28.3591304+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "23f2c5f6565275a1aa402710cd91fefd88ccb257a50d1e2ea9caace4e30b4e45",
+        "-config.log": "cc5d1d1c409f500a57eb93793afd712f8e7598082b3fe15564c7b02781736bf4",
+        "-build.log": "09091e3d009d7caf5d35ccbf243e2335ffbc71342196d160daa63e846504d4f6",
+        "-ctest.xml": "49bddf3fd2e30773aa8c2724e469e28dc8b57c764b846bcc2010fbd2eb6d52ba",
+        "-ctest.log": "11e3c1046852db15b9ffae620a165013ef69c90a3f54c1a8037ea02a23d5b17e"
+      },
+      "tests": 156,
+      "passed": 156,
+      "failed": [],
+      "skipped": {},
+      "passed_examples_by_gate": {
+        "A-02": [
+          "rr2_contract_packed",
+          "rr2_contract_beat",
+          "rr2_contract_entry",
+          "rr2_contract_input"
+        ],
+        "A-03": [
+          "cuexis_architecture_tests",
+          "cuexis_rr_playback_isolation",
+          "rr_frame_layout_shared",
+          "rr_f302_chart_boundaries",
+          "rr_r1_cxc_package_integrity",
+          "rr_r1_playback_sources"
+        ],
+        "A-04": [
+          "cuexis_rr_timing_install_isolation",
+          "cuexis_external_consumer_add_subdirectory",
+          "cuexis_external_consumer_add_subdirectory_playback",
+          "cuexis_external_consumer_add_subdirectory_audio_sdl",
+          "cuexis_external_consumer_find_package",
+          "cuexis_external_consumer_find_package_playback",
+          "cuexis_external_consumer_find_package_core",
+          "cuexis_external_consumer_find_package_audio_sdl",
+          "cuexis_reference_host_staging"
+        ],
+        "A-06": [
+          "Chart v4 resolver applies defaults and host parameter overrides",
+          "Override quaternion mixes after aligning to the minimum instance identity hemisphere",
+          "Override lerp uses group and layer weights against the layer input",
+          "Discrete override selects max weight then minimum instance identity",
+          "rr_override_registration_validation",
+          "StudioPreviewOverride restores the lower-layer result after release",
+          "Playback RuntimeSession rejects StudioPreviewOverride",
+          "RemainingFrames override expires on the next frame",
+          "UntilChartTimeMs override expires at the deadline",
+          "Same-priority runtime overrides discard the conflict write",
+          "HostOverride restores the lower-layer result after release",
+          "Runtime debug snapshots record animation and override sources",
+          "Property resolver applies layers in Initial Behavior Animation Override order",
+          "Same-priority override writes discard the property and keep the lower layer",
+          "Playback RemainingFrames HostOverride expires on the next frame"
+        ],
+        "A-07": [
+          "cuexis_rr_timing_install_isolation",
+          "rr2_contract_packed"
+        ],
+        "A-08": [
+          "PlayerController recovers Failed through Reload and keeps a non-picture fault",
+          "PlayerController retries prepared content from zero without re-reading it",
+          "PlayerController rejects a re-entrant command while a transaction owns the application",
+          "PlayerController keeps pause reasons per source until each is released",
+          "PlayerController reload reopens the first locked source",
+          "PlayerController cleans an activated Reload replacement when commit fails",
+          "PlayerController resolves pending pause sources with the retry failure cause",
+          "PlayerController retry starts a new run from each prepared entry",
+          "PlayerController ChartClock transport commands publish one discontinuity each",
+          "PlayerController publishes Failed when a retry cannot start the new run",
+          "PlayerController rejects a candidate that went stale before the precheck",
+          "PlayerController reports a repeated command as a duplicate rejection",
+          "PlayerController explicit mode Reload recovers audio content",
+          "PlayerController picture repair resume failure is a fault, not a silent pause",
+          "PlayerController retries the configured source after a source-stage failure"
+        ],
+        "A-09": [
+          "rr_chart_migrator_cli",
+          "rr_chart_write"
+        ],
+        "A-10": []
+      },
+      "specific_checks": [
+        "cuexis_architecture_tests",
+        "rr_chart_migrator_cli",
+        "cuexis_rr_playback_isolation",
+        "cuexis_rr_timing_install_isolation",
+        "rr_frame_layout_shared",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_reference_host_staging",
+        "rr_chart_write",
+        "rr2_contract_packed",
+        "rr2_contract_beat",
+        "rr2_contract_entry",
+        "rr2_contract_input",
+        "PD3a extraction failure after install preserves committed state and override lifetime"
+      ],
+      "scope": "selected",
+      "jobs": 3,
+      "parallel_tests": 2,
+      "consumer_checks": [
+        "cuexis_architecture_tests",
+        "cuexis_rr_playback_isolation",
+        "cuexis_rr_timing_install_isolation",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_reference_host_staging"
+      ],
+      "cross_check_skips": {}
+    },
+    {
+      "tag": "lead-frozen-shared-debug-20261216-030949-590",
+      "preset": "shared-debug",
+      "commit": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+      "tree": "d882be8e02290027ce7e6970efdda25c9627ffc0",
+      "manifest": "CA452DEF68875347880D85AA11740DBA047AD5DA9F8CA73F6161513DEDA2B869",
+      "identity_verified": true,
+      "commands": [
+        "Start shared-debug 2026-12-16T03:09:51.4672867+08:00",
+        "config RC=0 2026-12-16T03:10:04.1956754+08:00",
+        "build RC=0 2026-12-16T03:11:10.9807852+08:00",
+        "ctest RC=0 2026-12-16T03:25:55.7361779+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "4f7752b3421ca3041e2651d7c014a0d3a96305738d56022b334df2e2929dcca1",
+        "-config.log": "1121939fc040435c1ea79dd50b216bf2252e8f498cf99cf30793cd5278d79619",
+        "-build.log": "2201245f9288a498492c4df4fd1fa8d831c43b7d9eb1fb245a23d47de18d7b24",
+        "-ctest.xml": "360ed03f0d34dbf83a34253fa71f7a1bb53780fc1d2ce085f16300eeeeac2b58",
+        "-ctest.log": "ee0932f442a2117fee87bd81a27fed7346988c6a9eb6cd50bcd9e9ee3a03e281"
+      },
+      "tests": 157,
+      "passed": 156,
+      "failed": [],
+      "skipped": {
+        "PD3a extraction failure after install preserves committed state and override lifetime": "Executable allocator injection does not intercept the shared Playback DLL."
+      },
+      "passed_examples_by_gate": {
+        "A-02": [
+          "rr2_contract_packed",
+          "rr2_contract_beat",
+          "rr2_contract_entry",
+          "rr2_contract_input"
+        ],
+        "A-03": [
+          "cuexis_architecture_tests",
+          "cuexis_rr_playback_isolation",
+          "rr_frame_layout_shared",
+          "rr_f302_chart_boundaries",
+          "rr_r1_cxc_package_integrity",
+          "rr_r1_playback_sources"
+        ],
+        "A-04": [
+          "cuexis_external_consumer_add_subdirectory",
+          "cuexis_external_consumer_add_subdirectory_playback",
+          "cuexis_external_consumer_add_subdirectory_audio_sdl",
+          "cuexis_external_consumer_find_package",
+          "cuexis_external_consumer_find_package_playback",
+          "cuexis_external_consumer_find_package_core",
+          "cuexis_external_consumer_find_package_audio_sdl",
+          "cuexis_reference_host_staging",
+          "cuexis_shared_export_surface",
+          "cuexis_shared_consumer_imports",
+          "cuexis_shared_playback_consumer_imports"
+        ],
+        "A-06": [
+          "Chart v4 resolver applies defaults and host parameter overrides",
+          "Override lerp uses group and layer weights against the layer input",
+          "Override quaternion mixes after aligning to the minimum instance identity hemisphere",
+          "Discrete override selects max weight then minimum instance identity",
+          "StudioPreviewOverride restores the lower-layer result after release",
+          "rr_override_registration_validation",
+          "HostOverride restores the lower-layer result after release",
+          "Playback RuntimeSession rejects StudioPreviewOverride",
+          "Runtime debug snapshots record animation and override sources",
+          "RemainingFrames override expires on the next frame",
+          "UntilChartTimeMs override expires at the deadline",
+          "Same-priority runtime overrides discard the conflict write",
+          "Property resolver applies layers in Initial Behavior Animation Override order",
+          "Same-priority override writes discard the property and keep the lower layer",
+          "Empty Playback Session rejects HostOverride"
+        ],
+        "A-07": [
+          "rr2_contract_packed"
+        ],
+        "A-08": [
+          "PlayerController picture repair resume failure is a fault, not a silent pause",
+          "PlayerController Load refuses audio content under the default clock without a mode",
+          "PlayerController fits a Retry transaction with pending pause sources and rejects overlap",
+          "PlayerController recovers Failed through Reload and keeps a non-picture fault",
+          "PlayerController keeps the discontinuity contract when input replaces the bundle",
+          "PlayerController translates user input into the shared command layer",
+          "PlayerController leaves a failed same-device Reload silent",
+          "PlayerController keeps the active bundle when the renderer candidate fails",
+          "PlayerController keeps the window alive but stops presenting after a no-audio end",
+          "PlayerController reload reopens the first locked source",
+          "PlayerController shuts audio, the clip, and the session down in order",
+          "PlayerController enters Failed when audio activation fails and keeps the old bundle",
+          "PlayerController loads ChartClock content and publishes one bundle",
+          "PlayerController keeps pause reasons per source until each is released",
+          "PlayerController retry without pending sources starts the new run immediately"
+        ],
+        "A-09": [
+          "rr_chart_migrator_cli",
+          "rr_chart_write"
+        ],
+        "A-10": []
+      },
+      "specific_checks": [
+        "cuexis_architecture_tests",
+        "rr_chart_migrator_cli",
+        "cuexis_rr_playback_isolation",
+        "rr_frame_layout_shared",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_reference_host_staging",
+        "cuexis_shared_export_surface",
+        "cuexis_shared_consumer_imports",
+        "cuexis_shared_playback_consumer_imports",
+        "rr_chart_write",
+        "rr2_contract_packed",
+        "rr2_contract_beat",
+        "rr2_contract_entry",
+        "rr2_contract_input"
+      ],
+      "scope": "selected",
+      "jobs": 3,
+      "parallel_tests": 2,
+      "consumer_checks": [
+        "cuexis_architecture_tests",
+        "cuexis_rr_playback_isolation",
+        "cuexis_external_consumer_add_subdirectory",
+        "cuexis_external_consumer_add_subdirectory_playback",
+        "cuexis_external_consumer_add_subdirectory_audio_sdl",
+        "cuexis_external_consumer_find_package",
+        "cuexis_external_consumer_find_package_playback",
+        "cuexis_external_consumer_find_package_core",
+        "cuexis_external_consumer_find_package_audio_sdl",
+        "cuexis_reference_host_staging",
+        "cuexis_shared_export_surface",
+        "cuexis_shared_consumer_imports",
+        "cuexis_shared_playback_consumer_imports"
+      ],
+      "cross_check_skips": {
+        "PD3a extraction failure after install preserves committed state and override lifetime": [
+          "candidate-debug",
+          "candidate-headless-debug",
+          "debug"
+        ]
+      }
+    }
+  ],
+  "prior_runs_excluded": [
+    {
+      "tag": "lead-frozen-candidate-debug-20261216-004716-966",
+      "preset": "candidate-debug",
+      "commit": "c97f656d5fafd4fbbd09578ee469b2f5bdd628db",
+      "tree": "8c98eb6df67221f00888bd60e5d94d54dbe5e99a",
+      "manifest": "A0B731D08F07FF8E000BBBEC4E8D92857554B8B5E5B6FBE6FA72A326C17C4215",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-debug 2026-12-16T00:47:18.7746143+08:00",
+        "config RC=0 2026-12-16T00:47:30.5400103+08:00",
+        "build RC=-1 2026-12-16T00:48:13.9736877+08:00"
+      ],
+      "sha256": {
+        "-config.log": "e42b49bbf40f743a9cf50ff24fef27569cfffa625432ca536516d67929c0d0d3",
+        "-build.log": "f00a6b7e24df7aff27d40d25a35768f3523bee1dc38a4900465568f18210de71"
+      }
+    },
+    {
+      "tag": "lead-frozen-candidate-debug-20261216-004949-670",
+      "preset": "candidate-debug",
+      "commit": "8b1d8a391b2de80c59975baccf858637ab67f794",
+      "tree": "87ab4b05f46338c12c40f01d61af895c9663cc04",
+      "manifest": "F55C209CFB6E2F23FEB7A08CEBB420D02AECD487011E63BCB3DE682929D1EE8E",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-debug 2026-12-16T00:49:51.4429673+08:00",
+        "config RC=0 2026-12-16T00:50:02.4020996+08:00",
+        "build RC=0 2026-12-16T00:50:51.7965352+08:00",
+        "ctest RC=8 2026-12-16T01:10:54.0012363+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "a3822c81ef6003bf7f648b5bf98c2b02504eec9e35132cd5708ba6afa441c804",
+        "-config.log": "a432c303810ff5deb41f82cb98188fae2580d018fe860851b7199c76deb9cf6b",
+        "-build.log": "2917388d928d537aeb86babd1fd9964f75e640ed01db234cc7e1101d005bbe96",
+        "-ctest.xml": "340b8ae6d9ec679a407f627d9e0d2785c7cf5789a656959d8883cc8e8a2964a1",
+        "-ctest.log": "4cff52dc4a03e0daf999f6a7d3e85a2770e6a867dc9a2926a1e195755695d864"
+      },
+      "tests": 1833,
+      "passed": 1831,
+      "failed": [
+        "R1 C6 failed accepted Load cleans its own identity before independent Close"
+      ],
+      "skipped": {
+        "Secure file rejects physical containment escapes through symlinks": "Directory symlinks are unavailable in this test environment"
+      }
+    },
+    {
+      "tag": "lead-frozen-candidate-debug-20261216-020105-501",
+      "preset": "candidate-debug",
+      "commit": "91e3bbd107537f4a58c6744c5e06db88e8f67476",
+      "tree": "af30e92d8b079b11beedd2230f9873037f13a4cf",
+      "manifest": "FB4100F0AD3FDFBF7D2A029F4CC75F8086078E6D296F7F8AEB527C9DA3889C71",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-debug 2026-12-16T02:01:07.4108443+08:00",
+        "config RC=0 2026-12-16T02:01:18.5586091+08:00",
+        "build RC=0 2026-12-16T02:01:31.4777760+08:00",
+        "ctest RC=0 2026-12-16T02:23:31.5421704+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "0a668ba0c3929f2195e839c6605854f559b73058a91f7a0f9b3849d84d7bedfb",
+        "-config.log": "187125b84cac1592a6c2f346516f7dc46f012a22e4ccc6465c14681712adf5ca",
+        "-build.log": "f5ebcf9bc7f10d20371324335a2b61da1824fbdafca1d0b2f24f381c3b7247d2",
+        "-ctest.xml": "e259554f065c633dd362938ef8ed050c596167e1c5cf6374c30f21f555e546d0",
+        "-ctest.log": "4fc62e623e55d43ed374f79b9551815eb82b824623fdfcf3a1ba44b9eba9e8bc"
+      },
+      "tests": 1841,
+      "passed": 1840,
+      "failed": [],
+      "skipped": {
+        "Secure file rejects physical containment escapes through symlinks": "Directory symlinks are unavailable in this test environment"
+      }
+    },
+    {
+      "tag": "lead-frozen-candidate-headless-debug-20261216-005228-376",
+      "preset": "candidate-headless-debug",
+      "commit": "8b1d8a391b2de80c59975baccf858637ab67f794",
+      "tree": "87ab4b05f46338c12c40f01d61af895c9663cc04",
+      "manifest": "F55C209CFB6E2F23FEB7A08CEBB420D02AECD487011E63BCB3DE682929D1EE8E",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-headless-debug 2026-12-16T00:52:30.7238766+08:00",
+        "config RC=0 2026-12-16T00:52:44.2472595+08:00",
+        "build RC=-1 2026-12-16T00:57:25.6700148+08:00"
+      ],
+      "sha256": {
+        "-config.log": "e8a52ef1c59b4aed467ad8c184f07fe23c135c53aafce9663f8e1480a799637d",
+        "-build.log": "df2f8b0dd4c9d0403f45f62834c3d35e6efd09de8fc778bc798d4b14cfe1750f"
+      }
+    },
+    {
+      "tag": "lead-frozen-candidate-headless-debug-20261216-020127-645",
+      "preset": "candidate-headless-debug",
+      "commit": "91e3bbd107537f4a58c6744c5e06db88e8f67476",
+      "tree": "af30e92d8b079b11beedd2230f9873037f13a4cf",
+      "manifest": "FB4100F0AD3FDFBF7D2A029F4CC75F8086078E6D296F7F8AEB527C9DA3889C71",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-headless-debug 2026-12-16T02:01:29.6345514+08:00",
+        "config RC=0 2026-12-16T02:01:42.9895812+08:00",
+        "build RC=0 2026-12-16T02:01:59.5777177+08:00",
+        "ctest RC=0 2026-12-16T02:31:14.9097638+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "71d2b7aab17bae5268167a7863aabeeeea29b59fbf422ff14ab2b980a28aa154",
+        "-config.log": "d03ca83d599426bc8fd104e52308b3e262cbcfb9d95face17cf2b5b96645e26c",
+        "-build.log": "e5861f9b3403a8bea6cb8cf2efae1b79a72a2a310a5b87222fd9570367aaf4f8",
+        "-ctest.xml": "df12311e164e8b1246c210947109f4b9818e4c189522fa3dc2a2c60ae493c386",
+        "-ctest.log": "8b68edca89ed1cec97d2a89b4ee03cbe50eeea12c99bfc47666a9560bcdd3fda"
+      },
+      "tests": 103,
+      "passed": 103,
+      "failed": [],
+      "skipped": {}
+    },
+    {
+      "tag": "lead-frozen-candidate-shared-debug-20261216-002317-354",
+      "preset": "candidate-shared-debug",
+      "commit": "c97f656d5fafd4fbbd09578ee469b2f5bdd628db",
+      "tree": "8c98eb6df67221f00888bd60e5d94d54dbe5e99a",
+      "manifest": "A0B731D08F07FF8E000BBBEC4E8D92857554B8B5E5B6FBE6FA72A326C17C4215",
+      "identity_verified": true,
+      "commands": [
+        "Start candidate-shared-debug 2026-12-16T00:23:19.1927321+08:00",
+        "config RC=0 2026-12-16T00:23:30.2621238+08:00",
+        "build RC=0 2026-12-16T00:28:08.9065141+08:00",
+        "ctest RC=0 2026-12-16T00:47:15.1019885+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "f2ee1f82c1218c9ed5bf7f5bb0a521c9c395e27db4aa3cecb545293d5e821fba",
+        "-config.log": "2342d96d07a8141dcd368fda25e70c05d603aeee2767f088c71000f2f4aa02c3",
+        "-build.log": "29e04195d9c0efd61476497af59780926430feaf13894682321c26fb8d41a6be",
+        "-ctest.xml": "a42a7db9ba3f28878734f657d0e4ac6bb075cbbe51b2362c0e1125ff875c0a3c",
+        "-ctest.log": "52e266f02609a460f6611f9d220fe483b3f00353b8275adc1c79825eaa30186b"
+      },
+      "tests": 1810,
+      "passed": 1803,
+      "failed": [],
+      "skipped": {
+        "Secure file rejects physical containment escapes through symlinks": "Directory symlinks are unavailable in this test environment",
+        "s2_carrier_generate": "CUEXIS_S2_CARRIER_DIR is not set",
+        "Playback v4 prepare reuses the initial Chart parse": "The test-only parse probe is private to each shared library.",
+        "Playback legacy prepare reuses the initial Chart parse": "The test-only parse probe is private to each shared library.",
+        "PD3a extraction failure after install preserves committed state and override lifetime": "Executable allocator injection does not intercept the shared Playback DLL.",
+        "PB-08 owning-copy queries contain allocation failures at the Playback boundary": "PB-08 fault injection replaces the test executable allocator; shared Playback\n  DLL allocations are outside that boundary. Static builds provide the real\n  injection coverage.",
+        "PD3b materializer allocation failure retains the public extraction error boundary": "Executable allocator injection does not intercept the shared Playback DLL."
+      }
+    },
+    {
+      "tag": "lead-frozen-debug-20261216-011556-175",
+      "preset": "debug",
+      "commit": "8b1d8a391b2de80c59975baccf858637ab67f794",
+      "tree": "87ab4b05f46338c12c40f01d61af895c9663cc04",
+      "manifest": "F55C209CFB6E2F23FEB7A08CEBB420D02AECD487011E63BCB3DE682929D1EE8E",
+      "identity_verified": true,
+      "commands": [
+        "Start debug 2026-12-16T01:15:57.9126798+08:00",
+        "config RC=0 2026-12-16T01:16:09.6003190+08:00",
+        "build RC=0 2026-12-16T01:16:54.8421187+08:00",
+        "ctest RC=0 2026-12-16T01:32:41.3058247+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "583b95d201e89ea3865902ec05db391457ec76dc9c2b0b51644a8a5abae0cd87",
+        "-config.log": "a3c40875f00b5d3ed969cb507146d670af66460261c280179b255933c33bf3f5",
+        "-build.log": "85c4d646376e1bd254514bd41c8a9206cd848aa99df7691ae01fb001385d49bc",
+        "-ctest.xml": "0e625a98265e2242132aa1a1d4ef9cf5c5b66c5ce70504d93b4fa4dfc852c182",
+        "-ctest.log": "54403c2d691f2ebede3827e112995d637314717fed6ea8dc00f93eb4dda4ad53"
+      },
+      "tests": 114,
+      "passed": 114,
+      "failed": [],
+      "skipped": {}
+    },
+    {
+      "tag": "lead-frozen-shared-debug-20261216-005727-441",
+      "preset": "shared-debug",
+      "commit": "8b1d8a391b2de80c59975baccf858637ab67f794",
+      "tree": "87ab4b05f46338c12c40f01d61af895c9663cc04",
+      "manifest": "F55C209CFB6E2F23FEB7A08CEBB420D02AECD487011E63BCB3DE682929D1EE8E",
+      "identity_verified": true,
+      "commands": [
+        "Start shared-debug 2026-12-16T00:57:29.4358823+08:00",
+        "config RC=0 2026-12-16T00:57:42.5550241+08:00",
+        "build RC=0 2026-12-16T00:58:29.4131725+08:00",
+        "ctest RC=0 2026-12-16T01:15:54.5782377+08:00"
+      ],
+      "sha256": {
+        "-bin.csv": "5a5f0793bcf603f51d0b1d821fe8f1548eda0aa5415b416512983db8b7d021c2",
+        "-config.log": "d4c95a18a84a3202e6126331ac260df8a5a360443836b600d26d10f1414e69f6",
+        "-build.log": "5e888e92d43b06961232999f77cc2428ca6b37b628cdd790fa83781bb369bbf3",
+        "-ctest.xml": "02b29e3d2689e7f7538e4147f1dd87acfda6eec60f03a8fa4c6a7e6baccb858a",
+        "-ctest.log": "bf255553275f5c04a2c9d553e528b7173efe66a074530d4a8b98d44f31047698"
+      },
+      "tests": 115,
+      "passed": 114,
+      "failed": [],
+      "skipped": {
+        "PD3a extraction failure after install preserves committed state and override lifetime": "Executable allocator injection does not intercept the shared Playback DLL."
+      }
+    }
+  ]
+}

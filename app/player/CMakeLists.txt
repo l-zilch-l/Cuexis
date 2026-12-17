@@ -7,6 +7,10 @@ add_executable(
     src/player_app.hpp
     src/player_options.cpp
     src/player_options.hpp
+    src/player_frame_selection.cpp
+    src/player_frame_selection.hpp
+    src/player_keymap.cpp
+    src/player_keymap.hpp
     src/player_surface.hpp
     src/player_audio_seat.hpp
     src/player_assembly.cpp
@@ -19,6 +23,8 @@ add_executable(
     src/player_gameplay.cpp
     src/player_smoke.cpp
     src/player_smoke.hpp
+    src/player_startup_shell.cpp
+    src/player_startup_shell.hpp
     src/player_log.cpp
     src/player_log.hpp
     src/player_state_name.cpp
@@ -30,8 +36,12 @@ add_executable(
 find_package(spdlog CONFIG REQUIRED)
 
 if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
-    target_sources(cuexis_player PRIVATE ${CUEXIS_EXECUTION_HOST_SOURCES} src/player_execution.cpp)
-    target_link_libraries(cuexis_player PRIVATE cuexis::execution_host_support)
+    target_sources(cuexis_player PRIVATE ${CUEXIS_EXECUTION_HOST_SOURCES} src/player_realtime_owner.cpp src/player_execution.cpp)
+    target_link_libraries(cuexis_player PRIVATE cuexis::execution_host_support cuexis::cxc_candidate)
+else()
+    # Ordinary Player builds have no candidate execution_host_support library. Compile the
+    # standalone, non-candidate AudioWorker for the ordinary window device lifecycle.
+    target_sources(cuexis_player PRIVATE "${PROJECT_SOURCE_DIR}/app/execution_host/audio_worker.cpp")
 endif()
 if(CUEXIS_PLAYBACK_TRACE_HARNESS)
     if(NOT WIN32 OR NOT CUEXIS_ENABLE_CHART_V5_CANDIDATE OR CUEXIS_PD_METRICS_TEST_ONLY OR CUEXIS_ALLOCATION_LIFETIME_OBSERVER)
@@ -41,9 +51,18 @@ if(CUEXIS_PLAYBACK_TRACE_HARNESS)
     target_link_libraries(cuexis_player PRIVATE ole32 uuid)
 endif()
 
+# D-16 startup shell automation hooks. The shell window itself is compiled into every build;
+# the env-var automation that drives it from process tests exists only in Debug and candidate builds.
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_compile_definitions(cuexis_player PRIVATE CUEXIS_PLAYER_TEST_HOOKS=1)
+endif()
+
 target_compile_features(cuexis_player PRIVATE cxx_std_20)
 target_include_directories(cuexis_player PRIVATE
-    "${PROJECT_SOURCE_DIR}/engine/render_opengl/internal")
+    "${PROJECT_SOURCE_DIR}/engine/render_opengl/internal"
+    "${PROJECT_SOURCE_DIR}/engine/render_opengl/experimental_include"
+    "${PROJECT_SOURCE_DIR}/engine/playback/experimental_include"
+    "${PROJECT_SOURCE_DIR}/engine/playback/internal")
 
 target_link_libraries(
     cuexis_player
@@ -53,6 +72,7 @@ target_link_libraries(
         cuexis::audio_sdl
         cuexis::core
         cuexis::filesystem
+        cuexis::json_support
         cuexis::platform_sdl
         cuexis::render
         cuexis::render_opengl

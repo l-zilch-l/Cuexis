@@ -14,8 +14,8 @@
 namespace cuexis::chart::detail {
 
 auto readAnimatorComponent(const json::Reader& reader, const ChartLimits& limits,
-                           core::Diagnostics& diagnostics, std::vector<ParameterUse>& parameterUses)
-    -> std::optional<AnimatorComponent> {
+                           core::Diagnostics& diagnostics, std::vector<ParameterUse>& parameterUses,
+                           AnimationAuthorSyntax syntax) -> std::optional<AnimatorComponent> {
     constexpr std::array fields{std::string_view{"version"}, std::string_view{"templateBindings"},
                                 std::string_view{"layers"}};
     if (reader.readObject() == nullptr) {
@@ -137,7 +137,7 @@ auto readAnimatorComponent(const json::Reader& reader, const ChartLimits& limits
             weightReader ? readWeightSource(*weightReader, limits, diagnostics, parameterUses)
                          : std::nullopt;
         const auto mask =
-            maskReader ? readPropertyMask(*maskReader, limits, diagnostics) : std::nullopt;
+            maskReader ? readPropertyMask(*maskReader, limits, diagnostics, syntax) : std::nullopt;
         if (!id || !priority || !weight || !mask || !groupsReader) {
             continue;
         }
@@ -256,8 +256,9 @@ auto readAnimatorComponent(const json::Reader& reader, const ChartLimits& limits
                                                                    diagnostics, parameterUses)
                                                 : std::nullopt;
                 const auto instanceMask =
-                    instanceMaskReader ? readPropertyMask(*instanceMaskReader, limits, diagnostics)
-                                       : std::nullopt;
+                    instanceMaskReader
+                        ? readPropertyMask(*instanceMaskReader, limits, diagnostics, syntax)
+                        : std::nullopt;
                 if (!instanceId || !clipId || !instanceStart || !iterations || !fill ||
                     !instanceWeight || !instanceMask) {
                     continue;

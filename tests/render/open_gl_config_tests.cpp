@@ -21,6 +21,13 @@ auto dummyWindowConfig() -> cuexis::platform_sdl::WindowConfig {
 
 } // namespace
 
+template <class Backend>
+concept HasUnvalidatedFrame = requires { &Backend::renderPresentationFrame; };
+template <class Backend>
+concept HasLegacySceneFrame = requires { &Backend::renderFrame; };
+static_assert(!HasUnvalidatedFrame<cuexis::render_opengl::OpenGlBackend>);
+static_assert(!HasLegacySceneFrame<cuexis::render_opengl::OpenGlBackend>);
+
 static_assert(!std::is_default_constructible_v<cuexis::render_opengl::OpenGlContextConfiguration>);
 static_assert(!std::is_copy_constructible_v<cuexis::render_opengl::OpenGlContextConfiguration>);
 static_assert(std::is_move_constructible_v<cuexis::render_opengl::OpenGlContextConfiguration>);
@@ -169,7 +176,6 @@ TEST_CASE("Built-in OpenGL presentation capabilities advertise parameterized GLS
           "[render][opengl][s5-g]") {
     const auto capabilities = cuexis::render_opengl::builtInPresentationCapabilities(8192, true);
     CHECK(capabilities.version == 2);
-    CHECK(capabilities.builtInRendererProfileVersion == 1);
     CHECK(capabilities.parameterizedMaterial);
     CHECK(capabilities.shaderGlsl330);
     CHECK(capabilities.declaredVariants);

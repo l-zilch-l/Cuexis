@@ -1,0 +1,187 @@
+{
+  "tested": {
+    "schema": "cuexis.stage7rr.exit-gate-index.v1",
+    "stage": {
+      "id": "Stage 7-RR",
+      "accepted": false,
+      "t09": "active/不成立",
+      "reason": "no final owner/Lead stage acceptance and current open blockers; this index is evidence only"
+    },
+    "a01_limited_acceptance": {
+      "status": "accepted-limited",
+      "acceptor": "Lead",
+      "date": "2026-12-15",
+      "scope": "A-01 baseline and dispatch range",
+      "not_scope": "stage acceptance, A-05 acceptance, task completion, product capability acceptance",
+      "baseline_sha": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+      "baseline_is_ancestor": true,
+      "dispatch_audit": {
+        "source": "E:/cx13-evidence/stage7rr-resume-20261214/dispatch/audit.json",
+        "sha256": "042DDCEDD3997EF9C28F46A0188C45053A11BD3E64037C74DCADDCE717B26478",
+        "steps": [
+          "baseline=0",
+          "reverse-wave=1",
+          "missing-stop=1",
+          "restored=0"
+        ],
+        "restriction": "D-20 old-content compatibility limitation remains; no extrapolation to current product or stage acceptance"
+      },
+      "evidence": [
+        "docs/stage_reports/stages/stage-07-rr/readiness/2026-11-23-t-01-dispatch-baseline.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-11-23-t-01-schedule-controls.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-11-23-t-01-cold-start.md",
+        "docs/stage_reports/stages/stage-07-rr/verification/2026-11-23-t-01-cold-start-recheck.md"
+      ]
+    },
+    "required_negative_evidence": [
+      {
+        "id": "dispatch-reverse-wave",
+        "path": "negative/reverse-wave.log",
+        "source": "E:/cx13-evidence/stage7rr-resume-20261214/dispatch/reverse-wave.log",
+        "sha256": "B2C65D652839A5E74DD3F717C61BC61A1ED0549CE67369E26F5BF806EB980566",
+        "exit_code": 1,
+        "must_contain": "prerequisite T-06 must be in an earlier wave"
+      },
+      {
+        "id": "dispatch-missing-stop",
+        "path": "negative/missing-stop.log",
+        "source": "E:/cx13-evidence/stage7rr-resume-20261214/dispatch/missing-stop.log",
+        "sha256": "E5158D3B05170B734F93C17C37D7D5D20F8B01D443F2A03F94E5870F3F278BD8",
+        "exit_code": 1,
+        "must_contain": "task sections must occur once in order"
+      },
+      {
+        "id": "f551-pre-fix-red",
+        "path": "negative/device-evidence-check.json",
+        "source": "E:/cx13-evidence/stage7rr-resume-20261214/device-evidence-check.json",
+        "sha256": "DF4CB33BC6BC326309996DFAE2BE7FE1BDF179D7F502C9C478299500A3CDB97B",
+        "selector": "after-06-playing.RC",
+        "expected": 1
+      }
+    ],
+    "named_deferrals": [
+      {
+        "id": "T-13-candidate-release-stage8",
+        "path": "source/acceptance.md",
+        "source": "docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "source_line": 56,
+        "accepted_on": "2026-12-13",
+        "acceptor": "owner",
+        "responsible_stage": "Stage 8",
+        "recovery": "candidate ON + Release build, T-13 A/B/C matrix, install/ABI/export checks and acceptance",
+        "must_contain": "2026-12-13 owner 决定：T-13 candidate Release 接受延后到 Stage 8"
+      },
+      {
+        "id": "S3-capacity-release",
+        "path": "source/acceptance.md",
+        "source": "docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "acceptor": "owner",
+        "accepted_on": "2026-12-15",
+        "responsible_stage": "Stage 7.5 GE-R / Stage 8",
+        "must_contain": "2026-12-15 owner 接受 S3 范围调整（3C）",
+        "recovery": "GE-R capacity measurement, Stage 8 validation before enabling production support rows",
+        "source_line": 52
+      }
+    ],
+    "stage75": {
+      "path": "source/stage-07-5-plan.md",
+      "source": "docs/stage_plans/active/stage-07-5/plan.md",
+      "required_text": "的当前计划范围完成并取得 owner 接受，是本阶段的入场前置",
+      "status": "blocked-until-stage-7-rr-owner-acceptance"
+    },
+    "open_blockers": [
+      "Review open technical findings RR-F305, RR-F312, RR-F314, RR-F403 and RR-F504 before an exit decision. No new deferral assumed."
+    ],
+    "snapshot": {
+      "head": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+      "tree": "d882be8e02290027ce7e6970efdda25c9627ffc0"
+    },
+    "captured_at": "2026-12-16T03:39:34.811873+08:00"
+  },
+  "cases": [
+    {
+      "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\isolation-20261216-033934-813456\\complete",
+      "stage": "active",
+      "stage_accepted": false,
+      "a05": "不成立",
+      "a01_limited_acceptance_ok": true,
+      "negative_evidence_ok": true,
+      "deferral_acceptance_ok": true,
+      "final_acceptance_ok": false,
+      "stage75_consistent": true,
+      "reasons": [
+        "final owner/Lead stage acceptance is missing",
+        "open blocker: Review open technical findings RR-F305, RR-F312, RR-F314, RR-F403 and RR-F504 before an exit decision. No new deferral assumed."
+      ],
+      "variant": "complete"
+    },
+    {
+      "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\isolation-20261216-033934-813456\\missing-log",
+      "stage": "active",
+      "stage_accepted": false,
+      "a05": "不成立",
+      "a01_limited_acceptance_ok": true,
+      "negative_evidence_ok": false,
+      "deferral_acceptance_ok": true,
+      "final_acceptance_ok": false,
+      "stage75_consistent": true,
+      "reasons": [
+        "required negative evidence missing or invalid: dispatch-missing-stop",
+        "final owner/Lead stage acceptance is missing",
+        "open blocker: Review open technical findings RR-F305, RR-F312, RR-F314, RR-F403 and RR-F504 before an exit decision. No new deferral assumed."
+      ],
+      "variant": "missing-log"
+    },
+    {
+      "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\isolation-20261216-033934-813456\\missing-release",
+      "stage": "active",
+      "stage_accepted": false,
+      "a05": "不成立",
+      "a01_limited_acceptance_ok": true,
+      "negative_evidence_ok": true,
+      "deferral_acceptance_ok": false,
+      "final_acceptance_ok": false,
+      "stage75_consistent": true,
+      "reasons": [
+        "named deferral acceptance missing or invalid: T-13-candidate-release-stage8",
+        "final owner/Lead stage acceptance is missing",
+        "open blocker: Review open technical findings RR-F305, RR-F312, RR-F314, RR-F403 and RR-F504 before an exit decision. No new deferral assumed."
+      ],
+      "variant": "missing-release"
+    },
+    {
+      "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\isolation-20261216-033934-813456\\missing-s3",
+      "stage": "active",
+      "stage_accepted": false,
+      "a05": "不成立",
+      "a01_limited_acceptance_ok": true,
+      "negative_evidence_ok": true,
+      "deferral_acceptance_ok": false,
+      "final_acceptance_ok": false,
+      "stage75_consistent": true,
+      "reasons": [
+        "named deferral acceptance missing or invalid: S3-capacity-release",
+        "final owner/Lead stage acceptance is missing",
+        "open blocker: Review open technical findings RR-F305, RR-F312, RR-F314, RR-F403 and RR-F504 before an exit decision. No new deferral assumed."
+      ],
+      "variant": "missing-s3"
+    },
+    {
+      "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\isolation-20261216-033934-813456\\restored",
+      "stage": "active",
+      "stage_accepted": false,
+      "a05": "不成立",
+      "a01_limited_acceptance_ok": true,
+      "negative_evidence_ok": true,
+      "deferral_acceptance_ok": true,
+      "final_acceptance_ok": false,
+      "stage75_consistent": true,
+      "reasons": [
+        "final owner/Lead stage acceptance is missing",
+        "open blocker: Review open technical findings RR-F305, RR-F312, RR-F314, RR-F403 and RR-F504 before an exit decision. No new deferral assumed."
+      ],
+      "variant": "restored"
+    }
+  ],
+  "verifier_sha256": "a2f53bd1daa44c440e8dadfee99bdcbf722822abb69989396cd49f9b0c3cfd68"
+}

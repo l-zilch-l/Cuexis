@@ -1,0 +1,80 @@
+T-08 final full CTest matrix summary
+
+Captured: 2026-12-03 (Asia/Shanghai)
+Execution date: 2026-12-02 UTC
+Platform: Windows MSVC Debug
+Frozen source head: ef9793d78f293b95f7ee0a681e3adcce898d5f22
+Source manifest SHA-256: 1847E8637D9274175A9B7D1BC9B8FEB16A275C0C7D0B8934EEBF25F505EB9C2B
+Evidence root: out/review/stage-07-rr/T-08/20261203/final-freeze/
+
+Matrix
+------
+preset	total	non_skipped_passed	skipped	failed	exit	seconds	log_sha256
+candidate-headless-debug	1388	1387	1	0	0	714.703	CEC4E72A1F4084F9E0B844EC77E43554AB33CEC063B1F188C3EB3F3AFBA933E4
+candidate-shared-debug	1496	1490	6	0	0	985.884	D6F39BCBCE3E25B40388430688221C4620614A61F91DA9C5C2C294764A16CBC9
+headless-debug	1113	1112	1	0	0	437.959	BC60DBC1BD748225B94D84A73FD5235576BB862C158AAEFA61F9DE25F8557A94
+headless-shared-debug	1109	1103	6	0	0	477.948	FCE33075CAFCC59DCCF65E5E50810F4BABB72D28CD879753B85EADBD8B0D9B0A
+aggregate	5106	5092	14	0	0	-	-
+
+Skip occurrences (14)
+---------------------
+1	candidate-headless-debug	Secure file rejects physical containment escapes through symlinks	S
+2	candidate-shared-debug	Secure file rejects physical containment escapes through symlinks	S
+3	candidate-shared-debug	Playback legacy prepare reuses the initial Chart parse	P
+4	candidate-shared-debug	Playback v4 prepare reuses the initial Chart parse	P
+5	candidate-shared-debug	PB-08 owning-copy queries contain allocation failures at the Playback boundary	A
+6	candidate-shared-debug	PD3a extraction failure after install preserves committed state and override lifetime	A
+7	candidate-shared-debug	PD3b materializer allocation failure retains the public extraction error boundary	A
+8	headless-debug	Secure file rejects physical containment escapes through symlinks	S
+9	headless-shared-debug	Secure file rejects physical containment escapes through symlinks	S
+10	headless-shared-debug	Playback legacy prepare reuses the initial Chart parse	P
+11	headless-shared-debug	Playback v4 prepare reuses the initial Chart parse	P
+12	headless-shared-debug	PB-08 owning-copy queries contain allocation failures at the Playback boundary	A
+13	headless-shared-debug	PD3a extraction failure after install preserves committed state and override lifetime	A
+14	headless-shared-debug	PD3b materializer allocation failure retains the public extraction error boundary	A
+
+S: Windows cannot create the directory symlink; test SKIPs by design.
+P: test-only parse counter is private to the shared DLL and unavailable to the test executable.
+A: executable allocator injection cannot intercept allocations inside the shared Playback DLL.
+The P/A cases execute in the corresponding static configurations. A skip is not a pass.
+
+Manifest binding
+----------------
+Raw CTest logs embed the frozen source path and head, not the manifest hash.
+candidate-headless-debug and candidate-shared-debug state rows already recorded the final manifest.
+headless-debug and headless-shared-debug state rows recorded DC3F13F1...274D9E until 2026-12-02T22:24:22Z, when they were post-bound to 1847E863...C9C2B.
+Both default full runs started after the final source overlay at 2026-12-02T20:59:47Z and both raw logs point to final-freeze/source.
+Basis: final-freeze/source/source-manifest.tsv, FREEZE_SIGNAL.json, matrix-state.json, matrix-state.txt, matrix-state-manifest-rebind-audit.txt, and matrix-state.before-manifest-rebind.20261202T222422322Z.json.
+Limit: the two default full logs do not carry the final manifest at run time; their binding is a post hoc state/audit combination, not per-log self-authentication.
+
+F310 final display
+------------------
+Canonical surface: final-freeze/install/<preset> (older 20261203/install Playback headers matched byte-for-byte).
+preset	all_headers	playback_headers	top_level_names	full_ast_rows
+headless-debug	26	10	94	602
+headless-shared-debug	26	10	94	602
+candidate-headless-debug	33	17	207	1381
+candidate-shared-debug	36	17	207	1381
+full_ast_buckets: migrated=9, protected-retention=1280, internal=92, unclassified=0
+ast_added_special_members=38 (constructor=32, destructor=6, conversion=0); deleted=0
+G08=2 active-public-retention + 4 dormant-public-retention
+G08 active=builtInRendererProfileVersion, SessionState::Failed
+G08 dormant=ShaderStage, ShaderStage::Vertex, ShaderStage::Fragment, shaderGlslEs300
+G09=92 internal-boundary-retained
+new_declaration_names_vs_20261124=202 is a name-level count, not 202 violations.
+Audited delta: 14 T-10 experimental/gameplay.hpp declarations plus the GameplaySettlementAccess friend forward declaration; no unknown additions found.
+GameplaySettlementAccess is a detail friend forward declaration, not an independent public type.
+
+Other direct receipts
+---------------------
+installed_surface=4/4 passed
+direct_find_package_consumers=4/4 passed
+default_current_exports=109; candidate_current_exports=282; T08_added=56; later_accepted_T10_added=7; exact export/compare=exit 0; unexpected_symbols=0
+object/GL target facts static/shared=94A756F90B002CE60DDF31BAD7208EFFE217EA148430D529AA563650EAFAF8AA
+explicit GL skip=exit 4; GL setup failure=exit 42
+
+Boundary
+--------
+This matrix is Windows MSVC Debug only. It does not establish Linux/GCC/Clang/Release/device/hosted/GPU/performance coverage.
+F310 classification and compatibility retention are established; public retirement/deletion, D-19 transition release, stable replacement, independent consumer exit and T-08 card closure remain open.
+The raw logs are not part of an independent checkout; this repo summary keeps the bounded counts, hashes and uncertainty.

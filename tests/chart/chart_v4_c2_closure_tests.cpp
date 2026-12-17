@@ -2,6 +2,27 @@
 
 // Capability, closure, budget, writer and diagnostics cases.
 
+namespace {
+
+// Contract closure/golden samples consume checked-write text only after success and no loss.
+[[nodiscard]] auto checkedV4Text(const cuexis::chart::ChartV4SourceDocument& document)
+    -> std::string {
+    const auto written = cuexis::chart::ChartWriter::write(document, 4);
+    if (!written) {
+        std::string message{"Chart v4 checked write failed: "};
+        message.append(written.error().message());
+        for (const auto& context : written.error().context()) {
+            message += " " + context.key + "=" + context.value;
+        }
+        throw std::runtime_error{std::move(message)};
+    }
+    if (!written->losses.empty()) {
+        throw std::runtime_error{"Chart v4 checked write reported a known loss"};
+    }
+    return written->text;
+}
+
+} // namespace
 TEST_CASE("Capability requirements include all source animation declarations",
           "[chart][v4][resolver][capability][cfu-c2]") {
     const auto resolveCapabilities = [](ChartParts parts) {
@@ -194,6 +215,40 @@ TEST_CASE("Aggregate and generated animation budgets honor exact boundaries",
     }
 }
 
+TEST_CASE("Chart v4 loader stops animation clip parsing at budget",
+          "[chart][v4][loader][budget][rr-f431]") {
+    const auto first = continuousClip("clip.first", "transform.position.x", "0", "1");
+    const auto second = continuousClip("clip.second", "transform.position.y", "0", "1");
+    const auto third = continuousClip("clip.third", "transform.position.z", "0", "1");
+    const auto badThird = R"({"id":"clip.bad","version":1,
+      "durationBeats":{"numerator":1,"denominator":1},"tracks":[],"stepTracks":[]})";
+    cuexis::chart::ChartLimits limits;
+    limits.maxAnimationClips = 2;
+    const auto load = [&](const std::string& clips) {
+        return cuexis::chart::ChartV4Loader::load(makeChart(ChartParts{.clips = "[" + clips + "]"}),
+                                                  limits);
+    };
+    const auto one = load(first);
+    REQUIRE(one.hasValue());
+    CHECK(one.document->animationClips.size() == 1);
+    const auto pair = first + "," + second;
+    const auto two = load(pair);
+    REQUIRE(two.hasValue());
+    CHECK(two.document->animationClips.size() == 2);
+    const auto badTail = pair + "," + badThird;
+    for (const auto& clips : {pair + "," + third, badTail}) {
+        const auto over = load(clips);
+        CHECK_FALSE(over.hasValue());
+        CHECK(hasDiagnostic(over, "chart.animation.generated_limit"));
+        CHECK_FALSE(hasDiagnostic(over, "chart.animation.clip_invalid"));
+    }
+    limits.maxAnimationClips = 3;
+    const auto admitted = load(badTail);
+    CHECK_FALSE(admitted.hasValue());
+    CHECK(hasDiagnostic(admitted, "chart.animation.clip_invalid"));
+    CHECK_FALSE(hasDiagnostic(admitted, "chart.animation.generated_limit"));
+}
+
 TEST_CASE("Resolver revalidates the concrete v3 projection after parameter freezing",
           "[chart][v4][resolver][compiler][cfu-c2]") {
     ChartParts parts;
@@ -261,11 +316,9 @@ TEST_CASE("Array permutations and equivalent Rational inputs resolve identically
 
     const auto firstSource = loadSource(makeChart(first));
     const auto secondSource = loadSource(makeChart(second));
-    const auto firstBytes = cuexis::chart::ChartWriter::writeV4(firstSource);
-    const auto secondBytes = cuexis::chart::ChartWriter::writeV4(secondSource);
-    REQUIRE(firstBytes.has_value());
-    REQUIRE(secondBytes.has_value());
-    CHECK(*firstBytes == *secondBytes);
+    const auto firstBytes = checkedV4Text(firstSource);
+    const auto secondBytes = checkedV4Text(secondSource);
+    CHECK(firstBytes == secondBytes);
 
     const auto firstResult = cuexis::chart::ChartV4Resolver::resolve(firstSource);
     const auto secondResult = cuexis::chart::ChartV4Resolver::resolve(secondSource);
@@ -287,28 +340,49 @@ TEST_CASE("Array permutations and equivalent Rational inputs resolve identically
     }
 }
 
-TEST_CASE("Canonical Writer breaks equal primary keys by normalized compact JSON",
+TEST_CASE("Canonical Writer orders timing stops deterministically and rejects duplicate beats",
           "[chart][v4][writer][determinism][cfu-c2]") {
     ChartParts first;
     first.timing = R"({"offsetMs":0,"defaultBpm":120,"tempoEvents":[],"stops":[
       {"beat":{"numerator":1,"denominator":1},"durationMs":100},
-      {"beat":{"numerator":2,"denominator":2},"durationMs":50}
+      {"beat":{"numerator":2,"denominator":1},"durationMs":50}
     ]})";
     ChartParts second = first;
     second.timing = R"({"offsetMs":0,"defaultBpm":120,"tempoEvents":[],"stops":[
-      {"beat":{"numerator":2,"denominator":2},"durationMs":50},
+      {"beat":{"numerator":2,"denominator":1},"durationMs":50},
       {"beat":{"numerator":1,"denominator":1},"durationMs":100}
     ]})";
 
-    auto firstSource = loadSource(makeChart(ChartParts{}));
-    auto secondSource = firstSource;
-    firstSource.canonicalSource.canonicalText = makeChart(first);
-    secondSource.canonicalSource.canonicalText = makeChart(second);
-    const auto firstBytes = cuexis::chart::ChartWriter::writeV4(firstSource);
-    const auto secondBytes = cuexis::chart::ChartWriter::writeV4(secondSource);
-    REQUIRE(firstBytes.has_value());
-    REQUIRE(secondBytes.has_value());
-    CHECK(*firstBytes == *secondBytes);
+    const auto firstSource = loadSource(makeChart(first));
+    const auto secondSource = loadSource(makeChart(second));
+    const auto firstBytes = checkedV4Text(firstSource);
+    const auto secondBytes = checkedV4Text(secondSource);
+    CHECK(firstBytes == secondBytes);
+
+    // The checked pipeline re-reads its source; equal normalized beats are duplicate stops and
+    // must fail as an invalid source instead of being silently canonicalized.
+    ChartParts duplicate = first;
+    duplicate.timing = R"({"offsetMs":0,"defaultBpm":120,"tempoEvents":[],"stops":[
+      {"beat":{"numerator":1,"denominator":1},"durationMs":100},
+      {"beat":{"numerator":2,"denominator":2},"durationMs":50}
+    ]})";
+    const auto rejected = [&]() {
+        auto duplicateSource = loadSource(makeChart(ChartParts{}));
+        duplicateSource.canonicalSource.canonicalText = makeChart(duplicate);
+        return cuexis::chart::ChartWriter::write(duplicateSource, 4);
+    }();
+    REQUIRE_FALSE(rejected.has_value());
+    CHECK(rejected.error().code() == "chart.writer.source_invalid");
+    const auto contextValue = [&rejected](std::string_view key) -> std::string {
+        for (const auto& context : rejected.error().context()) {
+            if (context.key == key) {
+                return context.value;
+            }
+        }
+        return {};
+    };
+    CHECK(contextValue("reader_code") == "chart.timing.stop_beat_duplicate");
+    CHECK(contextValue("path") == "$.timing");
 }
 
 TEST_CASE("Chart reader entry points keep empty and minimal input boundaries stable",

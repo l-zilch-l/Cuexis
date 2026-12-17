@@ -1,0 +1,410 @@
+{
+  "format": "cuexis.chart",
+  "version": 5,
+  "chartId": "019c0000-0000-7abc-8def-000000000003",
+  "metadata": {},
+  "parameters": [
+    {
+      "id": "camera.fov",
+      "type": "number",
+      "default": 53,
+      "constraints": {}
+    }
+  ],
+  "timing": {
+    "offsetMs": 0,
+    "defaultBpm": 123,
+    "tempoEvents": [],
+    "stops": []
+  },
+  "camera": {
+    "type": "perspective",
+    "near": 0.1,
+    "far": 1000,
+    "fovY": {
+      "parameter": {
+        "domain": "chart-parameter",
+        "id": "camera.fov"
+      }
+    },
+    "defaultTransform": {
+      "position": [
+        1,
+        2,
+        3
+      ],
+      "scale": [
+        2,
+        3,
+        4
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  "templates": [
+    {
+      "id": "019c0000-0000-5abc-8def-000000000003",
+      "extends": null,
+      "extensions": {},
+      "prototype": {
+        "components": {
+          "cuexis.renderable": {
+            "version": 1,
+            "mesh": {
+              "domain": "asset",
+              "id": "mesh.triangle"
+            },
+            "material": {
+              "domain": "asset",
+              "id": "material.opaque"
+            },
+            "alpha": 128
+          },
+          "cuexis.behavior": {
+            "version": 1,
+            "behavior": {
+              "domain": "behavior",
+              "id": "behavior.alpha"
+            }
+          },
+          "cuexis.element": {
+            "version": 1
+          },
+          "cuexis.animator": {
+            "version": 1,
+            "layers": [],
+            "templateBindings": [
+              {
+                "bindingId": "test.bind",
+                "template": {
+                  "domain": "animation-template",
+                  "id": "import.one"
+                },
+                "startBeat": {
+                  "numerator": 3,
+                  "denominator": 2
+                },
+                "durationScale": {
+                  "numerator": 2,
+                  "denominator": 1
+                },
+                "weight": 1,
+                "priority": 4
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "behaviors": [
+    {
+      "id": "behavior.alpha",
+      "type": "behavior.event",
+      "version": 2,
+      "events": [
+        {
+          "property": "render.alpha",
+          "startBeat": {
+            "numerator": 0,
+            "denominator": 1
+          },
+          "durationBeats": {
+            "numerator": 1,
+            "denominator": 1
+          },
+          "startValue": 128,
+          "endValue": 255,
+          "startSlope": 0,
+          "endSlope": 0
+        }
+      ],
+      "stepEvents": [
+        {
+          "property": "render.material",
+          "beat": {
+            "numerator": 1,
+            "denominator": 3
+          },
+          "value": {
+            "domain": "asset",
+            "id": "material.opaque"
+          }
+        }
+      ]
+    }
+  ],
+  "animationTemplateImports": [
+    {
+      "id": "import.one",
+      "source": "templates/move-y.cxt"
+    }
+  ],
+  "animationClips": [
+    {
+      "id": "clip.alpha",
+      "version": 2,
+      "durationBeats": {
+        "numerator": 1,
+        "denominator": 1
+      },
+      "tracks": [
+        {
+          "property": "render.alpha",
+          "segments": [
+            {
+              "startBeat": {
+                "numerator": 0,
+                "denominator": 1
+              },
+              "durationBeats": {
+                "numerator": 1,
+                "denominator": 1
+              },
+              "startValue": 0,
+              "endValue": 255,
+              "startSlope": 0,
+              "endSlope": 0
+            }
+          ]
+        }
+      ],
+      "stepTracks": []
+    }
+  ],
+  "objects": [
+    {
+      "id": "019c0000-0000-5abc-8def-000000000002",
+      "parent": {
+        "domain": "object",
+        "id": "019c0000-0000-5abc-8def-000000000001"
+      },
+      "template": {
+        "domain": "template",
+        "id": "019c0000-0000-5abc-8def-000000000003"
+      },
+      "extensions": {},
+      "overrides": [
+        {
+          "op": "replace",
+          "path": "/components/cuexis.renderable/alpha",
+          "value": 42
+        }
+      ]
+    },
+    {
+      "id": "019c0000-0000-5abc-8def-000000000001",
+      "parent": null,
+      "template": {
+        "domain": "template",
+        "id": "019c0000-0000-5abc-8def-000000000003"
+      },
+      "extensions": {},
+      "overrides": []
+    }
+  ],
+  "gameplay": {
+    "version": 3,
+    "authorProfile": "gameplay.author.beat-us.v1",
+    "sourceDocumentId": "doc.chart",
+    "common": {
+      "chartEntryId": "chart.entry.one",
+      "graphRevision": "3",
+      "normalizationProfileToken": "normalization.one",
+      "coordinatorPolicy": "coordinator.policy.greedy_v1",
+      "executionProfile": "gameplay.execution.t4-k4.v1",
+      "latePolicy": {
+        "mode": "queue_next_tick",
+        "finalizationWatermark": {
+          "state": "measured",
+          "value": "8"
+        },
+        "maxQueueHop": {
+          "state": "measured",
+          "value": "4"
+        },
+        "windowCloseThreshold": {
+          "state": "measured",
+          "value": "3"
+        },
+        "windowOpenThreshold": {
+          "state": "measured",
+          "value": "2"
+        }
+      },
+      "graceInputs": [],
+      "declarations": [],
+      "resources": [],
+      "relations": [],
+      "solverProfiles": [],
+      "factBindings": [],
+      "judgementDomains": [],
+      "declaredFeatures": [],
+      "declaredCapabilities": [],
+      "namedGraceDurations": [],
+      "patternDefinitions": [],
+      "measureDefinitions": [],
+      "gradeTables": [
+        {
+          "id": "main",
+          "exact": {
+            "startMs": -10,
+            "endMs": 15
+          },
+          "intervals": [
+            {
+              "grade": "Good",
+              "startMs": 10,
+              "endMs": 50
+            },
+            {
+              "grade": "Great",
+              "startMs": -10,
+              "endMs": 10
+            },
+            {
+              "grade": "Good",
+              "startMs": -50,
+              "endMs": -10
+            }
+          ]
+        }
+      ],
+      "noteTypes": [
+        {
+          "id": "tap",
+          "gradeTables": [
+            {
+              "phase": "tap",
+              "gradeTable": "main"
+            }
+          ]
+        }
+      ],
+      "scoreMode": {
+        "id": "standard",
+        "total": 100,
+        "mj": 90,
+        "mc": 10,
+        "onExhausted": "reset",
+        "comboRewards": [
+          {
+            "from": 1,
+            "rewardAtFrom": 1,
+            "slope": 1
+          }
+        ],
+        "rules": [
+          {
+            "phase": "tap",
+            "outcome": "hit",
+            "grade": "Good",
+            "qualifies": true,
+            "judgePoints": 1,
+            "combo": "increment"
+          },
+          {
+            "phase": "tap",
+            "outcome": "hit",
+            "grade": "Great",
+            "qualifies": true,
+            "judgePoints": 2,
+            "combo": "increment"
+          },
+          {
+            "phase": "tap",
+            "outcome": "miss",
+            "grade": null,
+            "qualifies": false,
+            "judgePoints": 0,
+            "combo": "keep"
+          },
+          {
+            "phase": "body",
+            "outcome": "miss",
+            "grade": "Great",
+            "qualifies": true,
+            "judgePoints": 1,
+            "combo": "keep"
+          },
+          {
+            "phase": "tail",
+            "outcome": "miss",
+            "grade": "Good",
+            "qualifies": true,
+            "judgePoints": 1,
+            "combo": "keep"
+          }
+        ]
+      }
+    },
+    "requirements": [],
+    "rankAssignment": {
+      "mode": "explicit",
+      "rows": []
+    }
+  },
+  "requiredExtensions": [
+    {
+      "id": "cuexis.gameplay.v3",
+      "version": 3
+    }
+  ],
+  "extensions": {},
+  "framings": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "verticalScale": 1.25
+    }
+  ],
+  "cxtImports": [
+    {
+      "id": "module.one",
+      "source": "templates/core.cxt"
+    }
+  ],
+  "cxtInstances": [
+    {
+      "bindingId": "core.bind",
+      "module": "module.one",
+      "export": {
+        "kind": "prototype",
+        "id": "export.one"
+      },
+      "startBeat": {
+        "numerator": 1,
+        "denominator": 3
+      },
+      "parent": {
+        "domain": "object",
+        "id": "019c0000-0000-5abc-8def-000000000001"
+      },
+      "parameters": [],
+      "slotBindings": []
+    },
+    {
+      "bindingId": "core.twin",
+      "module": "module.one",
+      "export": {
+        "kind": "prototype",
+        "id": "export.one"
+      },
+      "startBeat": {
+        "numerator": 2,
+        "denominator": 3
+      },
+      "parent": {
+        "domain": "object",
+        "id": "019c0000-0000-5abc-8def-000000000001"
+      },
+      "parameters": [],
+      "slotBindings": []
+    }
+  ]
+}

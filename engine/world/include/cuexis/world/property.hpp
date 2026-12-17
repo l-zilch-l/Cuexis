@@ -60,6 +60,10 @@ enum class PropertyId : std::uint8_t {
     MaterialTint,
 };
 
+//  Numeric values are bit indices for PropertyResolver's seenLayers/conflict masks and storage
+//  slots. They do NOT define evaluation order: RuntimeSession applies layers through explicit
+//  applyLayer/applyOverrides calls in a fixed sequence (Behavior, Animation, Gameplay, Host,
+//  Preview, then finalize).
 enum class PropertyLayer : std::uint8_t {
     Initial = 0,
     Behavior = 1,
@@ -207,6 +211,8 @@ class PropertyResolver final {
         PropertyValue host{};
         PropertyValue preview{};
         PropertyLayer source{PropertyLayer::Initial};
+        //  One bit per PropertyLayer; set on the first write in that layer for this property and
+        //  only used to reject duplicate writes within the same layer.
         std::uint8_t seenLayers{};
         bool conflict{};
     };

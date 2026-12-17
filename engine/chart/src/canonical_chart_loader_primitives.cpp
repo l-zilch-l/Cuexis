@@ -447,8 +447,8 @@ void addError(core::Diagnostics& diagnostics, const core::Error& error, std::str
     return BehaviorValue{*value};
 }
 
-[[nodiscard]] auto readEventProperty(const json::Reader& reader, core::Diagnostics& diagnostics)
-    -> std::optional<BehaviorProperty> {
+[[nodiscard]] auto readEventProperty(const json::Reader& reader, core::Diagnostics& diagnostics,
+                                     bool useAuthorAlpha) -> std::optional<BehaviorProperty> {
     const auto value = reader.readString();
     if (!value) {
         return std::nullopt;
@@ -471,7 +471,7 @@ void addError(core::Diagnostics& diagnostics, const core::Error& error, std::str
     if (*value == "camera.fovY") {
         return BehaviorProperty::CameraFovY;
     }
-    if (*value == "material.opacity") {
+    if (*value == (useAuthorAlpha ? "render.alpha" : "material.opacity")) {
         return BehaviorProperty::MaterialOpacity;
     }
     if (*value == "material.tint") {

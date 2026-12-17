@@ -38,11 +38,6 @@ enum class PresentationAlphaMode : std::uint8_t {
     Blend = 2,
 };
 
-enum class ShaderStage : std::uint8_t {
-    Vertex = 1,
-    Fragment = 2,
-};
-
 enum class ShaderParameterType : std::uint8_t {
     Float = 1,
     Vec2 = 2,
@@ -200,12 +195,10 @@ struct PresentationCapabilities final {
     std::uint32_t maxMeshVertices{};
     std::uint32_t maxMeshIndices{};
     // Version 2 additive Built-in Renderer fields. Version 1 adapters leave these default.
-    std::uint32_t builtInRendererProfileVersion{};
     bool parameterizedMaterial{};
     bool shaderGlsl450Source{};
     bool shaderSpirv{};
     bool shaderGlsl330{};
-    bool shaderGlslEs300{};
     bool declaredVariants{};
     std::uint64_t maxShaderSourceBytes{};
     std::uint64_t maxSpirvBytes{};

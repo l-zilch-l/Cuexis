@@ -134,10 +134,14 @@ void checkHeader(const Header& h, const KernelProjection& actual, const Recovery
 }
 auto initial(const RecoveryInputs& inputs)
     -> core::Result<std::unique_ptr<detail::ExecutionKernel>> {
+    if (inputs.run)
+        throw Failure{"codec.version_unsupported"};
     return detail::ExecutionKernel::prepare(inputs.configuration, inputs.prepared);
 }
 } // namespace
 auto encodeReplay(const ReplayArchive& archive) -> core::Result<std::vector<std::byte>> try {
+    if (archive.dependencies().run)
+        throw Failure{"codec.version_unsupported"};
     auto base = detail::ExecutionKernel::initialProjection(archive);
     if (!base) {
         return core::unexpected(std::move(base.error()));
@@ -264,6 +268,8 @@ auto decodeReplay(std::span<const std::byte> bytes, const RecoveryInputs& inputs
     return core::unexpected(failure("codec.allocation_failed"));
 }
 auto encodeSnapshot(const SnapshotPayload& value) -> core::Result<std::vector<std::byte>> try {
+    if (value.storage_ && value.storage_->isRuntimeV3())
+        throw Failure{"codec.version_unsupported"};
     if (value.state().kernel.faultDiagnostic &&
         detail::containsLegacyDiagnostic(*value.state().kernel.faultDiagnostic))
         throw Failure{"codec.record_invalid"};

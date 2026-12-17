@@ -49,7 +49,10 @@ TEST_CASE("R3b untrusted substituted partial and multiple hints retain origin be
                                                            std::span{&*valid, 1});
     REQUIRE(fallback);
     CHECK((*fallback)->certifiedPrefixRecords() == 0);
-    CHECK(sameSnapshot(reference.snapshot()->state(), (*fallback)->snapshot().value()->dto));
+    const auto fallbackSnapshot = (*fallback)->snapshot();
+    REQUIRE(fallbackSnapshot);
+    REQUIRE(fallbackSnapshot.value()->dto);
+    CHECK(sameSnapshot(reference.snapshot()->state(), fallbackSnapshot.value()->dto.value()));
     auto partial = f.session();
     REQUIRE(partial.seek(*archive, Tick{950}, ReplayCut{2, Tick{950}}, std::span{&*valid, 1}));
     CHECK(detail::KernelTestAccess::certifiedPrefixRecords(partial) == 2);

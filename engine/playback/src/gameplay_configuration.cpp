@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <charconv>
 #include <cuexis/core/error.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis/playback/gameplay_candidate.hpp>
@@ -35,6 +36,29 @@ struct Fields {
             Value member;
             transfer(member, target, false);
             value.object()->emplace(name, std::move(member));
+        }
+    }
+    //  Canonical u64 decimal string, matching the CompiledCapsule metadata and entry schemas.
+    void u64String(const char* name, std::uint64_t& target) {
+        ++count;
+        if (reading) {
+            auto* member = value.find(name);
+            const auto* text = member != nullptr ? member->string() : nullptr;
+            if (text == nullptr || text->empty() || text->size() > 20)
+                throw ShapeError{std::string{"Invalid configuration field: "} + name};
+            for (const auto character : *text)
+                if (character < '0' || character > '9')
+                    throw ShapeError{std::string{"Invalid configuration field: "} + name};
+            if (text->size() > 1 && (*text)[0] == '0')
+                throw ShapeError{std::string{"Invalid configuration field: "} + name};
+            std::uint64_t parsed{};
+            const auto result = std::from_chars(text->data(), text->data() + text->size(), parsed);
+            if (result.ec != std::errc{} || result.ptr != text->data() + text->size() ||
+                std::to_string(parsed) != *text)
+                throw ShapeError{std::string{"Invalid configuration field: "} + name};
+            target = parsed;
+        } else {
+            value.object()->emplace(name, Value{std::to_string(target)});
         }
     }
     void finish() const {
@@ -75,8 +99,8 @@ void fields(Fields& f, GameplayScoreRule& x) {
     FIELD(incrementsCombo);
 }
 void fields(Fields& f, GameplayRequirementRef::PathStep& x) {
-    FIELD(nodeId);
-    FIELD(repeatIndex);
+    f.field("nodeId", x.nodeId);
+    f.u64String("repeatIndex", x.repeatIndex);
 }
 void fields(Fields& f, GameplayRequirementRef& x) {
     FIELD(chartEntryId);

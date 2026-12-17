@@ -1,6 +1,7 @@
 #include <cuexis/judgement/gameplay_prepare.hpp>
 
 #include "claim_key_internal.hpp"
+#include "legacy_prepared_gameplay_internal.hpp"
 #include "source_codes.hpp"
 
 #include <cuexis/core/error.hpp>
@@ -137,57 +138,6 @@ auto validateSolverProfiles(const CanonicalGameplayGraph& graph) -> core::Result
 }
 
 } // namespace
-
-namespace detail {
-class PreparedGameplayStorage final {
-  public:
-    PreparedGameplayStorage(const TimebaseProfile& profile, const LatePolicyParameters& policy)
-        : profileId(profile.profileId), unitToken(profile.unitToken), timebase(profile),
-          latePolicy(policy) {
-        timebase.profileId = profileId;
-        timebase.unitToken = unitToken;
-    }
-    std::string profileId;
-    std::string unitToken;
-    TimebaseProfile timebase;
-    LatePolicyParameters latePolicy;
-    std::optional<AssembledGameplay> assembled;
-    std::vector<PreparedRequirement> requirements;
-    std::vector<PreparedResource> resources;
-    std::vector<PreparedTimerKey> timers;
-    PreparedIdentityDeclarations identities;
-};
-} // namespace detail
-
-auto PreparedGameplay::assembled() const noexcept -> const AssembledGameplay& {
-    return *storage_->assembled;
-}
-
-auto PreparedGameplay::requirements() const noexcept -> std::span<const PreparedRequirement> {
-    return storage_->requirements;
-}
-
-auto PreparedGameplay::resources() const noexcept -> std::span<const PreparedResource> {
-    return storage_->resources;
-}
-
-auto PreparedGameplay::timers() const noexcept -> std::span<const PreparedTimerKey> {
-    return storage_->timers;
-}
-auto PreparedGameplay::identityDeclarations() const noexcept
-    -> const PreparedIdentityDeclarations& {
-    return storage_->identities;
-}
-
-auto PreparedGameplay::admitsSuccess(std::size_t index, Tick tick) const noexcept -> bool {
-    if (index >= storage_->requirements.size() || tick >= storage_->requirements[index].deadline) {
-        return false;
-    }
-    const auto& windows = storage_->assembled->graph.requirements[index].timing->successWindows;
-    return std::any_of(windows.begin(), windows.end(), [tick](const auto& window) {
-        return tick >= window.start && tick < window.end;
-    });
-}
 
 namespace {
 

@@ -1,7 +1,13 @@
+#include "playback_candidate_access.hpp"
 // PlaybackSession execution control: the execution fence, the host control proof and the step
 // commands that retire, pause, resume and seek through it.
 
 #include "playback_session_internal.hpp"
+
+#include <cuexis/playback/control_proof.hpp>
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 namespace cuexis::playback {
 
@@ -17,18 +23,6 @@ struct HostMutationPermission final {
         flag = previous;
     }
 };
-auto matchingStep(const ControlReceipt& proof, Participant participant, StepPhase phase)
-    -> const StepReceipt* {
-    const auto& step =
-        proof.steps[static_cast<unsigned>(participant)][static_cast<unsigned>(phase)];
-    if (!step || step->status != StepStatus::applied ||
-        step->request.target != proof.request.target ||
-        step->request.key.operationId != proof.request.operationId ||
-        step->request.key.participant != participant || step->request.key.phase != phase ||
-        step->request.key.sessionScope != proof.request.context.sessionScope)
-        return nullptr;
-    return &*step;
-}
 } // namespace
 auto computeGameplayReconciliationIdentity(const GameplayReconciliation& r)
     -> core::Result<PreparedSemanticIdentity> try {
@@ -77,9 +71,10 @@ auto computeGameplayReconciliationIdentity(const GameplayReconciliation& r)
         core::Error{"host.rpa.capacity_exceeded", "Resume identity reservation failed"});
 }
 
-auto PlaybackSession::enterExecutionFence(const PresentationCandidateInput& input)
+auto detail::CandidateAccess::enterExecutionFence(PlaybackSession& self,
+                                                  const PresentationCandidateInput& input)
     -> core::Result<ExecutionFence> {
-    auto& session = *this;
+    auto& session = self;
     auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("enter_fence"));
@@ -92,9 +87,12 @@ auto PlaybackSession::enterExecutionFence(const PresentationCandidateInput& inpu
                                  input.context.controlSequence};
     return *s.hostFence;
 }
-auto PlaybackSession::commitExecutionCandidate(PreparedPlayback&& prepared, ExecutionFence fence,
-                                               const ControlReceipt& ready) -> core::Result<void> {
-    auto& session = *this;
+auto detail::CandidateAccess::commitExecutionCandidate(PlaybackSession& self,
+                                                       PreparedPlayback&& prepared,
+                                                       ExecutionFence fence,
+                                                       const ControlReceipt& ready)
+    -> core::Result<void> {
+    auto& session = self;
     auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("host_commit"));
@@ -119,9 +117,10 @@ auto PlaybackSession::commitExecutionCandidate(PreparedPlayback&& prepared, Exec
     s.hostCommitAuthorized = true;
     return session.commit(std::move(prepared));
 }
-auto PlaybackSession::releaseExecutionFence(ExecutionFence fence, const ControlReceipt& confirmed)
+auto detail::CandidateAccess::releaseExecutionFence(PlaybackSession& self, ExecutionFence fence,
+                                                    const ControlReceipt& confirmed)
     -> core::Result<void> {
-    auto& session = *this;
+    auto& session = self;
     auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("leave_fence"));
@@ -137,11 +136,17 @@ auto PlaybackSession::releaseExecutionFence(ExecutionFence fence, const ControlR
     s.confirmedHostContext = confirmed.finalizedContext.value_or(
         confirmed.request.target.nextContext.value_or(confirmed.request.context));
     s.hostFence.reset();
+    if (confirmed.request.kind == ControlKind::close) {
+        // The Close fence release is the terminal acknowledgement of the whole control identity:
+        // the applied Close receipt stays in the host step ledger for replay protection.
+        s.clearControlIdentity();
+    }
     return {};
 }
-auto PlaybackSession::validateExecutionControlBinding(const StepRequest& request) const
+auto detail::CandidateAccess::validateExecutionControlBinding(const PlaybackSession& self,
+                                                              const StepRequest& request)
     -> core::Result<void> {
-    auto& session = *this;
+    auto& session = self;
     const auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("control_binding"));
@@ -152,6 +157,13 @@ auto PlaybackSession::validateExecutionControlBinding(const StepRequest& request
         s.acceptedHostControl && request.key.operationId == s.acceptedHostControl->operationId;
     const bool target = s.acceptedHostControl && request.target == s.acceptedHostControl->target;
     const bool accepted = s.acceptedHostControl.has_value();
+    // Content identity guard: the accepted control stays replayable while its content is unloaded
+    // (the directed Close retires before its terminal proof), but a proof accepted for one content
+    // must not authorize steps once a different content is committed in the same Session. The
+    // marker is the session content identity observed at acceptance, not the request context, so
+    // synthetic zero-identity contexts keep their existing binding semantics.
+    const bool contentCurrent = !s.acceptedControlContentIdentity || !s.semanticIdentity ||
+                                *s.acceptedControlContentIdentity == *s.semanticIdentity;
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     if (auto* sink = internal::execution_diagnostics::rpa::fenceSink) {
         sink->bindingChecked = true;
@@ -181,23 +193,29 @@ auto PlaybackSession::validateExecutionControlBinding(const StepRequest& request
     if (!accepted || !participant || !scope || !operation || !target)
         return core::unexpected(
             core::Error{"host.rpa.context_stale", "Software step lacks accepted target"});
+    if (!contentCurrent)
+        return core::unexpected(
+            core::Error{"host.rpa.context_stale", "Accepted control belongs to replaced content"});
     return {};
 }
-auto PlaybackSession::validateExecutionControlProof(const StepRequest& request,
-                                                    const ControlReceipt& proof) const
+auto detail::CandidateAccess::validateExecutionControlProof(const PlaybackSession& self,
+                                                            const StepRequest& request,
+                                                            const ControlReceipt& proof)
     -> core::Result<void> {
-    if (auto valid = validateExecutionControlBinding(request); !valid)
+    if (auto valid = validateExecutionControlBinding(self, request); !valid)
         return valid;
-    if (!state_->acceptedHostDecision || proof.decisionOrdinal != *state_->acceptedHostDecision ||
-        proof.request != *state_->acceptedHostControl)
+    if (!self.state_->acceptedHostDecision ||
+        proof.decisionOrdinal != *self.state_->acceptedHostDecision ||
+        proof.request != *self.state_->acceptedHostControl)
         return core::unexpected(core::Error{
             "host.rpa.context_stale", "Control proof differs from the accepted owner decision"});
     return {};
 }
 
-auto PlaybackSession::validateExecutionFrameContext(const HostContext& context) const
+auto detail::CandidateAccess::validateExecutionFrameContext(const PlaybackSession& self,
+                                                            const HostContext& context)
     -> core::Result<void> {
-    auto& session = *this;
+    auto& session = self;
     const auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("frame_context"));
@@ -206,9 +224,10 @@ auto PlaybackSession::validateExecutionFrameContext(const HostContext& context) 
             core::Error{"host.rpa.context_stale", "Frame lacks a confirmed full context"});
     return {};
 }
-auto PlaybackSession::acceptExecutionControl(const ControlRequest& request)
+auto detail::CandidateAccess::acceptExecutionControl(PlaybackSession& self,
+                                                     const ControlRequest& request)
     -> core::Result<std::uint64_t> try {
-    auto& session = *this;
+    auto& session = self;
     auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("host_control"));
@@ -295,7 +314,8 @@ auto PlaybackSession::acceptExecutionControl(const ControlRequest& request)
                                   judgement::RpaContext{current.sessionScope, current.clockSegment,
                                                         current.runEpoch},
                                   request.commandOrdinal)
-                            : session.acceptGameplayControl(current, request.commandOrdinal);
+                            : detail::CandidateAccess::acceptGameplayControl(
+                                  session, current, request.commandOrdinal);
         if (!accepted)
             return core::unexpected(accepted.error());
         const auto decision = *s.executionScheduler->lastDecisionOrdinal();
@@ -305,6 +325,7 @@ auto PlaybackSession::acceptExecutionControl(const ControlRequest& request)
         s.hostDecision = decision + 1;
         s.acceptedHostControl = std::move(binding);
         s.acceptedHostDecision = decision;
+        s.acceptedControlContentIdentity = s.semanticIdentity;
         return decision;
     }
 #endif
@@ -314,14 +335,16 @@ auto PlaybackSession::acceptExecutionControl(const ControlRequest& request)
     const auto decision = s.hostDecision++;
     s.acceptedHostControl = std::move(binding);
     s.acceptedHostDecision = decision;
+    s.acceptedControlContentIdentity = s.semanticIdentity;
     return decision;
 } catch (...) {
     return core::unexpected(
         core::Error{"host.rpa.capacity_exceeded", "Host control publication failed"});
 }
-auto PlaybackSession::enterExecutionFence(const ControlReceipt& proof)
+auto detail::CandidateAccess::enterExecutionFence(PlaybackSession& self,
+                                                  const ControlReceipt& proof)
     -> core::Result<ExecutionFence> {
-    auto& session = *this;
+    auto& session = self;
     auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("control_fence"));
@@ -374,7 +397,8 @@ auto PlaybackSession::enterExecutionFence(const ControlReceipt& proof)
         proof.request.kind == ControlKind::resume || proof.request.kind == ControlKind::seek
             ? StepPhase::resumeRoute
             : StepPhase::cut;
-    if (proof.request.participants[0] && !matchingStep(proof, Participant::capture, phase)) {
+    if (proof.request.participants[0] &&
+        !detail::matchingStep(proof, Participant::capture, phase)) {
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
         if (internal::execution_diagnostics::rpa::fenceSink) {
             internal::execution_diagnostics::rpa::reject(
@@ -391,8 +415,9 @@ auto PlaybackSession::enterExecutionFence(const ControlReceipt& proof)
                        proof.request.target.candidateId, proof.request.context.controlSequence};
     return *s.hostFence;
 }
-auto PlaybackSession::executionFence() const -> core::Result<ExecutionFence> {
-    auto& session = *this;
+auto detail::CandidateAccess::executionFence(const PlaybackSession& self)
+    -> core::Result<ExecutionFence> {
+    auto& session = self;
     if (!session.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("control_fence"));
     if (!session.state_->hostFence)
@@ -400,9 +425,10 @@ auto PlaybackSession::executionFence() const -> core::Result<ExecutionFence> {
             core::Error{"host.rpa.control_pending", "No active software fence"});
     return *session.state_->hostFence;
 }
-auto PlaybackSession::completeExecutionClose(ExecutionFence fence, const ControlReceipt& proof)
+auto detail::CandidateAccess::completeExecutionClose(PlaybackSession& self, ExecutionFence fence,
+                                                     const ControlReceipt& proof)
     -> core::Result<void> {
-    auto& session = *this;
+    auto& session = self;
     auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("host_close"));
@@ -412,11 +438,11 @@ auto PlaybackSession::completeExecutionClose(ExecutionFence fence, const Control
         !controlFullyApplied(proof) || s.sessionState != SessionState::Empty)
         return core::unexpected(
             core::Error{"host.rpa.device_pending", "Close has not retired every fenced owner"});
-    s.hostFence.reset();
+    s.clearControlIdentity();
     return {};
 }
-auto PlaybackSession::invalidateGameplayClock() -> core::Result<void> {
-    auto& session = *this;
+auto detail::CandidateAccess::invalidateGameplayClock(PlaybackSession& self) -> core::Result<void> {
+    auto& session = self;
     if (!session.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("execution_revoke"));
     auto& s = *session.state_;
@@ -426,10 +452,10 @@ auto PlaybackSession::invalidateGameplayClock() -> core::Result<void> {
     auto synced = s.syncExecutionState();
     return synced ? revoked : synced;
 }
-auto PlaybackSession::mapGameplayClock(const ClockObservation& clock, std::int64_t now)
-    -> core::Result<ClockTicks> {
-    auto& session = *this;
-    if (auto guard = session.gameplayWriteGuard(); !guard)
+auto detail::CandidateAccess::mapGameplayClock(PlaybackSession& self, const ClockObservation& clock,
+                                               std::int64_t now) -> core::Result<ClockTicks> {
+    auto& session = self;
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(session); !guard)
         return core::unexpected(guard.error());
     auto& s = *session.state_;
     if (!s.realtimeClock || !s.executionScheduler)
@@ -447,9 +473,10 @@ auto PlaybackSession::mapGameplayClock(const ClockObservation& clock, std::int64
     }
     return mapped;
 }
-auto PlaybackSession::gameplayReplayCut(const GameplayReplay& replay, GameplayTick horizon) const
+auto detail::CandidateAccess::gameplayReplayCut(const PlaybackSession& self,
+                                                const GameplayReplay& replay, GameplayTick horizon)
     -> core::Result<GameplayReplayCut> {
-    auto& session = *this;
+    auto& session = self;
     if (!session.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("archive_cut"));
     const auto* archive = detail::GameplayAccess::replay(replay);
@@ -461,10 +488,11 @@ auto PlaybackSession::gameplayReplayCut(const GameplayReplay& replay, GameplayTi
         cut.partialHorizon ? std::optional<GameplayTick>{GameplayTick{cut.partialHorizon->value()}}
                            : std::nullopt};
 }
-auto PlaybackSession::gameplayFeedback(const std::uint64_t scope) const
+auto detail::CandidateAccess::gameplayFeedback(const PlaybackSession& self,
+                                               const std::uint64_t scope)
     -> core::Result<std::vector<FeedbackObservation>> try {
     internal::pd::Timer measurement{internal::pd::Stage::feedback};
-    auto& session = *this;
+    auto& session = self;
     const auto& s = *session.state_;
     if (!s.ownerThread.isCurrent())
         return core::unexpected(ownerError("feedback_membership"));
@@ -489,12 +517,18 @@ auto PlaybackSession::gameplayFeedback(const std::uint64_t scope) const
     return core::unexpected(
         core::Error{"host.rpa.capacity_exceeded", "Feedback membership failed"});
 }
-auto PlaybackSession::sampleGameplayPresentation(GameplayPresentationTick tick,
-                                                 const RuntimeFrame& frame)
+auto detail::CandidateAccess::sampleGameplayPresentation(PlaybackSession& self,
+                                                         GameplayPresentationTick tick,
+                                                         const RuntimeFrame& frame)
     -> core::Result<void> try {
-    auto& session = *this;
-    if (auto guard = session.gameplayWriteGuard(); !guard)
+    auto& session = self;
+    if (auto guard = detail::CandidateAccess::gameplayWriteGuard(session); !guard)
         return guard;
+    // A compiled v3 realtime owner has no legacy kernel projection: its publication is the
+    // settlement history carried by the owning buffer, projected by `update`. Route sampling
+    // through that path instead of `PublicationAccess::scope`, which rejects runtime sessions.
+    if (session.state_->compiledRealtime)
+        return session.update(frame);
     SessionOperation operation{session.state_->operationActive};
     // Obtain the immutable kernel result without advancing the scheduler.
     if (!session.state_->gameplay)
@@ -507,40 +541,62 @@ auto PlaybackSession::sampleGameplayPresentation(GameplayPresentationTick tick,
 } catch (...) {
     return core::unexpected(gameplayError("Presentation sampling failed"));
 }
-auto PlaybackSession::executionOwnerState() const -> core::Result<ExecutionOwnerState> try {
-    if (!state_->ownerThread.isCurrent())
+auto detail::CandidateAccess::executionOwnerState(const PlaybackSession& self)
+    -> core::Result<ExecutionOwnerState> try {
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("execution_owner"));
-    ExecutionOwnerState value{state_->sessionToken,
-                              state_->generation,
-                              state_->lastFrame,
-                              state_->acceptedHostControl,
-                              state_->hostFence,
+    ExecutionOwnerState value{self.state_->sessionToken,
+                              self.state_->generation,
+                              self.state_->lastFrame,
+                              self.state_->acceptedHostControl,
+                              self.state_->hostFence,
                               {},
                               {}};
-    if (state_->executionScheduler && state_->executionScheduler->pendingEpochEnd()) {
-        const auto& end = *state_->executionScheduler->pendingEpochEnd();
+    if (self.state_->executionScheduler && self.state_->executionScheduler->pendingEpochEnd()) {
+        const auto& end = *self.state_->executionScheduler->pendingEpochEnd();
         value.pendingEpochEnd = GameplayEpochEnd{{end.inclusiveTick.value()}, end.pauseEpoch};
     }
-    if (state_->gameplay) {
-        auto query = state_->gameplay->query();
+    if (self.state_->gameplay && !self.state_->compiledRealtime) {
+        auto query = self.state_->gameplay->query();
         if (!query)
             return core::unexpected(query.error());
         if (query->kernelView().rpa)
             value.reconciliationOrdinal = query->kernelView().rpa->nextControlOrdinal;
+    } else if (self.state_->compiledRealtime) {
+        // The v3 runtime owns no legacy RPA logical state (the scheduler/kernel own run identity),
+        // and compiled Pause/Resume controls are explicitly rejected. Its control ordinal therefore
+        // stays at the initial value; hosts must not treat this as a legacy RPA continuation.
+        value.reconciliationOrdinal = std::uint64_t{0};
     }
     return value;
 } catch (...) {
     return core::unexpected(core::Error{"host.rpa.capacity_exceeded", "Owner status copy failed"});
 }
-auto PlaybackSession::executionStepEffects() const -> core::Result<StepEffects> {
-    if (!state_->ownerThread.isCurrent())
+auto detail::CandidateAccess::executionStepEffects(const PlaybackSession& self)
+    -> core::Result<StepEffects> {
+    if (!self.state_->ownerThread.isCurrent())
         return core::unexpected(ownerError("execution_effects"));
-    auto query = queryGameplay();
+    if (self.state_->compiledRealtime) {
+        // The compiled runtime owner exposes replay cursors through the narrow T-13 accessor;
+        // the legacy JudgementProjection entry is not bound in runtime mode. `factCursor` is the
+        // kernel's settled-fact cursor (settled_.size()), not the settlement-event count.
+        auto replay = judgement::detail::SessionAccess::replay(*self.state_->gameplay);
+        if (!replay)
+            return core::unexpected(replay.error());
+        StepEffects effects;
+        effects.generation = self.state_->generation;
+        effects.sealedFactCursor = replay->factCursor;
+        effects.foldedFactCursor = replay->factCursor;
+        if (replay->frontier)
+            effects.position = replay->frontier->value();
+        return effects;
+    }
+    auto query = queryGameplay(self);
     if (!query)
         return core::unexpected(query.error());
     const auto& p = detail::GameplayAccess::result(*query)->kernel;
     StepEffects effects;
-    effects.generation = state_->generation;
+    effects.generation = self.state_->generation;
     effects.sealedFactCursor = p.sealedFactCursor;
     effects.foldedFactCursor = p.fold ? p.fold->factCursor : p.sealedFactCursor;
     if (p.rpa && p.rpa->cutTick)
@@ -548,29 +604,21 @@ auto PlaybackSession::executionStepEffects() const -> core::Result<StepEffects> 
     return effects;
 }
 
-auto PlaybackSession::retireExecutionStep(const StepRequest& request, const ControlReceipt& proof)
+auto detail::CandidateAccess::retireExecutionStep(PlaybackSession& self, const StepRequest& request,
+                                                  const ControlReceipt& proof)
     -> core::Result<void> {
-    if (auto valid = validateExecutionControlProof(request, proof); !valid)
+    if (auto valid = validateExecutionControlProof(self, request, proof); !valid)
         return valid;
     if (proof.request.kind == ControlKind::close && proof.status == ControlStatus::failed)
         return core::unexpected(
             core::Error{"host.rpa.control_pending", "Failed Close cannot retire software"});
     const bool directedPhase = request.key.phase == StepPhase::retire;
     const bool directedTarget = request.target == proof.request.target;
-    const bool directedRequest = *state_->acceptedHostControl == proof.request;
+    const bool directedRequest = *self.state_->acceptedHostControl == proof.request;
     const bool directedKind = proof.request.kind == ControlKind::close ||
                               proof.status == ControlStatus::suspended ||
                               proof.status == ControlStatus::failed;
-    const bool captureCleared =
-        !proof.request.participants[0] ||
-        matchingStep(proof, Participant::capture, StepPhase::cut) != nullptr;
-    const bool audioCleared = [&] {
-        if (!proof.request.participants[2])
-            return true;
-        const auto* isolation = matchingStep(proof, Participant::audio, StepPhase::isolate);
-        return matchingStep(proof, Participant::audio, StepPhase::stop) != nullptr && isolation &&
-               isolation->effects.callbackIsolated;
-    }();
+    const auto [captureCleared, audioCleared] = detail::retirementEvidence(proof);
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     if (auto* sink = internal::execution_diagnostics::rpa::fenceSink) {
         sink->permitAttempted = true;
@@ -608,45 +656,49 @@ auto PlaybackSession::retireExecutionStep(const StepRequest& request, const Cont
         return core::unexpected(core::Error{"host.rpa.device_pending", "Capture is active"});
     if (!audioCleared)
         return core::unexpected(core::Error{"host.rpa.device_pending", "Audio is active"});
-    HostMutationPermission permission{state_->hostCommitAuthorized};
-    auto unloaded = unload();
+    HostMutationPermission permission{self.state_->hostCommitAuthorized};
+    // Retire drops content only: the accepted Close identity, its decision and the retained fence
+    // stay valid so the terminal close step and repeated retires still match the original proof.
+    auto unloaded = self.state_->unloadContent();
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     if (auto* sink = internal::execution_diagnostics::rpa::fenceSink)
         sink->retireApplied = bool(unloaded);
 #endif
     return unloaded;
 }
-auto PlaybackSession::pauseExecutionStep(const StepRequest& request, std::int64_t now)
-    -> core::Result<void> {
-    if (auto valid = validateExecutionControlBinding(request); !valid)
+auto detail::CandidateAccess::pauseExecutionStep(PlaybackSession& self, const StepRequest& request,
+                                                 std::int64_t now) -> core::Result<void> {
+    if (auto valid = validateExecutionControlBinding(self, request); !valid)
         return valid;
-    if (state_->acceptedHostControl->kind != ControlKind::pause ||
-        request.key.phase != StepPhase::softwareCommit || !state_->executionScheduler ||
-        !state_->executionScheduler->pendingEpochEnd() ||
+    if (self.state_->acceptedHostControl->kind != ControlKind::pause ||
+        request.key.phase != StepPhase::softwareCommit || !self.state_->executionScheduler ||
+        !self.state_->executionScheduler->pendingEpochEnd() ||
         request.target.tick !=
-            state_->executionScheduler->pendingEpochEnd()->inclusiveTick.value() ||
-        request.target.pauseEpoch != state_->executionScheduler->pendingEpochEnd()->pauseEpoch ||
-        !state_->hostFence || state_->hostFence->scope_ != request.key.sessionScope ||
-        state_->hostFence->candidateId_ != request.target.candidateId ||
-        state_->hostFence->controlSequence_ != request.target.context.controlSequence ||
+            self.state_->executionScheduler->pendingEpochEnd()->inclusiveTick.value() ||
+        request.target.pauseEpoch !=
+            self.state_->executionScheduler->pendingEpochEnd()->pauseEpoch ||
+        !self.state_->hostFence || self.state_->hostFence->scope_ != request.key.sessionScope ||
+        self.state_->hostFence->candidateId_ != request.target.candidateId ||
+        self.state_->hostFence->controlSequence_ != request.target.context.controlSequence ||
         (request.target.tailPauseAt && *request.target.tailPauseAt > now))
         return core::unexpected(
             core::Error{"host.rpa.context_stale", "Pause lacks accepted cut and fence"});
-    HostMutationPermission permission{state_->hostCommitAuthorized};
-    return pauseRealtimeGameplay(now);
+    HostMutationPermission permission{self.state_->hostCommitAuthorized};
+    return pauseRealtimeGameplay(self, now);
 }
-auto PlaybackSession::resumeExecutionStep(const StepRequest& request,
-                                          const GameplayReconciliation& reconciliation,
-                                          GameplayExecutionContext context,
-                                          const ClockObservation& clock, std::int64_t now,
-                                          const StepReceipt* routeReceipt) -> core::Result<void> {
-    if (auto valid = validateExecutionControlBinding(request); !valid)
+auto detail::CandidateAccess::resumeExecutionStep(PlaybackSession& self, const StepRequest& request,
+                                                  const GameplayReconciliation& reconciliation,
+                                                  GameplayExecutionContext context,
+                                                  const ClockObservation& clock, std::int64_t now,
+                                                  const StepReceipt* routeReceipt)
+    -> core::Result<void> {
+    if (auto valid = validateExecutionControlBinding(self, request); !valid)
         return valid;
-    if (state_->acceptedHostControl->kind != ControlKind::resume ||
-        request.key.phase != StepPhase::softwareCommit || !state_->hostFence ||
-        !request.target.nextContext || state_->hostFence->scope_ != request.key.sessionScope ||
-        state_->hostFence->candidateId_ != request.target.candidateId ||
-        state_->hostFence->controlSequence_ != request.target.context.controlSequence ||
+    if (self.state_->acceptedHostControl->kind != ControlKind::resume ||
+        request.key.phase != StepPhase::softwareCommit || !self.state_->hostFence ||
+        !request.target.nextContext || self.state_->hostFence->scope_ != request.key.sessionScope ||
+        self.state_->hostFence->candidateId_ != request.target.candidateId ||
+        self.state_->hostFence->controlSequence_ != request.target.context.controlSequence ||
         request.target.tick != reconciliation.cutTick.value ||
         request.target.pauseEpoch != reconciliation.pauseEpoch ||
         (request.target.cut && request.target.cut != reconciliation.finalTraceCut) ||
@@ -678,41 +730,68 @@ auto PlaybackSession::resumeExecutionStep(const StepRequest& request,
           routeReceipt->effects.payloadIdentity != request.resumeTrace->identity)))
         return core::unexpected(
             core::Error{"host.rpa.message_conflict", "Resume trace identity differs"});
-    HostMutationPermission permission{state_->hostCommitAuthorized};
-    return resumeRealtimeGameplay(reconciliation, context, clock, now, true, request.tailResumeAt);
+    HostMutationPermission permission{self.state_->hostCommitAuthorized};
+    return resumeRealtimeGameplay(self, reconciliation, context, clock, now, true,
+                                  request.tailResumeAt);
 }
-auto PlaybackSession::seekExecutionStep(const StepRequest& request, const ControlReceipt& proof,
-                                        const GameplayReplay& archive, GameplayTick horizon,
-                                        const GameplayReplayCut& cut,
-                                        std::span<const GameplayCheckpoint> checkpoints,
-                                        GameplayPresentationTick tick, const RuntimeFrame& frame,
-                                        SchedulingProfile profile,
-                                        ClockMappingConfiguration mapping,
-                                        const std::string& domain) -> core::Result<void> try {
-    if (auto valid = validateExecutionControlBinding(request); !valid)
+auto detail::CandidateAccess::seekExecutionStep(
+    PlaybackSession& self, const StepRequest& request, const ControlReceipt& proof,
+    const GameplayReplay& archive, GameplayTick horizon, const GameplayReplayCut& cut,
+    std::span<const GameplayCheckpoint> checkpoints, GameplayPresentationTick tick,
+    const RuntimeFrame& frame, SchedulingProfile profile, ClockMappingConfiguration mapping,
+    const std::string& domain) -> core::Result<void> try {
+    if (auto valid = validateExecutionControlBinding(self, request); !valid)
         return valid;
     const auto binding = detail::replayBindingMatches(archive, request.target.archiveIdentity,
                                                       request.target.replaySourceIdentity);
     if (!binding)
         return core::unexpected(binding.error());
-    if (*state_->acceptedHostControl != proof.request || proof.request.kind != ControlKind::seek ||
-        request.key.phase != StepPhase::softwareCommit || !request.target.nextContext ||
-        !state_->hostFence || !controlReadyForCommit(proof) || !*binding ||
-        request.target.seekHorizon != horizon.value ||
+    if (*self.state_->acceptedHostControl != proof.request ||
+        proof.request.kind != ControlKind::seek || request.key.phase != StepPhase::softwareCommit ||
+        !request.target.nextContext || !self.state_->hostFence || !controlReadyForCommit(proof) ||
+        !*binding || request.target.seekHorizon != horizon.value ||
         request.target.seekCompleteRecords != cut.completeRecords ||
         request.target.seekPartialHorizon !=
             (cut.partialHorizon ? std::optional{cut.partialHorizon->value} : std::nullopt))
         return core::unexpected(core::Error{"host.rpa.context_stale", "Seek proof differs"});
-    HostMutationPermission permission{state_->hostCommitAuthorized};
-    auto result = seekGameplay(archive, horizon, cut, checkpoints, tick, frame);
+    HostMutationPermission permission{self.state_->hostCommitAuthorized};
+    auto result = seekGameplay(self, archive, horizon, cut, checkpoints, tick, frame);
     if (!result)
         return result;
     const auto& next = *request.target.nextContext;
-    return beginRealtimeGameplay(profile, mapping,
+    return beginRealtimeGameplay(self, profile, mapping,
                                  {next.sessionScope, next.clockSegment, next.runEpoch}, domain);
 } catch (...) {
     return core::unexpected(core::Error{"host.rpa.capacity_exceeded", "Seek reservation failed"});
 }
+
+// Experimental facade entries. The reconciliation identity entry forwards the same algorithm and
+// the old installed free function keeps its declaration and export.
+namespace experimental {
+auto computeGameplayReconciliationIdentity(const GameplayReconciliation& reconciliation)
+    -> core::Result<PreparedSemanticIdentity> {
+    return cuexis::playback::computeGameplayReconciliationIdentity(reconciliation);
+}
+auto invalidateGameplayClock(PlaybackSession& session) -> core::Result<void> {
+    return detail::CandidateAccess::invalidateGameplayClock(session);
+}
+auto mapGameplayClock(PlaybackSession& session, const ClockObservation& clock, std::int64_t now)
+    -> core::Result<ClockTicks> {
+    return detail::CandidateAccess::mapGameplayClock(session, clock, now);
+}
+auto gameplayFeedback(const PlaybackSession& session, std::uint64_t scope)
+    -> core::Result<std::vector<FeedbackObservation>> {
+    return detail::CandidateAccess::gameplayFeedback(session, scope);
+}
+auto sampleGameplayPresentation(PlaybackSession& session, GameplayPresentationTick tick,
+                                const RuntimeFrame& frame) -> core::Result<void> {
+    return detail::CandidateAccess::sampleGameplayPresentation(session, tick, frame);
+}
+auto gameplayReplayCut(const PlaybackSession& session, const GameplayReplay& replay,
+                       GameplayTick horizon) -> core::Result<GameplayReplayCut> {
+    return detail::CandidateAccess::gameplayReplayCut(session, replay, horizon);
+}
+} // namespace experimental
 
 #endif
 

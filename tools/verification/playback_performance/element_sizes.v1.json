@@ -3,7 +3,7 @@
   "scope": "compile-time element sizes only; no workload, no allocation, no observation",
   "toolchain": {
     "family": "MSVC",
-    "msc_full_version": 195136256,
+    "msc_full_version": 195237029,
     "arguments": "/std:c++20 /EHsc /MD /O2 /DNDEBUG"
   },
   "definitions": [
@@ -20,34 +20,38 @@
     "NDEBUG"
   ],
   "include_directories": [
-    "D:\\Cuexis-pd5-40k-admission\\engine\\core\\internal",
-    "D:\\Cuexis-pd5-40k-admission\\app\\execution_host",
-    "D:\\Cuexis-pd5-40k-admission\\out\\build\\pd5-memory-ledger-release-20261023-3e5837f\\generated",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\animation\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\assets\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\audio\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\audio_sdl\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\behavior\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\chart\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\content\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\core\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\cxc\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\debug\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\filesystem\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\gameplay\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\gameplay_packed\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\json_support\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\judgement\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\platform\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\playback\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\player_support\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\presentation_renderer\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\project\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\render\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\render_opengl\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\runtime\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\shader\\include",
-    "D:\\Cuexis-pd5-40k-admission\\engine\\world\\include",
+    "E:\\Cuexis-worktree\\engine\\core\\internal",
+    "E:\\Cuexis-worktree\\app\\execution_host",
+    "E:\\Cuexis-worktree\\out\\build\\candidate-headless-debug\\generated",
+    "E:\\Cuexis-worktree\\engine\\playback\\experimental_include",
+    "E:\\Cuexis-worktree\\engine\\render_opengl\\experimental_include",
+    "E:\\Cuexis-worktree\\engine\\animation\\include",
+    "E:\\Cuexis-worktree\\engine\\assets\\include",
+    "E:\\Cuexis-worktree\\engine\\audio\\include",
+    "E:\\Cuexis-worktree\\engine\\audio_sdl\\include",
+    "E:\\Cuexis-worktree\\engine\\behavior\\include",
+    "E:\\Cuexis-worktree\\engine\\chart\\include",
+    "E:\\Cuexis-worktree\\engine\\content\\include",
+    "E:\\Cuexis-worktree\\engine\\core\\include",
+    "E:\\Cuexis-worktree\\engine\\cxc\\include",
+    "E:\\Cuexis-worktree\\engine\\debug\\include",
+    "E:\\Cuexis-worktree\\engine\\filesystem\\include",
+    "E:\\Cuexis-worktree\\engine\\gameplay\\include",
+    "E:\\Cuexis-worktree\\engine\\gameplay_packed\\include",
+    "E:\\Cuexis-worktree\\engine\\json_support\\include",
+    "E:\\Cuexis-worktree\\engine\\judgement\\include",
+    "E:\\Cuexis-worktree\\engine\\judgement_compile\\include",
+    "E:\\Cuexis-worktree\\engine\\platform\\include",
+    "E:\\Cuexis-worktree\\engine\\playback\\include",
+    "E:\\Cuexis-worktree\\engine\\player_support\\include",
+    "E:\\Cuexis-worktree\\engine\\presentation_renderer\\include",
+    "E:\\Cuexis-worktree\\engine\\project\\include",
+    "E:\\Cuexis-worktree\\engine\\render\\include",
+    "E:\\Cuexis-worktree\\engine\\render_opengl\\include",
+    "E:\\Cuexis-worktree\\engine\\runtime\\include",
+    "E:\\Cuexis-worktree\\engine\\shader\\include",
+    "E:\\Cuexis-worktree\\engine\\timing\\include",
+    "E:\\Cuexis-worktree\\engine\\world\\include",
     "D:\\vcpkg\\installed\\x64-windows\\include"
   ],
   "sources": {
@@ -63,22 +67,22 @@
     },
     {
       "type": "ControlRequest",
-      "bytes": 616,
+      "bytes": 640,
       "bounds": "command.session 队列元素"
     },
     {
       "type": "ControlReceipt",
-      "bytes": 35928,
+      "bytes": 37232,
       "bounds": "receipt 保留单元"
     },
     {
       "type": "StepRequest",
-      "bytes": 616,
+      "bytes": 640,
       "bounds": "ControlReceipt::steps 元素"
     },
     {
       "type": "StepReceipt",
-      "bytes": 872,
+      "bytes": 904,
       "bounds": "ControlReceipt::steps 元素（含 effects）"
     },
     {
@@ -88,34 +92,34 @@
     },
     {
       "type": "DeliveryFingerprint",
-      "bytes": 160,
+      "bytes": 192,
       "bounds": "history.request 元素的一半"
     },
     {
       "type": "PresentReceipt",
-      "bytes": 224,
+      "bytes": 232,
       "bounds": "receipt 保留槽元素"
     },
     {
       "type": "SessionCommand",
-      "bytes": 37680,
+      "bytes": 39040,
       "bounds": "SessionWorker 队列元素（variant，取最大分支）"
     },
     {
       "type": "std::optional<RequestRecord>",
-      "bytes": 208,
+      "bytes": 240,
       "bounds": "history.request 单槽（私嵌套类型的等价镜像）",
       "mirror_of": "cuexis::playback::detail::FrameDelivery::RequestRecord",
       "mirror_is_exact": true
     },
     {
       "type": "std::optional<PresentReceipt>",
-      "bytes": 232,
+      "bytes": 240,
       "bounds": "receipt 保留槽（按 receiptCapacity 定容）"
     }
   ],
   "probe_sha256": "49825f30b2748ae375b2534df6486bca0b8f4764a65ced624e429d097d181cee",
-  "tool_sha256": "61f99f1ef31c6c81db08f714ad2715fe4dbd6fb7265e90ab77ecadaef021a391",
+  "tool_sha256": "ca07034e2d511d962a47f8619c872ee471804e4d2195f47dc462bfd5311e912e",
   "notes": [
     "RequestRecord 是 FrameDelivery 的私有嵌套类型；镜像按成员顺序复写（DeliveryFingerprint + DeliveryInfo），两者均为非虚标准布局聚合，标准保证其大小与对齐一致",
     "SessionCommand 是 variant，取最大分支即为队列元素的静态上界",

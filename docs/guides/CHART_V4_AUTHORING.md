@@ -3,7 +3,7 @@
 状态：旧路径兼容入口；2026-10-13按 owner 要求将现行作者指南更新为 v5。
 
 现行指南见 [Chart v5 谱面编写指南](CHART_V5_AUTHORING.md)。它明确区分当前可执行的候选
-实体编写路径和已选定但尚未实现的动画合同，不代表 v5 正式发行。
+实体编写、动画导入与 Stage 8 正式发行范围。
 
 <!-- cuexis-meta
 id: GUIDE-CHART_V4_AUTHORING

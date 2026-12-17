@@ -1,0 +1,19 @@
+T-06 F207 result excerpt (2026-12-02)
+
+Source: out/build/headless-debug/Testing/Temporary/LastTest.log at 20:37:50 +08:00.
+Selected ResourceScope tests: 7/7 passed; total assertions: 128.
+
+- ResourceScope key index stays consistent across rollback move and clear: passed, 21 assertions.
+- ResourceScope loads all five kinds through the shared typed path: passed, 48 assertions.
+- ResourceScope owns a deduplicated transitive dependency closure: passed, 17 assertions.
+- ResourceScope cached fallbacks preserve each later request policy: passed, 15 assertions.
+- ResourceScope rejects depth and type mismatches and fallback covers the refusal: passed, 12 assertions.
+- ResourceScope rolls back partial dependency loads before policy handling: passed, 8 assertions.
+- ResourceScope never reuses a cached fallback as a required dependency: passed, 7 assertions.
+
+Disposition boundary:
+- This is a verified resource-path slice, not an overall F207 closure.
+- The original owner guard and AssetDatabase cycle rejection remain present.
+- fallback_failed and scope-level dependency_cycle remain statically unreachable from the valid public path;
+  dynamic evidence is still missing.
+- No owner exception is accepted by this record.

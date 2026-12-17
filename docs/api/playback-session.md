@@ -4,7 +4,7 @@
 
 更新日期：2026-11-24
 
-适用版本：SDK API `0.9.1`
+适用版本：SDK API `0.10.0`
 
 文档角色：公共 API 参考
 
@@ -60,7 +60,8 @@ topics: playback.prepared-validity
 | `Empty` | 没有 active 内容。 |
 | `Ready` | 内容已提交，可以开始更新。 |
 | `Running` | 已执行播放更新。 |
-| `Failed` | 保留的枚举值，当前实现从不进入（RR-F412）；失败统一通过 `core::Result` 返回，active 内容保持不变。 |
+
+操作失败由 `core::Result` 返回，不产生第四种 SessionState。
 
 `PreparedPlayback` 只表示候选内容。只有 `commit` 会替换 active 状态。prepare 或 reload 失败时，既有
 FrameSnapshot、semantic identity、active diagnostics 和 presentation 必须保持不变。
@@ -78,8 +79,8 @@ FrameSnapshot、semantic identity、active diagnostics 和 presentation 必须�
 
 ## S7A-7/8 candidate 组合事务 revision 1（2026-10-07）
 
-2026-10-09实时架构重审的[宿主边界草案](realtime-host-boundary.md)尚未冻结/实施，不改变下面的
-owner-thread和组合提交语义。未来若分开判定推进、表现采样或renderer准备，须先完成对应typed
+实时解耦与宿主时钟的合同见[实时宿主边界](realtime-host-boundary.md)：该边界是 candidate contract 并有 candidate
+实施，发行与设备验收未完成；它不改变下面的 owner-thread和组合提交语义。未来若分开判定推进、表现采样或renderer准备，须先完成对应typed
 合同与兼容证明；不能把本页的同步Prepared事务直接解释为多线程事务。
 
 本节按本轮 owner 实施授权落定 C78-01–04/08/09、R78-01–05/10b 的消费合同；
@@ -121,7 +122,7 @@ faulted 只允许 owning query/archive、reset/unload 或完整新会话替换�
 坏必需资源原子拒绝，不能解释为 GameplayOnly。
 
 Gameplay 状态独立查询为 Inactive/Prepared/Running/Paused/Faulted；faultStage 独立映射
-Kernel/Fold/Control。它们不按内部 enum 数值强转，不等同 SessionState::Failed。
+Kernel/Fold/Control。它们不按内部 enum 数值强转，不新增 SessionState 枚举值。
 owning 查询与 ReplayEvaluation 保留完整结果，不安装内部 KernelProjection/Recovery 类型图；
 空对象、移动后对象必须可析构且访问稳定拒绝，跨 static/shared 的释放由 owning API 承担。
 
@@ -167,10 +168,12 @@ resource closure、typed Asset index/provider、CPU资源与 exact content ident
 
 <a id="preparedplayback-有效性修订f501已接受未实现"></a>
 
+`PresentationCandidateInput` 是默认及候选渲染器共用的自持有数据，不是 Prepared 的公共构造入口。渲染器通过不安装的内部桥接构造它；无效上下文在默认构建返回 `playback.presentation.invalid_context`，候选构建返回 `host.rpa.context_stale`。
+
 ### PreparedPlayback 有效性修订（F501，已接受、已实现）
 
 2026-11-23 owner 按 Stage 7-RR D-04 接受本节。2026-11-24 由
-[T-17](../stage_plans/active/stage-07-rr/tasks/T-17.md) 实现并以候选构建验证；证据见
+[T-17](../stage_plans/completed/stage-07-rr/tasks/T-17.md) 实现并以候选构建验证；证据见
 `out/review/stage-07-rr/T-17/report.md`。候选路径对原会话的内部解引用另加最小寿命守卫，失效时
 返回既有 `host.rpa.context_stale`，不改变公共所有权边界。
 
@@ -191,8 +194,10 @@ GameplayOnly 候选以其合法准备的 Gameplay 内容成立，不要求创建
 ## Candidate 安装 consumer 的首用边界
 
 实验安装树只在显式 candidate ON flavor 安装 `gameplay_candidate.hpp` 并通过
-`Cuexis::Playback` 传递 `CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE=1`；新方法不在 production OFF 的
-公共声明/符号表面出现。旧 Entry OFF 稳定拒绝例外保留。
+`Cuexis::Playback` 传递 `CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE=1`；宏只标识实验能力。两种安装树的 PlaybackSession、PreparedPlayback、PlaybackSource 定义完全相同。
+候选 Gameplay 工厂和操作仅通过 `experimental/gameplay.hpp`、`experimental/gameplay_replay.hpp`、
+`experimental/gameplay_realtime.hpp` 的自由函数提供；原成员入口直接移除，调用方须迁移并重编译。
+执行栅栏、步骤和 owning 输入构造仅供仓内协调，不属于安装 SDK。
 内部 KernelProjection / Recovery / Judgement execution headers 不安装，static 仅携带必要 link-only
 实现 archive，shared 由匹配工具链的 Playback library 保有执行对象及跨模块释放。
 独立 consumer 仅链接 `Cuexis::Playback`，通过公共 owning 值与 bytes 运行生命周期。
@@ -319,7 +324,7 @@ Replay/Snapshot Writer输出revision2；Reader拒绝revision1健康及故障原�
 拒绝不兼容旧诊断值，不能以SDK patch号声称旧归档兼容。
 直接evaluateGameplayReplay/restoreGameplay/checkpointGameplay/seekGameplay执行各自校验，
 fromBytes成功只证明结构校验，不代替evidenceValid或完整结果比较；Checkpoint保留fallback。
-候选安装consumer最低请求Cuexis 0.7.5并重建，matching-toolchain shared不承诺旧二进制可替换。
+候选安装consumer最低请求Cuexis 0.10.0并重建，matching-toolchain shared不承诺旧二进制可替换。
 production candidate-OFF无新API；新码可能随原content错误路径进入已有Result，category/context规则不变。
 失败原子性、generation、sealed前缀、GameplayAdvanceReceipt与公开Result承载均保持既有合同。
 
@@ -337,3 +342,15 @@ restore/seek/checkpoint/replay cut）。每个自由函数把第一个参数作�
 `cuexis/playback/replay_identity.hpp` 和 `cuexis/playback/frame_layout_access.hpp`，只向具名的
 仓内 host/测试目标提供私有 include 根，不安装、不导出公共头，也不改变公共类布局。
 默认库不导出 `detail` 的这组符号；实验共享库只导出该表列出的成员。
+
+文件 Project 与文件 CXC 的重开凭据同样走构建期入口 `cuexis/playback/source_credential_access.hpp`：
+文件载体工厂在首次实际解析时记录实际 carrier、原始载体路径与首次实际 entry，具名消费者
+（`app/player/src/player_control.cpp`）据此在 Reload 时按同一 entry 重读字节；该头不安装、不提供
+公共类型或函数。默认共享库对这一处 `detail` 做具名例外，只导出
+`detail::SourceCredentialAccess::credential` 与 `reopen` 两个成员，`detail` 命名空间整体仍封闭。
+候选共享库另导出 `SourceCredentialAccess::resolveCxcFileCandidate` 和 `selectModeOnNextLoad`。
+前者让仓内 Player 在同一次 CXC 读取中完成条目选择和来源构造。后者只对指定来源的下一次加载准备生效，
+按验证后的 Chart 选择 `CuexisAudio` 或 `ChartClock`。`ExecutionHostAccess` 的结算与重开成员也限于候选构建。
+`cuexis_shared_export_surface` 按成员名和重载数核对这些跨库入口。两份内部头都不安装。
+安装公共头只增加 build-only friend 声明与两个 private static 重开接缝声明，类型、布局与已装函数
+集合不变。chart text、typed project、CXC memory 与 candidate gameplay 载体没有文件重开凭据。

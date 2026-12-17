@@ -41,10 +41,15 @@ struct Arguments final {
 } // namespace
 
 int main(int argc, char** argv) {
+    constexpr std::string_view usage =
+        "Usage: cuexis_cxc_pack --input <source-project-root> --output <package.cxc>\n";
+    if (argc == 2 && std::string_view{argv[1]} == "--help") {
+        std::cout << usage;
+        return 0;
+    }
     const auto arguments = parseArguments(argc, argv);
     if (!arguments) {
-        std::cerr
-            << "Usage: cuexis_cxc_pack --input <source-project-root> --output <package.cxc>\n";
+        std::cerr << usage;
         return 2;
     }
     const auto result = cuexis::tools::packCxc(arguments->input, arguments->output);

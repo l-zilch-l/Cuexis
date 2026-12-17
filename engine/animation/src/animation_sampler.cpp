@@ -1,6 +1,7 @@
 #include <cuexis/animation/animation_sample.hpp>
 
 #include <cuexis/animation/animation_diagnostics.hpp>
+#include <cuexis/animation/instance_sampling.hpp>
 #include <cuexis/core/error.hpp>
 #include <cuexis/core/math.hpp>
 
@@ -100,9 +101,7 @@ namespace {
         return core::unexpected(beatOverflow("Animation segment progress overflowed")
                                     .withCause(std::move(normalized.error())));
     }
-    return interpolate(
-        segment.startValue, segment.endValue,
-        core::hermiteProgress(normalized->toDouble(), segment.startSlope, segment.endSlope));
+    return detail::InstanceSamplingAccess::sampleSegment(segment, normalized->toDouble());
 }
 
 [[nodiscard]] auto sampleTrack(const chart::AnimationTrack& track, chart::RationalBeat localBeat)
@@ -145,6 +144,14 @@ namespace {
 }
 
 } // namespace
+
+auto detail::InstanceSamplingAccess::sampleSegment(const chart::AnimationSegment& segment,
+                                                   double progress)
+    -> core::Result<chart::AnimationValue> {
+    return interpolate(segment.startValue, segment.endValue,
+                       core::hermiteProgress(std::clamp(progress, 0.0, 1.0), segment.startSlope,
+                                             segment.endSlope));
+}
 
 auto AnimationSampler::resolveLocalBeat(const chart::ResolvedClipInstance& instance,
                                         const chart::AnimationClip& clip,

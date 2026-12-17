@@ -10,6 +10,7 @@
 #include <cuexis/player_support/resolved_config.hpp>
 #include <cuexis/presentation_renderer/draw_command.hpp>
 #include <cuexis/render_opengl/open_gl_backend.hpp>
+#include <cuexis_internal/pixel_probe.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -31,8 +32,10 @@ class PlayerSmokeBinding final {
   private:
     [[nodiscard]] auto beforeAudioService(std::uint32_t renderedFrames) -> core::Result<void>;
     [[nodiscard]] auto afterTimelineAdvance(PlayerClockContext& context) -> core::Result<void>;
-    [[nodiscard]] auto beforeSubmit(const playback::FrameSnapshot& snapshot,
-                                    std::uint32_t renderedFrames) -> core::Result<void>;
+    [[nodiscard]] auto beforeSubmit() -> core::Result<void>;
+    [[nodiscard]] auto beforeLaidOutSubmit(const playback::experimental::LaidOutFrame& frame,
+                                           const playback::experimental::FrameTarget& target,
+                                           std::uint32_t renderedFrames) -> core::Result<void>;
     [[nodiscard]] auto notePresented(const PlayerPresentedFrame& presented) -> core::Result<void>;
     [[nodiscard]] auto validatePresented(const PlayerPresentedFrame& presented)
         -> core::Result<void>;
@@ -57,8 +60,8 @@ class PlayerSmokeBinding final {
     // must be rejected and never commit it.
     std::function<core::Result<playback::PlaybackSource>()> makeSource_;
     std::function<core::Result<std::filesystem::path>(std::string_view)> projectDirectory_;
-    std::optional<presentation_renderer::DrawSummary> omittedDebugSummary_;
-    std::optional<presentation_renderer::DrawSummary> emptyDebugSummary_;
+    std::optional<render_opengl::detail::BorrowedFrameProbePair> borrowedProbe_;
+    const playback::experimental::LaidOutFrame* probedFrame_{};
 };
 
 } // namespace cuexis::player

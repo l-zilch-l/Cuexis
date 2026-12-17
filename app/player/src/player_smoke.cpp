@@ -1,5 +1,4 @@
 #include "player_smoke.hpp"
-#include <cuexis_internal/pixel_probe.hpp>
 
 #include "player_log.hpp"
 #include "snapshot_scene.hpp"
@@ -21,6 +20,9 @@ namespace {
 constexpr std::uint64_t presentationSmokeDigest = 18316288860163381829ULL;
 constexpr std::string_view legacySmokeTestProjectDirectory = "stage1b_project";
 constexpr auto audioSmokePauseDuration = std::chrono::seconds{2};
+// Audio position is sampled asynchronously. A paused reload may therefore expose a small startup
+// offset, so the smoke test checks a bounded position instead of comparing whole snapshots.
+constexpr double audioSmokeStartPositionToleranceMs = 50.0;
 
 } // namespace
 
@@ -46,9 +48,13 @@ auto PlayerSmokeBinding::hooks() -> PlayerHooks {
         };
     }
     if (smokeTest_) {
-        bound.beforeSubmit = [this](const playback::FrameSnapshot& snapshot,
-                                    std::uint32_t renderedFrames) {
-            return beforeSubmit(snapshot, renderedFrames);
+        bound.beforeSubmit = [this](const playback::FrameSnapshot&, std::uint32_t) {
+            return beforeSubmit();
+        };
+        bound.beforeLaidOutSubmit = [this](const playback::experimental::LaidOutFrame& frame,
+                                           const playback::experimental::FrameTarget& target,
+                                           std::uint32_t renderedFrames) {
+            return beforeLaidOutSubmit(frame, target, renderedFrames);
         };
         bound.notePresented = [this](const PlayerPresentedFrame& presented) {
             return notePresented(presented);
@@ -126,72 +132,117 @@ auto PlayerSmokeBinding::afterTimelineAdvance(PlayerClockContext& context) -> co
         if (!contentBeforeFailure) {
             return core::unexpected(std::move(contentBeforeFailure.error()));
         }
-        const auto clockBeforeFailure = audio->transport().snapshot();
-        // The invalid replacement enters through the same command entry as a valid one.
-        if (auto parsed = playback::PlaybackSource::fromChartText(
-                R"json({"format":"cuexis.chart","version":2})json");
-            parsed) {
-            PlayerCommand command{.kind = player_support::PlayerCommandKind::Reload};
-            command.source = std::move(*parsed);
-            if (controller_.apply(std::move(command))) {
-                return core::unexpected(
-                    core::Error{"player.audio_smoke_test.failed_reload_accepted",
-                                "Invalid replacement chart unexpectedly prepared successfully"});
-            }
+        const auto epochBeforeFailure = controller_.runEpoch();
+        // The invalid replacement enters through the same command entry as a valid one. A
+        // construction failure must be reported rather than silently skipping the contract check.
+        auto invalidSource = playback::PlaybackSource::fromChartText(
+            R"json({"format":"cuexis.chart","version":2})json");
+        if (!invalidSource) {
+            return core::unexpected(std::move(invalidSource.error())
+                                        .withContext("operation", "build_invalid_reload_source"));
+        }
+        PlayerCommand command{.kind = player_support::PlayerCommandKind::Reload};
+        command.source = std::move(*invalidSource);
+        if (controller_.apply(std::move(command))) {
+            return core::unexpected(
+                core::Error{"player.audio_smoke_test.failed_reload_accepted",
+                            "Invalid replacement chart unexpectedly prepared successfully"});
         }
         const auto contentAfterFailure = controller_.session().contentInfo();
         if (!contentAfterFailure) {
             return core::unexpected(std::move(contentAfterFailure.error()));
         }
         const auto clockAfterFailure = audio->transport().snapshot();
-        if (contentAfterFailure->chartId != contentBeforeFailure->chartId ||
+        if (controller_.state() != player_support::PlayerAppState::Failed ||
+            controller_.runEpoch() != epochBeforeFailure || controller_.audio() != audio ||
+            contentAfterFailure->chartId != contentBeforeFailure->chartId ||
             contentAfterFailure->chartFormatVersion != contentBeforeFailure->chartFormatVersion ||
             contentAfterFailure->timingOffsetMs != contentBeforeFailure->timingOffsetMs ||
             contentAfterFailure->mode != contentBeforeFailure->mode ||
             contentAfterFailure->mainMusicAssetId != contentBeforeFailure->mainMusicAssetId ||
-            clockAfterFailure.presentedFrame != clockBeforeFailure.presentedFrame ||
-            clockAfterFailure.source.state != clockBeforeFailure.source.state ||
-            clockAfterFailure.source.discontinuityId != clockBeforeFailure.source.discontinuityId) {
+            clockAfterFailure.source.state != audio::PlaybackState::Paused) {
             return core::unexpected(
                 core::Error{"player.audio_smoke_test.failed_reload_mutated_state",
-                            "Failed reload changed active playback or audio state"});
+                            "Failed reload did not keep A, stop output, and enter Failed"});
         }
         context.logger.info("player.audio_smoke_test",
-                            "Failed reload preserved active playback and audio state");
+                            "Failed reload kept A, stopped output, and entered Failed");
     }
 
     if (audioSmokeTest_ && context.renderedFrames == 60) {
         if (!context.runtimeFrame) {
             return core::unexpected(std::move(context.runtimeFrame.error()));
         }
-        if (controller_.audio() == nullptr) {
+        auto* audio = controller_.audio();
+        if (audio == nullptr) {
             return core::unexpected(
                 core::Error{"player.audio.unopened", "Audio transport was not created"});
+        }
+        if (controller_.state() != player_support::PlayerAppState::Failed) {
+            return core::unexpected(core::Error{"player.audio_smoke_test.recovery_not_from_failed",
+                                                "F5 recovery did not start from Failed"});
         }
         const auto contentBeforeReload = controller_.session().contentInfo();
         if (!contentBeforeReload) {
             return core::unexpected(std::move(contentBeforeReload.error()));
         }
+        const auto epochBeforeReload = controller_.runEpoch();
+        const auto clockBeforeReload = audio->transport().snapshot();
         // The formal entry performs the whole transaction: renderer candidate, audio replacement,
         // token precheck, audio activation, Playback commit, renderer activation, discontinuity.
-        if (auto reloaded = controller_.apply(
-                PlayerCommand{.kind = player_support::PlayerCommandKind::Reload,
-                              .reloadPolicy = player_support::PlayerReloadPolicy::KeepChartTime});
-            !reloaded) {
+        auto reloadCommand = playerCommandForInput(PlayerInputAction::Reload, controller_.state(),
+                                                   controller_.lastRuntimeFrame().chartTimeMs);
+        if (auto reloaded = controller_.apply(std::move(reloadCommand)); !reloaded) {
             return core::unexpected(std::move(reloaded.error()));
         }
         const auto contentAfterReload = controller_.session().contentInfo();
         if (!contentAfterReload) {
             return core::unexpected(std::move(contentAfterReload.error()));
         }
-        if (contentAfterReload->chartId != contentBeforeReload->chartId ||
+        const auto clockAfterReload = audio->transport().snapshot();
+        if (controller_.state() != player_support::PlayerAppState::Paused ||
+            controller_.runEpoch() != epochBeforeReload + 1 || controller_.audio() != audio ||
+            contentAfterReload->chartId != contentBeforeReload->chartId ||
+            contentAfterReload->chartFormatVersion != contentBeforeReload->chartFormatVersion ||
             contentAfterReload->mode != contentBeforeReload->mode ||
-            contentAfterReload->timingOffsetMs != contentBeforeReload->timingOffsetMs) {
+            contentAfterReload->timingOffsetMs != contentBeforeReload->timingOffsetMs ||
+            contentAfterReload->mainMusicAssetId != contentBeforeReload->mainMusicAssetId ||
+            clockAfterReload.source.state != audio::PlaybackState::Paused ||
+            !std::isfinite(clockAfterReload.source.positionMs) ||
+            clockAfterReload.source.positionMs < 0.0 ||
+            clockAfterReload.source.positionMs > audioSmokeStartPositionToleranceMs ||
+            clockAfterReload.source.discontinuityId <= clockBeforeReload.source.discontinuityId) {
             return core::unexpected(
                 core::Error{"player.audio_smoke_test.reload_changed_identity",
-                            "Reload changed the chart identity, mode, or timing offset"});
+                            "F5 did not recover A as a silent Paused@0 restart"});
         }
-        context.logger.info("player.audio_smoke_test", "Reload transaction completed");
+        context.logger.info("player.audio_smoke_test",
+                            "F5 recovered A as a silent Paused@0 restart");
+    }
+
+    if (audioSmokeTest_ && context.renderedFrames == 61) {
+        if (controller_.state() != player_support::PlayerAppState::Paused) {
+            return core::unexpected(
+                core::Error{"player.audio_smoke_test.recovery_not_paused",
+                            "Recovered content was not paused before the resume check"});
+        }
+        auto* audio = controller_.audio();
+        if (audio == nullptr) {
+            return core::unexpected(
+                core::Error{"player.audio.unopened", "Audio transport was not created"});
+        }
+        if (auto resumed =
+                controller_.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Play});
+            !resumed) {
+            return core::unexpected(std::move(resumed.error())
+                                        .withContext("operation", "resume_after_reload_recovery"));
+        }
+        if (controller_.state() != player_support::PlayerAppState::Playing ||
+            audio->transport().snapshot().source.state != audio::PlaybackState::Playing) {
+            return core::unexpected(core::Error{"player.audio_smoke_test.recovery_not_playable",
+                                                "Recovered content did not accept Play"});
+        }
+        context.logger.info("player.audio_smoke_test", "Recovered content accepted Play after F5");
     }
 
     if (smokeTest_ && context.renderedFrames == 3) {
@@ -257,7 +308,12 @@ auto PlayerSmokeBinding::afterTimelineAdvance(PlayerClockContext& context) -> co
         }
         const auto legacyPresentation =
             context.renderer.prepare(*legacyReplacement, {.enableDebugPass = true});
-        if (legacyPresentation || legacyPresentation.error().code() != "host.rpa.context_stale" ||
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+        constexpr auto expectedContextError = "host.rpa.context_stale";
+#else
+        constexpr auto expectedContextError = "playback.presentation.invalid_context";
+#endif
+        if (legacyPresentation || legacyPresentation.error().code() != expectedContextError ||
             !backend_.hasActivePresentation()) {
             return core::unexpected(core::Error{
                 "player.smoke_test.legacy_adapter_prepare_accepted",
@@ -320,48 +376,63 @@ auto PlayerSmokeBinding::afterTimelineAdvance(PlayerClockContext& context) -> co
             !reloaded) {
             return core::unexpected(std::move(reloaded.error()));
         }
+        if (auto played =
+                controller_.apply(PlayerCommand{.kind = player_support::PlayerCommandKind::Play});
+            !played) {
+            return core::unexpected(
+                std::move(played.error()).withContext("operation", "resume_after_smoke_reload"));
+        }
+        // Reload publishes a paused bundle. Resume it so the next deterministic smoke frame
+        // advances to its sampled chart time instead of repeating the zero-time reload frame.
         context.logger.info("player.smoke_test",
                             "Successful reload activated a complete OpenGL presentation cache");
     }
     return {};
 }
 
-auto PlayerSmokeBinding::beforeSubmit(const playback::FrameSnapshot& snapshot,
-                                      std::uint32_t renderedFrames) -> core::Result<void> {
-    if (auto enabled =
-            render_opengl::detail::OpenGlDiagnosticsAccess::setPixelReadback(backend_, true);
-        !enabled)
-        return core::unexpected(std::move(enabled.error()));
+auto PlayerSmokeBinding::beforeSubmit() -> core::Result<void> {
+    borrowedProbe_.reset();
+    probedFrame_ = nullptr;
+    return render_opengl::detail::OpenGlDiagnosticsAccess::setPixelReadback(backend_, true);
+}
+
+auto PlayerSmokeBinding::beforeLaidOutSubmit(const playback::experimental::LaidOutFrame& frame,
+                                             const playback::experimental::FrameTarget& target,
+                                             std::uint32_t renderedFrames) -> core::Result<void> {
     if (renderedFrames != 1) {
         return {};
     }
-    omittedDebugSummary_.emplace();
-    if (auto result = backend_.renderPresentationFrame(snapshot, nullptr, &*omittedDebugSummary_);
-        !result) {
-        return core::unexpected(
-            std::move(result.error()).withContext("operation", "debug_summary_omitted"));
+    auto probed = render_opengl::detail::OpenGlDiagnosticsAccess::probeBorrowedFramePair(
+        backend_, frame, target);
+    if (!probed) {
+        return core::unexpected(std::move(probed.error()));
     }
-    render::RenderScene emptyScene;
-    emptyDebugSummary_.emplace();
-    if (auto result = backend_.renderPresentationFrame(snapshot, &emptyScene, &*emptyDebugSummary_);
-        !result) {
-        return core::unexpected(
-            std::move(result.error()).withContext("operation", "debug_summary_empty"));
-    }
+    borrowedProbe_ = std::move(*probed);
+    probedFrame_ = &frame;
     return {};
 }
 
 auto PlayerSmokeBinding::notePresented(const PlayerPresentedFrame& presented)
     -> core::Result<void> {
-    if (!omittedDebugSummary_ || !emptyDebugSummary_) {
+    const auto borrowed = std::exchange(borrowedProbe_, std::nullopt);
+    const auto* frame = std::exchange(probedFrame_, nullptr);
+    if (presented.renderedFrames != 1) {
         return {};
     }
+    if (!borrowed || frame == nullptr) {
+        return core::unexpected(core::Error{"player.smoke_test.borrowed_probe_missing",
+                                            "Smoke frame 1 requires both borrowed probes"});
+    }
+    if (presented.laidOutFrame != frame) {
+        return core::unexpected(core::Error{"player.smoke_test.frame_mismatch",
+                                            "Borrowed probes did not observe the presented frame"});
+    }
     const auto& drawSummary = presented.summary;
-    const auto omittedDigest = presentation_renderer::summaryDigest(*omittedDebugSummary_);
-    const auto emptyDigest = presentation_renderer::summaryDigest(*emptyDebugSummary_);
+    const auto omittedDigest = presentation_renderer::summaryDigest(borrowed->omitted.summary);
+    const auto emptyDigest = presentation_renderer::summaryDigest(borrowed->empty.summary);
     const auto populatedDigest = presentation_renderer::summaryDigest(drawSummary);
-    if (omittedDebugSummary_->debugPassEnabled != emptyDebugSummary_->debugPassEnabled ||
-        omittedDebugSummary_->debugPassEnabled != drawSummary.debugPassEnabled ||
+    if (borrowed->omitted.summary.debugPassEnabled != borrowed->empty.summary.debugPassEnabled ||
+        borrowed->omitted.summary.debugPassEnabled != drawSummary.debugPassEnabled ||
         omittedDigest != emptyDigest || omittedDigest != populatedDigest) {
         return core::unexpected(
             core::Error{"player.smoke_test.debug_summary_mismatch",
@@ -372,8 +443,6 @@ auto PlayerSmokeBinding::notePresented(const PlayerPresentedFrame& presented)
     }
     logger_.info("player.smoke_test",
                  "Debug summary parity held for omitted, empty, and populated scenes");
-    omittedDebugSummary_.reset();
-    emptyDebugSummary_.reset();
     return {};
 }
 

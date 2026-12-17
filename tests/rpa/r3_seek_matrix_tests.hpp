@@ -1,5 +1,10 @@
 #pragma once
 
+#include <atomic>
+#include <chrono>
+#include <future>
+#include <thread>
+
 TEST_CASE("R3 Host Seek verifies origin state and target frame across cuts and hints",
           "[rpa][b5][seek-matrix]") {
     const auto records = GENERATE(33U, 129U);
@@ -13,13 +18,66 @@ TEST_CASE("R3 Host Seek verifies origin state and target frame across cuts and h
     const auto content = fixture.content();
     presentation_renderer::TestPresentationRenderer renderer;
     std::atomic<unsigned> pumps{};
+    const bool forceClosePending =
+        records == 33U && cutKind == 1U && externalSource && hintKind == 2U;
+    std::atomic<bool> closeAcceptEntered{};
+    std::atomic<unsigned> closeAccepts{}, closeRetires{}, closeConfirms{};
+    std::promise<void> closeAcceptPromise;
+    auto closeAcceptReady = closeAcceptPromise.get_future().share();
+    bool closeAcceptReleased{}, closeClockShifted{};
+    std::int64_t closeLogicalUs{};
     auto settings = options();
     settings.seekIdentity = player::SeekIdentityPolicy::owningSource;
     settings.realtime =
         SessionRealtimeStart{{1000000, 10, 128, "", true}, mapping, {}, "r3.matrix"};
-    auto created = player::ExecutionHost::create(renderer, settings, ports(pumps));
+    if (forceClosePending) {
+        settings.session.beforeDispatch = [&](std::uint64_t, const SessionCommand& command) {
+            if (const auto* value = std::get_if<SessionAcceptControl>(&command);
+                value && value->request.kind == ControlKind::close) {
+                ++closeAccepts;
+                closeAcceptEntered = true;
+                closeAcceptReady.wait();
+            }
+            if (std::holds_alternative<SessionSoftwareRetire>(command))
+                ++closeRetires;
+            if (const auto* value = std::get_if<SessionConfirmControl>(&command);
+                value && value->proof.request.kind == ControlKind::close)
+                ++closeConfirms;
+        };
+    }
+    auto wired = ports(pumps);
+    if (forceClosePending) {
+        wired.closeNow = [&] {
+            return std::chrono::steady_clock::time_point{std::chrono::microseconds{closeLogicalUs}};
+        };
+        wired.beforeClosePhase = [&](player::ExecutionClosePhase phase) -> core::Result<void> {
+            if (!closeClockShifted && phase == player::ExecutionClosePhase::awaitAcceptance) {
+                const auto guard = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+                while (!closeAcceptEntered.load() && std::chrono::steady_clock::now() < guard)
+                    std::this_thread::yield();
+                REQUIRE(closeAcceptEntered.load());
+                // Cross the fixed 1000 ms Close budget while the first Close accept is
+                // blocked in dispatch. This uses the real owner closeNow path and avoids a
+                // wall-clock sleep that can poll before the deadline.
+                closeLogicalUs = 1000001;
+                closeClockShifted = true;
+            }
+            return {};
+        };
+    }
+    auto created = player::ExecutionHost::create(renderer, settings, std::move(wired));
     REQUIRE(created);
     auto host = std::move(*created);
+    struct CloseAcceptRelease {
+        std::promise<void>& promise;
+        bool& released;
+        ~CloseAcceptRelease() {
+            if (!released) {
+                released = true;
+                promise.set_value();
+            }
+        }
+    } closeAcceptRelease{closeAcceptPromise, closeAcceptReleased};
     REQUIRE(host->load(test_support::presentation(), content));
     std::int64_t target = 1103;
     std::uint64_t sequence{};
@@ -130,7 +188,70 @@ TEST_CASE("R3 Host Seek verifies origin state and target frame across cuts and h
         << ",\"request_to_present_us\":"
         << std::chrono::duration_cast<std::chrono::microseconds>(presented - requestStart).count()
         << ",\"renderer\":\"cpu-test\",\"formal\":false}\n";
-    REQUIRE(host->close());
+    const auto beforeClose = host->context();
+    CAPTURE(records, cutKind, externalSource, hintKind);
+    const auto closeStarted = std::chrono::steady_clock::now();
+    auto closed = host->close();
+    const auto closeUs = std::chrono::duration_cast<std::chrono::microseconds>(
+                             std::chrono::steady_clock::now() - closeStarted)
+                             .count();
+    INFO("close_us=" << closeUs << " close_phase=" << static_cast<int>(host->closePhase())
+                     << " close_budget_exceeded=" << host->closeBudgetExceeded()
+                     << " host_state=" << static_cast<int>(host->state()));
+    INFO((host->closeFirstError() ? std::string{host->closeFirstError()->code()} + ": " +
+                                        std::string{host->closeFirstError()->message()}
+                                  : std::string{"none"}));
+    INFO((closed
+              ? ""
+              : std::string{closed.error().code()} + ": " + std::string{closed.error().message()}));
+    if (forceClosePending) {
+        // The first Close is deliberately held in dispatch while logical time crosses the
+        // fixed budget. This must return the real pending result, then the same Close
+        // lifecycle must drain after the dispatcher is released.
+        REQUIRE_FALSE(closed);
+        REQUIRE(closed.error().code() == "host.rpa.control_pending");
+        CHECK(host->state() == HostState::closing);
+        CHECK(host->closePhase() == player::ExecutionClosePhase::awaitAcceptance);
+        CHECK(host->closeBudgetExceeded());
+        CHECK(closeClockShifted);
+        closeAcceptReleased = true;
+        closeAcceptPromise.set_value();
+        unsigned closeRetries{};
+        const auto closeGuard = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+        while (!closed && host->state() == HostState::closing &&
+               std::chrono::steady_clock::now() < closeGuard) {
+            host->waitFor(std::chrono::milliseconds{1});
+            ++closeRetries;
+            closed = host->close();
+            if (!closed && host->state() != HostState::closed) {
+                INFO("close_retry_code=" << closed.error().code()
+                                         << " message=" << closed.error().message());
+                REQUIRE(closed.error().code() == "host.rpa.control_pending");
+            }
+        }
+        // The transition call can mark the host closed and still report the expired budget.
+        // One terminal call proves the facade is reusable and the same lifecycle has converged.
+        if (!closed && host->state() == HostState::closed)
+            closed = host->close();
+        INFO("close_retries=" << closeRetries);
+        std::cout << "{\"event\":\"r3.seek.close_retry\",\"records\":" << records
+                  << ",\"cut_kind\":" << cutKind << ",\"external\":" << externalSource
+                  << ",\"hint_kind\":" << hintKind << ",\"retries\":" << closeRetries
+                  << ",\"initial_close_us\":" << closeUs
+                  << ",\"final_state\":" << static_cast<int>(host->state()) << "}\n";
+        REQUIRE(closed);
+        CHECK(host->state() == HostState::closed);
+        CHECK(host->closeOwnersExited());
+        CHECK(host->context().controlSequence == beforeClose.controlSequence + 1);
+        CHECK(closeAccepts == 1);
+        CHECK(closeRetires == 1);
+        CHECK(closeConfirms == 1);
+        REQUIRE(host->closeFirstError());
+        CHECK(host->closeFirstError()->code() == "host.rpa.control_pending");
+    } else {
+        REQUIRE(closed);
+        CHECK(host->state() == HostState::closed);
+    }
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     if (hintKind || externalSource) {
         namespace rpa = cuexis::internal::execution_diagnostics::rpa;

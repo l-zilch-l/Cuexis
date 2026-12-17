@@ -1,0 +1,223 @@
+{
+  "source": {
+    "head": "22fe33f339a9b8599a709180afabda19baea13ab",
+    "tree": "aa738da1a5f53a5d960acce0f77007aa8c6d178a"
+  },
+  "gate": {
+    "head": "22fe33f339a9b8599a709180afabda19baea13ab",
+    "tree": "aa738da1a5f53a5d960acce0f77007aa8c6d178a",
+    "stage": "active",
+    "owner_device_results": null,
+    "owner_acceptance": null,
+    "stage75": "blocked"
+  },
+  "method": "T-09 isolated in-memory byte copies of current documents and evidence; expected missing ID checked independently in each case. No mutation to originals. A-05 requires owner evidence separately; not a stage-closing command.",
+  "files": {
+    "docs/stage_plans/active/stage-07-rr/acceptance.md": "31c9f826f99b0d7ffe2b1336df8144f56b5a0973edb5ac5769f209a8c8cbc597",
+    "docs/stage_plans/active/stage-07-5/plan.md": "e568d03384accc31e388da29d973d7be541338b845790ea31f3d1cf9b92b2832",
+    "docs/HANDOFF.md": "14b3d774542f61e76ad5023d5d9e28c74c2177fae3de023bad4e7a4b65a164b7",
+    "docs/CURRENT_STATUS.md": "c54590dff07f9727a85f1dbad178b43d94d29302b2d3ff91fc3720a98dbe1390",
+    "docs/stage_plans/active/stage-07-rr/tasks/T-09.md": "18188a4781464e57a91a252e2562a29098b61b7c49250bccb460c7c32eee3330",
+    "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md": "b5204f2883f1ba59733eae4d82147c090b546814a508d6abd312bbfd681fe216",
+    "docs/stage_plans/active/stage-07-rr/findings.md": "028befedc3f535317c693ddbe7dc4de99ce697bf2dc42f339526b9c7644978c2",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/a01-limited-acceptance.json": "06432359279b56266a5d25b48ce3ed75e829bf089484916399986d22516dbf03",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/source-and-f506.json": "c29a4706677bcd133f888969c4416065238c4d6a57f631e7beab9f3b9f63949a",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/findings-index.json": "b694f999648e3d7bdf489797fbb5d94a078100c224c54f0b97dc3e8438db0a43",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/regression.json": "3a858e6e20ee94c1c1746bdf1ac3e687603f773d9220663e2b36aa3a93e0f5c0",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/acceptance-index.json": "9b82ed835371cce5d599677376b67b7db20f16d831fa49b765fe726c9f5dbc6c",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/negative/reverse-wave.log": "b2c65d652839a5e74dd3f717c61bc61a1ed0549ce67369e26f5bf806eb980566",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/negative/missing-stop.log": "e5158d3b05170b734f93c17c37d7d5d20f8b01d443f2a03f94e5870f3f278bd8",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/negative/device-evidence-check.json": "df4cb33bc6bc326309996dfae2be7fe1bdf179d7f502c9c478299500a3cdb97b"
+  },
+  "deferrals": [
+    {
+      "id": "T-13-candidate-release-stage8",
+      "path": "source/acceptance.md",
+      "source": "docs/stage_plans/active/stage-07-rr/acceptance.md",
+      "source_line": 81,
+      "accepted_on": "2026-12-13",
+      "acceptor": "owner",
+      "responsible_stage": "Stage 8",
+      "recovery": "candidate ON + Release build, T-13 A/B/C matrix, install/ABI/export checks and acceptance",
+      "must_contain": "2026-12-13 owner 决定：T-13 candidate Release 接受延后到 Stage 8"
+    },
+    {
+      "id": "S3-capacity-release",
+      "path": "source/acceptance.md",
+      "source": "docs/stage_plans/active/stage-07-rr/acceptance.md",
+      "acceptor": "owner",
+      "accepted_on": "2026-12-15",
+      "responsible_stage": "Stage 7.5 GE-R / Stage 8",
+      "must_contain": "2026-12-15 owner 接受 S3 范围调整（3C）",
+      "recovery": "GE-R capacity measurement, Stage 8 validation before enabling production support rows",
+      "source_line": 77
+    }
+  ],
+  "required_negatives": [
+    {
+      "id": "dispatch-reverse-wave",
+      "path": "negative/reverse-wave.log",
+      "source": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/negative/reverse-wave.log",
+      "sha256": "B2C65D652839A5E74DD3F717C61BC61A1ED0549CE67369E26F5BF806EB980566",
+      "exit_code": 1,
+      "must_contain": "prerequisite T-06 must be in an earlier wave"
+    },
+    {
+      "id": "dispatch-missing-stop",
+      "path": "negative/missing-stop.log",
+      "source": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/negative/missing-stop.log",
+      "sha256": "E5158D3B05170B734F93C17C37D7D5D20F8B01D443F2A03F94E5870F3F278BD8",
+      "exit_code": 1,
+      "must_contain": "task sections must occur once in order"
+    },
+    {
+      "id": "f551-pre-fix-red",
+      "path": "negative/device-evidence-check.json",
+      "source": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/negative/device-evidence-check.json",
+      "sha256": "DF4CB33BC6BC326309996DFAE2BE7FE1BDF179D7F502C9C478299500A3CDB97B",
+      "selector": "after-06-playing.RC",
+      "expected": 1
+    }
+  ],
+  "trials": [
+    {
+      "case": "baseline",
+      "technical_missing": [],
+      "ready_for_owner": true,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove dispatch-reverse-wave",
+      "technical_missing": [
+        "dispatch-reverse-wave"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove dispatch-missing-stop",
+      "technical_missing": [
+        "dispatch-missing-stop"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove f551-pre-fix-red",
+      "technical_missing": [
+        "f551-pre-fix-red"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove T-13-candidate-release-stage8",
+      "technical_missing": [
+        "T-13-candidate-release-stage8"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove S3-capacity-release",
+      "technical_missing": [
+        "S3-capacity-release"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove a01-limited-acceptance.json",
+      "technical_missing": [
+        "A01-scope"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove plan.md",
+      "technical_missing": [
+        "7.5-prerequisite"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove regression.json",
+      "technical_missing": [
+        "regression.json"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "remove acceptance-index.json",
+      "technical_missing": [
+        "current-index"
+      ],
+      "ready_for_owner": false,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    },
+    {
+      "case": "restored",
+      "technical_missing": [],
+      "ready_for_owner": true,
+      "A05": "not accepted",
+      "owner_required": [
+        "six device checks",
+        "explicit final acceptance"
+      ],
+      "stage": "active"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "schema": "cuexis.stage7rr.negative-review-receipt.v1",
+  "reviewed_at": "2026-12-15T00:41:00+08:00",
+  "method": "Fresh isolated copies after report relocation to handoffs; deterministic verifier checks required negative evidence, named deferral acceptance, final acceptance absence, A-01 limited acceptance and Stage 7.5 blocker consistency.",
+  "verifier_sha256": "A2F53BD1DAA44C440E8DADFEE99BDCBF722822ABB69989396CD49F9B0C3CFD68",
+  "copy_manifest_sha256": "7539332DEC32F655594C804DCC125565776B72234CF03B07E1F46D109F674C02",
+  "restored_equals_full": true,
+  "cases": {
+    "full": {
+      "rc": 0,
+      "result": {
+        "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\exit\\gate-full",
+        "stage": "active",
+        "stage_accepted": false,
+        "a05": "不成立",
+        "a01_limited_acceptance_ok": true,
+        "negative_evidence_ok": true,
+        "deferral_acceptance_ok": true,
+        "final_acceptance_ok": false,
+        "stage75_consistent": true,
+        "reasons": [
+          "final owner/Lead stage acceptance is missing",
+          "open blocker: current execution entry running R still fails",
+          "open blocker: exit snapshot is not frozen and Release/installed-consumer matrix remains open",
+          "open blocker: RR-F506 process-level read count, TOCTOU and cross-card parsed-package interface remain open",
+          "open blocker: R14 resume normalization field assertions and fix ownership remain open",
+          "open blocker: B6/F420, P4-12, T15 S3/D16/full Release and T07 20-ID gaps remain open"
+        ]
+      }
+    },
+    "missing_required_negative": {
+      "rc": 0,
+      "result": {
+        "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\exit\\gate-missing-negative",
+        "stage": "active",
+        "stage_accepted": false,
+        "a05": "不成立",
+        "a01_limited_acceptance_ok": true,
+        "negative_evidence_ok": false,
+        "deferral_acceptance_ok": true,
+        "final_acceptance_ok": false,
+        "stage75_consistent": true,
+        "reasons": [
+          "required negative evidence missing or invalid: dispatch-missing-stop",
+          "final owner/Lead stage acceptance is missing",
+          "open blocker: current execution entry running R still fails",
+          "open blocker: exit snapshot is not frozen and Release/installed-consumer matrix remains open",
+          "open blocker: RR-F506 process-level read count, TOCTOU and cross-card parsed-package interface remain open",
+          "open blocker: R14 resume normalization field assertions and fix ownership remain open",
+          "open blocker: B6/F420, P4-12, T15 S3/D16/full Release and T07 20-ID gaps remain open"
+        ]
+      }
+    },
+    "missing_named_deferral": {
+      "rc": 0,
+      "result": {
+        "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\exit\\gate-missing-deferral",
+        "stage": "active",
+        "stage_accepted": false,
+        "a05": "不成立",
+        "a01_limited_acceptance_ok": true,
+        "negative_evidence_ok": true,
+        "deferral_acceptance_ok": false,
+        "final_acceptance_ok": false,
+        "stage75_consistent": true,
+        "reasons": [
+          "named deferral acceptance missing or invalid: T-13-candidate-release-stage8",
+          "final owner/Lead stage acceptance is missing",
+          "open blocker: current execution entry running R still fails",
+          "open blocker: exit snapshot is not frozen and Release/installed-consumer matrix remains open",
+          "open blocker: RR-F506 process-level read count, TOCTOU and cross-card parsed-package interface remain open",
+          "open blocker: R14 resume normalization field assertions and fix ownership remain open",
+          "open blocker: B6/F420, P4-12, T15 S3/D16/full Release and T07 20-ID gaps remain open"
+        ]
+      }
+    },
+    "restored": {
+      "rc": 0,
+      "result": {
+        "copy": "E:\\cx13-evidence\\stage7rr-resume-20261214\\exit\\gate-restored",
+        "stage": "active",
+        "stage_accepted": false,
+        "a05": "不成立",
+        "a01_limited_acceptance_ok": true,
+        "negative_evidence_ok": true,
+        "deferral_acceptance_ok": true,
+        "final_acceptance_ok": false,
+        "stage75_consistent": true,
+        "reasons": [
+          "final owner/Lead stage acceptance is missing",
+          "open blocker: current execution entry running R still fails",
+          "open blocker: exit snapshot is not frozen and Release/installed-consumer matrix remains open",
+          "open blocker: RR-F506 process-level read count, TOCTOU and cross-card parsed-package interface remain open",
+          "open blocker: R14 resume normalization field assertions and fix ownership remain open",
+          "open blocker: B6/F420, P4-12, T15 S3/D16/full Release and T07 20-ID gaps remain open"
+        ]
+      }
+    }
+  },
+  "assertions": {
+    "full_negative_ok": true,
+    "full_deferral_ok": true,
+    "full_stage_active": true,
+    "missing_negative_fails": true,
+    "missing_deferral_fails": true,
+    "restored_consistent": true
+  }
+}

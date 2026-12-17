@@ -13,6 +13,7 @@ set(cuexis_cxc_test_sources
     cxc_test_support.cpp
     cxc_test_support.hpp
     parse_characterization_tests.cpp
+    rr_r1_cxc_package_integrity_tests.cpp
     zip32_envelope_tests.cpp
 )
 
@@ -26,7 +27,22 @@ else()
     message(STATUS "cuexis_cxc_tests: developer tool layer absent; candidate CXC cases excluded")
 endif()
 
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    list(APPEND cuexis_cxc_test_sources gameplay_package_directory_tests.cpp)
+endif()
+
 add_executable(cuexis_cxc_tests ${cuexis_cxc_test_sources})
+if(CUEXIS_ENABLE_CHART_V5_CANDIDATE)
+    target_link_libraries(cuexis_cxc_tests PRIVATE cuexis::json_support)
+    if(TARGET cuexis::gameplay_author_cli)
+        # Exercise the normal Playback factories with the exact metadata emitted by the CLI.
+        target_sources(cuexis_cxc_tests PRIVATE gameplay_package_playback_tests.cpp)
+        target_include_directories(cuexis_cxc_tests PRIVATE
+            "${PROJECT_SOURCE_DIR}/tools/gameplay/gameplay_assembler/src")
+        target_link_libraries(cuexis_cxc_tests PRIVATE
+            cuexis::playback cuexis::gameplay_packed_source cuexis::gameplay_author_cli)
+    endif()
+endif()
 
 target_compile_definitions(cuexis_cxc_tests
     PRIVATE
@@ -43,8 +59,17 @@ target_link_libraries(cuexis_cxc_tests
     PRIVATE
         cuexis_cxc
         cuexis::chart
+        cuexis::chart_codec
+        cuexis::chart_tools
         Catch2::Catch2WithMain
 )
+
+if(TARGET cuexis::cxc_candidate)
+    target_link_libraries(cuexis_cxc_tests
+        PRIVATE
+            cuexis::cxc_candidate
+    )
+endif()
 
 if(TARGET cuexis::cxc_tool_common)
     target_link_libraries(cuexis_cxc_tests

@@ -1,7 +1,7 @@
 #pragma once
 
 //  RenderScene / RenderCommand - the minimal frame contract of the render front end
-//  RenderSystem produces a RenderScene; RenderBackend consumes it to perform the draw
+//  The presentation adapter consumes the debug scene during frame submission
 //  Phases 1A/1B support the DebugLine command only; the full RenderGraph is left to later
 //  phases
 //  Exposes neither OpenGL nor any other graphics backend type

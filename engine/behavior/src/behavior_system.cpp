@@ -158,18 +158,29 @@ namespace {
                        core::hermiteProgress(normalized, event.startSlope, event.endSlope));
 }
 
-[[nodiscard]] auto sampleStep(const BehaviorStepTrack& track, double beat,
-                              const world::PropertyValue& baseline) -> const world::PropertyValue& {
-    if (track.events.empty() || beat < track.events.front().beat) {
-        return baseline;
-    }
-    const auto next = std::upper_bound(
-        track.events.begin(), track.events.end(), beat,
-        [](double value, const BehaviorStepEvent& event) { return value < event.beat; });
-    return (next - 1)->value;
-}
-
 } // namespace
+
+auto BehaviorStepTrack::indexAt(double beat, std::optional<std::int64_t> chartTick) const
+    -> core::Result<std::optional<std::size_t>> {
+    std::size_t count;
+    if (savedTicks.empty()) {
+        const auto next = std::upper_bound(
+            events.begin(), events.end(), beat,
+            [](double sample, const BehaviorStepEvent& event) { return sample < event.beat; });
+        count = static_cast<std::size_t>(next - events.begin());
+    } else {
+        if (!chartTick || savedTicks.size() != events.size()) {
+            return core::unexpected(
+                core::Error{"behavior.sample.step_timing_invalid",
+                            "Compiled Step needs a chart tick and one boundary per event"});
+        }
+        const auto next = std::upper_bound(savedTicks.begin(), savedTicks.end(), *chartTick);
+        count = static_cast<std::size_t>(next - savedTicks.begin());
+    }
+    if (count == 0)
+        return std::optional<std::size_t>{};
+    return std::optional<std::size_t>{count - 1};
+}
 
 auto BehaviorSystem::evaluate(const BehaviorProgram& program, double chartTimeMs,
                               world::PropertyWriteBuffer& writes) -> core::Result<void> {
@@ -227,11 +238,12 @@ auto BehaviorSystem::evaluate(const BehaviorProgram& program, const BehaviorSamp
             if (!baseline) {
                 return core::unexpected(std::move(baseline.error()));
             }
+            auto index = track.indexAt(sampleValue.beat, sampleValue.chartTick);
+            if (!index)
+                return core::unexpected(std::move(index.error()));
+            const auto& value = *index ? track.events[**index].value : **baseline;
             auto pushed = writes.push(world::PropertyWrite{
-                .entity = binding.entity,
-                .property = track.property,
-                .value = writeValue(sampleStep(track, sampleValue.beat, **baseline)),
-            });
+                .entity = binding.entity, .property = track.property, .value = writeValue(value)});
             if (!pushed) {
                 return core::unexpected(std::move(pushed.error()));
             }

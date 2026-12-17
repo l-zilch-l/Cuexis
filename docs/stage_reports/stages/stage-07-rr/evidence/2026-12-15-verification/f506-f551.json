@@ -1,0 +1,259 @@
+{
+  "schema": "cuexis.stage7rr.evidence.f506-f551.v1",
+  "recorded_date": "2026-12-15",
+  "timezone": "Asia/Shanghai",
+  "repo_worktree": "E:/Cuexis-latest",
+  "evidence_root": "E:/cx13-evidence/stage7rr-resume-20261214",
+  "summary": {
+    "f506": "Accepted by Lead; real-process confirm passed 6/6 across candidate-debug and candidate-shared-debug (3 runs each), and focused gate suites passed 16/16 and 17/17.",
+    "f551_static": "candidate-debug static audio cases passed 2/2 (36 and 23 assertions).",
+    "f551_timing": "2 pass (after-07, after-07-playing); after-06 failed with host.rpa.clock_invalid and is excluded."
+  },
+  "historical_binary_policy": "F506 logs record no executable SHA-256 and no current-worktree binary is attributed to those historical runs. The only historical executable SHA-256 values here are the recorded_player_sha256 entries in lead-f551-timing-20261215-151401.json.",
+  "fixture_commit": {
+    "short": "9b438110",
+    "full": "9b4381106d2bcfbf5267997d8d920ce2dc4f3121",
+    "subject": "test(cxc): reproduce distinct compiled carriers for retry and reload",
+    "authored_at": "2026-12-15 17:22:39 +0800",
+    "role": "Fixture provenance (candidate-b.cxc and A/B generator reproduction), not an executable commit binding."
+  },
+  "identities": {
+    "entry_path": "assets/charts/aa-main.cuexis.chart.json.capsule.5",
+    "candidate_a": {
+      "fixture": "tests/player/fixtures/realtime-carrier/candidate.cxc",
+      "sha256": "76d167c2693b70665aa686ecc1e2c9ca03ffbf6b8cc62c2d548fed4b32927d8e",
+      "compiled_semantic_identity": "101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb",
+      "observed_player_prefix": "101247af"
+    },
+    "candidate_b": {
+      "fixture": "tests/player/fixtures/realtime-carrier/candidate-b.cxc",
+      "sha256": "dd0d2dbf9ed6411e078bdf9196e05cee0fd8d01b8cc211aba60e5c03b0a94ef4",
+      "compiled_semantic_identity": "bc36f41e0408886f5417327a28a43544b0c1ac08c91b12c4d5d7090386de0fb5",
+      "observed_player_prefix": "bc36f41e"
+    },
+    "shared_configuration": {
+      "fixture": "tests/player/fixtures/realtime-carrier/gameplay-configuration.json",
+      "sha256": "cecbbb46e7924d1d03f171ca4ee075cff835d3e6e845adb35a1430b91c253e49"
+    }
+  },
+  "sources": {
+    "root": "E:/cx13-evidence/stage7rr-resume-20261214",
+    "count": 27,
+    "files": [
+      {"file": "lead-audio-static-20261215-150250-396.log", "bytes": 2214, "sha256": "7d2ae6443c3aeb0c3539414bc35c37ee03f472e0f040894be40cc7f1b45637f4"},
+      {"file": "lead-f506-confirm-20261215-172459-612-candidate-debug-build.log", "bytes": 2954, "sha256": "add7fcdc8e97d0c9a6d095ec2b2ced2e745a9ba8a92bf0042555acfb8992d53a"},
+      {"file": "lead-f506-confirm-20261215-172459-612-candidate-debug-process.log", "bytes": 2289, "sha256": "c3270e4bb64dd306624e934770dba695c081ede591b462cd6145751b32b42ba5"},
+      {"file": "lead-f506-confirm-20261215-172459-612-candidate-debug.log", "bytes": 3912, "sha256": "a62e965b97390b4cf0a692ab70fae5312affd9c434075d10cf3723488ca0e61f"},
+      {"file": "lead-f506-confirm-20261215-172459-612-candidate-debug.xml", "bytes": 700, "sha256": "68775f29fb27355b63e1788fd8e8cca5abc58ac208ea436efc64a1fcc4c09e65"},
+      {"file": "lead-f506-confirm-20261215-172459-612-candidate-shared-debug-build.log", "bytes": 7829, "sha256": "1cdeea1a42d8d38ee73fe0fa04c9ca01841a57f771de785a84c7c2df8d6f2b10"},
+      {"file": "lead-f506-confirm-20261215-172459-612-candidate-shared-debug-process.log", "bytes": 2289, "sha256": "9197171d010ed05dd36c0cc35998b9717543288dc998b96d1bfd73ff9e97c7ed"},
+      {"file": "lead-f506-confirm-20261215-172459-612-candidate-shared-debug.log", "bytes": 3996, "sha256": "115b32d385f90e72e6a087b7f85f6ddbc1a36be0db764b9299c01eada20a05a9"},
+      {"file": "lead-f506-confirm-20261215-172459-612-candidate-shared-debug.xml", "bytes": 700, "sha256": "b40eb47a28f79c5350f2e682cd98db7d96188d7ae9ad76e901914076542ef21a"},
+      {"file": "lead-f506-final-20261215-162228-853-build.log", "bytes": 19007, "sha256": "f009e8e004325e40d365bd3c4b73c722aa5abd5e1c901960c1bafe75ebe56ce9"},
+      {"file": "lead-f506-final-20261215-162228-853-generate.log", "bytes": 198, "sha256": "9d583548e32aec4e584e0e0cf9f9eabb21ae89050e4b441be37653fd58dab177"},
+      {"file": "lead-f506-final-20261215-162228-853-samples/candidate-b.cxc", "bytes": 10358, "sha256": "dd0d2dbf9ed6411e078bdf9196e05cee0fd8d01b8cc211aba60e5c03b0a94ef4"},
+      {"file": "lead-f506-final-20261215-162228-853-samples/candidate.cxc", "bytes": 10358, "sha256": "76d167c2693b70665aa686ecc1e2c9ca03ffbf6b8cc62c2d548fed4b32927d8e"},
+      {"file": "lead-f506-final-20261215-162228-853-samples/gameplay-b.capsule.5", "bytes": 4827, "sha256": "0bad31a891d3533dd0cd01f9b124e27d29f398a267a5259f8e7c39d54f591b5f"},
+      {"file": "lead-f506-final-20261215-162228-853-samples/gameplay-configuration.json", "bytes": 821, "sha256": "cecbbb46e7924d1d03f171ca4ee075cff835d3e6e845adb35a1430b91c253e49"},
+      {"file": "lead-f506-final-20261215-162228-853-samples/gameplay-packed.capsule.5", "bytes": 4827, "sha256": "4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef"},
+      {"file": "lead-f506-final-20261215-162228-853-samples/gameplay.capsule.5", "bytes": 4827, "sha256": "4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef"},
+      {"file": "lead-f506-final-20261215-162228-853-samples/hashes.txt", "bytes": 423, "sha256": "027fae866a4307d3f7ecd207060d7cf846220be02b44b41f1af24326879ba275"},
+      {"file": "lead-f506-gate-20261215-171828-715-candidate-debug-build.log", "bytes": 6911, "sha256": "f7bbea14dc00fd4321413d5abe1e1a4a758d69b8390c766b1c68536cded7ffbf"},
+      {"file": "lead-f506-gate-20261215-171828-715-candidate-debug-process.log", "bytes": 2289, "sha256": "86f2b8e514a4b9def7cb9bcba8022122fb34adf4f7445072327aa59d9d7333bf"},
+      {"file": "lead-f506-gate-20261215-171828-715-candidate-debug.log", "bytes": 25558, "sha256": "f06103a65192c3ad71655f602b8deb58da4626ca296ba91ab43937a5406893e4"},
+      {"file": "lead-f506-gate-20261215-171828-715-candidate-debug.xml", "bytes": 9795, "sha256": "871c1da4d2470cd215ee4d4ed34eaf495e6f919450f6cd44f69c646fc8d530c5"},
+      {"file": "lead-f506-gate-20261215-171828-715-candidate-shared-debug-build.log", "bytes": 10995, "sha256": "a93d29c7a73727163b27689fc837c1380334cb0983966c84f41dba2fd65b030c"},
+      {"file": "lead-f506-gate-20261215-171828-715-candidate-shared-debug-process.log", "bytes": 2289, "sha256": "8debd8605ac8ec17066223ae5400f57e28bd9d7575c94d0feaa1ef317dc2b759"},
+      {"file": "lead-f506-gate-20261215-171828-715-candidate-shared-debug.log", "bytes": 26651, "sha256": "80d588277bff9bbfd300d79b26e16a2e9962e190c95d2685d53df665997a1cbf"},
+      {"file": "lead-f506-gate-20261215-171828-715-candidate-shared-debug.xml", "bytes": 10050, "sha256": "662a9b85461698f23175df25b65415854b95b4f406ded724e5e16a089a8e9f72"},
+      {"file": "lead-f551-timing-20261215-151401.json", "bytes": 2461, "sha256": "a2c188c3b9fdb9d268ebf5ad833afe804a5f912787752fded4d27cde8a946dbc"}
+    ]
+  },
+  "f506": {
+    "case": "f506_retry_reload_source_swap",
+    "filter": "^rr_player_realtime_positive_f506_retry_reload_source_swap$",
+    "logical_reads_note": "logicalReads is the candidate test-only logical source-resolution counter, not an OS open count.",
+    "observed_runtime_sequence": {
+      "captured_process_logs": 4,
+      "gate_log_pattern": "F506 readiness marker observed; frame=<gateFrame> retryAfter=120 reloadAfter=200 escapeAfter=280",
+      "startup": {"content_identity": "101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb", "logical_reads": 1, "run_epoch": 1, "state": "running"},
+      "retry": {"content_identity": "101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb", "logical_reads": 1, "run_epoch_event": "1->2", "state": "running"},
+      "reload": {"content_identity": "bc36f41e0408886f5417327a28a43544b0c1ac08c91b12c4d5d7090386de0fb5", "logical_reads": 2, "run_epoch": 1, "state": "paused"},
+      "terminal": {"exit": 0, "retry_count": 1, "stop_count": 0, "completed_count": 0}
+    },
+    "fixture_generation_20261215_162228_853": {
+      "build_log": "lead-f506-final-20261215-162228-853-build.log",
+      "build_result": "linked bin/cuexis_cxc_tests.exe, bin/cuexis_player.exe, bin/cuexis_player_control_tests.exe",
+      "build_warnings": [
+        "ninja: warning: premature end of file; recovering (2 occurrences)",
+        "C4996 getenv at tests/cxc/gameplay_package_playback_tests.cpp(578)"
+      ],
+      "generate_log": "lead-f506-final-20261215-162228-853-generate.log",
+      "generate_filter": "s2_carrier_generate",
+      "generate_result": "All tests passed (67 assertions in 1 test case)",
+      "samples": {
+        "candidate.cxc": {"sha256": "76d167c2693b70665aa686ecc1e2c9ca03ffbf6b8cc62c2d548fed4b32927d8e", "compiled_semantic_identity": "101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb"},
+        "candidate-b.cxc": {"sha256": "dd0d2dbf9ed6411e078bdf9196e05cee0fd8d01b8cc211aba60e5c03b0a94ef4", "compiled_semantic_identity": "bc36f41e0408886f5417327a28a43544b0c1ac08c91b12c4d5d7090386de0fb5"},
+        "gameplay.capsule.5": {"sha256": "4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef", "artifact_identity": "4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef"},
+        "gameplay-packed.capsule.5": {"sha256": "4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef", "artifact_identity": "4ee2c292c65b52fc69e8056ab8b4647d6baa3c64e195591a1ef74b58ea5767ef"},
+        "gameplay-b.capsule.5": {"sha256": "0bad31a891d3533dd0cd01f9b124e27d29f398a267a5259f8e7c39d54f591b5f", "artifact_identity": "0bad31a891d3533dd0cd01f9b124e27d29f398a267a5259f8e7c39d54f591b5f"},
+        "gameplay-configuration.json": {"sha256": "cecbbb46e7924d1d03f171ca4ee075cff835d3e6e845adb35a1430b91c253e49"},
+        "hashes.txt": {"sha256": "027fae866a4307d3f7ecd207060d7cf846220be02b44b41f1af24326879ba275"}
+      }
+    },
+    "gate_run_20261215_171828_715": {
+      "source_prefix": "lead-f506-gate-20261215-171828-715-*",
+      "f506_unit_tests_passed_in_both_configs": {
+        "rr_f506_candidate_source_keeps_the_first_snapshot_after_the_carrier_moves": {"assertions": 13, "result": "passed"},
+        "rr_f506_candidate_source_reopens_the_valid_compiled_replacement": {"assertions": 45, "result": "passed"},
+        "rr_f506_source_only_candidate_is_rejected_after_one_read": {"assertions": 12, "result": "passed"},
+        "rr_f506_gameplay_packed_source_only_is_rejected_after_one_read": {"assertions": 12, "result": "passed"},
+        "rr_f506_plain_chart_startup_resolves_once_and_uses_the_first_read": {"assertions": 8, "result": "passed"},
+        "rr_f506_ordinary_project_startup_resolves_once_and_uses_the_first_read": {"assertions": 27, "result": "passed"},
+        "rr_f506_gameplay_packed_compiled_candidate_resolves_once": {"assertions": 8, "result": "passed"},
+        "rr_f506_candidate_source_uses_the_first_snapshot_when_the_carrier_swaps": {"assertions": 17, "result": "passed"},
+        "rr_f506_candidate_compiled_gameplay_entry_reads_the_package_once": {"assertions": 15, "result": "passed"}
+      },
+      "other_tests_passed_in_both_configs": [
+        "cuexis_architecture_tests",
+        "cuexis_rr_playback_isolation",
+        "rr_player_commands",
+        "cuexis_gameplay_player_fixture",
+        "rr_player_realtime_positive_retry_reload",
+        "rr_player_realtime_positive_retry_cxc_entry"
+      ],
+      "candidate_shared_debug_only_passed": ["cuexis_shared_export_surface"],
+      "candidate_debug": {
+        "build_log": "lead-f506-gate-20261215-171828-715-candidate-debug-build.log",
+        "build_note": "linked bin/cuexis_player.exe",
+        "suite": {"tests": 16, "passed": 16, "failed": 0, "total_real_sec": 17.89},
+        "xml": {"timestamp": "2026-12-15T17:21:12", "f506_time_sec": 3.34229},
+        "f506_case": {"result": "passed", "ctest_sec": 3.34, "gate_frame": 10, "reads": [1, 1, 2], "epoch_sequence": [1, "1->2", 1], "state_sequence": ["running", "running", "paused"], "content_identity_sequence": ["candidate_a", "candidate_a", "candidate_b"]},
+        "process_log": {
+          "file": "lead-f506-gate-20261215-171828-715-candidate-debug-process.log",
+          "event_times": {"startup": "2026-12-15T17:21:28.977+08:00", "gate": "2026-12-15T17:21:29.011+08:00", "retry": "2026-12-15T17:21:29.520+08:00", "reload": "2026-12-15T17:21:29.948+08:00"},
+          "computed_deltas_ms": {"gate_minus_startup": 34, "retry_minus_gate": 509, "reload_minus_retry": 428}
+        }
+      },
+      "candidate_shared_debug": {
+        "build_log": "lead-f506-gate-20261215-171828-715-candidate-shared-debug-build.log",
+        "build_note": "linked bin/cuexis_player.exe; ninja: warning: premature end of file; recovering",
+        "suite": {"tests": 17, "passed": 17, "failed": 0, "total_real_sec": 15.22},
+        "xml": {"timestamp": "2026-12-15T17:20:11", "f506_time_sec": 3.13142},
+        "f506_case": {"result": "passed", "ctest_sec": 3.13, "gate_frame": 15, "reads": [1, 1, 2], "epoch_sequence": [1, "1->2", 1], "state_sequence": ["running", "running", "paused"], "content_identity_sequence": ["candidate_a", "candidate_a", "candidate_b"]},
+        "process_log": {
+          "file": "lead-f506-gate-20261215-171828-715-candidate-shared-debug-process.log",
+          "event_times": {"startup": "2026-12-15T17:20:24.815+08:00", "gate": "2026-12-15T17:20:24.872+08:00", "retry": "2026-12-15T17:20:25.384+08:00", "reload": "2026-12-15T17:20:25.822+08:00"},
+          "computed_deltas_ms": {"gate_minus_startup": 57, "retry_minus_gate": 512, "reload_minus_retry": 438}
+        }
+      }
+    },
+    "confirm_runs_20261215_172459_612": {
+      "source_prefix": "lead-f506-confirm-20261215-172459-612-*",
+      "runs_per_config": 3,
+      "candidate_debug": {
+        "build_log": "lead-f506-confirm-20261215-172459-612-candidate-debug-build.log",
+        "build_note": "linked bin/cuexis_player.exe",
+        "runs": [
+          {"run": 1, "result": "passed", "ctest_sec": 2.95, "gate_frame": 13, "reads": [1, 1, 2], "identity_prefix": {"a": "101247af", "b": "bc36f41e"}, "reload_state": "paused", "exit": 0, "retry": 1, "stop": 0, "completed": 0},
+          {"run": 2, "result": "passed", "ctest_sec": 2.81, "gate_frame": 18, "reads": [1, 1, 2], "identity_prefix": {"a": "101247af", "b": "bc36f41e"}, "reload_state": "paused", "exit": 0, "retry": 1, "stop": 0, "completed": 0},
+          {"run": 3, "result": "passed", "ctest_sec": 2.96, "gate_frame": 13, "reads": [1, 1, 2], "identity_prefix": {"a": "101247af", "b": "bc36f41e"}, "reload_state": "paused", "exit": 0, "retry": 1, "stop": 0, "completed": 0}
+        ],
+        "total_real_sec": 8.85,
+        "xml_last_run": {"timestamp": "2026-12-15T17:26:04", "f506_time_sec": 2.96218},
+        "captured_process_log": {
+          "file": "lead-f506-confirm-20261215-172459-612-candidate-debug-process.log",
+          "gate_frame": 13,
+          "reads": [1, 1, 2],
+          "epoch_sequence": [1, "1->2", 1],
+          "state_sequence": ["running", "running", "paused"],
+          "content_identity_sequence": ["candidate_a", "candidate_a", "candidate_b"],
+          "event_times": {"startup": "2026-12-15T17:26:11.904+08:00", "gate": "2026-12-15T17:26:11.950+08:00", "retry": "2026-12-15T17:26:12.459+08:00", "reload": "2026-12-15T17:26:12.881+08:00"},
+          "computed_deltas_ms": {"gate_minus_startup": 46, "retry_minus_gate": 509, "reload_minus_retry": 422}
+        }
+      },
+      "candidate_shared_debug": {
+        "build_log": "lead-f506-confirm-20261215-172459-612-candidate-shared-debug-build.log",
+        "build_note": "linked bin/cuexis_player.exe; ninja: warning: premature end of file; recovering",
+        "runs": [
+          {"run": 1, "result": "passed", "ctest_sec": 2.80, "gate_frame": 12, "reads": [1, 1, 2], "identity_prefix": {"a": "101247af", "b": "bc36f41e"}, "reload_state": "paused", "exit": 0, "retry": 1, "stop": 0, "completed": 0},
+          {"run": 2, "result": "passed", "ctest_sec": 2.78, "gate_frame": 11, "reads": [1, 1, 2], "identity_prefix": {"a": "101247af", "b": "bc36f41e"}, "reload_state": "paused", "exit": 0, "retry": 1, "stop": 0, "completed": 0},
+          {"run": 3, "result": "passed", "ctest_sec": 2.83, "gate_frame": 15, "reads": [1, 1, 2], "identity_prefix": {"a": "101247af", "b": "bc36f41e"}, "reload_state": "paused", "exit": 0, "retry": 1, "stop": 0, "completed": 0}
+        ],
+        "total_real_sec": 8.53,
+        "xml_last_run": {"timestamp": "2026-12-15T17:25:48", "f506_time_sec": 2.83177},
+        "captured_process_log": {
+          "file": "lead-f506-confirm-20261215-172459-612-candidate-shared-debug-process.log",
+          "gate_frame": 15,
+          "reads": [1, 1, 2],
+          "epoch_sequence": [1, "1->2", 1],
+          "state_sequence": ["running", "running", "paused"],
+          "content_identity_sequence": ["candidate_a", "candidate_a", "candidate_b"],
+          "event_times": {"startup": "2026-12-15T17:25:55.788+08:00", "gate": "2026-12-15T17:25:55.842+08:00", "retry": "2026-12-15T17:25:56.351+08:00", "reload": "2026-12-15T17:25:56.760+08:00"},
+          "computed_deltas_ms": {"gate_minus_startup": 54, "retry_minus_gate": 509, "reload_minus_retry": 409}
+        }
+      }
+    }
+  },
+  "f551": {
+    "static_audio_20261215_150250_396": {
+      "log": "lead-audio-static-20261215-150250-396.log",
+      "build_dir": "E:/Cuexis-latest/out/build/candidate-debug",
+      "tests": [
+        {"name": "rr_f551 silent start presents zero without starting audio", "executable": "cuexis_playback_tests.exe", "result": "passed", "assertions": 36, "cases": 1, "time_sec": 0.11},
+        {"name": "Reload commits paused at zero and Seek keeps the application state", "executable": "cuexis_player_support_tests.exe", "result": "passed", "assertions": 23, "cases": 1, "time_sec": 0.55}
+      ],
+      "summary": {"total": 2, "passed": 2, "failed": 0, "total_real_sec": 0.75}
+    },
+    "timing_20261215_151401": {
+      "source_json": "lead-f551-timing-20261215-151401.json",
+      "historical_source_root": "E:/cx13-evidence/stage7rr-lead-20261214",
+      "sample_summary": {"total": 3, "passed": 2, "failed_excluded": 1, "passing_scenarios": ["after-07", "after-07-playing"]},
+      "samples": [
+        {
+          "scenario": "after-06",
+          "result": "failed",
+          "failure": "host.rpa.clock_invalid",
+          "included_in_passes": false,
+          "recorded_exit": 1,
+          "recorded_player_sha256": "ad1eb1e092ab6904d36cd560237d141c24d63a620b7d86ea7c36f87b8350ea23",
+          "reported_artifact_sha256": {"run.json": "a218ee861d103fc290d395f700a4a59d9ee5c11a9e40705785261d1bb7700a96", "stdout.log": "eb782d5a2f9cbce59786c32d72b8a7044a8ea932814570e71dfacd295f0613a4", "stderr.log": "a75441c9bd8c892540185650561d9f19c91b83cb55215df0c198507e40dad0f7"},
+          "raw_us": {"old_close_us": 10259789393, "replacement_device": 57, "present_confirmed_us": 10261365367, "paused_us": 10261366354, "first_nonzero_us": 0},
+          "computed_us": {"paused_minus_present_confirmed": 987},
+          "note": "No nonzero sample (first_nonzero_us=0); excluded from pass count."
+        },
+        {
+          "scenario": "after-07",
+          "result": "pass",
+          "included_in_passes": true,
+          "recorded_exit": 0,
+          "recorded_player_sha256": "30a2ea36fbf6692d271fade788bca211c030b621df9e50fc37a406fda2f35024",
+          "reported_artifact_sha256": {"run.json": "cee67fc067bd2f2fab517df087aae7489f7e97f7859523756dbe3e256f797711", "stdout.log": "7b5c1cb8a4df63dc86e4e642bd488e74b527c03bf89394cddcdbc6bed467d01c", "stderr.log": "f3b1e010018102c087b5990e9b4b77c00e2cb9011d7a9499f2a2286a90fc79a8"},
+          "raw_us": {"old_close_us": 10487110556, "replacement_device": 57, "present_confirmed_us": 10488691428, "paused_us": 10488692473, "first_nonzero_us": 10488802667, "explicit_play_us": 10488793914, "resume_us": 10488794480},
+          "reported_derived_us": {"after_frame_us": 111239, "after_play_us": 8753},
+          "computed_us": {"first_nonzero_minus_present_confirmed": 111239, "first_nonzero_minus_explicit_play": 8753, "first_nonzero_minus_resume": 8187, "paused_minus_present_confirmed": 1045}
+        },
+        {
+          "scenario": "after-07-playing",
+          "result": "pass",
+          "included_in_passes": true,
+          "recorded_exit": 0,
+          "recorded_player_sha256": "30a2ea36fbf6692d271fade788bca211c030b621df9e50fc37a406fda2f35024",
+          "reported_artifact_sha256": {"run.json": "adef1584185ac3e720e3b6c1cc7eba443449731d0667e6c1ff703d0065fa9ee2", "stdout.log": "7c6a299ab8fc8e66a67cbdfbd0e75066e55f14ea4edeb8859fa6dacef3346e1d", "stderr.log": "bcc3f4a0a6d7d0a7c9f1d911b6bcee91f73ce6ca18c2b5be557d23fdfcfd8791"},
+          "raw_us": {"old_close_us": 10490790453, "replacement_device": 57, "present_confirmed_us": 10491638382, "paused_us": 10491640592, "first_nonzero_us": 10491749629, "explicit_play_us": 10491743667, "resume_us": 10491744269},
+          "reported_derived_us": {"after_frame_us": 111247, "after_play_us": 5962},
+          "computed_us": {"first_nonzero_minus_present_confirmed": 111247, "first_nonzero_minus_explicit_play": 5962, "first_nonzero_minus_resume": 5360, "paused_minus_present_confirmed": 2210}
+        }
+      ]
+    }
+  },
+  "scope_limitations": [
+    "F506 covers Windows candidate-debug and candidate-shared-debug real cuexis_player processes using the existing test-only SDL key hooks and readiness marker; it does not cover Release/formal entry, concurrent TOCTOU, physical input, or physical audio devices.",
+    "logicalReads is the test-only logical source-resolution counter, not an OS open count.",
+    "F506 logs record no executable SHA-256 or embedded git commit; no current-worktree binary is attributed to those historical runs. Historical executable hashes appear only as recorded_player_sha256 in lead-f551-timing-20261215-151401.json.",
+    "F551 static audio evidence covers only the two named candidate-debug cases, not the full audio matrix.",
+    "F551 timing samples are historical artifacts under E:/cx13-evidence/stage7rr-lead-20261214; after-06 failed with host.rpa.clock_invalid and is excluded, and the two passing samples are single observations on replacement_device 57, not a release deadline.",
+    "Nested run.json/stdout.log/stderr.log SHA-256 values in F551 timing are transcribed from lead-f551-timing-20261215-151401.json and were not rehashed from that historical root for this evidence.",
+    "Fixture commit 9b438110 binds fixture/generator provenance (candidate-b.cxc and PROVENANCE), not the historical Player binary."
+  ]
+}

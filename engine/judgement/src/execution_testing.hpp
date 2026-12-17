@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <functional>
 #include <memory>
 
@@ -42,6 +43,10 @@ class KernelTestAccess final {
     static auto duringMutation(JudgementSession&, const std::function<void()>&)
         -> core::Result<void>;
     static auto inject(JudgementSession&, KernelTestControls) -> core::Result<void>;
+    // Narrow test-only bridge to the v3 kernel's existing fault controls; production never calls
+    // this and the public session still has no kernel accessor.
+    static auto injectAdvance(JudgementSession&, std::uint8_t point, std::size_t sealOrdinal,
+                              std::function<void()> atSeal) -> core::Result<void>;
     static auto snapshotValue(SnapshotDTO, RecoveryInputs) -> SnapshotPayload;
     static auto captureDTO(const JudgementSession&) -> core::Result<SnapshotDTO>;
     static auto visibleSignalCount(const JudgementSession&, Tick) -> std::size_t;

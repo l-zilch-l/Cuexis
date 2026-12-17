@@ -637,6 +637,33 @@ TEST_CASE("INT64 maximum horizon preserves finalization gap and pending timer",
     CHECK_FALSE(offsetTicks(Tick{INT64_MAX}, TickSpan{1}));
 }
 
+TEST_CASE("Snapshot rejects a missing resource or owner without changing the live lease",
+          "[recovery][snapshot][ownership]") {
+    FoldFixture f;
+    auto live = f.session();
+    REQUIRE(live.submitCanonical({canonical(900, 1)}));
+    REQUIRE(live.advance(Tick{903}));
+    auto saved = live.snapshot();
+    REQUIRE(saved);
+    auto dto = saved->state();
+    REQUIRE(dto.kernel.ownership.size() == 1);
+    REQUIRE(dto.kernel.ownership.front().lease);
+    REQUIRE(dto.kernel.resources.size() == 1);
+    SECTION("missing resource") {
+        dto.kernel.resources.clear();
+    }
+    SECTION("missing owner") {
+        dto.kernel.ownership.clear();
+    }
+    auto inputs = std::make_shared<const RecoveryInputs>(f.inputs());
+    CHECK_FALSE(detail::ExecutionKernel::restore({dto, inputs}, *inputs));
+    const auto current = live.snapshot();
+    REQUIRE(current);
+    CHECK(sameSnapshot(current->state(), saved->state()));
+    REQUIRE(live.advance(Tick{1103}));
+    CHECK(live.query()->kernelView().ownership.empty());
+}
+
 TEST_CASE("Snapshot rejects lost pending lost activation invalid Fact rank and fake fault",
           "[recovery][snapshot][closure]") {
     FoldFixture f;

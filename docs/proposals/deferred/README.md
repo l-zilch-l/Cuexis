@@ -8,9 +8,9 @@ authority: none
 
 状态：historical/deferred index
 
-更新日期：2026-10-01
+更新日期：2026-12-17
 
-本目录保存已讨论或已接受方向、但尚未进入当前实施阶段的设计输入。它们不是生产 API、
+本目录保存暂缓的设计输入与后续已被合同取代的早期提案。它们不是生产 API、
 格式合同或当前阶段承诺；实际排期以 [ROADMAP.md](../../ROADMAP.md) 和
 [CURRENT_STATUS.md](../../CURRENT_STATUS.md) 为准。
 

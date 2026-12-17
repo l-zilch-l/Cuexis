@@ -1,8 +1,8 @@
 # Cuexis Chart Template (CXT) v2
 
-状态：candidate；Foundation 作者层模板提案；F2 integer/beat reader 已实现；非生产 Schema
+状态：candidate；Foundation F2 integer/beat reader、Chart v5 候选 Core 调用与独立动画导入已实现；非生产 Schema
 
-更新日期：2026-11-23
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: FORMAT-CXT_V2_FORMAT
@@ -315,14 +315,19 @@ index 是 `0..count-1` 的只读整数，lexical scope 限于 body；Repeat 深�
 表达式。数组输入顺序不具语义，展开器按 nodeId canonical bytes 遍历；
 同时刻冲突由 typed semantic validator 处理，不能以“后写覆盖先写”解决。
 
-## 6. Chart v5 调用合同（未实现）
+<a id="6-chart-v5-调用合同未实现"></a>
 
-本节的候选设计已移入
-[proposals/deferred/cxt-chart-v5-invocation.md](../proposals/deferred/cxt-chart-v5-invocation.md)；
-当前没有 `cxtImports` / `cxtInstances` 的 reader、writer 或 validator，Playback 默认路径不消费。
-当前唯一的显式展开入口是 `chart::CxtV2Loader::expand(source, CxtV2Invocation)`，由
-`tools/chart/chart_candidate` 以 `--template/--binding/--module/--export/--parameter` 显式调用；
-不存在从 Chart 自动读取 import/instance 的路径，发行 Playback 也不调用该入口。
+## 6. Chart v5 调用合同（候选）
+
+Chart v5 / Gameplay v3 候选 Reader 读取可选的 `cxtImports` 和 `cxtInstances`。
+`readCoreInvocations` 在 Schema 校验后检查模块数量、工程路径、导入 ID 和实例绑定；
+字段和引用约束见 [RR 成品合同](../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md)。
+动画使用独立的 `animationTemplateImports` 和 Animator 绑定，见 §9.1。
+
+Foundation 的 `chart::CxtV2Loader::expand(source, CxtV2Invocation)` 仍可由
+`tools/chart/chart_candidate` 以 `--template/--binding/--module/--export/--parameter` 显式调用。
+[早期调用提案](../proposals/deferred/cxt-chart-v5-invocation.md)保留设计沿革。
+上述候选路径不代表默认 Writer、发行 Playback 或完整 CXT v2 已获正式支持。
 
 ## 7. 生成身份和确定性
 
@@ -579,17 +584,15 @@ Core 与 Animation 分别校验/计数。Core 不直接调用 Animation，也不
 隐式添加 Animator。Stage 6 如需把实体生成和动画绑定组合，必须先定义显式
 generated-target binding 合同、候选版本和 golden；不能由 reader 猜测对象名称。
 混合语义见 [ANIMATION_MIXING.md](ANIMATION_MIXING.md)。Stage 8 按[正式 v3 主线](../stage_plans/future/stage-08/plan.md#已确认约束)收敛发行成品编码；
-下述源适配设计由 Stage 7-RR [T-13](../stage_plans/active/stage-07-rr/tasks/T-13.md) 提前承接，
-用于后继成品的 ANI1。ANM0 按实际旧内容兼容范围保留与回归，不为原 v2 正式目标重复建立新链路；
-RR 候选编码不因本条自动正式化。
+Stage 7-RR [T-13](../stage_plans/completed/stage-07-rr/tasks/T-13.md) 已交付候选动画源适配，
+对应候选成品的 ANI1。现役 ANM0 路径按原范围回归。
 
 ### 9.1 Chart v5 动画导入与 Animator 映射
 
-**2026-11-23 owner 裁定（RR-F547）：已接受，未实现。** Chart v5 必须遵循既有 v5 表现规则；
-Gameplay v3 不得特许 CXT v1、Clip v1、Behavior Event v1 或旧作者透明度语法。
-本节补齐 T-13 所需的内部源适配设计，不新增作者字段或公共 API。目前 Foundation
-schema 仍仅接受 prototype/pattern、空 animations，Core expander 不展开 animation；
-T-13 须交付独立候选 Animation 分支及验收，不能把本节视为现有实现。
+按 2026-11-23 owner 裁定（RR-F547），Chart v5 / Gameplay v3 候选路径使用 CXT v2、
+Clip v2、Behavior Event v2 和 `render.alpha`。旧版作者语法不在该路径的接受范围内。
+`resolveChartV5AnimationImports` 负责候选动画模块的解析与校验，独立于 Foundation Core
+expander。Foundation Schema 的 prototype/pattern 与空 `animations` 限制仍适用于该子集。
 
 Chart 保留 `animationTemplateImports:[{id,source}]` 与既有 Animator
 `templateBindings:[{bindingId,template:{domain:"animation-template",id},startBeat,durationScale,weight,priority}]`
@@ -625,7 +628,7 @@ blendMode、iterations、fillMode 来自导出的 application，mask 从其 Clip
 
 导入 CXT2 所需 `cuexis.source.cxt.v2`、v5 动画所需 `cuexis.animation.clip.v2` /
 `cuexis.animation.layers.v1` 是宿主 capability 要求，独立于本页 `requiredExtensions`。
-T-13 按[成品合同的源与表现预检](../stage_plans/active/stage-07-rr/contracts/prepared-artifact.md#源输入与-lowering)
+T-13 按[成品合同的源与表现预检](../stage_plans/completed/stage-07-rr/contracts/prepared-artifact.md#源输入与-lowering)
 保存源需求并接实际 Playback prepare；只支持 CXT1/Clip1 不能满足 CXT2/Clip2。
 成品已保存解析后的程序，不执行 source import，按自身运行表检查表现能力。
 这些实验检查不提前改变稳定安装 capability 或默认 `allCapabilities()` 发行门禁。
@@ -715,7 +718,7 @@ kind 和 budget exceeded。保留 moduleId、bindingId、node path、字段路�
 
 | 阶段 | 交付 |
 | --- | --- |
-| Foundation | 本文 Core grammar、Chart invocation（候选设计，未实现，见 §6）、候选 tap/point 展开、稳定 identity、正反例和容量原型 |
+| Foundation | 本文 Core grammar、显式 invocation（Chart v5 候选导入另见 §6）、候选 tap/point 展开、稳定 identity、正反例和容量原型 |
 | Stage 6 | 显式 candidate source compile/Packed consume；仅使用已接受 subset，必要动画组合先补候选合同 |
 | Stage 7A | 最小 Input/Judgement/Replay 规则，替代候选演示 profile |
 | Stage 8 | Chart v5 正式 Schema、CXT Core 与 Animation Extension、Packed/CXC 发行及迁移 |

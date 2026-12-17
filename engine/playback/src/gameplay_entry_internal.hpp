@@ -1,5 +1,6 @@
 #pragma once
 #include <cuexis/json/value.hpp>
+#include <cuexis/playback/gameplay_candidate.hpp>
 #include <cuexis/playback/playback_source.hpp>
 namespace cuexis::playback::detail {
 // Private metadata assembler. No execution types or JSON values are installed.

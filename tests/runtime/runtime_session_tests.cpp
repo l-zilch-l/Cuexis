@@ -4,6 +4,9 @@
 #include <cuexis/assets/resource_manager.hpp>
 #include <cuexis/behavior/behavior_component.hpp>
 #include <cuexis/chart/chart_runtime.hpp>
+#ifdef CUEXIS_TEST_BEAT_US_STEPS
+#include <cuexis/chart/behavior_candidate.hpp>
+#endif
 #include <cuexis/chart/timing_map.hpp>
 #include <cuexis/core/math.hpp>
 #include <cuexis/gameplay/tags.hpp>
@@ -13,9 +16,12 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <future>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -563,6 +569,66 @@ TEST_CASE("RuntimeSession preparation rejects a worker thread", "[runtime][threa
     CHECK(session.empty());
 }
 
+#if defined(NDEBUG)
+TEST_CASE("RuntimeSession observers do not expose owner data to another thread in Release",
+          "[runtime][session][thread]") {
+    using namespace cuexis::runtime;
+    cuexis::assets::ResourceManager resourceManager{resourceDatabase()};
+    RuntimeSession session{RuntimeSessionKind::StudioPreview, resourceManager};
+    auto first = session.prepare(supportedRenderableRuntime());
+    REQUIRE(first.hasValue());
+    REQUIRE(session.commit(std::move(*first.prepared)).has_value());
+    REQUIRE_FALSE(session.empty());
+    REQUIRE(session.objectCount() == 1);
+    REQUIRE(session
+                .applyBaseProperty(BasePropertyCommand{
+                    .objectId = {"object.renderable"},
+                    .property = cuexis::world::PropertyId::TransformPositionY,
+                    .value = 2.0,
+                })
+                .has_value());
+    const auto revision = session.baseRevision();
+    const auto resources = session.resourceCount();
+    REQUIRE(revision > 0);
+    REQUIRE(resources > 0);
+    const auto* diagnostics = &session.activeDiagnostics();
+    auto worker = std::async(std::launch::async, [&session, diagnostics] {
+        return session.kind() == RuntimeSessionKind::StudioPreview && session.empty() &&
+               session.objectCount() == 0 && session.resourceCount() == 0 &&
+               session.baseRevision() == 0 && &session.activeDiagnostics() != diagnostics &&
+               session.activeDiagnostics().empty();
+    });
+    CHECK(worker.get());
+    CHECK_FALSE(session.empty());
+    CHECK(session.objectCount() == 1);
+    CHECK(session.resourceCount() == resources);
+    CHECK(session.baseRevision() == revision);
+    CHECK(&session.activeDiagnostics() == diagnostics);
+}
+#endif
+
+TEST_CASE("RuntimeSession implicit reload rejects a worker without changing the active chart",
+          "[runtime][session][thread]") {
+    cuexis::runtime::RuntimeSession session;
+    auto first = session.prepare(singleObjectRuntime("object.owner"));
+    REQUIRE(first.hasValue());
+    REQUIRE(session.commit(std::move(*first.prepared)).has_value());
+    const auto revision = session.baseRevision();
+    auto worker = std::async(std::launch::async, [&session] {
+        return session.reload(singleObjectRuntime("object.worker"));
+    });
+    const auto rejected = worker.get();
+    CHECK(hasDiagnostic(rejected.diagnostics, "runtime.session.not_owner_thread"));
+    CHECK(session.baseRevision() == revision);
+    CHECK(session.objectCount() == 1);
+    const auto owner = session.findEntity({"object.owner"});
+    const auto replacement = session.findEntity({"object.worker"});
+    REQUIRE(owner.has_value());
+    REQUIRE(replacement.has_value());
+    CHECK(owner->has_value());
+    CHECK_FALSE(replacement->has_value());
+}
+
 TEST_CASE("RuntimeSession instantiation is deterministic across separate Worlds",
           "[runtime][determinism]") {
     cuexis::runtime::RuntimeSession first;
@@ -638,3 +704,51 @@ TEST_CASE("RuntimeSession rejects reentrant World callbacks", "[runtime][callbac
     REQUIRE(recovered.has_value());
     CHECK(*recovered);
 }
+
+#ifdef CUEXIS_TEST_BEAT_US_STEPS
+TEST_CASE("TT-05 loaded Chart Step boundary reaches RuntimeSession as a saved tick",
+          "[runtime][behavior][tt-05]") {
+    using namespace cuexis;
+    const auto path = std::filesystem::path{CUEXIS_TEST_SOURCE_DIR} /
+                      "tests/fixtures/chart_format_update/tt05_runtime_step.v5.json";
+    std::ifstream input{path};
+    REQUIRE(input.good());
+    std::ostringstream text;
+    text << input.rdbuf();
+    auto candidate = chart::compileBehaviorCandidate(text.str());
+    if (!candidate) {
+        UNSCOPED_INFO(candidate.error().code() << ": " << candidate.error().message());
+        for (const auto& context : candidate.error().context()) {
+            UNSCOPED_INFO(context.key << "=" << context.value);
+        }
+    }
+    REQUIRE(candidate);
+    auto& scene = candidate->runtime;
+    REQUIRE(scene.behaviors.size() == 1);
+    REQUIRE(scene.behaviors.front().stepTracks.size() == 1);
+    CHECK(scene.behaviors.front().stepTracks.front().savedTicks ==
+          std::vector<std::int64_t>{810930});
+    const auto continuous = scene.timingMap.chartTimeMsToBeat(810.930);
+    REQUIRE(continuous);
+    CHECK(*continuous < 2.0);
+    assets::ResourceManager resources{resourceDatabase()};
+    runtime::RuntimeSession session{resources};
+    auto prepared = session.prepare(std::move(scene));
+    REQUIRE(prepared.hasValue());
+    REQUIRE(session.commit(std::move(*prepared.prepared)));
+    const auto object = session.findEntity({"019f0000-0000-7abc-8def-000000000411"});
+    REQUIRE(object);
+    REQUIRE(object->has_value());
+    for (const auto [tick, expected] : {std::pair{810929, true}, std::pair{810930, false}}) {
+        CAPTURE(tick);
+        REQUIRE(session.update({.chartTimeMs = tick / 1000.0, .chartTick = tick}));
+        const auto visible = std::as_const(session).withWorld([&](const world::World& world) {
+            return world.withRegistry([&](const entt::registry& registry) {
+                return registry.get<render::AppearanceComponent>(**object).visible;
+            });
+        });
+        REQUIRE(visible);
+        CHECK(*visible == expected);
+    }
+}
+#endif

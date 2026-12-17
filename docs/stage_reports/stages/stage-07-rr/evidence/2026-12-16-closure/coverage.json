@@ -1,0 +1,128 @@
+{
+  "source": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+  "previous": "9f8fffd02cd5807ea8133f0583bfd996d082416a",
+  "coverage": {
+    "candidate-debug": {
+      "scope": "full",
+      "baseline_junit_sha256": "1f3ab0ca43186ae27d1f286996781d3da6b4ea2ea436cff0000ef87aa2c6f056",
+      "new_junit_sha256": "65fe4bce0fbd22a692d4e89bbf2803b3fb3cb66ad478de984143cf9db639bea3",
+      "retained": 1842,
+      "repeated_names": {
+        "CLK-03 an EOF tail adds active monotonic elapsed and freezes at its terminal": 2,
+        "CLK-01 raw correction clamps at zero and chart offset moves the logical position": 2,
+        "CLK-01 a negative chart offset starts the source at a positive logical position": 2,
+        "CLK-01 a playing raw anchor adds active elapsed one to one": 2,
+        "CLK-01 observation, horizon and presentation apply I and D separately": 2,
+        "CLK-01 an already corrected position equals the raw uncorrected anchor": 2,
+        "CLK-03 an EOF anchor converts to the compiled logical position without elapsed time": 2,
+        "CLK-01 stale, foreign, unusable and out-of-window samples are rejected": 2
+      },
+      "added_passed": [
+        "F305 software retirement requires current capture and isolated audio evidence",
+        "F403 Chart checked write cannot relax the output parse ceiling",
+        "F403 ChartCompiler cannot relax the track ceiling",
+        "F403 ChartLoader applies frozen depth when a caller requests more",
+        "F403 ChartLoader preserves zero and rejected Beat ceilings",
+        "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+        "F504 one DFA construction shares its budget across nodes",
+        "rr_player_realtime_positive_f506_delayed_source_swap",
+        "rr_player_realtime_positive_reload_close_failure"
+      ],
+      "missing": {},
+      "previously_passed_now_not_passed": {},
+      "additional_skips": {}
+    },
+    "candidate-headless-debug": {
+      "scope": "selected",
+      "baseline_junit_sha256": "02d2d40cbc06e385dc61293daaa1bc4bc4cd79f099c009c8ef372007a760aef3",
+      "new_junit_sha256": "b2a0039e6331aebd13a1bed93e61d121409fd8dc15dc8d9531ce0221daf21a3f",
+      "retained": 112,
+      "repeated_names": {},
+      "added_passed": [
+        "F305 software retirement requires current capture and isolated audio evidence",
+        "F403 Chart checked write cannot relax the output parse ceiling",
+        "F403 ChartCompiler cannot relax the track ceiling",
+        "F403 ChartLoader applies frozen depth when a caller requests more",
+        "F403 ChartLoader preserves zero and rejected Beat ceilings",
+        "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+        "F504 one DFA construction shares its budget across nodes",
+        "S7A-3 compiled pattern budget dimensions",
+        "Stricter fitting ChartLimits do not change a successful compile"
+      ],
+      "missing": {},
+      "previously_passed_now_not_passed": {},
+      "additional_skips": {}
+    },
+    "candidate-shared-debug": {
+      "scope": "full",
+      "baseline_junit_sha256": "b9e782f5dad43cd9b814d6133be90bb006221c0aebc7c8ff75fce00645bba5ac",
+      "new_junit_sha256": "e6aebc74e4ff93190e4096a9b3ce931dc6d4e762eede4a5e03ebedf454d76aa4",
+      "retained": 1824,
+      "repeated_names": {
+        "CLK-01 observation, horizon and presentation apply I and D separately": 2,
+        "CLK-03 an EOF anchor converts to the compiled logical position without elapsed time": 2,
+        "CLK-01 a negative chart offset starts the source at a positive logical position": 2,
+        "CLK-01 stale, foreign, unusable and out-of-window samples are rejected": 2,
+        "CLK-03 an EOF tail adds active monotonic elapsed and freezes at its terminal": 2,
+        "CLK-01 a playing raw anchor adds active elapsed one to one": 2,
+        "CLK-01 an already corrected position equals the raw uncorrected anchor": 2,
+        "CLK-01 raw correction clamps at zero and chart offset moves the logical position": 2
+      },
+      "added_passed": [
+        "F305 software retirement requires current capture and isolated audio evidence",
+        "F403 Chart checked write cannot relax the output parse ceiling",
+        "F403 ChartCompiler cannot relax the track ceiling",
+        "F403 ChartLoader applies frozen depth when a caller requests more",
+        "F403 ChartLoader preserves zero and rejected Beat ceilings",
+        "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+        "F504 one DFA construction shares its budget across nodes",
+        "rr_player_realtime_positive_f506_delayed_source_swap",
+        "rr_player_realtime_positive_reload_close_failure"
+      ],
+      "missing": {},
+      "previously_passed_now_not_passed": {},
+      "additional_skips": {}
+    },
+    "debug": {
+      "scope": "selected",
+      "baseline_junit_sha256": "49bddf3fd2e30773aa8c2724e469e28dc8b57c764b846bcc2010fbd2eb6d52ba",
+      "new_junit_sha256": "4bff95c22fca98f66ddd05ac6aee339c0c411a6a85a800e09905dad83f205c2e",
+      "retained": 156,
+      "repeated_names": {},
+      "added_passed": [
+        "F403 Chart checked write cannot relax the output parse ceiling",
+        "F403 ChartCompiler cannot relax the track ceiling",
+        "F403 ChartLoader applies frozen depth when a caller requests more",
+        "F403 ChartLoader preserves zero and rejected Beat ceilings",
+        "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+        "F504 one DFA construction shares its budget across nodes",
+        "S7A-3 compiled pattern budget dimensions",
+        "Stricter fitting ChartLimits do not change a successful compile"
+      ],
+      "missing": {},
+      "previously_passed_now_not_passed": {},
+      "additional_skips": {}
+    },
+    "shared-debug": {
+      "scope": "selected",
+      "baseline_junit_sha256": "360ed03f0d34dbf83a34253fa71f7a1bb53780fc1d2ce085f16300eeeeac2b58",
+      "new_junit_sha256": "5e199e6a1b68a14b2bceb6825818201b4cf68ed372dfa0ce250dbfbcae09f8a9",
+      "retained": 157,
+      "repeated_names": {},
+      "added_passed": [
+        "F403 Chart checked write cannot relax the output parse ceiling",
+        "F403 ChartCompiler cannot relax the track ceiling",
+        "F403 ChartLoader applies frozen depth when a caller requests more",
+        "F403 ChartLoader preserves zero and rejected Beat ceilings",
+        "F403 Frozen ChartLimits clamp every requested field and preserve literal ceilings",
+        "F504 one DFA construction shares its budget across nodes",
+        "S7A-3 compiled pattern budget dimensions",
+        "Stricter fitting ChartLimits do not change a successful compile"
+      ],
+      "missing": {},
+      "previously_passed_now_not_passed": {},
+      "additional_skips": {}
+    }
+  },
+  "method": "Compare the multiplicity of each test name in each outcome. Repeated registrations count separately. A pass cannot be replaced by a skip."
+}

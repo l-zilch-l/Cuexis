@@ -36,6 +36,9 @@ auto AudioOwner::prepare(const StepRequest& request, audio::AudioClipLease lease
 auto AudioOwner::activate(const StepRequest& request) -> core::Result<StepReceipt> {
     return execute(request, StepPhase::activate);
 }
+auto AudioOwner::activateSilent(const StepRequest& request) -> core::Result<StepReceipt> {
+    return execute(request, StepPhase::activate, {}, false, true);
+}
 auto AudioOwner::prepareActive(const StepRequest& request) -> core::Result<StepReceipt> {
     return execute(request, StepPhase::prepare, {}, true);
 }
@@ -55,7 +58,7 @@ auto AudioOwner::close(const StepRequest& request) -> core::Result<StepReceipt> 
     return execute(request, StepPhase::close);
 }
 auto AudioOwner::execute(const StepRequest& request, StepPhase phase, audio::AudioClipLease lease,
-                         bool activeReadiness) -> core::Result<StepReceipt> {
+                         bool activeReadiness, bool silentActivation) -> core::Result<StepReceipt> {
     if (!owner_.isCurrent())
         return core::unexpected(failure("owner_mismatch"));
     StepReceipt receipt;
@@ -192,7 +195,7 @@ auto AudioOwner::execute(const StepRequest& request, StepPhase phase, audio::Aud
                     candidate_.reset();
                 }
                 isolated_ = false;
-                stopped_ = false;
+                stopped_ = silentActivation;
                 if (loaded_ || invoke(transport_->load(lease_.handle()))) {
                     if (!loaded_)
                         ++generation_;
@@ -200,13 +203,19 @@ auto AudioOwner::execute(const StepRequest& request, StepPhase phase, audio::Aud
                     if (invoke(transport_->seekMs(*request.target.audioPositionMs))) {
                         receipt.effects.position =
                             static_cast<std::int64_t>(std::llround(positionUs));
-                        static_cast<void>(invoke(transport_->play()));
+                        if (!silentActivation)
+                            static_cast<void>(invoke(transport_->play()));
                     }
                 }
                 break;
             case StepPhase::fence:
-                if ((!uncertain_ && (!loaded_ || stopped_)) || invoke(transport_->pause()))
+                // Natural EOF rejects pause. Stop confirms silence and leaves the clip loaded.
+                if (!uncertain_ && loaded_ && activeState == audio::PlaybackState::Ended) {
+                    if (invoke(transport_->stop()))
+                        stopped_ = true;
+                } else if ((!uncertain_ && (!loaded_ || stopped_)) || invoke(transport_->pause())) {
                     stopped_ = true;
+                }
                 break;
             case StepPhase::stop:
                 if ((!uncertain_ && !loaded_) || invoke(transport_->stop()))

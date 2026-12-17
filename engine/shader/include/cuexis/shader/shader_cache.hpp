@@ -85,8 +85,9 @@ class ShaderCacheStore final {
     std::filesystem::path directory_;
 };
 
-// Candidate/active swap for Player adapter prepare. Compile runs on a worker thread;
-// activate() is a noexcept owner-thread swap and never calls the compiler.
+// Candidate/active swap for Player adapter prepare. prepareCandidate() runs the compiler on a
+// dedicated std::thread and joins it before returning, so compilation is synchronous here (no
+// background worker); activate() is a noexcept owner-thread swap and never calls the compiler.
 class ShaderPipelineCache final {
   public:
     explicit ShaderPipelineCache(std::filesystem::path directory);

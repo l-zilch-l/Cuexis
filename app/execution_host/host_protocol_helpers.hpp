@@ -29,7 +29,7 @@ inline auto index(Participant p) -> std::size_t {
 inline auto index(StepPhase p) -> std::size_t {
     return static_cast<std::size_t>(p);
 }
-inline auto validNextContext(const ControlRequest& request) -> bool {
+inline auto validNextContext(const ControlRequest& request, ResumeEpochPolicy policy) -> bool {
     if (static_cast<std::uint8_t>(request.kind) > static_cast<std::uint8_t>(ControlKind::close))
         return false;
     if (request.target.audioPositionMs && !std::isfinite(*request.target.audioPositionMs))
@@ -43,7 +43,12 @@ inline auto validNextContext(const ControlRequest& request) -> bool {
         next.resourceGeneration < current.resourceGeneration ||
         next.rendererGeneration < current.rendererGeneration)
         return false;
-    if (request.kind == ControlKind::resume || request.kind == ControlKind::seek)
+    if (request.kind == ControlKind::resume) {
+        const bool epoch = policy == ResumeEpochPolicy::keepRun ? next.runEpoch == current.runEpoch
+                                                                : next.runEpoch > current.runEpoch;
+        return epoch && next.clockSegment > current.clockSegment;
+    }
+    if (request.kind == ControlKind::seek)
         return next.clockSegment > current.clockSegment && next.runEpoch > current.runEpoch;
     return next.clockSegment == current.clockSegment && next.runEpoch == current.runEpoch;
 }

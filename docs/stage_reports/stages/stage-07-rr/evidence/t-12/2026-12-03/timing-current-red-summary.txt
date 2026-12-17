@@ -1,0 +1,44 @@
+# T-12 timing red — portable receipt summary
+
+Date: 2026-12-03 (Asia/Shanghai)
+Status: under review; dirty-tree targeted verification is red. T-12 is not accepted or complete.
+
+## Scope and observed result
+
+The earlier `039d1a83` checkpoint remains GPH0/GPD0 with 6,901 assertions. The later dirty worktree was configured from `E:/Cuexis-worktree` into the existing D-drive tree `D:/Cuexis-build/stage-07-rr/T-12/20261203-msvc-candidate`; the existing dependency cache was reused, not copied or cleaned. The candidate build compiled and linked `cuexis_judgement_tests`, then the focused `cuexis_rr_timing_contract` run on 2026-12-03 13:20 reported one Catch test case, 11,424 assertions: 11,407 passed and 17 failed.
+
+The failures are two test-vector groups, not two Catch cases:
+
+1. `reversed source orders preserve rows, runtime indices and the same-run double Tap`: 16 failed assertions across the two source orders, involving expected event tick/outcome/grade/direction/error and settlement counts/score.
+2. `distinct input channels isolate the double Tap grading and unit arithmetic`: one failed score assertion, observed 49 where 48 was expected.
+
+The earlier `rr-timing-contract-02.log` result (11,339 assertions / 26 failed) remains an earlier historical run and is not rewritten by this receipt.
+
+## Binding and limits
+
+The run's before/after source receipts are byte-identical. The eight listed source files and `cuexis_judgement_tests.exe` had the same SHA-256 before and after execution. This establishes stability during that run only; the worktree was dirty and this is not a clean, accepted source freeze or an end-to-end install result.
+
+Existing build/cache paths are preserved. Subsequent T-12 build/test work must use the existing D-drive tree after the implementing owner freezes the source and supplies a fresh manifest. Do not infer a pass from successful compilation or from the historical 6,901-assertion checkpoint.
+
+## Local raw evidence
+
+Raw receipts remain local and are not copied into this report:
+
+- `out/review/stage-07-rr/T-12/20261203-owner-resumed/candidate-build-01.log` — SHA-256 `D76D4CCAAB87153BCA4506A32C84196F52B5E65CAFD94169203387D7FAF61D98`.
+- `out/review/stage-07-rr/T-12/20261203-owner-resumed/candidate-runtime-20261203-132028-321.log` — SHA-256 `009704B3E31B9A5889D52F8DEBDBC8335DAA47F2C78B91C77B9B3DE885792AC3`.
+- Matching before/after source receipts: SHA-256 `8A11C5B289F7E74E706E42453C4400602C87593512D7037D5AA0A67A3A8AC9A7` each; executable SHA-256 `764EB2257E996B20D674BB973E788DA2B24A68FC7D7F0C337279C477C12A068C`.
+
+This summary is a portable status aid, not a task acceptance or replacement for the raw run receipts.
+
+## 2026-12-03 Gate 0 continuation (Asia/Shanghai)
+
+The receipts above describe the 13:20 run. T-12 remains active and Gate 0 stays open.
+
+- 13:27 independent timing run in `D:/Cuexis-t12-independent-20261203`: one CTest entry failed. Catch reported 11,629 assertions, 11,597 passed and 32 failed. In the same-channel run (`press@970000`, `release@1100000`, `press@1470000`), the second press was consumed without a Hit and a Miss followed at 1550000. The distinct-channel control passed 104 assertions with two Hits and score 49 (single-Hit control: 16). The 10-entry source manifests are byte-identical (SHA-256 `0FE259FDB24C2A74AC34C193800D1692C1BB405F880A3325B3F5533247675382`). Raw receipts in that tree are `handoff-franklin-curie-gibbs-double-tap.txt`, `ctest-double-tap-final.log` (SHA-256 `0A4AD11F0666BE71E88A6D05E57673F1E29691E548977B9ECFE38D2EA91C05AA`) and `distinct-channel-control-final.log`.
+- 13:36–13:37 candidate routing run: build exit 0, timing CTest 1/1 (11,640 assertions), selected regressions 12/12 including timing. The 11-entry before/after manifests are byte-identical (SHA-256 `306E3BDC50B34152A33698BE16E33F12065455CD3DF282880E6C546245E5B55C`). The executable SHA-256 is `2D904891FB305A21DF0B1E541D281D4BE0C19B7F867FD062051E4EC589B9E62D`. The `routing-20261203-133602-751-{contract,regression}.log` receipts are in the worktree review directory named above.
+- 13:41 independent routing run (`selector-133602-independent.*` in `D:/Cuexis-t12-independent-20261203`): timing CTest 1/1 (11,640 assertions), runtime-regression 22/22, same-channel in both source orders 671 assertions, staged same- and distinct-channel sections 104 assertions each. The exit receipt records 0 for both registrations, both CTest runs and all three direct sections. All 28 entries match between the byte-identical manifests (SHA-256 `FC738BDC3B3F4C80E8FE394958BE396BB87981D723CEE3E959D65E8C1D4CDBF3`), including all 11 candidate inputs. The executable matches the recorded SHA-256 `961376A65CED092D2B1E82562AB367743723E5C2AD264A48CD90A235F1D80624`. The manifest binds the inputs at the time of the run. A live comparison found later changes in `beat_us_compile.cpp`, `advance_kernel.hpp` and `advance_kernel.cpp`.
+- 13:23 Gibbs phase-target reviewer probe: one Catch case, 42 assertions (40 passed, 2 failed), exit 42. Permuting declarations changed `beatKeys.front().phaseTargets`. Adding a target for an undeclared phase still returned a compiled artifact. The probe linked the T-12 candidate library and checked the author compiler output. A JPR1 product Reader run remains outside this receipt. The two routing selections did not include this probe. Raw log `D:/Cuexis-build/stage-07-rr/T-13/20261203/logs/t12-reviewer-phase-targets.log` has SHA-256 `FAA4E8C386401E3C7D07D619C18DD62223993A73FDB850A918EDCF755F07C7C6`.
+
+The implementation worker has taken up phase-target closure and follow-up tests for BodyEnd and resource competition. Gibbs located the latter two in `runtime-timing.md` (lines 443 and 445) and the corresponding code paths by inspection. Dynamic verification remains pending. The canonical rows, exact atomic/rejection vectors and integration install still need verification on frozen inputs in the existing D-drive build trees.
+
+2026-12-03 15:14 follow-up: the pending items above describe the earlier routing snapshot. See the sibling card-coverage.txt for the later 12,187 run, 36d6f506 and b426e835, including measured phase, BodyEnd and contention cases and the remaining card vectors.

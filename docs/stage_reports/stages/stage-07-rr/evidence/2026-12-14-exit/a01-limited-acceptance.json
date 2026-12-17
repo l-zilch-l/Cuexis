@@ -1,0 +1,23 @@
+{
+  "schema": "cuexis.stage7rr.a01-limited-acceptance.v1",
+  "recorded_at": "2026-12-15T00:23:30+08:00",
+  "acceptor": "Lead",
+  "basis": "2026-12-15 Lead instruction: accepted under authorization",
+  "scope": [
+    "A-01 baseline reproducibility and dispatch range",
+    "a22e255f ancestor check",
+    "baseline report, independent cold-start and recheck",
+    "dispatch positive, reverse dependency, missing stop condition and restore checks"
+  ],
+  "not_scope": [
+    "Stage 7-RR stage acceptance",
+    "A-05 or T-09 completion",
+    "current product capability or release acceptance"
+  ],
+  "baseline_sha": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+  "baseline_is_ancestor_of_head": true,
+  "dispatch_evidence": "E:/cx13-evidence/stage7rr-resume-20261214/dispatch/audit.json",
+  "dispatch_rc_sequence": [0, 1, 1, 0],
+  "dispatch_sha256": "042DDCEDD3997EF9C28F46A0188C45053A11BD3E64037C74DCADDCE717B26478",
+  "restriction": "D-20 limitation retained; this limited acceptance does not turn historical corpus gaps or current product tests into passes"
+}

@@ -2,7 +2,7 @@
 
 // Aliases, budget helpers, UTF-8 checks and the shared emission mode.
 
-#include <cuexis/gameplay_packed/gameplay_capsule.hpp>
+#include <cuexis/judgement/execution_profile.hpp>
 
 #include "claim_key_internal.hpp"
 #include "hash_frames_internal.hpp"
@@ -14,7 +14,6 @@
 
 #include <cuexis/chart/packed_chart_primitives.hpp>
 #include <cuexis/core/error.hpp>
-#include <cuexis/filesystem/secure_file.hpp>
 #include <cuexis/json/parse.hpp>
 #include <cuexis_internal/pmr_buffer.hpp>
 #include <cuexis_internal/presentation_metrics.hpp>

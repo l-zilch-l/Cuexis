@@ -1,0 +1,257 @@
+{
+  "source": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+  "checks": {
+    "final-test_check_docs_facts.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/test_check_docs_facts.py"
+      ],
+      "log": "check-final-test_check_docs_facts.log.log",
+      "sha256": "9b69439dcc786ed830d41a0b1c8dfbe023430d7f433b29861cd5f1cd4af627bd",
+      "rc": 0,
+      "passed": 13
+    },
+    "final-test_check_docs_governance.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/test_check_docs_governance.py"
+      ],
+      "log": "check-final-test_check_docs_governance.log.log",
+      "sha256": "17dcc0ff76c588467dcecab7793be75b147d7b41b2f5413250095a8475a869e3",
+      "rc": 0,
+      "passed": 51
+    },
+    "final-test_check_findings.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/test_check_findings.py"
+      ],
+      "log": "check-final-test_check_findings.log.log",
+      "sha256": "f0cf98766561dfee6c066a6b0b7cf9725a2f6c28bb3acab7049244b23ac8484f",
+      "rc": 0,
+      "passed": 35
+    },
+    "final-test_check_plan_schedule.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/test_check_plan_schedule.py"
+      ],
+      "log": "check-final-test_check_plan_schedule.log.log",
+      "sha256": "05da113292dd5e9c03e8b9496ec7bc5fc504a1b38376671bd8f17647f9ffcc27",
+      "rc": 0,
+      "passed": 27
+    },
+    "final-test_check_source_naming.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/test_check_source_naming.py"
+      ],
+      "log": "check-final-test_check_source_naming.log.log",
+      "sha256": "63d4537e267ddaaedb8646b106785df28aabf97e1c1623f96efdc35ba85a31a4",
+      "rc": 0,
+      "passed": 10
+    },
+    "final-version.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/update_version.py",
+        "--check"
+      ],
+      "log": "check-final-version.log.log",
+      "sha256": "24b9a5f7fbf359cba70eb46ed4ebbecbc806ee72a6a7e979f190ccf315af8fb1",
+      "rc": 0
+    },
+    "final-format.log": {
+      "command": [
+        "pwsh",
+        "-NoProfile",
+        "-File",
+        "tools/with-msvc.ps1",
+        "cmake",
+        "--build",
+        "--preset",
+        "candidate-debug",
+        "--target",
+        "cuexis_format_check"
+      ],
+      "log": "check-final-format.log.log",
+      "sha256": "433b2573e3c634ef2545d15e5be39be62b762d2d7872165e9fc4dbdb1f51e810",
+      "rc": 0
+    },
+    "final-local-check_docs_section_contract_tests.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/check_docs_section_contract_tests.py"
+      ],
+      "log": "check-final-local-check_docs_section_contract_tests.log.log",
+      "sha256": "39718073ebdc31866272a4c8d9c7df87addbb78fca2aacf3e010d176a5afa496",
+      "rc": 0,
+      "passed": 19
+    },
+    "final-local-check_docs_status_contract_tests.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/check_docs_status_contract_tests.py"
+      ],
+      "log": "check-final-local-check_docs_status_contract_tests.log.log",
+      "sha256": "1b9ed89c64b542a58521b4a27cb77be51e657ce4eedf82462cee549648b73f7e",
+      "rc": 0,
+      "passed": 8
+    },
+    "final-local-check_docs_target_contract_tests.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/check_docs_target_contract_tests.py"
+      ],
+      "log": "check-final-local-check_docs_target_contract_tests.log.log",
+      "sha256": "d42d946a6c56c9a54ed3c3cf57dc01a2c2c5b3af1126df1a4432cf4e896fe004",
+      "rc": 0,
+      "passed": 2
+    },
+    "final-local-check_tools_inventory.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/check_tools_inventory.py"
+      ],
+      "log": "check-final-local-check_tools_inventory.log.log",
+      "sha256": "4f0971a8e7289d85ae0cc2aff05b454c767e1ceedc5ce1066803924fa706f867",
+      "rc": 0
+    },
+    "final-local-execution.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/verification/execution_acceptance",
+        "-t",
+        ".",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "log": "check-final-local-execution.log.log",
+      "sha256": "12d610620464fc2b7a77230a288e8a2a090629d71b919bb346e3270a46336661",
+      "rc": 0,
+      "passed": 124
+    },
+    "final-local-gen_docs_limits.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/verification/gen_docs_limits.py",
+        "--check"
+      ],
+      "log": "check-final-local-gen_docs_limits.log.log",
+      "sha256": "3b4c2d0a27a514c8da988aabae6927827dd5ea1ee0581c133fb0a0f729a5c189",
+      "rc": 0
+    },
+    "final-local-generate_author_schema.log": {
+      "command": [
+        "C:\\msys64\\ucrt64\\bin\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "tools/gameplay/gameplay_assembler/generate_author_schema.py",
+        "--check"
+      ],
+      "log": "check-final-local-generate_author_schema.log.log",
+      "sha256": "340898f7f79750fb6e0cf786990f6e2cafaf10baa26b962f1f575a957ae74c7e",
+      "rc": 0
+    },
+    "identity-candidate-debug": {
+      "command": [
+        "E:\\Cuexis-latest\\out\\build\\candidate-debug\\bin\\cuexis_judgement_tests.exe",
+        "rr_f132_identity_baseline",
+        "-s"
+      ],
+      "log": "check-identity-candidate-debug.log",
+      "sha256": "69807f74a80b7a8885e0954f724057354cdde23f6e3e28d75dc04d5922804f04",
+      "rc": 0
+    },
+    "identity-candidate-shared-debug": {
+      "command": [
+        "E:\\Cuexis-latest\\out\\build\\candidate-shared-debug\\bin\\cuexis_judgement_tests.exe",
+        "rr_f132_identity_baseline",
+        "-s"
+      ],
+      "log": "check-identity-candidate-shared-debug.log",
+      "sha256": "c76ff8f9c2158cacb5b0a5b7edfad3346f041fe7ce5fb5124a2303f01e32a5ce",
+      "rc": 0
+    }
+  },
+  "identity": [
+    {
+      "preset": "candidate-debug",
+      "graded": false,
+      "size": 3425,
+      "baseline": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/identity-baseline/identity-baseline.txt",
+      "binary_sha256": "79c5c0b389cb0f5b3afc42de5afe24329acfde339d918b65e1ea969d7ef7cbf9",
+      "hex_sha256": "84efa8707f26b36a6232602cf1e45ccb476a4a287137c8e9e955d7824cbc11a0",
+      "equal": true
+    },
+    {
+      "preset": "candidate-debug",
+      "graded": true,
+      "size": 3592,
+      "baseline": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/identity-baseline/identity-baseline.txt",
+      "binary_sha256": "3ad83503d10e357d7aa65669abb4b695f7b228da7c5f56d670608f8025ea51ee",
+      "hex_sha256": "d18e2c47e9bf9e8332cee8d2a0456cc141287f8242b1c56c53a7d32ee34a1f70",
+      "equal": true
+    },
+    {
+      "preset": "candidate-shared-debug",
+      "graded": false,
+      "size": 3425,
+      "baseline": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/identity-baseline/identity-baseline.txt",
+      "binary_sha256": "79c5c0b389cb0f5b3afc42de5afe24329acfde339d918b65e1ea969d7ef7cbf9",
+      "hex_sha256": "84efa8707f26b36a6232602cf1e45ccb476a4a287137c8e9e955d7824cbc11a0",
+      "equal": true
+    },
+    {
+      "preset": "candidate-shared-debug",
+      "graded": true,
+      "size": 3592,
+      "baseline": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/identity-baseline/identity-baseline.txt",
+      "binary_sha256": "3ad83503d10e357d7aa65669abb4b695f7b228da7c5f56d670608f8025ea51ee",
+      "hex_sha256": "d18e2c47e9bf9e8332cee8d2a0456cc141287f8242b1c56c53a7d32ee34a1f70",
+      "equal": true
+    }
+  ]
+}

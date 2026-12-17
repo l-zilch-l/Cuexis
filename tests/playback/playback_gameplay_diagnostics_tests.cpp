@@ -1,4 +1,6 @@
 #include "playback_gameplay_fixture.hpp"
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
 
 using namespace playback_gameplay_fixture;
 
@@ -127,7 +129,7 @@ TEST_CASE("Gameplay Entry metadata rejects incomplete closures before source pub
     const auto consume = [&](const json::Value& v, std::vector<std::byte> payload) {
         auto text = json::serialize(v);
         REQUIRE(text);
-        return playback::PlaybackSource::fromGameplayEntry(
+        return cuexis::playback::experimental::fromGameplayEntry(
             "entry-fixture", *text, std::move(payload), fixture.config, budget, graphBudget, {},
             *provider, playback::GameplayPrepareIntent::GameplayOnly);
     };
@@ -137,9 +139,10 @@ TEST_CASE("Gameplay Entry metadata rejects incomplete closures before source pub
     auto prepared = session.prepareLoad(std::move(*source), playback::PlaybackMode::ChartClock);
     REQUIRE(prepared);
     REQUIRE(session.commit(std::move(*prepared)));
-    auto receipt = session.advanceGameplay({20}, {20}, playback::RuntimeFrame{});
+    auto receipt = cuexis::playback::experimental::advanceGameplay(session, {20}, {20},
+                                                                   playback::RuntimeFrame{});
     REQUIRE(receipt);
-    auto result = session.queryGameplay();
+    auto result = cuexis::playback::experimental::queryGameplay(session);
     REQUIRE(result);
     auto score = result->score();
     REQUIRE(score);
@@ -287,14 +290,14 @@ TEST_CASE(
         std::optional<playback::GameplayResult> expected;
         for (unsigned carrier = 0; carrier < 3; ++carrier) {
             auto source =
-                carrier == 0 ? playback::PlaybackSource::fromCxcMemoryGameplayEntry(
+                carrier == 0 ? cuexis::playback::experimental::fromCxcMemoryGameplayEntry(
                                    *package.bytes, entryPath, fixture.config, metadataBudget,
                                    graphBudget, playback::GameplayPrepareIntent::GameplayOnly)
                 : carrier == 1
-                    ? playback::PlaybackSource::fromCxcFileGameplayEntry(
+                    ? cuexis::playback::experimental::fromCxcFileGameplayEntry(
                           directory.path / "package.cxc", entryPath, fixture.config, metadataBudget,
                           graphBudget, playback::GameplayPrepareIntent::GameplayOnly)
-                    : playback::PlaybackSource::fromFilesystemGameplayEntry(
+                    : cuexis::playback::experimental::fromFilesystemGameplayEntry(
                           directory.path / "generation", entryPath, fixture.config, metadataBudget,
                           graphBudget, playback::GameplayPrepareIntent::GameplayOnly);
             INFO((source ? "" : std::string{source.error().message()}));
@@ -305,9 +308,10 @@ TEST_CASE(
             REQUIRE(candidate);
             REQUIRE(session.commit(std::move(*candidate)));
             auto event = input();
-            REQUIRE(session.submitGameplay(std::span{&event, 1}));
-            REQUIRE(session.advanceGameplay({20}, {20}, {20, 0, 0}));
-            auto result = session.queryGameplay();
+            REQUIRE(cuexis::playback::experimental::submitGameplay(session, std::span{&event, 1}));
+            REQUIRE(
+                cuexis::playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 0}));
+            auto result = cuexis::playback::experimental::queryGameplay(session);
             REQUIRE(result);
             CHECK(result->score()->score == 2);
             CHECK(result->score()->hits == 1);
@@ -315,16 +319,16 @@ TEST_CASE(
                 CHECK(*expected->sameResult(*result));
             else
                 expected = *result;
-            auto archive = session.archiveGameplay();
+            auto archive = cuexis::playback::experimental::archiveGameplay(session);
             REQUIRE(archive);
-            auto replay = session.evaluateGameplayReplay(*archive);
+            auto replay = cuexis::playback::experimental::evaluateGameplayReplay(session, *archive);
             REQUIRE(replay);
             CHECK(replay->evidenceValid);
             CHECK(*result->sameResult(replay->result));
         }
         auto tinyBudget = metadataBudget;
         tinyBudget.maxBytes = 1;
-        auto budgetRejected = playback::PlaybackSource::fromCxcMemoryGameplayEntry(
+        auto budgetRejected = cuexis::playback::experimental::fromCxcMemoryGameplayEntry(
             *package.bytes, entryPath, fixture.config, tinyBudget, graphBudget,
             playback::GameplayPrepareIntent::GameplayOnly);
         REQUIRE_FALSE(budgetRejected);
@@ -336,12 +340,12 @@ TEST_CASE(
                 sourceFound = true;
             }
         CHECK(sourceFound);
-        CHECK_FALSE(playback::PlaybackSource::fromCxcMemoryGameplayEntry(
+        CHECK_FALSE(cuexis::playback::experimental::fromCxcMemoryGameplayEntry(
             *package.bytes, "wrong.packed", fixture.config, metadataBudget, graphBudget,
             playback::GameplayPrepareIntent::GameplayOnly));
         auto corrupt = *package.bytes;
         corrupt[corrupt.size() / 2] ^= std::byte{1};
-        CHECK_FALSE(playback::PlaybackSource::fromCxcMemoryGameplayEntry(
+        CHECK_FALSE(cuexis::playback::experimental::fromCxcMemoryGameplayEntry(
             std::move(corrupt), entryPath, fixture.config, metadataBudget, graphBudget,
             playback::GameplayPrepareIntent::GameplayOnly));
     }
@@ -380,12 +384,13 @@ TEST_CASE("Candidate FactBinding groups preserve partial commits without changin
     plain.load(control);
     const auto event = input();
     for (auto* session : {&grouped, &control}) {
-        REQUIRE(session->submitGameplay(std::span{&event, 1}));
-        REQUIRE(session->advanceGameplay({20}, {10}, {10, 0, 0}));
+        REQUIRE(cuexis::playback::experimental::submitGameplay(*session, std::span{&event, 1}));
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(*session, {20}, {10}, {10, 0, 0}));
     }
-    CHECK(*grouped.queryGameplay()->sameResult(*control.queryGameplay()));
+    CHECK(*cuexis::playback::experimental::queryGameplay(grouped)->sameResult(
+        *cuexis::playback::experimental::queryGameplay(control)));
     CHECK_FALSE(grouped.extractFrame({640, 480})->objects[0].visible);
-    auto sourceMap = grouped.queryGameplayPresentation();
+    auto sourceMap = cuexis::playback::experimental::queryGameplayPresentation(grouped);
     REQUIRE(sourceMap);
     REQUIRE(sourceMap->sources.size() == 1);
     CHECK_FALSE(sourceMap->sources[0].visible);
@@ -398,17 +403,20 @@ TEST_CASE("Candidate FactBinding groups preserve partial commits without changin
     CHECK(std::ranges::any_of(diagnostics->items(), [](const auto& d) {
         return d.code() == "presentation-target-missing";
     }));
-    REQUIRE(grouped.advanceGameplay({20}, {20}, {20, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(grouped, {20}, {20}, {20, 0, 0}));
     CHECK_FALSE(grouped.extractFrame({640, 480})->objects[0].visible);
-    CHECK(*grouped.gameplayState() == playback::GameplayState::Running);
-    REQUIRE(grouped.advanceGameplay({20}, {30}, {30, 0, 0}));
+    CHECK(*cuexis::playback::experimental::gameplayState(grouped) ==
+          playback::GameplayState::Running);
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(grouped, {20}, {30}, {30, 0, 0}));
     CHECK(grouped.extractFrame({640, 480})->objects[0].visible);
-    CHECK(grouped.queryGameplayPresentation()->sources.empty());
-    auto archive = grouped.archiveGameplay();
+    CHECK(cuexis::playback::experimental::queryGameplayPresentation(grouped)->sources.empty());
+    auto archive = cuexis::playback::experimental::archiveGameplay(grouped);
     REQUIRE(archive);
-    REQUIRE(grouped.seekGameplay(*archive, {20}, *archive->cutAt({20}), {}, {10}, {10, 0, 1}));
+    REQUIRE(cuexis::playback::experimental::seekGameplay(
+        grouped, *archive, {20}, *archive->cutAt({20}), {}, {10}, {10, 0, 1}));
     CHECK_FALSE(grouped.extractFrame({640, 480})->objects[0].visible);
-    CHECK(grouped.queryGameplayPresentation()->projectionScope != originalScope);
+    CHECK(cuexis::playback::experimental::queryGameplayPresentation(grouped)->projectionScope !=
+          originalScope);
     CHECK(sourceMap->sources.size() == 1); // Owning old map remains valid.
     auto laterOne = one;
     laterOne.start = {20};
@@ -419,10 +427,10 @@ TEST_CASE("Candidate FactBinding groups preserve partial commits without changin
     f.config.bindings = {laterOne, earlyMissing};
     playback::PlaybackSession later;
     f.load(later);
-    REQUIRE(later.submitGameplay(std::span{&event, 1}));
-    REQUIRE(later.advanceGameplay({20}, {0}, {0, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::submitGameplay(later, std::span{&event, 1}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(later, {20}, {0}, {0, 0, 0}));
     CHECK(later.extractFrame({640, 480})->objects[0].visible);
-    REQUIRE(later.advanceGameplay({20}, {20}, {20, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(later, {20}, {20}, {20, 0, 0}));
     CHECK_FALSE(later.extractFrame({640, 480})->objects[0].visible);
     f.config.bindings = {one, two};
     f.config.bindings[0].groupMembers.push_back("missing.binding");
@@ -444,10 +452,11 @@ TEST_CASE("Candidate FactBinding groups preserve partial commits without changin
 
     playback::PlaybackSession all;
     f.load(all);
-    REQUIRE(all.submitGameplay(std::span{&event, 1}));
-    REQUIRE(all.advanceGameplay({20}, {20}, {20, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::submitGameplay(all, std::span{&event, 1}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(all, {20}, {20}, {20, 0, 0}));
     CHECK(all.extractFrame({640, 480})->objects[0].visible);
-    CHECK(*all.queryGameplay()->sameResult(*control.queryGameplay()));
+    CHECK(*cuexis::playback::experimental::queryGameplay(all)->sameResult(
+        *cuexis::playback::experimental::queryGameplay(control)));
 }
 
 TEST_CASE("Candidate capability four-state query is readonly and requires matching actual commit",
@@ -455,46 +464,52 @@ TEST_CASE("Candidate capability four-state query is readonly and requires matchi
     TestContent f;
     playback::PlaybackSession session;
     const auto cap = "cuexis.gameplay.t4-k4.v1";
-    auto unknown = session.queryGameplayCapability("unknown", "1", &f.config);
+    auto unknown =
+        cuexis::playback::experimental::queryGameplayCapability(session, "unknown", "1", &f.config);
     REQUIRE(unknown);
     CHECK(unknown->state == playback::GameplayCapabilityState::Unknown);
     CHECK(unknown->diagnostic->code() == "capability.unknown");
-    auto revision = session.queryGameplayCapability(cap, "2", &f.config);
+    auto revision =
+        cuexis::playback::experimental::queryGameplayCapability(session, cap, "2", &f.config);
     REQUIRE(revision);
     CHECK(revision->diagnostic->code() == "capability.revision_mismatch");
-    CHECK(session.queryGameplayCapability(cap, "1")->state ==
+    CHECK(cuexis::playback::experimental::queryGameplayCapability(session, cap, "1")->state ==
           playback::GameplayCapabilityState::Disabled);
-    auto pending = session.queryGameplayCapability(cap, "1", &f.config);
+    auto pending =
+        cuexis::playback::experimental::queryGameplayCapability(session, cap, "1", &f.config);
     REQUIRE(pending);
     CHECK(pending->state == playback::GameplayCapabilityState::Insufficient);
     CHECK(pending->diagnostic->code() == "capability.budget_insufficient");
-    auto prepared = session.prepareGameplayLoad(presentation(), playback::PlaybackMode::ChartClock,
-                                                f.content());
+    auto prepared = cuexis::playback::experimental::prepareGameplayLoad(
+        session, presentation(), playback::PlaybackMode::ChartClock, f.content());
     REQUIRE(prepared);
-    CHECK(session.queryGameplayCapability(cap, "1", &f.config)->state ==
-          playback::GameplayCapabilityState::Insufficient);
+    CHECK(cuexis::playback::experimental::queryGameplayCapability(session, cap, "1", &f.config)
+              ->state == playback::GameplayCapabilityState::Insufficient);
     REQUIRE(session.commit(std::move(*prepared)));
-    auto ready = session.queryGameplayCapability(cap, "1", &f.config);
+    auto ready =
+        cuexis::playback::experimental::queryGameplayCapability(session, cap, "1", &f.config);
     REQUIRE(ready);
     CHECK(ready->state == playback::GameplayCapabilityState::Available);
     CHECK_FALSE(ready->diagnostic);
     auto changed = f.config;
     changed.calibration = "another.calibration";
-    CHECK(session.queryGameplayCapability(cap, "1", &changed)->state ==
-          playback::GameplayCapabilityState::Insufficient);
+    CHECK(cuexis::playback::experimental::queryGameplayCapability(session, cap, "1", &changed)
+              ->state == playback::GameplayCapabilityState::Insufficient);
     changed.enabledCapabilities.clear();
-    CHECK(session.queryGameplayCapability(cap, "1", &changed)->state ==
-          playback::GameplayCapabilityState::Disabled);
-    auto reload = session.prepareGameplayReload(presentation(), f.content(),
-                                                playback::ReloadPolicy::KeepChartTime);
+    CHECK(cuexis::playback::experimental::queryGameplayCapability(session, cap, "1", &changed)
+              ->state == playback::GameplayCapabilityState::Disabled);
+    auto reload = cuexis::playback::experimental::prepareGameplayReload(
+        session, presentation(), f.content(), playback::ReloadPolicy::KeepChartTime);
     REQUIRE(reload);
-    CHECK(session.queryGameplayCapability(cap, "1")->state ==
+    CHECK(cuexis::playback::experimental::queryGameplayCapability(session, cap, "1")->state ==
           playback::GameplayCapabilityState::Available);
     REQUIRE(session.commit(std::move(*reload))); // Readonly query did not invalidate generation.
-    REQUIRE(session.controlGameplay(playback::GameplayControl::Pause));
-    CHECK(session.queryGameplayCapability(cap, "1")->state ==
+    REQUIRE(
+        cuexis::playback::experimental::controlGameplay(session, playback::GameplayControl::Pause));
+    CHECK(cuexis::playback::experimental::queryGameplayCapability(session, cap, "1")->state ==
           playback::GameplayCapabilityState::Available);
-    CHECK(*session.gameplayState() == playback::GameplayState::Paused);
+    CHECK(*cuexis::playback::experimental::gameplayState(session) ==
+          playback::GameplayState::Paused);
 }
 
 TEST_CASE(
@@ -524,13 +539,13 @@ TEST_CASE(
     auto provider = cuexis::content::MemoryContentProvider::create({});
     REQUIRE(provider);
     playback::PlaybackSession packedSession, graphSession;
-    auto packedSource = playback::PlaybackSource::fromGameplayPacked(
+    auto packedSource = cuexis::playback::experimental::fromGameplayPacked(
         "hold", "compiled/main.packed", f.packed(), f.config, {}, *provider,
         playback::GameplayPrepareIntent::GameplayOnly);
     REQUIRE(packedSource);
     std::vector<std::byte> graphBytes(graph->size());
     std::memcpy(graphBytes.data(), graph->data(), graph->size());
-    auto graphSource = playback::PlaybackSource::fromGameplayGraph(
+    auto graphSource = cuexis::playback::experimental::fromGameplayGraph(
         "hold", "compiled/main.graph", std::move(graphBytes), f.config,
         {131072, 64, 8192, 16384, 8192, 8192, 65536}, {}, *provider,
         playback::GameplayPrepareIntent::GameplayOnly);
@@ -566,13 +581,13 @@ TEST_CASE(
     auto oracle = scanReference(immutable->capsule.gameplay, immutable->configuration, observations,
                                 Tick{1100});
     for (auto* session : {&packedSession, &graphSession}) {
-        REQUIRE(session->submitGameplay(events));
-        auto pending = session->snapshotGameplay();
+        REQUIRE(cuexis::playback::experimental::submitGameplay(*session, events));
+        auto pending = cuexis::playback::experimental::snapshotGameplay(*session);
         REQUIRE(pending);
-        REQUIRE(session->advanceGameplay({900}, {7}, {0, 0, 0}));
-        CHECK(*session->queryGameplay()->factCount() == 0);
-        REQUIRE(session->advanceGameplay({1100}, {14}, {0, 0, 0}));
-        auto result = session->queryGameplay();
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(*session, {900}, {7}, {0, 0, 0}));
+        CHECK(*cuexis::playback::experimental::queryGameplay(*session)->factCount() == 0);
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(*session, {1100}, {14}, {0, 0, 0}));
+        auto result = cuexis::playback::experimental::queryGameplay(*session);
         REQUIRE(result);
         const auto score = *result->score();
         CHECK(score.score == 10);
@@ -587,22 +602,26 @@ TEST_CASE(
         CHECK(actual.ownership == oracle.ownership);
         CHECK(actual.observers == oracle.observers);
         CHECK(actual.receipts == oracle.receipts);
-        auto archive = session->archiveGameplay();
+        auto archive = cuexis::playback::experimental::archiveGameplay(*session);
         REQUIRE(archive);
-        auto replay = session->evaluateGameplayReplay(*archive);
+        auto replay = cuexis::playback::experimental::evaluateGameplayReplay(*session, *archive);
         REQUIRE(replay);
         CHECK(replay->evidenceValid);
         CHECK(*result->sameResult(replay->result));
-        auto checkpoint = session->checkpointGameplay(*archive, {1100});
+        auto checkpoint =
+            cuexis::playback::experimental::checkpointGameplay(*session, *archive, {1100});
         REQUIRE(checkpoint);
-        REQUIRE(session->seekGameplay(*archive, {1100}, *archive->cutAt({1100}),
-                                      std::span{&*checkpoint, 1}, {14}, {0, 0, 1}));
-        CHECK(*result->sameResult(*session->queryGameplay()));
-        REQUIRE(session->restoreGameplay(*pending, {0}, {0, 0, 2}));
-        REQUIRE(session->advanceGameplay({1100}, {14}, {0, 0, 2}));
-        CHECK(*result->sameResult(*session->queryGameplay()));
+        REQUIRE(cuexis::playback::experimental::seekGameplay(
+            *session, *archive, {1100}, *archive->cutAt({1100}), std::span{&*checkpoint, 1}, {14},
+            {0, 0, 1}));
+        CHECK(*result->sameResult(*cuexis::playback::experimental::queryGameplay(*session)));
+        REQUIRE(
+            cuexis::playback::experimental::restoreGameplay(*session, *pending, {0}, {0, 0, 2}));
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(*session, {1100}, {14}, {0, 0, 2}));
+        CHECK(*result->sameResult(*cuexis::playback::experimental::queryGameplay(*session)));
     }
-    CHECK(*packedSession.queryGameplay()->sameResult(*graphSession.queryGameplay()));
+    CHECK(*cuexis::playback::experimental::queryGameplay(packedSession)
+               ->sameResult(*cuexis::playback::experimental::queryGameplay(graphSession)));
 }
 
 TEST_CASE("Candidate unknown capability first diagnostic is independent of declaration order",
@@ -698,12 +717,13 @@ TEST_CASE("Candidate diagnostic failure matches full kernel Result and AdvanceRe
     playback::PlaybackSession session;
     fixture.load(session);
     const auto event = input();
-    REQUIRE(session.submitGameplay(std::span{&event, 1}));
-    const auto failed = session.advanceGameplay({20}, {20}, {20, 0, 0});
+    REQUIRE(cuexis::playback::experimental::submitGameplay(session, std::span{&event, 1}));
+    const auto failed =
+        cuexis::playback::experimental::advanceGameplay(session, {20}, {20}, {20, 0, 0});
     REQUIRE_FALSE(failed);
-    const auto result = session.queryGameplay();
+    const auto result = cuexis::playback::experimental::queryGameplay(session);
     REQUIRE(result);
-    const auto receipt = session.gameplayAdvanceReceipt();
+    const auto receipt = cuexis::playback::experimental::gameplayAdvanceReceipt(session);
     REQUIRE(receipt);
     REQUIRE(receipt->error);
     const auto* stored = playback::detail::GameplayAccess::result(*result);
@@ -719,9 +739,10 @@ TEST_CASE("Candidate diagnostic failure matches full kernel Result and AdvanceRe
     REQUIRE(kernel.failedTick);
     REQUIRE(receipt->failedTick);
     CHECK(receipt->failedTick->value == kernel.failedTick->value());
-    const auto archive = session.archiveGameplay();
+    const auto archive = cuexis::playback::experimental::archiveGameplay(session);
     REQUIRE(archive);
-    const auto evaluation = session.evaluateGameplayReplay(*archive);
+    const auto evaluation =
+        cuexis::playback::experimental::evaluateGameplayReplay(session, *archive);
     REQUIRE(evaluation);
     CHECK(evaluation->evidenceValid);
     REQUIRE(result->sameResult(evaluation->result));

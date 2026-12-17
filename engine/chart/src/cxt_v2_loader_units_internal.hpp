@@ -168,6 +168,10 @@ void rejectUnknown(const Value::Object& value, std::initializer_list<std::string
                                       std::string_view id, core::Diagnostics& diagnostics,
                                       std::string_view path) -> bool;
 
+[[nodiscard]] auto expandCoreModule(const Module& module, const CxtV2Invocation& invocation,
+                                    const ChartLimits& limits, core::Diagnostics diagnostics)
+    -> CxtV2ExpansionResult;
+
 [[nodiscard]] auto parseModule(const Value& root, core::Diagnostics& diagnostics,
                                const ChartLimits& limits) -> std::optional<Module>;
 

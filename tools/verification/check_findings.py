@@ -14,7 +14,8 @@ import subprocess
 from typing import NamedTuple
 
 
-REGISTER = Path("docs/stage_plans/active/stage-07-rr/findings.md")
+REGISTER = Path("docs/stage_plans/completed/stage-07-rr/findings.md")
+PRE_ARCHIVE_REGISTER = Path("docs/stage_plans/active/stage-07-rr/findings.md")
 MARKER = "<!-- cuexis-findings: definitions -->"
 COLUMNS = ("ID", "原始发现", "原始依据", "核验状态", "处置状态", "责任/任务", "当前处置依据")
 LEGACY_SECTIONS = {"1", "2.1", "2.2", "2.3", "2.4", "2.5", "3", "6",
@@ -306,7 +307,16 @@ def check_repository(root: Path, base_ref: str | None = None) -> tuple[list[tupl
         if not selected or selected.startswith("-"):
             raise ValueError("base revision is empty or an option")
         revision = git(root, "rev-parse", "--verify", selected + "^{commit}").strip()
-        old = git(root, "show", f"{revision}:{REGISTER.as_posix()}")
+        # Compare the same register across its archive move, even on a PR based on pre-RR master.
+        paths = git(root, "ls-tree", "-r", "--name-only", revision, "--",
+                    REGISTER.as_posix(), PRE_ARCHIVE_REGISTER.as_posix()).splitlines()
+        if len(paths) != 1:
+            raise ValueError("expected exactly one RR register in the trusted revision")
+        old = git(root, "show", f"{revision}:{paths[0]}")
+        if paths[0] == PRE_ARCHIVE_REGISTER.as_posix():
+            # Sibling plans stayed in active/. Links further up the tree and links
+            # inside the archived plan keep their exact original spelling.
+            old = re.sub(r"(?<=\]\()\.\./(?!\.\./)", "../../active/", old)
         if any(line.strip() == MARKER for line in visible_lines(old)):
             baseline, issues = parse_register(old)
         else:

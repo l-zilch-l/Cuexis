@@ -30,10 +30,11 @@
 namespace cuexis::playback::detail {
 
 auto preparePresentation(const chart::ChartRuntime& chartRuntime,
-                         assets::ResourceManager* resourceManager, bool rejectLegacy)
+                         assets::ResourceManager* resourceManager, bool rejectLegacy,
+                         std::span<const std::string> compiledMaterials)
     -> core::Result<std::optional<PreparedPresentation>> {
     try {
-        auto requiredResult = collectRequiredResources(chartRuntime);
+        auto requiredResult = collectRequiredResources(chartRuntime, compiledMaterials);
         if (!requiredResult) {
             return core::unexpected(std::move(requiredResult.error()));
         }

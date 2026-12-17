@@ -1,3 +1,3 @@
 #pragma once
 #include <string_view>
-inline constexpr std::string_view kAuthorInlineSchema = R"schema(@CUEXIS_INLINE_SCHEMA@)schema";
+inline constexpr std::string_view kAuthorInlineSchema = @CUEXIS_INLINE_SCHEMA_LITERALS@;

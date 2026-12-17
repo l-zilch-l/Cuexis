@@ -1,0 +1,61 @@
+{
+  "base_head": "22fe33f339a9b8599a709180afabda19baea13ab",
+  "scope": "2026-12-17 Windows, uncommitted ordinary Player reload error page, no stage acceptance",
+  "owner_original": {
+    "session": "20261217-144002-161645",
+    "binary_sha256": "11ca2af6cf8ed9ed3916ff58cda4f9dc252c45bd267220de29c262964aecf0a8",
+    "latest": {
+      "1": "通过",
+      "2": "异常",
+      "3": "异常",
+      "4": "异常",
+      "5": "通过",
+      "6": "通过"
+    },
+    "decisions": {
+      "2": "前台输入符合预期，最小化后不占用 F5。",
+      "3": "无效包时旧画面误导，需要错误页。新版待 owner 单项复核。",
+      "4": "owner 接受切换默认音频输出时的短暂停顿，未观察到丢帧。"
+    }
+  },
+  "worktree_sha256": {
+    "app/player/src/player_app.cpp": "d9e32c7fc026e9d8f30f063506fef15a8e55d591b13d3c5eb4c889d5bf7d56eb",
+    "app/player/src/player_control.hpp": "57bf041ad45d22537fba8fb7abb810d568a9b7ddd6266d5dc10094ad82a5575a",
+    "app/player/src/player_control_frame_loop.cpp": "4aaaadb26fe537f9e1546b7443e777ba69bb1b57bf770f3322b3b0c21cd0182d",
+    "app/player/src/player_startup_shell.cpp": "a6d1063e9a72fcf9d922be2657f253657b9b7a26b1230cc35b7dd15553cb2520",
+    "app/player/src/player_startup_shell.hpp": "f09798f9c7e323719fa25514bbfc2c4c1cd7cd90de3559bcb6f757b4a13d959a",
+    "tests/player/CMakeLists.txt": "72d163b6f88e18a07ab4112ccffe11d4656c6665e738bbb76fe7512a3fe5538f",
+    "tests/player/run_player_startup.cmake": "0daaf998c33f152d781034ab3b481ee7e1bf2edb1094b48f77961c65d86be472"
+  },
+  "candidate_static_debug": {
+    "player_sha256": "7501b515d7f1f2849c16a8b557a4cc629b5e5c2a7b3dc334d076468139ed53bb",
+    "selected_tests": "20/20 including missing source with Esc, invalid CXC twice with recovery and F506",
+    "log": "reload-ctest.log"
+  },
+  "candidate_shared_debug": {
+    "player_sha256": "c486b9063150128ad25b14b753e320b5a3dff82ea630b23463049572a5619f0b",
+    "selected_tests": "2/2 missing source with Esc and repeated invalid CXC with recovery",
+    "log": "reload-shared-ctest.log"
+  },
+  "audio_probe": {
+    "scope": "Candidate Static Debug, disposable A.cxc copied to rr-reload-test.cxc, invalid adjacent .invalid bytes, SDL_AUDIO_DRIVER=dummy. First error page captured from the Player client area only. Not a physical audio test.",
+    "input_sha256": "779a0f6631d3f4919f519bdadf36381ecc365a9af846b4093d59eafdfc723e57",
+    "command": "cuexis_player.exe --cxc rr-reload-test.cxc --mode audio",
+    "hooks": {
+      "CUEXIS_PLAYER_TEST_RELOAD_AFTER_FRAMES": 5,
+      "CUEXIS_PLAYER_TEST_RELOAD_INVALID_CXC": 1,
+      "CUEXIS_PLAYER_TEST_AUTORELOAD_FRAMES": 80
+    },
+    "error_pages": 2,
+    "recovered": "paused at 0 ms, queue 0 frames",
+    "exit": 0
+  },
+  "files_sha256": {
+    "invalid-cxc-audio.log": "bf1a5b5507d331f49d8ed2eae548888ee98c911901d8bfdd4282958e7e142ab2",
+    "invalid-cxc.png": "9dd5e8d82f8fcf0a4a7c95ca9ea6b8a61ff09a0ff881fde8ce2683e9c9606a06",
+    "owner-device.zip": "0c30ba0f32fe0f1b50b8e19fe3c78ef8fbef7b1464134c94db60a22f29279327",
+    "pre-device-docs.zip": "2c52d5c838618c41856a14ece9e29cc8ec56898474d3c297713a43c5c0c31bd5",
+    "reload-ctest.log": "e205373e368434cf105b679fba3f7d6a0bfd2df41d96d25fefc74240a0fa6ab7",
+    "reload-shared-ctest.log": "21607af558d89322c14574c4c7acdbe834b4d56a6471d6e21c3fc9daa50428ca"
+  }
+}

@@ -87,9 +87,15 @@ jobs:
         shell: msys2 {0}
         run: cmake --build --preset ${{ matrix.preset }} --clean-first
 
+      - name: Set up software OpenGL
+        uses: ./.github/actions/windows-opengl
+
       - name: Test
         shell: msys2 {0}
-        run: ctest --preset ${{ matrix.preset }} --no-tests=error
+        run: |
+          # The MSYS2 shell can reset the runner PATH. Keep the WGL dependency visible.
+          export PATH="$(dirname "$(cygpath -u "$SDL_OPENGL_LIBRARY")"):$PATH"
+          ctest --preset ${{ matrix.preset }} --no-tests=error
 
       - name: Build and test optional media tools
         if: matrix.preset == 'release'
@@ -101,6 +107,7 @@ jobs:
             -DCMAKE_MAKE_PROGRAM=ninja \
             -DVCPKG_TARGET_TRIPLET=x64-mingw-dynamic
           cmake --build --preset debug-media-tools
+          export PATH="$(dirname "$(cygpath -u "$SDL_OPENGL_LIBRARY")"):$PATH"
           ctest --preset debug-media-tools --no-tests=error
 
       - name: Verify architecture

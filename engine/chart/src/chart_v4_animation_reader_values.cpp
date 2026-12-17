@@ -21,14 +21,21 @@ namespace cuexis::chart::detail {
 
 namespace {
 
-[[nodiscard]] auto knownAnimationProperties() noexcept -> const std::array<std::string_view, 9>& {
+[[nodiscard]] auto
+knownAnimationProperties(AnimationAuthorSyntax syntax = AnimationAuthorSyntax::v4) noexcept
+    -> const std::array<std::string_view, 9>& {
     static constexpr std::array values{
         std::string_view{"material.opacity"},     std::string_view{"material.tint"},
         std::string_view{"render.material"},      std::string_view{"render.visible"},
         std::string_view{"transform.position.x"}, std::string_view{"transform.position.y"},
         std::string_view{"transform.position.z"}, std::string_view{"transform.rotation"},
         std::string_view{"transform.scale"}};
-    return values;
+    static constexpr auto v5Values = [] {
+        auto result = values;
+        result[0] = "render.alpha";
+        return result;
+    }();
+    return syntax == AnimationAuthorSyntax::v5 ? v5Values : values;
 }
 } // namespace
 
@@ -221,6 +228,24 @@ namespace {
     return std::nullopt;
 }
 
+auto readAuthorAlphaByte(const json::Reader& reader, core::Diagnostics& diagnostics,
+                         std::string_view diagnosticCode) -> std::optional<std::uint8_t> {
+    const auto integer = reader.readInt64();
+    if (!integer || *integer < 0 || *integer > 255) {
+        addV4Error(diagnostics, std::string{diagnosticCode},
+                   "render.alpha must be an exact integer in [0,255]",
+                   std::string{reader.fieldPath()});
+        return std::nullopt;
+    }
+    return static_cast<std::uint8_t>(*integer);
+}
+
+auto readAuthorAlpha(const json::Reader& reader, core::Diagnostics& diagnostics,
+                     std::string_view diagnosticCode) -> std::optional<double> {
+    const auto alpha = readAuthorAlphaByte(reader, diagnostics, diagnosticCode);
+    return alpha ? std::optional<double>{static_cast<double>(*alpha) / 255.0} : std::nullopt;
+}
+
 [[nodiscard]] auto readAnimationValue(const json::Reader& reader, AnimationProperty property,
                                       core::Diagnostics& diagnostics)
     -> std::optional<AnimationValue> {
@@ -281,7 +306,8 @@ namespace {
 }
 
 [[nodiscard]] auto readPropertyMask(const json::Reader& reader, const ChartLimits& limits,
-                                    core::Diagnostics& diagnostics) -> std::optional<PropertyMask> {
+                                    core::Diagnostics& diagnostics, AnimationAuthorSyntax syntax)
+    -> std::optional<PropertyMask> {
     constexpr std::array fields{std::string_view{"properties"}, std::string_view{"prefixes"}};
     if (reader.readObject() == nullptr) {
         return std::nullopt;
@@ -303,6 +329,14 @@ namespace {
                    std::string{reader.fieldPath()});
         return std::nullopt;
     }
+    if (properties->empty() && prefixes->empty() && syntax == AnimationAuthorSyntax::v5) {
+        PropertyMask all;
+        for (auto p : knownAnimationProperties(syntax)) {
+            all.properties.emplace_back(p == "render.alpha" ? "material.opacity" : p);
+        }
+        std::ranges::sort(all.properties);
+        return all;
+    }
     if (properties->empty() && prefixes->empty()) {
         addV4Error(diagnostics, "chart.animation.mask_conflict",
                    "Property mask must select at least one known property",
@@ -323,8 +357,8 @@ namespace {
             valid = false;
             continue;
         }
-        if (std::ranges::find(knownAnimationProperties(), *value) ==
-            knownAnimationProperties().end()) {
+        if (std::ranges::find(knownAnimationProperties(syntax), *value) ==
+            knownAnimationProperties(syntax).end()) {
             addV4Error(diagnostics, "chart.animation.mask_conflict",
                        "Property mask contains an unknown property",
                        std::string{element->fieldPath()});
@@ -352,9 +386,9 @@ namespace {
             valid = false;
             continue;
         }
-        if (!std::ranges::any_of(knownAnimationProperties(), [value](std::string_view property) {
-                return property.starts_with(*value);
-            })) {
+        if (!std::ranges::any_of(
+                knownAnimationProperties(syntax),
+                [value](std::string_view property) { return property.starts_with(*value); })) {
             addV4Error(diagnostics, "chart.animation.mask_conflict",
                        "Property mask prefix does not match a known property",
                        std::string{element->fieldPath()});
@@ -392,6 +426,20 @@ namespace {
     }
     if (!valid) {
         return std::nullopt;
+    }
+    if (syntax == AnimationAuthorSyntax::v5) {
+        // Expand in the author's vocabulary. Mapping first would make render. miss alpha
+        // and material. incorrectly select it.
+        for (const auto property : knownAnimationProperties(syntax)) {
+            if (std::ranges::any_of(result.prefixes, [property](std::string_view prefix) {
+                    return property.starts_with(prefix);
+                })) {
+                result.properties.emplace_back(property);
+            }
+        }
+        result.prefixes.clear();
+        std::ranges::replace(result.properties, std::string{"render.alpha"},
+                             std::string{"material.opacity"});
     }
     std::ranges::sort(result.properties);
     std::ranges::sort(result.prefixes);

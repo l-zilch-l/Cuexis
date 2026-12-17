@@ -1,14 +1,12 @@
 #pragma once
 
 #include <array>
+#include <cuexis/judgement/advance.hpp>
 #include <cuexis/judgement/kernel_types.hpp>
+#include <cuexis/judgement/runtime_input.hpp>
+#include <optional>
 
 namespace cuexis::judgement {
-struct CanonicalInput final {
-    CanonicalObservationKey key;
-    IngressSequence sequence;
-    friend auto operator==(const CanonicalInput&, const CanonicalInput&) -> bool = default;
-};
 struct MatcherSnapshot final {
     std::vector<std::uint64_t> states;
     bool epsilonAttempted;
@@ -31,6 +29,9 @@ struct ReplayRecord final {
     bool controlDrain{};
 };
 struct SnapshotDTO final {
+    //  A safe empty carrier for callers that inspect a v3 in-memory payload through the legacy
+    //  accessor. It never represents a recoverable legacy state and the codec still rejects v3.
+    [[nodiscard]] static auto empty() -> const SnapshotDTO&;
     KernelProjection kernel;
     std::vector<MatcherSnapshot> matchers;
     std::vector<HeadContactOwnership> coverageHistory;
@@ -44,6 +45,8 @@ struct SnapshotDTO final {
 struct RecoveryInputs final {
     SessionConfiguration configuration;
     PreparedGameplay prepared;
+    //  v3 same-run recovery carries the bound key; legacy recovery leaves this empty.
+    std::optional<RunKey> run{};
 };
 
 struct ReplayData final {

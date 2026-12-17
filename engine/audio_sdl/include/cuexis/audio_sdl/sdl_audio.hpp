@@ -36,6 +36,8 @@ struct PlaybackDeviceTarget final {
 
 class CUEXIS_AUDIO_SDL_API SdlAudioSubsystem final {
   public:
+    // Use, move and destroy a live subsystem on its creating thread. Moving or destroying
+    // a nonempty handle on another thread calls std::terminate().
     [[nodiscard]] static auto create() -> core::Result<SdlAudioSubsystem>;
     // Current-process playback devices. instanceId is valid only until the next enumeration.
     [[nodiscard]] auto enumeratePlaybackDevices() const
@@ -63,6 +65,8 @@ struct PresentedClockObservation final {
 };
 class CUEXIS_AUDIO_SDL_API SdlAudioTransport final : public audio::IAudioTransport {
   public:
+    // Mutate, move and destroy a live transport on its creating thread. Moving or destroying
+    // a nonempty transport on another thread calls std::terminate().
     [[nodiscard]] static auto create(SdlAudioSubsystem& subsystem, audio::AudioClipStore& store,
                                      const audio::ValidatedAudioConfig& config)
         -> core::Result<SdlAudioTransport>;
@@ -86,6 +90,9 @@ class CUEXIS_AUDIO_SDL_API SdlAudioTransport final : public audio::IAudioTranspo
     [[nodiscard]] auto seekMs(double positionMs) -> core::Result<void> override;
     [[nodiscard]] auto unload() -> core::Result<void> override;
     [[nodiscard]] auto service() -> core::Result<void> override;
+    // Concurrent snapshot and settings reads try up to eight times without waiting.
+    // If every read races with publication they return an empty observation or settings.
+    // Empty also describes an unloaded transport. It is not a valid HostClock submission.
     [[nodiscard]] audio::AudioClockSnapshot snapshot() const noexcept override;
     [[nodiscard]] audio::AudioMetricsSnapshot metrics() const noexcept override;
     [[nodiscard]] audio::EffectiveAudioSettings effectiveSettings() const noexcept override;

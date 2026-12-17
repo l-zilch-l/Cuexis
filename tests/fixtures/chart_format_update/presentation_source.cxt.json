@@ -1,0 +1,92 @@
+{
+  "format": "cuexis.animation-template",
+  "version": 2,
+  "moduleId": "import.one",
+  "moduleKind": "animation",
+  "metadata": {},
+  "parameters": [],
+  "prototypes": [],
+  "patterns": [],
+  "animations": [
+    {
+      "id": "unused",
+      "application": {
+        "coordinateSpace": "local",
+        "blendMode": "override",
+        "iterations": 1,
+        "fillMode": "none"
+      },
+      "clip": {
+        "version": 2,
+        "durationBeats": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "tracks": [],
+        "stepTracks": [
+          {
+            "property": "render.material",
+            "steps": [
+              {
+                "beat": {
+                  "numerator": 0,
+                  "denominator": 1
+                },
+                "value": {
+                  "domain": "asset",
+                  "id": "material.unused"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "alpha.export",
+      "application": {
+        "coordinateSpace": "local",
+        "blendMode": "override",
+        "iterations": 2,
+        "fillMode": "hold"
+      },
+      "clip": {
+        "version": 2,
+        "durationBeats": {
+          "numerator": 1,
+          "denominator": 1
+        },
+        "tracks": [
+          {
+            "property": "render.alpha",
+            "segments": [
+              {
+                "startBeat": {
+                  "numerator": 0,
+                  "denominator": 1
+                },
+                "durationBeats": {
+                  "numerator": 1,
+                  "denominator": 1
+                },
+                "startValue": 128,
+                "endValue": 255,
+                "startSlope": 1,
+                "endSlope": 0.5
+              }
+            ]
+          }
+        ],
+        "stepTracks": []
+      }
+    }
+  ],
+  "exports": [
+    {
+      "kind": "animation",
+      "id": "alpha.export"
+    }
+  ],
+  "requiredExtensions": [],
+  "extensions": {}
+}

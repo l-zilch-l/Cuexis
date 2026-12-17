@@ -1,3 +1,7 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "../../app/execution_host/session_worker.hpp"
 #include "../rpa/execution_fixture.hpp"
 #include <atomic>
@@ -41,7 +45,8 @@ TEST_CASE("PD SDK Seek transfers the accepted ID floor without retaining old res
     fixture.load(session);
     const GameplayExecutionContext first{1, 1, 1};
     const SchedulingProfile profile{1000, 100, 2, "", true};
-    REQUIRE(session.beginRealtimeGameplay(profile, mapping, first, "pd.seek"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(session, profile, mapping, first,
+                                                                  "pd.seek"));
     ClockObservation clock{};
     clock.monotonicDomain = "pd.seek";
     clock.segment = clock.publicationSequence = 1;
@@ -49,39 +54,47 @@ TEST_CASE("PD SDK Seek transfers the accepted ID floor without retaining old res
     clock.source = clock.presented = ClockFramePosition{20, 1000000};
     clock.playback = ClockPlaybackState::Playing;
     clock.quality = ClockQuality::Exact;
-    REQUIRE(session.deliverGameplayCapture({first, 0, GameplayCapturePrefix{{20}}}, clock, 0));
+    REQUIRE(cuexis::playback::experimental::deliverGameplayCapture(
+        session, {first, 0, GameplayCapturePrefix{{20}}}, clock, 0));
     // Keep a terminal result unacknowledged: successful Seek ends the old execution instance.
-    const auto original = session.requestGameplayAdvance({first, 7, 0, {20}}, clock, 0);
+    const auto original = cuexis::playback::experimental::requestGameplayAdvance(
+        session, {first, 7, 0, {20}}, clock, 0);
     REQUIRE(original);
     REQUIRE(original->disposition == GameplayAdvanceDisposition::Executed);
     const auto before = HostCoordinationAccess::advanceRetention(session);
     REQUIRE(before);
     CHECK(before->lastAcceptedId == 7);
     CHECK_FALSE(before->reclaimedThrough);
-    REQUIRE_FALSE(session.seekGameplay(GameplayReplay{}, {20}, {20}, {0.02, 0, 1}));
-    REQUIRE(session.queryGameplayAdvance(7));
-    const auto archive = session.archiveGameplay();
+    REQUIRE_FALSE(cuexis::playback::experimental::seekGameplay(session, GameplayReplay{}, {20},
+                                                               {20}, {0.02, 0, 1}));
+    REQUIRE(cuexis::playback::experimental::queryGameplayAdvance(session, 7));
+    const auto archive = cuexis::playback::experimental::archiveGameplay(session);
     REQUIRE(archive);
-    REQUIRE(session.seekGameplay(*archive, {20}, {20}, {0.02, 0, 1}));
+    REQUIRE(
+        cuexis::playback::experimental::seekGameplay(session, *archive, {20}, {20}, {0.02, 0, 1}));
     const GameplayExecutionContext next{1, 2, 2};
-    REQUIRE(session.beginRealtimeGameplay(profile, mapping, next, "pd.seek"));
+    REQUIRE(cuexis::playback::experimental::beginRealtimeGameplay(session, profile, mapping, next,
+                                                                  "pd.seek"));
     const auto after = HostCoordinationAccess::advanceRetention(session);
     REQUIRE(after);
     CHECK(after->identityContext == next);
     CHECK(after->lastAcceptedId == 7);
     CHECK(after->reclaimedThrough == 7);
     clock.segment = 2;
-    const auto old = session.requestGameplayAdvance({next, 7, 0, {20}}, clock, 2000);
+    const auto old = cuexis::playback::experimental::requestGameplayAdvance(
+        session, {next, 7, 0, {20}}, clock, 2000);
     REQUIRE_FALSE(old);
     CHECK(old.error().code() == "host.rpa.request_retired");
-    REQUIRE(session.retireGameplayAdvance(7));
-    REQUIRE(session.retireGameplayAdvance(7));
-    REQUIRE(session.deliverGameplayCapture({next, 0, GameplayCapturePrefix{{20}}}, clock, 0));
+    REQUIRE(cuexis::playback::experimental::retireGameplayAdvance(session, 7));
+    REQUIRE(cuexis::playback::experimental::retireGameplayAdvance(session, 7));
+    REQUIRE(cuexis::playback::experimental::deliverGameplayCapture(
+        session, {next, 0, GameplayCapturePrefix{{20}}}, clock, 0));
     for (std::uint64_t i = 0; i < 8; ++i) {
-        const auto result = session.requestGameplayAdvance({next, 8 + i, i, {20}}, clock, 0);
+        const auto result = cuexis::playback::experimental::requestGameplayAdvance(
+            session, {next, 8 + i, i, {20}}, clock, 0);
         REQUIRE(result);
         REQUIRE(result->disposition == GameplayAdvanceDisposition::Executed);
-        REQUIRE(session.retireGameplayAdvance(8 + i));
+        REQUIRE(cuexis::playback::experimental::retireGameplayAdvance(session, 8 + i));
     }
 }
 template <class Job> auto send(SessionWorker& worker, Job job) -> SessionReply {

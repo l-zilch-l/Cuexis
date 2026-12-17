@@ -1,5 +1,10 @@
 // Reference host command mode: one live context dispatched command by command (R9 3.3, 3.4, 5).
 
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "host_realtime.hpp"
 
 #include "host_runner.hpp"
@@ -38,7 +43,7 @@ using cuexis::playback::SessionState;
     -> bool {
     if (!context.content.gameplay)
         return true;
-    auto result = context.session.controlGameplay(control);
+    auto result = cuexis::playback::experimental::controlGameplay(context.session, control);
     if (result)
         return true;
     report.diagnostic(step, result.error().code(), "the Gameplay control was refused");
@@ -58,13 +63,14 @@ using cuexis::playback::SessionState;
         // The command parser admits only nonnegative exactly representable integers.
         nextH = static_cast<std::int64_t>(context.clock.chartTimeMs);
         nextT = nextH;
-        auto archive = context.session.archiveGameplay();
+        auto archive = cuexis::playback::experimental::archiveGameplay(context.session);
         if (!archive)
             return fail(archive.error().code());
         auto cut = archive->cutAt({nextH});
         if (!cut)
             return fail(cut.error().code());
-        auto restored = context.session.seekGameplay(*archive, {nextH}, *cut, {}, {nextT}, frame);
+        auto restored = cuexis::playback::experimental::seekGameplay(
+            context.session, *archive, {nextH}, *cut, {}, {nextT}, frame);
         if (!restored)
             return fail(restored.error().code());
         if (context.transport == Transport::Paused &&
@@ -78,15 +84,17 @@ using cuexis::playback::SessionState;
         nextH += gameplay.horizonStep;
         nextT += gameplay.presentationStep;
         if (!context.gameplayInputsSubmitted) {
-            auto submitted = context.session.submitGameplay(gameplay.observations);
+            auto submitted = cuexis::playback::experimental::submitGameplay(context.session,
+                                                                            gameplay.observations);
             if (!submitted)
                 return fail(submitted.error().code());
             context.gameplayInputsSubmitted = true;
         }
-        auto advanced = context.session.advanceGameplay({nextH}, {nextT}, frame);
+        auto advanced = cuexis::playback::experimental::advanceGameplay(context.session, {nextH},
+                                                                        {nextT}, frame);
         if (!advanced)
             return fail(advanced.error().code());
-        auto receipt = context.session.gameplayAdvanceReceipt();
+        auto receipt = cuexis::playback::experimental::gameplayAdvanceReceipt(context.session);
         if (!receipt)
             return fail(receipt.error().code());
         if (receipt->error)
@@ -94,13 +102,14 @@ using cuexis::playback::SessionState;
     }
     context.gameplayH = nextH;
     context.gameplayT = nextT;
-    auto result = context.session.queryGameplay();
-    auto archive = context.session.archiveGameplay();
+    auto result = cuexis::playback::experimental::queryGameplay(context.session);
+    auto archive = cuexis::playback::experimental::archiveGameplay(context.session);
     if (!result)
         return fail(result.error().code());
     if (!archive)
         return fail(archive.error().code());
-    auto evaluation = context.session.evaluateGameplayReplay(*archive);
+    auto evaluation =
+        cuexis::playback::experimental::evaluateGameplayReplay(context.session, *archive);
     if (!evaluation)
         return fail(evaluation.error().code());
     auto same = result->sameResult(evaluation->result);
@@ -144,8 +153,7 @@ void emitCommand(HostReport& report, std::uint64_t index, std::size_t line, Verb
 }
 
 // A command that needs a live session. A missing session is not the same as an
-// inconsistent one, and neither is the same as a Failed session, so each is
-// reported as what it actually is.
+// inconsistent one. Playback reports failures through the operation result.
 [[nodiscard]] auto requireSession(HostContext& context, HostReport& report, std::string_view step,
                                   SessionState& stateOut) -> bool {
     const auto state = hostState(context, report, step);
@@ -153,9 +161,10 @@ void emitCommand(HostReport& report, std::uint64_t index, std::size_t line, Verb
         return false;
     }
     stateOut = *state;
-    if (stateOut == SessionState::Failed) {
+    if (stateOut != SessionState::Empty && stateOut != SessionState::Ready &&
+        stateOut != SessionState::Running) {
         report.diagnostic(step, diagnostic::stateMismatch,
-                          "the session is Failed and no further command is dispatched");
+                          "the session reported a state the host does not dispatch from");
         return false;
     }
     if (context.transport == Transport::Terminated) {

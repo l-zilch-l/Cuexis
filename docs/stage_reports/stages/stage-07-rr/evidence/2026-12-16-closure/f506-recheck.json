@@ -1,0 +1,1403 @@
+{
+  "source": "e98ea2b9355d99e5e55c0411957d137eb40b35a1",
+  "tree": "ee9b246399d134bf52243dca12f3b141463f8cd0",
+  "previous": {
+    "source": "dd910547d094da0a18748196b373bd17572169e0",
+    "tree": "ec29a136a87076619f6ff0537973b0af4561c1b8",
+    "initial": {
+      "tag": "lead-frozen-candidate-debug-20261216-034946-287",
+      "manifest_sha256": "c40bddf050e302e1e862ac69b7347831347afc1dba3a40bc9f356e576220b3fc",
+      "commands": [
+        "Start candidate-debug 2026-12-16T03:49:48.9760290+08:00",
+        "config RC=0 2026-12-16T03:50:12.8705369+08:00",
+        "build RC=0 2026-12-16T03:50:17.7005233+08:00",
+        "ctest RC=8 2026-12-16T04:12:48.0451174+08:00"
+      ],
+      "tests": 1849,
+      "passed": 1847,
+      "failed": [
+        "rr_player_realtime_positive_f506_retry_reload_source_swap"
+      ],
+      "skipped": [
+        "Secure file rejects physical containment escapes through symlinks"
+      ],
+      "sha256": {
+        "-ctest.xml": "c99e1c13f4dbf4dbdddea1b709b83ea1311854f55c5688b8cfa58dc44af342b4",
+        "-ctest.log": "3c2df665796f3036141e5371196e44002883698bb5421aaee869db6f4c30bb27",
+        "-bin.csv": "854693814495212c68fc4db47df24d01361a42f3917f3c4b2a0a7167d6fafcba",
+        "-build.log": "c68f37ae72d50a18f7a472a08d70f77ff5eb280eeb0252d327b05942bb343528",
+        "-config.log": "1e1985c66ee66727d502f8430db6de2da86004e35a3c4553ad8db469563ced86",
+        ".status": "6b030995b102756d96cf3ad7351dd166b05f44259f9a9712d42dce134f21c4be"
+      },
+      "preserved_files_sha256": {
+        "realtime-positive-f506_retry_reload_source_swap.log": "e592bfc263a5fa551b13ad7cbf3f4dc744be60ea50a7dc0064ece81d24c30760",
+        "realtime-positive-f506_retry_reload_source_swap.log.cmd": "156a8d0c4703137a19d62a0c4bb84a72b7eb5a9a3103a29c45b592f23c3bcc39",
+        "realtime-positive-f506_retry_reload_source_swap.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "observed": [
+        "2026-12-16T04:12:03.822+08:00 [info] [Cuexis Player] [player.execution.source] phase=startup contentIdentity=101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb logicalReads=1 runEpoch=1 state=running",
+        "2026-12-16T04:12:03.871+08:00 [info] [Cuexis Player] [player.execution.test_gate] F506 readiness marker observed; frame=14 retryAfter=120 reloadAfter=200 escapeAfter=280",
+        "2026-12-16T04:12:04.381+08:00 [info] [Cuexis Player] [player.execution.retry] Prepared run restarted at zero; runEpoch=1->2",
+        "2026-12-16T04:12:04.381+08:00 [info] [Cuexis Player] [player.execution.source] phase=retry contentIdentity=101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb logicalReads=1 runEpoch=2 state=running",
+        "2026-12-16T04:12:05.755+08:00 [error] [Cuexis Player] [player.failure] player.execution.test_only: Realtime owner exited with a Failed run"
+      ]
+    },
+    "reproduction": {
+      "case": "rr_player_realtime_positive_f506_retry_reload_source_swap",
+      "player_sha256": "09d75388eaacd2cf7726d3f985ea34a02f9187f61ee29e2ff5d562ebb671bd8f",
+      "results_sha256": "19ac9d6f0b008721b84d23562d6988219cc7816082451ec0d2404b9659986d5c",
+      "attempts": 44,
+      "passes": 43,
+      "failures": [
+        44
+      ],
+      "observed": [
+        "2026-12-16T04:17:24.548+08:00 [info] [Cuexis Player] [player.execution.source] phase=startup contentIdentity=101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb logicalReads=1 runEpoch=1 state=running",
+        "2026-12-16T04:17:24.610+08:00 [info] [Cuexis Player] [player.execution.test_gate] F506 readiness marker observed; frame=9 retryAfter=120 reloadAfter=200 escapeAfter=280",
+        "2026-12-16T04:17:25.133+08:00 [info] [Cuexis Player] [player.execution.retry] Prepared run restarted at zero; runEpoch=1->2",
+        "2026-12-16T04:17:25.133+08:00 [info] [Cuexis Player] [player.execution.source] phase=retry contentIdentity=101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb logicalReads=1 runEpoch=2 state=running",
+        "2026-12-16T04:17:26.521+08:00 [error] [Cuexis Player] [player.failure] player.execution.test_only: Realtime owner exited with a Failed run"
+      ],
+      "trials": [
+        {
+          "trial": 1,
+          "utc": "2026-12-15T20:14:31.433Z",
+          "ms": 3454,
+          "rc": 0,
+          "files": {
+            "player.log": "108dca2dfed8f287ca41d0d8f90c150ed6bc91316171132f47561b3e7ee0e036",
+            "player.log.cmd": "fc58cd6997e2702772c02bff82348105d11f13e328c4463646cce78e22de40de",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "4f16b7667f1e5f76fc016a1bfb8a3b8bf7d89376f9fa769d8939344014095338"
+          }
+        },
+        {
+          "trial": 2,
+          "utc": "2026-12-15T20:14:35.145Z",
+          "ms": 3614,
+          "rc": 0,
+          "files": {
+            "player.log": "7be4a39f85036620d1455c4a5046e2ecf8c2ad42a2b6135ded5e39fc19b43d25",
+            "player.log.cmd": "1852e4dad7ff821aabe7ee4716e36639834ab499cc0ab01552fff656613a20ff",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "4f16b7667f1e5f76fc016a1bfb8a3b8bf7d89376f9fa769d8939344014095338"
+          }
+        },
+        {
+          "trial": 3,
+          "utc": "2026-12-15T20:14:39.112Z",
+          "ms": 3450,
+          "rc": 0,
+          "files": {
+            "player.log": "9333be1605f44c61fc27d09d6701b919ea96a120d09dcc80a69e87221e3c16bf",
+            "player.log.cmd": "8dff61b5e1d8be0709ec364bef575c6cc022222ee082b310b3d1df1d04489e72",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f5db310910db4653cb4f83e5c93377da0dbb27e29e35929e54cbf91e228b0107"
+          }
+        },
+        {
+          "trial": 4,
+          "utc": "2026-12-15T20:14:42.812Z",
+          "ms": 3423,
+          "rc": 0,
+          "files": {
+            "player.log": "c9b344ee37173ab5c2ef17704199b4f8d25856fbf7a93eacb4867a62d14a88b2",
+            "player.log.cmd": "648066849faeba90c195c1b323a7c59eabb7a1c96f246acf5ab72f1e7bb784e0",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f5db310910db4653cb4f83e5c93377da0dbb27e29e35929e54cbf91e228b0107"
+          }
+        },
+        {
+          "trial": 5,
+          "utc": "2026-12-15T20:14:46.553Z",
+          "ms": 3589,
+          "rc": 0,
+          "files": {
+            "player.log": "d6169da2c7c6ae15e8394f69b3680a4327db68ed9f254860e6aaf6ad1b2d2fd9",
+            "player.log.cmd": "35c5526d7b81fdd0c12b5fc35f8144686e606b2cc9a9775a53d677e943afab67",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "27f98d291ac722434f81b4d294238d76c53b6c33aef66888310c5b294f0e1b50"
+          }
+        },
+        {
+          "trial": 6,
+          "utc": "2026-12-15T20:14:50.411Z",
+          "ms": 3663,
+          "rc": 0,
+          "files": {
+            "player.log": "6dd841a46354adf3acb251934e34f27020db53cae028c19773b12eb90cc44b02",
+            "player.log.cmd": "831e09faf7cd43e9c84c73db842f6e903b8e09122536e9749d801eb020d69396",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f5db310910db4653cb4f83e5c93377da0dbb27e29e35929e54cbf91e228b0107"
+          }
+        },
+        {
+          "trial": 7,
+          "utc": "2026-12-15T20:14:54.291Z",
+          "ms": 3412,
+          "rc": 0,
+          "files": {
+            "player.log": "7ae41dced721a2d90b618a205c21a40af0b70eb529c3cf124adf9db78995cdab",
+            "player.log.cmd": "99b228c4e52ef44279f8724440123f69fd372990e848e40fe96979cff7ee1291",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "05a6ea8ee023ae2922d5b5994f759df8478bce6b1d11e24b5bb4306c5ff13ab8"
+          }
+        },
+        {
+          "trial": 8,
+          "utc": "2026-12-15T20:14:57.950Z",
+          "ms": 3365,
+          "rc": 0,
+          "files": {
+            "player.log": "bc2944fc67e69bb3c6db736e24d892e2252893266972405c7fd5c9d307ccb665",
+            "player.log.cmd": "be486366d7cc70eaaded9f28df13861c17ae97979585e61373ff8e33f63c5b01",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "9e143b8e2f93b50525d4ab98b189ab87b0c3c031adf8d50482d095cb441371ae"
+          }
+        },
+        {
+          "trial": 9,
+          "utc": "2026-12-15T20:15:01.580Z",
+          "ms": 3290,
+          "rc": 0,
+          "files": {
+            "player.log": "e050efc5274a69262f78eac33e396e5f515996a473b3ab11b7c364ac7083fa46",
+            "player.log.cmd": "a70cd10aa57d8a8881cfd18d9cf31121bea7108154160c4c3a36cd04e0913b33",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f5db310910db4653cb4f83e5c93377da0dbb27e29e35929e54cbf91e228b0107"
+          }
+        },
+        {
+          "trial": 10,
+          "utc": "2026-12-15T20:15:05.088Z",
+          "ms": 3435,
+          "rc": 0,
+          "files": {
+            "player.log": "dcbe02ab1d050160f44eb96bdfee06afb11b73d64bba5fcf41bc2ddd2913aae2",
+            "player.log.cmd": "862ae66baded61b2be28551c5f50dcc623282984936a9bd2ad9851bfaed4d827",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "05a6ea8ee023ae2922d5b5994f759df8478bce6b1d11e24b5bb4306c5ff13ab8"
+          }
+        },
+        {
+          "trial": 11,
+          "utc": "2026-12-15T20:15:08.728Z",
+          "ms": 2984,
+          "rc": 0,
+          "files": {
+            "player.log": "1198c98f0ca55e30ac5427937e86f754caa2d5cb4e11796c6b105960ba7d98a9",
+            "player.log.cmd": "cab03f9492c56dd851ec3e3a29f24d24822a521795c89885b744bd2f55ba9e42",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "9e143b8e2f93b50525d4ab98b189ab87b0c3c031adf8d50482d095cb441371ae"
+          }
+        },
+        {
+          "trial": 12,
+          "utc": "2026-12-15T20:15:11.960Z",
+          "ms": 3801,
+          "rc": 0,
+          "files": {
+            "player.log": "3dbb47ed4034d81841fe09abc11092034cb24e4b72214b9dd86b081ce9357eae",
+            "player.log.cmd": "90d5760673d3131c2e14477c4e9590f12472c68957c789bf9c9320ce5c4da08e",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "a22529b6d51ed849658c75dff8cb81df79ef5b0e4f4bf8f81665b7b8d3ad2542"
+          }
+        },
+        {
+          "trial": 13,
+          "utc": "2026-12-15T20:15:27.495Z",
+          "ms": 3514,
+          "rc": 0,
+          "files": {
+            "player.log": "7234b143f8cafc581ba887656c40d73daa3bb5f1ab8ec7c45c2b927837f37eef",
+            "player.log.cmd": "4b14e25ce94c2380d817de9d4b10e8b944cb012ff5f085d14d8932700737996a",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f0dc0955d59269fffc6d591b6d694cfc329cdb7269adfd37cdbb7cff42c4f948"
+          }
+        },
+        {
+          "trial": 14,
+          "utc": "2026-12-15T20:15:31.264Z",
+          "ms": 3501,
+          "rc": 0,
+          "files": {
+            "player.log": "1d9dbf08424aa398441261b0bbab508028f7cb055220691af6c712646087fe97",
+            "player.log.cmd": "723c83a3d6cfbd4d1ddc603bde66ce453d4a29a83cff65120b381e69fa375efd",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "321f9797b79500874fbb30ab2c8182b6e709ba58b7ebb9197ac927cfb3ad339f"
+          }
+        },
+        {
+          "trial": 15,
+          "utc": "2026-12-15T20:15:35.003Z",
+          "ms": 3262,
+          "rc": 0,
+          "files": {
+            "player.log": "4a55d3c6b8ab49df873f9d71a028120e665ab00c78f009dfc542a09344cdee59",
+            "player.log.cmd": "2f524ce1a100b12e808fd932aa1555d2ed7aa724a533a30400b83dbd83895899",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "a22529b6d51ed849658c75dff8cb81df79ef5b0e4f4bf8f81665b7b8d3ad2542"
+          }
+        },
+        {
+          "trial": 16,
+          "utc": "2026-12-15T20:15:38.499Z",
+          "ms": 3676,
+          "rc": 0,
+          "files": {
+            "player.log": "4ee4b79a08e43b131a37ff6d0946ae1448d3bde6d60ae00dce8f87a66202f6dd",
+            "player.log.cmd": "23558c1961ca12fec68acbf7c885a4190aa75d8e5b039bf726d2477fb3d5621d",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "17e6cd803dab1e4fd807d007fb903510d69bbfc02fb64160fff25380c2d51e1e"
+          }
+        },
+        {
+          "trial": 17,
+          "utc": "2026-12-15T20:15:42.421Z",
+          "ms": 3467,
+          "rc": 0,
+          "files": {
+            "player.log": "a067a94db888b1aab020087f2797968ba1a85833e076d7ad9e59685c2fc5e2c3",
+            "player.log.cmd": "23311729c10b687fa226cec4b26b6bc163d64d2c9f90d9ec21ce9bbfb059b4d0",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f5db310910db4653cb4f83e5c93377da0dbb27e29e35929e54cbf91e228b0107"
+          }
+        },
+        {
+          "trial": 18,
+          "utc": "2026-12-15T20:15:46.132Z",
+          "ms": 3452,
+          "rc": 0,
+          "files": {
+            "player.log": "6297ccf269e2bbad958afdfb4969bb8ae49934f00eb17f9e5b6375624b644300",
+            "player.log.cmd": "e8bc5cd2dfce31fc5df1a27b991e85d027b180a2f5dec0e80b8b42daadfa8e4d",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f0dc0955d59269fffc6d591b6d694cfc329cdb7269adfd37cdbb7cff42c4f948"
+          }
+        },
+        {
+          "trial": 19,
+          "utc": "2026-12-15T20:15:49.829Z",
+          "ms": 3304,
+          "rc": 0,
+          "files": {
+            "player.log": "bacc93b2dd587e7607e1b94c6014175b63e959ab3212e74ed53a65a50aabf469",
+            "player.log.cmd": "e6171cac63e32d44f429d2dc2d0ef39821b03164230e018a6028b485513c96b1",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "4f16b7667f1e5f76fc016a1bfb8a3b8bf7d89376f9fa769d8939344014095338"
+          }
+        },
+        {
+          "trial": 20,
+          "utc": "2026-12-15T20:15:53.347Z",
+          "ms": 3135,
+          "rc": 0,
+          "files": {
+            "player.log": "0d1c415ebe20422f0ab8cc6a2db6955339eb488b6d8a05bc5daffe39ce294df8",
+            "player.log.cmd": "51363e1c2602046c3afa3b888cce1f4d3c301668c6c81a1604d9da8d3fcab21f",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "05a6ea8ee023ae2922d5b5994f759df8478bce6b1d11e24b5bb4306c5ff13ab8"
+          }
+        },
+        {
+          "trial": 21,
+          "utc": "2026-12-15T20:15:56.701Z",
+          "ms": 3362,
+          "rc": 0,
+          "files": {
+            "player.log": "eeb932c3fc82db31d3ff31f5a849d19ce9c07d096f286f91efc76714d342a6d6",
+            "player.log.cmd": "c7f3daeea095acc3f28a37f67cc6104444f022350384d42e9fd91d2f54ab0295",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f5db310910db4653cb4f83e5c93377da0dbb27e29e35929e54cbf91e228b0107"
+          }
+        },
+        {
+          "trial": 22,
+          "utc": "2026-12-15T20:16:00.281Z",
+          "ms": 3490,
+          "rc": 0,
+          "files": {
+            "player.log": "24dad8792d7df3abab4c0ce0434a4994a85b12f399d4167fac8cb56bd7c05824",
+            "player.log.cmd": "2d0cb37843d0fe848bb6748d69c3c7122a7378098126aa55b0250b360a853505",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "67a8dd5d67c88ed18fcc2c9a2a1e7b2d2f9776da4feaaefc4ba6847fef16d1ad"
+          }
+        },
+        {
+          "trial": 23,
+          "utc": "2026-12-15T20:16:04.140Z",
+          "ms": 3428,
+          "rc": 0,
+          "files": {
+            "player.log": "e5a0c0c7ef59b553101d43de278ef5f62592644088f25c47b5ab5b1b08a12c09",
+            "player.log.cmd": "0319f32fdd435b6d13823e657585112aa153346b03f139c5ea75502a9dfe14f3",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "67a8dd5d67c88ed18fcc2c9a2a1e7b2d2f9776da4feaaefc4ba6847fef16d1ad"
+          }
+        },
+        {
+          "trial": 24,
+          "utc": "2026-12-15T20:16:07.814Z",
+          "ms": 3791,
+          "rc": 0,
+          "files": {
+            "player.log": "c6041365852edf63e5ab431315b431e8a69e009d098db2bd0b33bcff44e655de",
+            "player.log.cmd": "8a5b4bb318fa17751975a11885a40fd6a492fb727f92b845d2d64c6832a33e0c",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "404dfa127dd689df175c270247c31f0c447d9cbaa452f46c0cd3db978eb2b56b"
+          }
+        },
+        {
+          "trial": 25,
+          "utc": "2026-12-15T20:16:11.821Z",
+          "ms": 3526,
+          "rc": 0,
+          "files": {
+            "player.log": "16198f73a0e10f3b218488b1f11c96b0064e62afcce8f71feab6b10debc96be0",
+            "player.log.cmd": "7305b94beb0bd33d68ffbc560691e664138e8d4e739f3bca6c1d85eb46e691bc",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "9e143b8e2f93b50525d4ab98b189ab87b0c3c031adf8d50482d095cb441371ae"
+          }
+        },
+        {
+          "trial": 26,
+          "utc": "2026-12-15T20:16:15.582Z",
+          "ms": 3520,
+          "rc": 0,
+          "files": {
+            "player.log": "1688c7b2e1a204a8e37a47a870bf1044e83a4b490997416a7869ceea5566bad8",
+            "player.log.cmd": "7c21de5fa4c3dcaf8a718a02b212fd339f782829c440f24271473bbc1dcbdb03",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f5db310910db4653cb4f83e5c93377da0dbb27e29e35929e54cbf91e228b0107"
+          }
+        },
+        {
+          "trial": 27,
+          "utc": "2026-12-15T20:16:19.332Z",
+          "ms": 3218,
+          "rc": 0,
+          "files": {
+            "player.log": "a7b97f0f57201efb27885d0cc0ff9f52aa15f01eeb1222c9976a21d3510fac59",
+            "player.log.cmd": "fdae7137912bde3b4f77431bd2fd2260b733417e51254defc7339e8750eed66a",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f5db310910db4653cb4f83e5c93377da0dbb27e29e35929e54cbf91e228b0107"
+          }
+        },
+        {
+          "trial": 28,
+          "utc": "2026-12-15T20:16:22.774Z",
+          "ms": 3691,
+          "rc": 0,
+          "files": {
+            "player.log": "b57eaeb5b1b86ae22b65cc62fbd2d4131a59143aaecf5dd0a80e7fd8abfb9b6c",
+            "player.log.cmd": "4bdcd5b53904bafda8ae34d4f376560f87dfab12deee595b99f7cb90958584ed",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "91a79984405b3120d0491756ded5f4f421af8909c40d9d54b7b350c49556c84d"
+          }
+        },
+        {
+          "trial": 29,
+          "utc": "2026-12-15T20:16:26.689Z",
+          "ms": 3342,
+          "rc": 0,
+          "files": {
+            "player.log": "067680930bde52b255c18b6f3f6a10330a15ead5bff6498bf5258155f37b3812",
+            "player.log.cmd": "552c4800ae579ab331a0fd4415cdb59befec04b2e9ae76b6bf3f52747b01cfc1",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "f0dc0955d59269fffc6d591b6d694cfc329cdb7269adfd37cdbb7cff42c4f948"
+          }
+        },
+        {
+          "trial": 30,
+          "utc": "2026-12-15T20:16:30.262Z",
+          "ms": 3349,
+          "rc": 0,
+          "files": {
+            "player.log": "7790406a0b442867416bdd9d5f142d137817295a3c161bda48154383f1c7a44b",
+            "player.log.cmd": "81e4410afbaad44977c55d55405495ba26f29b4b4dc4ad2c2933f3dd789ee20d",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "9e143b8e2f93b50525d4ab98b189ab87b0c3c031adf8d50482d095cb441371ae"
+          }
+        },
+        {
+          "trial": 31,
+          "utc": "2026-12-15T20:16:33.829Z",
+          "ms": 3338,
+          "rc": 0,
+          "files": {
+            "player.log": "3179fbc556062c82e2ce0057b2249d658d4baa2b257cbae5734aa6a0cc63e63c",
+            "player.log.cmd": "2f72d07dbb80d91af7644c18399a3e85b137f4d0e28e6cd4471f2ba9ff3b421b",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "27f98d291ac722434f81b4d294238d76c53b6c33aef66888310c5b294f0e1b50"
+          }
+        },
+        {
+          "trial": 32,
+          "utc": "2026-12-15T20:16:37.387Z",
+          "ms": 3631,
+          "rc": 0,
+          "files": {
+            "player.log": "79486341da25b91540c7cd22a790d86725d90dff1596b06d0d4c9f1e53cb4f40",
+            "player.log.cmd": "dfadeb41061423844ae54307d851662791c421b7b6d2667251748539c64caa73",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "abf9cab6d9a64156ceee1271c5ed6b64ff9ada4eebacde62f8f95152b9327d47"
+          }
+        },
+        {
+          "trial": 33,
+          "utc": "2026-12-15T20:16:41.250Z",
+          "ms": 3112,
+          "rc": 0,
+          "files": {
+            "player.log": "89684d78ad72a1d0e9da877375b24b51b8831485cecb1ac37f34def7defd3a72",
+            "player.log.cmd": "1ea8f4e600ee664d6b288395d40a7b9f1d92944ae1840778f57a9110f33321db",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "05a6ea8ee023ae2922d5b5994f759df8478bce6b1d11e24b5bb4306c5ff13ab8"
+          }
+        },
+        {
+          "trial": 34,
+          "utc": "2026-12-15T20:16:44.584Z",
+          "ms": 3308,
+          "rc": 0,
+          "files": {
+            "player.log": "690851429ed0e3b2da07a9e3a1cf4679ddd66e326d828968595ea74deee6c97d",
+            "player.log.cmd": "db9f1d4fd3da922a0d112d80bcfc6a71f4abefb95d826fb4fb087c389770fcfd",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "abf9cab6d9a64156ceee1271c5ed6b64ff9ada4eebacde62f8f95152b9327d47"
+          }
+        },
+        {
+          "trial": 35,
+          "utc": "2026-12-15T20:16:48.131Z",
+          "ms": 3459,
+          "rc": 0,
+          "files": {
+            "player.log": "9e94bdfaa1e61fd0cb01f7a479afe023949fe65995a7374dd255eadf907eaf60",
+            "player.log.cmd": "dc14f119f2e4e89afe19ce97cc98853621a27e645b4956face874636bb8721e6",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "321f9797b79500874fbb30ab2c8182b6e709ba58b7ebb9197ac927cfb3ad339f"
+          }
+        },
+        {
+          "trial": 36,
+          "utc": "2026-12-15T20:16:51.821Z",
+          "ms": 3492,
+          "rc": 0,
+          "files": {
+            "player.log": "6139061497272138cb81e537c4e1ab5bf0e70b7bfac3eeef9641098a8d8f630d",
+            "player.log.cmd": "df7d1e1ff17a7d7714bea44bcd46f7f64105d5d0ab9e437f81a9c9e747f49ff4",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "abf9cab6d9a64156ceee1271c5ed6b64ff9ada4eebacde62f8f95152b9327d47"
+          }
+        },
+        {
+          "trial": 37,
+          "utc": "2026-12-15T20:16:55.600Z",
+          "ms": 3630,
+          "rc": 0,
+          "files": {
+            "player.log": "4e5b8364c30f491aab443993abc95af25d5e48cc2c1b9f46c5bf284370cf26e3",
+            "player.log.cmd": "af33241ca6d7d80220af91ebab2388ad3ad22dafedb12ca3920b947f6f2b5394",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "4f16b7667f1e5f76fc016a1bfb8a3b8bf7d89376f9fa769d8939344014095338"
+          }
+        },
+        {
+          "trial": 38,
+          "utc": "2026-12-15T20:16:59.478Z",
+          "ms": 3781,
+          "rc": 0,
+          "files": {
+            "player.log": "08ead129e85ab04103656a09c230e1d3ba29ffa218020719ada88ee635a3b497",
+            "player.log.cmd": "8c75866570ceabf7eb22e571316d1aed0716fbeb693ed7655a1ad2219eabc25f",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "a331a7a45af758c60f2cf7b243fac1bc39ece8122e4071e477bd01337af702fd"
+          }
+        },
+        {
+          "trial": 39,
+          "utc": "2026-12-15T20:17:03.538Z",
+          "ms": 3675,
+          "rc": 0,
+          "files": {
+            "player.log": "0c1cc289b226db6b2e17885e1dd1536f265d6bb3978a32d33af8eb73a348a336",
+            "player.log.cmd": "35ae000f78f36db723b9e16eebe9351a4a656bc9cbc532ef4fe2421b1f91c85a",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "cd77eb38ba2b85b2703bee2cf0e3745a66e172aeaefb9327bf8c40f64a99d231"
+          }
+        },
+        {
+          "trial": 40,
+          "utc": "2026-12-15T20:17:07.425Z",
+          "ms": 3273,
+          "rc": 0,
+          "files": {
+            "player.log": "6765bef69d7a94c7630b38c70f653fdc8d963c5e8396b82305a4d8f0bae5f257",
+            "player.log.cmd": "0673224e6d93e3a5805dbf97459f84cf8772051a4f78d9f2c9c7e4b007073e4a",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "17e6cd803dab1e4fd807d007fb903510d69bbfc02fb64160fff25380c2d51e1e"
+          }
+        },
+        {
+          "trial": 41,
+          "utc": "2026-12-15T20:17:10.996Z",
+          "ms": 3283,
+          "rc": 0,
+          "files": {
+            "player.log": "640cf64221eb450544b1b82c5b97e94bbd7b1027cd2bdb27472e7bc111811ae0",
+            "player.log.cmd": "36bba1a38d1f95a89119fceab5df735f60efd2b6d9b3fe1d8859df26d8a950ac",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "91a79984405b3120d0491756ded5f4f421af8909c40d9d54b7b350c49556c84d"
+          }
+        },
+        {
+          "trial": 42,
+          "utc": "2026-12-15T20:17:14.505Z",
+          "ms": 3479,
+          "rc": 0,
+          "files": {
+            "player.log": "adb87ff39f6bc0380034a84462b464b7c8efad33d61b953961783d6b140000e1",
+            "player.log.cmd": "0ae2a01f710cdacbcfe7a85bc09c1f692c5fe450dd2096bd4a85f8b16de92a2e",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "27f98d291ac722434f81b4d294238d76c53b6c33aef66888310c5b294f0e1b50"
+          }
+        },
+        {
+          "trial": 43,
+          "utc": "2026-12-15T20:17:18.238Z",
+          "ms": 3948,
+          "rc": 0,
+          "files": {
+            "player.log": "3c72a0fb6353a0fbdbd2e199219b8b1f4ef4fb42bc69d36ffdd4d779a21a3f9c",
+            "player.log.cmd": "73f7dd3940467453d54a9061f37be2de107f690eb98837ab6f60628c51ba0b1a",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "abf9cab6d9a64156ceee1271c5ed6b64ff9ada4eebacde62f8f95152b9327d47"
+          }
+        },
+        {
+          "trial": 44,
+          "utc": "2026-12-15T20:17:22.623Z",
+          "ms": 4336,
+          "rc": 1,
+          "files": {
+            "player.log": "ee2b0c5dd70263b255f4b80b5dd12078ce09c8f0a249d430923504e8337dfeb9",
+            "player.log.cmd": "e52fc5d26d03113f00114e036f312ce0e81b1df1d485623730eaaf6fe94e47fe",
+            "player.log.err": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "result.txt": "fa98fdc5a232296e26fb650214d5acd267b854f9b0ee5c8548126e67ac4600c9"
+          }
+        }
+      ]
+    },
+    "disposition": "Reproduced. Recheck stopped at first recurrence. The two earlier waivers do not apply."
+  },
+  "probe": {
+    "binary": "12da104846785fc5f1a3bf04819a709a192c738cd58b79c027a9b389e0c47900",
+    "patch_sha256": "6ecb3215c2e638fd4fb7aae9be14a9d51dc6c7ecd586791e1934dfba683c7f0c",
+    "excluded": [
+      7,
+      8
+    ],
+    "exclusion": "No credit assigned near possible concurrent windows. Only the later exclusive comparisons count.",
+    "passed": 54,
+    "early_settlement": [
+      10,
+      18,
+      37
+    ],
+    "readiness_timeout": [
+      2
+    ],
+    "analyzable_closes": 57,
+    "owner_first_close_error": "none",
+    "host_warning_also_observed_on_success": "codec.version_unsupported",
+    "raw_hashes": {
+      "trials.txt": "c1cdf7209ab3d2ee162e0ff3b7fc26e90083ea9b223400e492f95fe102b68971",
+      "summary.csv": "caea8edd0156bd1c7633be3acea43a8a21710404b7dee06ec5cf91c22876e5cc",
+      "stats.txt": "73199bda15156a0ab66c55ef904698d50e433583a1e9cf3cc22307d91c660bd3",
+      "checks.jsonl": "37c516ed6e220b73affb32fc8e58f427be665479fd47a06e801555aa9779ac51",
+      "exclusions.txt": "bf74a3c36c0672c7525860376e97b41c11121f92326e0b59d76cdb7cf5216536",
+      "active.jsonl": "e0ab6236591f197bab67aebf4b859b4711318a08191cd345270c647e0aecbe3e"
+    }
+  },
+  "exclusive_controls": {
+    "original": {
+      "expected": "diagnostic absent",
+      "markers": [
+        "2026-12-16T04:36:01.221+08:00 [error] [Cuexis Player] [player.failure] player.execution.test_only: Realtime owner exited with a Failed run"
+      ],
+      "output": [
+        "FAILED: D-16 close attempt diagnostic is missing",
+        "----- player log tail -----"
+      ],
+      "log_sha256": "25c21571d42020003c2a6f3c002920926360a99148b4136a3e443d77eec9ff6b",
+      "output_sha256": "559fb452ca3d0261ce661dda0124d342c6ee80bef18d80cda939d104d805563b"
+    },
+    "changed": {
+      "expected": "pass",
+      "markers": [
+        "2026-12-16T04:36:06.099+08:00 [warning] [Cuexis Player] [player.realtime.exit_predicate] owner exit=1; closeAttempts=2 firstClose=player.realtime.close_cleanup_injected Injected first cleanup failure reason=reload elapsedUs=17421 rendererCloseUs=7700",
+        "2026-12-16T04:36:06.147+08:00 [error] [Cuexis Player] [player.failure] player.execution.test_only: Realtime owner exited with a Failed run"
+      ],
+      "output": [
+        "PASS reload_close_failure exit=1 closeAttempts=2 firstClose=player.realtime.close_cleanup_injected stop=0 completed=0"
+      ],
+      "log_sha256": "159e702e3960976cb75b15ddf82ab2410aaf892078d21ae4c99e0942c03fd326",
+      "output_sha256": "c163b32885fd1714490816a49ec02ab5ff49d3872abbbc4aad60f25b733d6502"
+    },
+    "quit": {
+      "expected": "pass",
+      "markers": [
+        "2026-12-16T04:36:09.469+08:00 [warning] [Cuexis Player] [player.realtime.exit_predicate] owner exit=1; closeAttempts=2 firstClose=player.realtime.close_cleanup_injected Injected first cleanup failure reason=exit elapsedUs=12206 rendererCloseUs=4696",
+        "2026-12-16T04:36:09.504+08:00 [error] [Cuexis Player] [player.failure] player.execution.test_only: Realtime owner exited with a Failed run"
+      ],
+      "output": [
+        "PASS close_failure exit=1 closeAttempts=2 firstClose=player.realtime.close_cleanup_injected stop=0 completed=0"
+      ],
+      "log_sha256": "46e096f718a296d776462c66df117aa77ce62d3426aec1d3da980e5bbf8b6534",
+      "output_sha256": "5305c29bf7ed973bf6615952a7ddddbbb7a76a24cf21da55157708468206b92e"
+    },
+    "budget": {
+      "expected": "pass",
+      "markers": [
+        "2026-12-16T04:36:12.831+08:00 [warning] [Cuexis Player] [player.realtime.exit_predicate] owner exit=1; closeAttempts=64 firstClose=player.realtime.close_cleanup_persistent Injected persistent cleanup failure reason=exit elapsedUs=128936 rendererCloseUs=unknown",
+        "2026-12-16T04:36:12.882+08:00 [error] [Cuexis Player] [player.failure] player.realtime.close_cleanup_persistent: Injected persistent cleanup failure"
+      ],
+      "output": [
+        "PASS close_budget_exhausted exit=1 closeAttempts=64 firstClose=player.realtime.close_cleanup_persistent stop=0 completed=0"
+      ],
+      "log_sha256": "5c5c8402dd4039fd938fe87cbff5f788bec748cc1e8fea2e3f98d845a07a028f",
+      "output_sha256": "4fc6dd203d5a409a185d49d4ac5dca8e43e8f0146c53438fd2aa7424c8525d54"
+    },
+    "before-delay": {
+      "expected": "early settlement",
+      "markers": [],
+      "output": [
+        "F506 source verified: reads=1/1/2 gateFrame=1049 A=101247af B=bc36f41e reloadState=paused",
+        "FAILED: Quit-only run delivered 1 CompletedRun(s)"
+      ],
+      "log_sha256": "4be7f7f32235f0c035d70519fa7aec4919800657e53c764cf48ceba15b50cc18",
+      "output_sha256": "a2fa479ace2f80c5e3b641a87de8da7227cff4ed457af9b764ae477548706707"
+    },
+    "after-delay": {
+      "expected": "pass",
+      "markers": [],
+      "output": [
+        "F506 source verified: reads=1/1/2 gateFrame=1838 A=101247af B=bc36f41e reloadState=paused",
+        "PASS f506_delayed_source_swap exit=0 retry=1 stop=0 completed=0"
+      ],
+      "log_sha256": "454fd1d7b00492af3f796567849d95b0193f890dc5a2d1a9f3142b3f00eb329f",
+      "output_sha256": "d05ad210e0e88f89034cc8e19cdb6fd82b94b5b85276002c0b711f4c4d86a0e8"
+    },
+    "swap": {
+      "expected": "pass",
+      "markers": [],
+      "output": [
+        "F506 source verified: reads=1/1/2 gateFrame=44 A=101247af B=bc36f41e reloadState=paused",
+        "PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0"
+      ],
+      "log_sha256": "b15a939c94788068c4d1797dbe628af78289d64ded0857b2d3becd5f08f146ab",
+      "output_sha256": "10f6835c58758a09d39119d8fe2047a8c0421ef9eab20c1c4897beb67012540a"
+    }
+  },
+  "diagnostic_relink": {
+    "source": "7fc9ddb981248a63b63371cb3d5e1d4ac9251f103a078f185cc7a47b8bfbac68",
+    "patched": "bedb8a19743f82ff66c5a2d88a6c21ca8f76d982e0cc7e612b737e3aaaa4a00d",
+    "original": "09d75388eaacd2cf7726d3f985ea34a02f9187f61ee29e2ff5d562ebb671bd8f"
+  },
+  "earlier_exploratory_trials": {
+    "binary": {
+      "source": "e818dd5ffa93d62a184201b7339b1ad0a098768e26fdab004d14172cc27b42e6",
+      "patched": "8900e0907bb940fb4f3a5c7d3f726a422ea6ce13b6d7904f11cb7f80c1230422",
+      "original": "09d75388eaacd2cf7726d3f985ea34a02f9187f61ee29e2ff5d562ebb671bd8f"
+    },
+    "passed": 60,
+    "results_sha256": "d6132f6081384c83449a976bc5ae4ad3d4ee29af8e16fd2839d950f823b2135b",
+    "scope": "Pre-timing relink. No waiver or matrix credit."
+  },
+  "matrix_passes": [
+    {
+      "preset": "candidate-debug",
+      "tag": "lead-frozen-candidate-debug-20261216-043830-766",
+      "junit_sha256": "65fe4bce0fbd22a692d4e89bbf2803b3fb3cb66ad478de984143cf9db639bea3",
+      "cases": [
+        {
+          "test": "rr_player_realtime_positive_reload_close_failure",
+          "result": "passed",
+          "markers": [
+            "PASS reload_close_failure exit=1 closeAttempts=2 firstClose=player.realtime.close_cleanup_injected stop=0 completed=0"
+          ]
+        },
+        {
+          "test": "rr_player_realtime_positive_f506_delayed_source_swap",
+          "result": "passed",
+          "markers": [
+            "F506 source verified: reads=1/1/2 gateFrame=1365 A=101247af B=bc36f41e reloadState=paused",
+            "PASS f506_delayed_source_swap exit=0 retry=1 stop=0 completed=0"
+          ]
+        },
+        {
+          "test": "rr_player_realtime_positive_f506_retry_reload_source_swap",
+          "result": "passed",
+          "markers": [
+            "F506 source verified: reads=1/1/2 gateFrame=28 A=101247af B=bc36f41e reloadState=paused",
+            "PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0"
+          ]
+        },
+        {
+          "test": "rr_player_realtime_positive_close_failure",
+          "result": "passed",
+          "markers": [
+            "PASS close_failure exit=1 closeAttempts=2 firstClose=player.realtime.close_cleanup_injected stop=0 completed=0"
+          ]
+        },
+        {
+          "test": "rr_player_realtime_positive_close_budget_exhausted",
+          "result": "passed",
+          "markers": [
+            "PASS close_budget_exhausted exit=1 closeAttempts=64 firstClose=player.realtime.close_cleanup_persistent stop=0 completed=0"
+          ]
+        }
+      ]
+    },
+    {
+      "preset": "candidate-shared-debug",
+      "tag": "lead-frozen-candidate-shared-debug-20261216-050324-366",
+      "junit_sha256": "e6aebc74e4ff93190e4096a9b3ce931dc6d4e762eede4a5e03ebedf454d76aa4",
+      "cases": [
+        {
+          "test": "rr_player_realtime_positive_reload_close_failure",
+          "result": "passed",
+          "markers": [
+            "PASS reload_close_failure exit=1 closeAttempts=2 firstClose=player.realtime.close_cleanup_injected stop=0 completed=0"
+          ]
+        },
+        {
+          "test": "rr_player_realtime_positive_f506_delayed_source_swap",
+          "result": "passed",
+          "markers": [
+            "F506 source verified: reads=1/1/2 gateFrame=1415 A=101247af B=bc36f41e reloadState=paused",
+            "PASS f506_delayed_source_swap exit=0 retry=1 stop=0 completed=0"
+          ]
+        },
+        {
+          "test": "rr_player_realtime_positive_f506_retry_reload_source_swap",
+          "result": "passed",
+          "markers": [
+            "F506 source verified: reads=1/1/2 gateFrame=28 A=101247af B=bc36f41e reloadState=paused",
+            "PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0"
+          ]
+        },
+        {
+          "test": "rr_player_realtime_positive_close_failure",
+          "result": "passed",
+          "markers": [
+            "PASS close_failure exit=1 closeAttempts=2 firstClose=player.realtime.close_cleanup_injected stop=0 completed=0"
+          ]
+        },
+        {
+          "test": "rr_player_realtime_positive_close_budget_exhausted",
+          "result": "passed",
+          "markers": [
+            "PASS close_budget_exhausted exit=1 closeAttempts=64 firstClose=player.realtime.close_cleanup_persistent stop=0 completed=0"
+          ]
+        }
+      ]
+    }
+  ],
+  "frozen_static_repeat": {
+    "player_sha256": "9b41c8a25624182a07447a189f5986d2c805e38ebc76202b31ec3723098db937",
+    "script_sha256": "9af92afa9b8a20b042de3bb6bac9fc4781b19b53d9390881e50d8db1b0ef2fe0",
+    "passed": 50,
+    "results_sha256": "74f7ca59c7b8a22d3c80aba470372af7f2b024cad764b029bc5b3029ef551f20",
+    "observations": [
+      [
+        "startup",
+        "101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb",
+        "1",
+        "1",
+        "running"
+      ],
+      [
+        "retry",
+        "101247afb9aba6b3184a6fdb86e3bc84d79127c13006da1d73288c6d419491bb",
+        "1",
+        "2",
+        "running"
+      ],
+      [
+        "reload",
+        "bc36f41e0408886f5417327a28a43544b0c1ac08c91b12c4d5d7090386de0fb5",
+        "2",
+        "1",
+        "paused"
+      ]
+    ],
+    "fields": [
+      "phase",
+      "contentIdentity",
+      "logicalReads",
+      "runEpoch",
+      "state"
+    ],
+    "trials": [
+      {
+        "i": 1,
+        "utc": "2026-12-15T20:39:41.454Z",
+        "elapsed": 3683,
+        "rc": 0,
+        "passed": true,
+        "log": "a91de3e00f3782cf432c356e414404f4a3b60a4a2333fccc22e26e1d3f60b62e",
+        "output": "2165dba4e57e4e3de9da4b74f9680cab624abf52e8fd24b60c365086041183a8",
+        "gate": 28,
+        "reason": []
+      },
+      {
+        "i": 2,
+        "utc": "2026-12-15T20:39:45.389Z",
+        "elapsed": 3572,
+        "rc": 0,
+        "passed": true,
+        "log": "0bcb20a1e0a8c521b52878e1ad8ce4cf3351277f47ecd86523271a8d95985096",
+        "output": "aa59602d82ac3736fcb4f2666e40cb89b7cea247d6c7a5aa5dd72e1cc6a6d15f",
+        "gate": 34,
+        "reason": []
+      },
+      {
+        "i": 3,
+        "utc": "2026-12-15T20:39:49.229Z",
+        "elapsed": 3548,
+        "rc": 0,
+        "passed": true,
+        "log": "5435793cf375d3e62ee8da85713fab6495eb5fdb4ff71d8636750e01a1427190",
+        "output": "ae2767c2886fc73022d276087fd9dc19a9dceb45a9afe8769d98fed61d8d9174",
+        "gate": 24,
+        "reason": []
+      },
+      {
+        "i": 4,
+        "utc": "2026-12-15T20:39:53.091Z",
+        "elapsed": 3457,
+        "rc": 0,
+        "passed": true,
+        "log": "29cdff79b9d175bfac879cb11da16bb049e8e48f64e044a09579d4e55d0799ae",
+        "output": "9e523704eb71eaa5a12792f5f3fe064c4682cf4d11fa2dc2b7f9c3ec76880510",
+        "gate": 23,
+        "reason": []
+      },
+      {
+        "i": 5,
+        "utc": "2026-12-15T20:39:56.896Z",
+        "elapsed": 3621,
+        "rc": 0,
+        "passed": true,
+        "log": "0e299c2a3078585b2f49ef214723fc08a0864276b4a6fc6aa885d29604985a22",
+        "output": "2c1020e8ab18714c2884e0d4ea9a87f957f22fe607d8752f190a15b0878328bd",
+        "gate": 22,
+        "reason": []
+      },
+      {
+        "i": 6,
+        "utc": "2026-12-15T20:40:00.786Z",
+        "elapsed": 3913,
+        "rc": 0,
+        "passed": true,
+        "log": "34e78e2897b6b48a7f854896f38d04aa4dbbfe8d2007c3fbe14f07bf29da923f",
+        "output": "a14097f8791291885ef9c796ba37cc6e331f7cecf8dea9fb9a69fe022dcbc82a",
+        "gate": 30,
+        "reason": []
+      },
+      {
+        "i": 7,
+        "utc": "2026-12-15T20:40:04.952Z",
+        "elapsed": 3633,
+        "rc": 0,
+        "passed": true,
+        "log": "7c173a565262875811c4ea63bd85d8f5e0833a90d1d6dbffda1187dd79cb71c9",
+        "output": "a14097f8791291885ef9c796ba37cc6e331f7cecf8dea9fb9a69fe022dcbc82a",
+        "gate": 30,
+        "reason": []
+      },
+      {
+        "i": 8,
+        "utc": "2026-12-15T20:40:08.816Z",
+        "elapsed": 3588,
+        "rc": 0,
+        "passed": true,
+        "log": "6d733218cbf222e99c2db250b0637cf722942015008bdd2ae96b308e2dd12d7c",
+        "output": "91a79984405b3120d0491756ded5f4f421af8909c40d9d54b7b350c49556c84d",
+        "gate": 16,
+        "reason": []
+      },
+      {
+        "i": 9,
+        "utc": "2026-12-15T20:40:12.688Z",
+        "elapsed": 3766,
+        "rc": 0,
+        "passed": true,
+        "log": "ae2fd6bfd5c9b21785f2e8e959ddcc2db3a77bf0352d1d61e1695118b20129eb",
+        "output": "55c22a36a2c0bcbb1796c96159765ee8f1e603c36e902ff72e5369e2de212767",
+        "gate": 26,
+        "reason": []
+      },
+      {
+        "i": 10,
+        "utc": "2026-12-15T20:40:16.689Z",
+        "elapsed": 3433,
+        "rc": 0,
+        "passed": true,
+        "log": "9d1643d521e6b3b4481f31059989cd2efc35b7fc41593e64803e33b57c7d7b4b",
+        "output": "9e523704eb71eaa5a12792f5f3fe064c4682cf4d11fa2dc2b7f9c3ec76880510",
+        "gate": 23,
+        "reason": []
+      },
+      {
+        "i": 11,
+        "utc": "2026-12-15T20:40:20.424Z",
+        "elapsed": 3605,
+        "rc": 0,
+        "passed": true,
+        "log": "53dbb4523e5d5ab6790a31c5ccefe22b964a806cd2bd9bd1048468ff221b8289",
+        "output": "56db19e1b6c75b1dc22126991e05d01be7e2a54c40032918122114d1eac8757b",
+        "gate": 31,
+        "reason": []
+      },
+      {
+        "i": 12,
+        "utc": "2026-12-15T20:40:24.363Z",
+        "elapsed": 3607,
+        "rc": 0,
+        "passed": true,
+        "log": "6bd93e1e6f893c9e21b65ba2635e0f5f3f52b29794fb259df46d01671e4f0b1f",
+        "output": "3f07ba32d7db7bad0341bca757fb9985ac7a8ecc2c764cae827072cc868e06c6",
+        "gate": 33,
+        "reason": []
+      },
+      {
+        "i": 13,
+        "utc": "2026-12-15T20:40:28.236Z",
+        "elapsed": 3585,
+        "rc": 0,
+        "passed": true,
+        "log": "0eb0b74ea02c365c3dc59e2cfc2b9aa4bf2baa6c023b169134c7ac8cde053cfb",
+        "output": "1b6bb5002f929ef8c8ae6ceb038a19892993cb8809288e3b14a8bb0885dd8d7a",
+        "gate": 36,
+        "reason": []
+      },
+      {
+        "i": 14,
+        "utc": "2026-12-15T20:40:32.076Z",
+        "elapsed": 3664,
+        "rc": 0,
+        "passed": true,
+        "log": "151d6362ee6dff37b023846c02970d1b49518b953114ca5fe70860abae49cf11",
+        "output": "d0ac69b21c00c3e6b58b3bd59393abf2049162ebf31d1d84c7006af06c74df48",
+        "gate": 29,
+        "reason": []
+      },
+      {
+        "i": 15,
+        "utc": "2026-12-15T20:40:35.985Z",
+        "elapsed": 3621,
+        "rc": 0,
+        "passed": true,
+        "log": "bdca4070218aef521a7560cb33c44e62681538906dbee5e77455b6677ad13d90",
+        "output": "55c22a36a2c0bcbb1796c96159765ee8f1e603c36e902ff72e5369e2de212767",
+        "gate": 26,
+        "reason": []
+      },
+      {
+        "i": 16,
+        "utc": "2026-12-15T20:40:39.868Z",
+        "elapsed": 3642,
+        "rc": 0,
+        "passed": true,
+        "log": "0fd2bea208642492218d066963021d7403185f582c3a686976b4f3c9375f10c4",
+        "output": "d0ac69b21c00c3e6b58b3bd59393abf2049162ebf31d1d84c7006af06c74df48",
+        "gate": 29,
+        "reason": []
+      },
+      {
+        "i": 17,
+        "utc": "2026-12-15T20:40:43.734Z",
+        "elapsed": 3686,
+        "rc": 0,
+        "passed": true,
+        "log": "9247916a297de72de1618b6874501707659f37a0940a9b0dae44b7b969778b91",
+        "output": "321f9797b79500874fbb30ab2c8182b6e709ba58b7ebb9197ac927cfb3ad339f",
+        "gate": 18,
+        "reason": []
+      },
+      {
+        "i": 18,
+        "utc": "2026-12-15T20:40:47.661Z",
+        "elapsed": 3462,
+        "rc": 0,
+        "passed": true,
+        "log": "82ce2b262debd9291f2beeb16b051f7359e255a59dc05fa5a4fc6ce01ccd29f6",
+        "output": "3f07ba32d7db7bad0341bca757fb9985ac7a8ecc2c764cae827072cc868e06c6",
+        "gate": 33,
+        "reason": []
+      },
+      {
+        "i": 19,
+        "utc": "2026-12-15T20:40:51.367Z",
+        "elapsed": 3505,
+        "rc": 0,
+        "passed": true,
+        "log": "88699e4d686a09ab5fa28c0a88e613fc82fc7db3ed5b431d059f0e07d93e20af",
+        "output": "d22f4bd0dace27997e52f1486850ae7008fec077b584c95bce45b0d0a8150edd",
+        "gate": 21,
+        "reason": []
+      },
+      {
+        "i": 20,
+        "utc": "2026-12-15T20:40:55.120Z",
+        "elapsed": 3523,
+        "rc": 0,
+        "passed": true,
+        "log": "d09549b550d94a193976b2483903ac42cb55dde7cf2f69e31eb2a02d6f571ca2",
+        "output": "2c1020e8ab18714c2884e0d4ea9a87f957f22fe607d8752f190a15b0878328bd",
+        "gate": 22,
+        "reason": []
+      },
+      {
+        "i": 21,
+        "utc": "2026-12-15T20:40:58.923Z",
+        "elapsed": 3643,
+        "rc": 0,
+        "passed": true,
+        "log": "a35e716f416513662374c77b377eb96c929991b2f01829fec887af2f4a1b6204",
+        "output": "c486b0ff3820cd8642acd24390c7c5cddd1f5d60f69174e424ce74a5ba75d993",
+        "gate": 49,
+        "reason": []
+      },
+      {
+        "i": 22,
+        "utc": "2026-12-15T20:41:02.821Z",
+        "elapsed": 3791,
+        "rc": 0,
+        "passed": true,
+        "log": "a6c2550db48265bbdf27dd68a48cc816ef5341993149511dedf22b7cb9f47bde",
+        "output": "fb68f04a2ac5f08402388d805730e020775b64c443126b56ea57f48ed895cd4a",
+        "gate": 25,
+        "reason": []
+      },
+      {
+        "i": 23,
+        "utc": "2026-12-15T20:41:06.911Z",
+        "elapsed": 3565,
+        "rc": 0,
+        "passed": true,
+        "log": "c9129b977830088e0ad743904c9c384983ace97c52b256a7286b2d802e8d048d",
+        "output": "9e523704eb71eaa5a12792f5f3fe064c4682cf4d11fa2dc2b7f9c3ec76880510",
+        "gate": 23,
+        "reason": []
+      },
+      {
+        "i": 24,
+        "utc": "2026-12-15T20:41:10.741Z",
+        "elapsed": 3718,
+        "rc": 0,
+        "passed": true,
+        "log": "113f2238921ed272e6e9c56d68f199be35446c10368e191688a78395fdc9d133",
+        "output": "e6c2be06505d2fe575aa43aaad4746265e83ee6148baaccf691a0c629c027606",
+        "gate": 39,
+        "reason": []
+      },
+      {
+        "i": 25,
+        "utc": "2026-12-15T20:41:14.700Z",
+        "elapsed": 3667,
+        "rc": 0,
+        "passed": true,
+        "log": "d368cc889c34a2f595536b7596ae292e8fdc4611e3cd2233f870cd8f074cba53",
+        "output": "aa59602d82ac3736fcb4f2666e40cb89b7cea247d6c7a5aa5dd72e1cc6a6d15f",
+        "gate": 34,
+        "reason": []
+      },
+      {
+        "i": 26,
+        "utc": "2026-12-15T20:41:18.611Z",
+        "elapsed": 3547,
+        "rc": 0,
+        "passed": true,
+        "log": "32f0490091131ae6e0ed5b35fb00d1224bc9b985f10ba5f12d2991e84b57b448",
+        "output": "cd77eb38ba2b85b2703bee2cf0e3745a66e172aeaefb9327bf8c40f64a99d231",
+        "gate": 32,
+        "reason": []
+      },
+      {
+        "i": 27,
+        "utc": "2026-12-15T20:41:22.383Z",
+        "elapsed": 3412,
+        "rc": 0,
+        "passed": true,
+        "log": "84ec12c33b99eeae3752f8132451c6edd6d826f9d360bb316c5d60f85a733242",
+        "output": "799b3b3ab76e1b58ddf6b1d65179a6ace0e9cb829989bb950135e9d5b10a951a",
+        "gate": 37,
+        "reason": []
+      },
+      {
+        "i": 28,
+        "utc": "2026-12-15T20:41:26.048Z",
+        "elapsed": 3413,
+        "rc": 0,
+        "passed": true,
+        "log": "0915049fc9d9a464851e3270a6223a61a81cad3e9bc3e9a3087b32c7aa4308ff",
+        "output": "1735e78de3a3d838f1968bc92aa45e3de87cc6e46521695c4a318075e708c5ec",
+        "gate": 42,
+        "reason": []
+      },
+      {
+        "i": 29,
+        "utc": "2026-12-15T20:41:29.721Z",
+        "elapsed": 3667,
+        "rc": 0,
+        "passed": true,
+        "log": "b6f76ea96635baa41b35c3481e15fc4a3a7a1efd95e1066eabae6cb6a4f2a24d",
+        "output": "e6c2be06505d2fe575aa43aaad4746265e83ee6148baaccf691a0c629c027606",
+        "gate": 39,
+        "reason": []
+      },
+      {
+        "i": 30,
+        "utc": "2026-12-15T20:41:33.636Z",
+        "elapsed": 3539,
+        "rc": 0,
+        "passed": true,
+        "log": "5bf2f820cde0604e3b69bab02651699ea421107a6664a0c98397889bb7d21174",
+        "output": "39bedd65aba79d586ccbaf1c9fac90b0119526561fc9aecc71173816675d50d5",
+        "gate": 27,
+        "reason": []
+      },
+      {
+        "i": 31,
+        "utc": "2026-12-15T20:41:37.432Z",
+        "elapsed": 3404,
+        "rc": 0,
+        "passed": true,
+        "log": "128089157f806b95560b31b678acc758684d9614e77938b7c3540f0164ea633a",
+        "output": "ca29b150833c3261f7a8f058d549123994e01ecceb27dbcfd292b013ceb317f0",
+        "gate": 19,
+        "reason": []
+      },
+      {
+        "i": 32,
+        "utc": "2026-12-15T20:41:41.084Z",
+        "elapsed": 3596,
+        "rc": 0,
+        "passed": true,
+        "log": "5ec5e22cb47a54dc432671b278e56a4a290aa8af9484fcc3d5ea92bb3caaaaee",
+        "output": "e6c2be06505d2fe575aa43aaad4746265e83ee6148baaccf691a0c629c027606",
+        "gate": 39,
+        "reason": []
+      },
+      {
+        "i": 33,
+        "utc": "2026-12-15T20:41:44.923Z",
+        "elapsed": 3696,
+        "rc": 0,
+        "passed": true,
+        "log": "5355e10ef92aa2ef1ab5ca91ebad1f12db1394a45fb353c228528bba440b5b7d",
+        "output": "d0ac69b21c00c3e6b58b3bd59393abf2049162ebf31d1d84c7006af06c74df48",
+        "gate": 29,
+        "reason": []
+      },
+      {
+        "i": 34,
+        "utc": "2026-12-15T20:41:48.850Z",
+        "elapsed": 3437,
+        "rc": 0,
+        "passed": true,
+        "log": "a861d16c43a712284161b7cd577c3297a18e0b9c2fd2fcbef17ebc235b73d822",
+        "output": "ae2767c2886fc73022d276087fd9dc19a9dceb45a9afe8769d98fed61d8d9174",
+        "gate": 24,
+        "reason": []
+      },
+      {
+        "i": 35,
+        "utc": "2026-12-15T20:41:52.518Z",
+        "elapsed": 3461,
+        "rc": 0,
+        "passed": true,
+        "log": "b8cff336f797021b6678c5008451a0a11aff12644d1ff7369b329d162a16c52e",
+        "output": "a22529b6d51ed849658c75dff8cb81df79ef5b0e4f4bf8f81665b7b8d3ad2542",
+        "gate": 20,
+        "reason": []
+      },
+      {
+        "i": 36,
+        "utc": "2026-12-15T20:41:56.234Z",
+        "elapsed": 3573,
+        "rc": 0,
+        "passed": true,
+        "log": "960d930517b90dbdb4a4a88ae3b6936322daa84a9e0ed078c81abd86583cbd6b",
+        "output": "5681d99a1a1837550bedd7201882966f25313f2f7fcf193b3d2cf1b050d30a33",
+        "gate": 43,
+        "reason": []
+      },
+      {
+        "i": 37,
+        "utc": "2026-12-15T20:42:00.076Z",
+        "elapsed": 3243,
+        "rc": 0,
+        "passed": true,
+        "log": "abcccedf65393331a1fbf23d31b2c634468dad6d434e72f73d8703992f0de42e",
+        "output": "cd77eb38ba2b85b2703bee2cf0e3745a66e172aeaefb9327bf8c40f64a99d231",
+        "gate": 32,
+        "reason": []
+      },
+      {
+        "i": 38,
+        "utc": "2026-12-15T20:42:03.544Z",
+        "elapsed": 2977,
+        "rc": 0,
+        "passed": true,
+        "log": "7cf4c46caca64f1e4d6da6e799a2487b56e726c109c7a62acb6f6407cddb8b2a",
+        "output": "27f98d291ac722434f81b4d294238d76c53b6c33aef66888310c5b294f0e1b50",
+        "gate": 14,
+        "reason": []
+      },
+      {
+        "i": 39,
+        "utc": "2026-12-15T20:42:06.747Z",
+        "elapsed": 2931,
+        "rc": 0,
+        "passed": true,
+        "log": "25adc66d371f88cb44d5434cadcd4df091bee1119de7cf0ee8c7ac9ae872af87",
+        "output": "39bedd65aba79d586ccbaf1c9fac90b0119526561fc9aecc71173816675d50d5",
+        "gate": 27,
+        "reason": []
+      },
+      {
+        "i": 40,
+        "utc": "2026-12-15T20:42:09.882Z",
+        "elapsed": 3106,
+        "rc": 0,
+        "passed": true,
+        "log": "943a74b8ab65e699bc410a112236f1bece7f880eb277bee8f8cad028fc267965",
+        "output": "fb68f04a2ac5f08402388d805730e020775b64c443126b56ea57f48ed895cd4a",
+        "gate": 25,
+        "reason": []
+      },
+      {
+        "i": 41,
+        "utc": "2026-12-15T20:42:13.181Z",
+        "elapsed": 3223,
+        "rc": 0,
+        "passed": true,
+        "log": "8a0790c52fa233a8124ebfbd45e6da2dc1dd1fc62c702010232cbfdd9e5abecc",
+        "output": "27f98d291ac722434f81b4d294238d76c53b6c33aef66888310c5b294f0e1b50",
+        "gate": 14,
+        "reason": []
+      },
+      {
+        "i": 42,
+        "utc": "2026-12-15T20:42:16.620Z",
+        "elapsed": 3191,
+        "rc": 0,
+        "passed": true,
+        "log": "e4c955e3f8ae272f79823c6b6b4701702e382a2b825ae0f7515e2b608a53ec41",
+        "output": "ca29b150833c3261f7a8f058d549123994e01ecceb27dbcfd292b013ceb317f0",
+        "gate": 19,
+        "reason": []
+      },
+      {
+        "i": 43,
+        "utc": "2026-12-15T20:42:20.025Z",
+        "elapsed": 3056,
+        "rc": 0,
+        "passed": true,
+        "log": "35ac074492e351088206316da628dbaec864f93b6f13f1a22c583f9c4911957a",
+        "output": "aef4426110d7aa28425c2d8912197605385cd02217e617f775d1b9e10f05ce32",
+        "gate": 35,
+        "reason": []
+      },
+      {
+        "i": 44,
+        "utc": "2026-12-15T20:42:23.284Z",
+        "elapsed": 3118,
+        "rc": 0,
+        "passed": true,
+        "log": "8646e09791566440b6a58d4846c55f577c314a9d3ecb7c5cc88204bb0904c982",
+        "output": "321f9797b79500874fbb30ab2c8182b6e709ba58b7ebb9197ac927cfb3ad339f",
+        "gate": 18,
+        "reason": []
+      },
+      {
+        "i": 45,
+        "utc": "2026-12-15T20:42:26.637Z",
+        "elapsed": 3366,
+        "rc": 0,
+        "passed": true,
+        "log": "56845eaf463abc86f1573c4157af906e2c385103296fa00617a8cc7a087a54a8",
+        "output": "fb68f04a2ac5f08402388d805730e020775b64c443126b56ea57f48ed895cd4a",
+        "gate": 25,
+        "reason": []
+      },
+      {
+        "i": 46,
+        "utc": "2026-12-15T20:42:30.261Z",
+        "elapsed": 3909,
+        "rc": 0,
+        "passed": true,
+        "log": "5709e34281f0c02b08e867d7ebc6d24d681044263b3aa7f849085195ccf5f598",
+        "output": "ae2767c2886fc73022d276087fd9dc19a9dceb45a9afe8769d98fed61d8d9174",
+        "gate": 24,
+        "reason": []
+      },
+      {
+        "i": 47,
+        "utc": "2026-12-15T20:42:34.444Z",
+        "elapsed": 3475,
+        "rc": 0,
+        "passed": true,
+        "log": "0264a90ebb1b55186da6169bded26aaed5b7f4b53c02fce49e7ae3392e4a19d2",
+        "output": "a14097f8791291885ef9c796ba37cc6e331f7cecf8dea9fb9a69fe022dcbc82a",
+        "gate": 30,
+        "reason": []
+      },
+      {
+        "i": 48,
+        "utc": "2026-12-15T20:42:38.175Z",
+        "elapsed": 3331,
+        "rc": 0,
+        "passed": true,
+        "log": "fdc5f66473cab5bc2c98bb3584f42fd5b11b27cb7f14b0e0b6b881da2c362a5d",
+        "output": "39bedd65aba79d586ccbaf1c9fac90b0119526561fc9aecc71173816675d50d5",
+        "gate": 27,
+        "reason": []
+      },
+      {
+        "i": 49,
+        "utc": "2026-12-15T20:42:41.751Z",
+        "elapsed": 3093,
+        "rc": 0,
+        "passed": true,
+        "log": "3743f8186d252375f81bfffa7c3e701b8d3244b8fa1b35bdd10f1d12d5b90485",
+        "output": "2165dba4e57e4e3de9da4b74f9680cab624abf52e8fd24b60c365086041183a8",
+        "gate": 28,
+        "reason": []
+      },
+      {
+        "i": 50,
+        "utc": "2026-12-15T20:42:45.082Z",
+        "elapsed": 3196,
+        "rc": 0,
+        "passed": true,
+        "log": "5a5a06acdf9afed6b03141b01efcdea32e7834325403463b9aee814c88ed49c9",
+        "output": "a14097f8791291885ef9c796ba37cc6e331f7cecf8dea9fb9a69fe022dcbc82a",
+        "gate": 30,
+        "reason": []
+      }
+    ],
+    "scope": "50 consecutive runs of the final Static Player outside CTest, with distinct log paths. This does not establish a cause for the earlier failures or authorize a new waiver."
+  },
+  "superseded_scheduling": "Superseded dd910547 after reproduced Static failure. Candidate and default Shared incomplete, default Static not started. No pass claimed. Let current consumer builds exit.",
+  "source_changes": [
+    "e98ea2b9355d99e5e55c0411957d137eb40b35a1 test(player): hold the silent clock during source swap setup",
+    "184be9a2c7f7f47e0cd101d23ebd07781fbc48e0 fix(player): report the first close failure on reload"
+  ],
+  "scope": "F5 reports the original close failure even after cleanup recovery. The ready-file wait for a silent test clock does not advance gameplay. The spontaneous failure on the previous source could not be attributed from available logs. No new waiver or production timing claim."
+}

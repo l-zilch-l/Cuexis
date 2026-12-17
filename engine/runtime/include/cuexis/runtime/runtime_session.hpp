@@ -16,6 +16,7 @@
 #include <cuexis/core/thread_checker.hpp>
 #include <cuexis/runtime/chart_world_instantiator.hpp>
 #include <cuexis/runtime/runtime_frame.hpp>
+#include <cuexis/timing/timing_map.hpp>
 #include <cuexis/world/property.hpp>
 #include <cuexis/world/world.hpp>
 #include <cuexis_internal/presentation_revision.hpp>
@@ -45,6 +46,7 @@ namespace detail {
 struct RuntimeTestAccess;
 struct PresentationAccess;
 struct PresentationWindow;
+struct CompiledSamplingAccess;
 } // namespace detail
 
 enum class RuntimeSessionKind : std::uint8_t {
@@ -115,6 +117,7 @@ class PreparedRuntimeSession final {
   private:
     friend struct detail::RuntimeTestAccess;
     friend class RuntimeSession;
+    friend struct detail::CompiledSamplingAccess;
 
     PreparedRuntimeSession(const RuntimeSession& owner, std::uint64_t ownerToken,
                            std::uint64_t managerToken, chart::ChartRuntime chartRuntime,
@@ -200,6 +203,11 @@ class RuntimeSession final {
     [[nodiscard]] auto prepare(chart::ChartRuntime chartRuntime,
                                animation::AnimationProgram&& animation) const
         -> PreparedRuntimeSessionResult;
+    [[nodiscard]] auto prepare(chart::ChartRuntime chartRuntime,
+                               animation::AnimationProgram&& animation,
+                               const std::optional<timing::TimingMap>& compiledMap,
+                               std::span<const std::string> compiledMaterials) const
+        -> PreparedRuntimeSessionResult;
     [[nodiscard]] auto commit(PreparedRuntimeSession&& prepared) -> core::Result<void>;
     [[nodiscard]] auto reload(chart::ChartRuntime replacement) -> RuntimeSessionReloadResult;
     [[nodiscard]] auto reload(chart::ChartRuntime replacement, const RuntimeFrame& targetFrame,
@@ -220,6 +228,9 @@ class RuntimeSession final {
                                          world::PropertyId property, world::PropertyValue value)
         -> core::Result<void>;
     [[nodiscard]] auto applyBaseProperty(const BasePropertyCommand& command) -> core::Result<void>;
+    // Session data is owner-only. A wrong-thread observation asserts in Debug; Release
+    // reports an empty session (zero counts/revision and no diagnostics) without reading
+    // mutable storage. kind() is immutable and only requires a live session.
     [[nodiscard]] auto baseRevision() const noexcept -> std::uint64_t;
 
     [[nodiscard]] auto kind() const noexcept -> RuntimeSessionKind {
@@ -318,7 +329,7 @@ class RuntimeSession final {
                                     std::vector<RuntimeDebugRecord>& records, bool& truncated) const
         -> core::Result<void>;
 
-    RuntimeSessionKind sessionKind_{RuntimeSessionKind::Playback};
+    const RuntimeSessionKind sessionKind_{RuntimeSessionKind::Playback};
     std::optional<chart::ChartRuntime> chartRuntime_;
     ObjectEntityMap objects_;
     assets::ResourceManager* resourceManager_{};

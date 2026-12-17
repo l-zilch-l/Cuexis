@@ -1,3 +1,8 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#include <cuexis/playback/experimental/gameplay_realtime.hpp>
+#include <cuexis/playback/experimental/gameplay_replay.hpp>
+#endif
 #include "../rpa/execution_fixture.hpp"
 #include <algorithm>
 #include <cuexis/playback/frame_digest.hpp>
@@ -49,54 +54,56 @@ TEST_CASE("PD projection Runtime failure retains candidate state for presentatio
     playback::PlaybackSession retry, control;
     f.load(retry);
     f.load(control);
-    auto initial = retry.snapshotGameplay();
+    auto initial = cuexis::playback::experimental::snapshotGameplay(retry);
     REQUIRE(initial);
     REQUIRE(retry.update({0, 0, 0}));
     const auto before = digest(retry, {0, 0, 0});
     const auto event = test_support::input();
     for (auto* s : {&retry, &control})
-        REQUIRE(s->submitGameplay(std::span{&event, 1}));
+        REQUIRE(cuexis::playback::experimental::submitGameplay(*s, std::span{&event, 1}));
     // Existing Runtime representability rejection, after seal/Fold and projection preparation.
-    REQUIRE_FALSE(retry.advanceGameplay({20}, {0}, {std::numeric_limits<double>::max(), 0, 0}));
-    auto receipt = retry.gameplayAdvanceReceipt();
+    REQUIRE_FALSE(cuexis::playback::experimental::advanceGameplay(
+        retry, {20}, {0}, {std::numeric_limits<double>::max(), 0, 0}));
+    auto receipt = cuexis::playback::experimental::gameplayAdvanceReceipt(retry);
     REQUIRE(receipt);
     CHECK(receipt->admitted);
     CHECK_FALSE(receipt->runtimeUpdated);
     CHECK(receipt->publicationFailureStage == playback::GameplayPublicationFailureStage::Runtime);
     CHECK(receipt->publishableFacts == 1);
-    auto failed = retry.queryGameplayPresentation();
+    auto failed = cuexis::playback::experimental::queryGameplayPresentation(retry);
     REQUIRE(failed);
     CHECK(failed->sources.empty());
     CHECK(failed->projectionScope == 0);
     CHECK(digest(retry, {0, 0, 0}) == before);
     CHECK(retry.lastOperationDiagnostics()->items().empty());
     // No second submit or kernel advance: use the same already successful Fact prefix.
-    REQUIRE(retry.sampleGameplayPresentation({0}, {0, 0, 0}));
-    REQUIRE(control.advanceGameplay({20}, {0}, {0, 0, 0}));
-    REQUIRE(retry.queryGameplayPresentation()->sources.size() == 1);
+    REQUIRE(cuexis::playback::experimental::sampleGameplayPresentation(retry, {0}, {0, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(control, {20}, {0}, {0, 0, 0}));
+    REQUIRE(cuexis::playback::experimental::queryGameplayPresentation(retry)->sources.size() == 1);
     CHECK(digest(retry, {0, 0, 0}) == digest(control, {0, 0, 0}));
     auto diagnostics = retry.lastOperationDiagnostics();
     REQUIRE(diagnostics);
     CHECK(std::ranges::count_if(diagnostics->items(),
                                 [](const auto& d) { return d.code() == "partial-group"; }) == 1);
-    auto scope = retry.queryGameplayPresentation()->projectionScope;
+    auto scope = cuexis::playback::experimental::queryGameplayPresentation(retry)->projectionScope;
     REQUIRE(scope != 0);
     // Empty publication interval still expires the first window and rejects the future alias.
-    REQUIRE(retry.sampleGameplayPresentation({20}, {20, 20, 0}));
-    CHECK(retry.queryGameplayPresentation()->sources.empty());
+    REQUIRE(cuexis::playback::experimental::sampleGameplayPresentation(retry, {20}, {20, 20, 0}));
+    CHECK(cuexis::playback::experimental::queryGameplayPresentation(retry)->sources.empty());
     CHECK(retry.extractFrame({640, 480})->objects[0].visible);
-    auto archive = retry.archiveGameplay();
+    auto archive = cuexis::playback::experimental::archiveGameplay(retry);
     REQUIRE(archive);
-    auto evaluated = retry.evaluateGameplayReplay(*archive);
+    auto evaluated = cuexis::playback::experimental::evaluateGameplayReplay(retry, *archive);
     REQUIRE(evaluated);
-    CHECK(*retry.queryGameplay()->sameResult(evaluated->result));
-    REQUIRE(retry.restoreGameplay(*initial, {0}, {0, 0, 1}));
-    REQUIRE(retry.submitGameplay(std::span{&event, 1}));
-    REQUIRE(retry.advanceGameplay({20}, {20}, {20, 20, 1}));
-    CHECK(retry.queryGameplayPresentation()->projectionScope != scope);
-    REQUIRE(retry.queryGameplayPresentation()->sources.size() == 1);
+    CHECK(*cuexis::playback::experimental::queryGameplay(retry)->sameResult(evaluated->result));
+    REQUIRE(cuexis::playback::experimental::restoreGameplay(retry, *initial, {0}, {0, 0, 1}));
+    REQUIRE(cuexis::playback::experimental::submitGameplay(retry, std::span{&event, 1}));
+    REQUIRE(cuexis::playback::experimental::advanceGameplay(retry, {20}, {20}, {20, 20, 1}));
+    CHECK(cuexis::playback::experimental::queryGameplayPresentation(retry)->projectionScope !=
+          scope);
+    REQUIRE(cuexis::playback::experimental::queryGameplayPresentation(retry)->sources.size() == 1);
     CHECK_FALSE(retry.extractFrame({640, 480})->objects[0].visible);
-    CHECK(*retry.queryGameplay()->sameResult(evaluated->result));
+    CHECK(*cuexis::playback::experimental::queryGameplay(retry)->sameResult(evaluated->result));
 }
 
 TEST_CASE("PD indexed aliases preserve the declared representative source lifetime",
@@ -114,15 +121,15 @@ TEST_CASE("PD indexed aliases preserve the declared representative source lifeti
         playback::PlaybackSession s;
         f.load(s);
         const auto event = test_support::input();
-        REQUIRE(s.submitGameplay(std::span{&event, 1}));
-        REQUIRE(s.advanceGameplay({20}, {5}, {5, 0, 0}));
-        auto sources = s.queryGameplayPresentation();
+        REQUIRE(cuexis::playback::experimental::submitGameplay(s, std::span{&event, 1}));
+        REQUIRE(cuexis::playback::experimental::advanceGameplay(s, {20}, {5}, {5, 0, 0}));
+        auto sources = cuexis::playback::experimental::queryGameplayPresentation(s);
         REQUIRE(sources);
         REQUIRE(sources->sources.size() == 1);
         REQUIRE(sources->sources.front().end);
         CHECK(sources->sources.front().end->value == (order == 0 ? 20 : 10));
-        REQUIRE(s.sampleGameplayPresentation({10}, {10, 5, 0}));
-        sources = s.queryGameplayPresentation();
+        REQUIRE(cuexis::playback::experimental::sampleGameplayPresentation(s, {10}, {10, 5, 0}));
+        sources = cuexis::playback::experimental::queryGameplayPresentation(s);
         REQUIRE(sources);
         REQUIRE(sources->sources.size() == 1);
         CHECK(sources->sources.front().end->value == 20);

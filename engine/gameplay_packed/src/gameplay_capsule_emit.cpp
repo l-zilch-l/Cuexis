@@ -1,4 +1,5 @@
 #include "gameplay_capsule_operations_internal.hpp"
+#include <cuexis/gameplay_packed/gameplay_capsule.hpp>
 
 // Static tables, physical framing, semantic preimage and the capsule envelope.
 

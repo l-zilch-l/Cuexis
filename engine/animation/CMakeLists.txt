@@ -27,6 +27,7 @@ target_include_directories(cuexis_animation PUBLIC
 )
 
 target_compile_features(cuexis_animation PUBLIC cxx_std_20)
+target_include_directories(cuexis_animation PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/internal")
 
 target_link_libraries(cuexis_animation
     PUBLIC

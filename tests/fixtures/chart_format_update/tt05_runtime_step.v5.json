@@ -1,0 +1,122 @@
+{
+  "format": "cuexis.chart",
+  "version": 5,
+  "chartId": "019f0000-0000-7abc-8def-000000000401",
+  "metadata": {
+    "title": "Static v4 Migration Example"
+  },
+  "timing": {
+    "offsetMs": 0,
+    "defaultBpm": 120,
+    "tempoEvents": [
+      {
+        "startBeat": {
+          "numerator": 0,
+          "denominator": 1
+        },
+        "durationBeats": {
+          "numerator": 4,
+          "denominator": 1
+        },
+        "startBpm": 120,
+        "endBpm": 240,
+        "startSlope": 1,
+        "endSlope": 1
+      }
+    ],
+    "stops": []
+  },
+  "camera": {
+    "type": "perspective",
+    "fovY": 60.0,
+    "near": 0.1,
+    "far": 1000.0
+  },
+  "parameters": [],
+  "templates": [],
+  "behaviors": [
+    {
+      "id": "move",
+      "type": "behavior.event",
+      "version": 2,
+      "events": [
+        {
+          "property": "transform.position.y",
+          "startBeat": {
+            "numerator": 0,
+            "denominator": 1
+          },
+          "durationBeats": {
+            "numerator": 2,
+            "denominator": 1
+          },
+          "startValue": 0,
+          "endValue": 2,
+          "startSlope": 1,
+          "endSlope": 1
+        }
+      ],
+      "stepEvents": [
+        {
+          "property": "render.visible",
+          "beat": {
+            "numerator": 2,
+            "denominator": 1
+          },
+          "value": false
+        }
+      ]
+    }
+  ],
+  "animationTemplateImports": [],
+  "animationClips": [],
+  "objects": [
+    {
+      "id": "019f0000-0000-7abc-8def-000000000411",
+      "name": "static_object",
+      "parent": null,
+      "components": {
+        "cuexis.transform": {
+          "version": 1,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "cuexis.behavior": {
+          "version": 1,
+          "behavior": {
+            "domain": "behavior",
+            "id": "move"
+          }
+        },
+        "cuexis.renderable": {
+          "version": 1,
+          "mesh": {
+            "domain": "asset",
+            "id": "mesh.note"
+          },
+          "material": {
+            "domain": "asset",
+            "id": "material.basic"
+          }
+        }
+      },
+      "extensions": {}
+    }
+  ],
+  "requiredExtensions": [],
+  "extensions": {}
+}

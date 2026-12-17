@@ -1,0 +1,221 @@
+{
+  "schema": "cuexis.stage7rr.exit-gate-index.v1",
+  "captured_at": "2026-12-15T00:40:29+08:00",
+  "snapshot": {
+    "branch": "stage-7-rr",
+    "head": "17a3318aed37dc0a34946fff8a6945623e0eb70e",
+    "tree": "086c3f501b87150bd147cdf0aff321c9bbf47ca5",
+    "origin": "97707f8eb041665de3a687aab18cf7e7bc0c5b4e",
+    "ahead": 30,
+    "behind": 0,
+    "tracked_modified_at_capture": 41,
+    "untracked_at_capture": 148,
+    "task_card_snapshot_tracked_modified": 35,
+    "earlier_snapshot": {
+      "captured_at": "2026-12-15T00:16:20+08:00",
+      "tracked_modified": 36,
+      "untracked": 146
+    },
+    "default_debug_ctest_at_capture": {
+      "log": "default-ctest-02.log",
+      "summary": "100% tests passed, 0 tests failed out of 1364",
+      "skipped": 1
+    }
+  },
+  "stage": {
+    "id": "Stage 7-RR",
+    "accepted": false,
+    "t09": "active/不成立",
+    "reason": "no final owner/Lead stage acceptance and current open blockers; this index is evidence only"
+  },
+  "a01_limited_acceptance": {
+    "status": "accepted-limited",
+    "acceptor": "Lead",
+    "date": "2026-12-15",
+    "scope": "A-01 baseline and dispatch range",
+    "not_scope": "stage acceptance, A-05 acceptance, task completion, product capability acceptance",
+    "baseline_sha": "a22e255f6716b22f96ad8a183136eae4fb04ac2f",
+    "baseline_is_ancestor": true,
+    "dispatch_audit": {
+      "source": "E:/cx13-evidence/stage7rr-resume-20261214/dispatch/audit.json",
+      "sha256": "042DDCEDD3997EF9C28F46A0188C45053A11BD3E64037C74DCADDCE717B26478",
+      "steps": [
+        "baseline=0",
+        "reverse-wave=1",
+        "missing-stop=1",
+        "restored=0"
+      ],
+      "restriction": "D-20 old-content compatibility limitation remains; no extrapolation to current product or stage acceptance"
+    },
+    "evidence": [
+      "docs/stage_reports/stages/stage-07-rr/readiness/2026-11-23-t-01-dispatch-baseline.md",
+      "docs/stage_reports/stages/stage-07-rr/verification/2026-11-23-t-01-schedule-controls.md",
+      "docs/stage_reports/stages/stage-07-rr/verification/2026-11-23-t-01-cold-start.md",
+      "docs/stage_reports/stages/stage-07-rr/verification/2026-11-23-t-01-cold-start-recheck.md"
+    ]
+  },
+  "required_negative_evidence": [
+    {
+      "id": "dispatch-reverse-wave",
+      "path": "negative/reverse-wave.log",
+      "source": "E:/cx13-evidence/stage7rr-resume-20261214/dispatch/reverse-wave.log",
+      "sha256": "B2C65D652839A5E74DD3F717C61BC61A1ED0549CE67369E26F5BF806EB980566",
+      "exit_code": 1,
+      "must_contain": "prerequisite T-06 must be in an earlier wave"
+    },
+    {
+      "id": "dispatch-missing-stop",
+      "path": "negative/missing-stop.log",
+      "source": "E:/cx13-evidence/stage7rr-resume-20261214/dispatch/missing-stop.log",
+      "sha256": "E5158D3B05170B734F93C17C37D7D5D20F8B01D443F2A03F94E5870F3F278BD8",
+      "exit_code": 1,
+      "must_contain": "task sections must occur once in order"
+    },
+    {
+      "id": "f551-pre-fix-red",
+      "path": "negative/device-evidence-check.json",
+      "source": "E:/cx13-evidence/stage7rr-resume-20261214/device-evidence-check.json",
+      "sha256": "DF4CB33BC6BC326309996DFAE2BE7FE1BDF179D7F502C9C478299500A3CDB97B",
+      "selector": "after-06-playing.RC",
+      "expected": 1
+    }
+  ],
+  "named_deferrals": [
+    {
+      "id": "T-13-candidate-release-stage8",
+      "path": "source/acceptance.md",
+      "source": "docs/stage_plans/active/stage-07-rr/acceptance.md",
+      "source_line": 51,
+      "accepted_on": "2026-12-13",
+      "acceptor": "owner",
+      "responsible_stage": "Stage 8",
+      "recovery": "candidate ON + Release build, T-13 A/B/C matrix, install/ABI/export checks and acceptance",
+      "must_contain": "2026-12-13 owner 决定：T-13 candidate Release 接受延后到 Stage 8"
+    }
+  ],
+  "open_blockers": [
+    "current shared export surface and installed consumers require verification on the revised sources",
+    "S3 production admission lacks measured non-test budgets and a supported release row",
+    "RR-F551 listening scope and RR-F506 remaining boundaries require disposition",
+    "T-13/T-14/T-15 remain active and no final owner acceptance has been recorded"
+  ],
+  "final_acceptance": {
+    "required": true,
+    "status": "missing",
+    "reason": "no owner/Lead final stage acceptance record in the current worktree"
+  },
+  "stage75": {
+    "path": "source/stage-07-5-plan.md",
+    "source": "docs/stage_plans/active/stage-07-5/plan.md",
+    "required_text": "的当前计划范围完成并取得 owner 接受，是本阶段的入场前置",
+    "status": "blocked-until-stage-7-rr-owner-acceptance"
+  },
+  "evidence_classes": {
+    "H": "historical evidence; bound to an earlier SHA/build and not extrapolated to current HEAD",
+    "M": "measured evidence from a named snapshot; retain its exact scope",
+    "U": "unverified or not run in this pass",
+    "E": "named exception with an owner/Lead acceptance record"
+  },
+  "targeted_revalidation_20261215": {
+    "evidence_root": "E:/cx13-evidence/stage7rr-resume-20261214",
+    "recorded_as": "2026-12-15 Lead targeted revalidation; not a final matrix",
+    "device1": {
+      "build_version": "26.12.12-1-dev",
+      "binary_sha256": "C57F151B9E5984B4AA7E270260BBE8CFFE3B3520B60903F336CB9AE378077E6C",
+      "gl_smoke": {
+        "renderer": "AMD Radeon 780M Graphics",
+        "frames": 6,
+        "exit_code": 0,
+        "stdout_sha256": "75FEF9D9F0A4020F7127F61C893E6F078636F9909A1C1F5B0B35D432D5243517"
+      },
+      "audio_smoke": {
+        "frames": 90,
+        "audio_rows": 90,
+        "dropped_rows": 0,
+        "truncated": false,
+        "underrun_count": 0,
+        "exit_code": 0,
+        "meta_sha256": "9BE20F3169BB92065A5757A06AB38E0DDA4555389D0B11D389BBBB7D548609B4",
+        "stdout_sha256": "406CB6619C2A2FFDE0C312CE814961C43A464E30F4AB781C096F7B5FB29BB485"
+      },
+      "exit_sha256": "99E3114E46BD3DD9419E3937D4496B253F4CE78A262583275EBCC24B1E2C457E"
+    },
+    "play1": {
+      "gain": 0.002,
+      "exit_code": 0,
+      "captured_frames": 7996,
+      "captured_audio_rows": 7996,
+      "dropped_rows": 0,
+      "truncated": false,
+      "underrun_count": 0,
+      "final_transport": "ended",
+      "natural_end_position_ms": 30000.0,
+      "meta_sha256": "53B9EA632718AE9476377D137E04089985614194A599D1B661F6817D3A2F82AA",
+      "stdout_sha256": "BDFBFCB98F9FA3C6F4C2DE74546AF9F9FE1289D56B1A31763420BFDE39A3395A",
+      "exit_sha256": "1808B46645055F084B24F36A1A203DEC8DD7460DCCE958C6AE9DB5FDD7BE9BB2"
+    },
+    "f551_pause_cut": {
+      "assertions": 36,
+      "test_cases": 1,
+      "real_host_pause": true,
+      "cut_zero": true,
+      "sha256": "C5D57CD5552D060E9646E29AFD3D1FDD8EEAAFA8273EA6846607395EFB61A84D",
+      "build_log_sha256": "4EAEE11AFD1F2907B4CA3F5F34B914CB1A9BFCCBCDA8D0179583A145ACF62321"
+    },
+    "shared_host": {
+      "test_cases": 92,
+      "assertions": 52157,
+      "all_passed": true,
+      "sha256": "26595E9D0EF885574287CC1FC4F4E95111EA0A746BDAFB4D4456C2C348C4E78E"
+    },
+    "default_fix_ctest": {
+      "tests_passed": 4,
+      "tests_total": 4,
+      "exit_code": 0,
+      "tests": [
+        "t15_explicit_entry_undeclared_project_path_is_reported",
+        "t15_explicit_entry_keeps_the_old_cxc_bootstrap",
+        "t15_explicit_entry_reuses_the_old_project_bootstrap",
+        "cuexis_contract_version_gate"
+      ],
+      "sha256": "296CEAEC9713332E543C18193194DF0ECD90EA2969326C079FB7AE2ACD08453B"
+    },
+    "final_matrix": {
+      "status": "completed-green",
+      "preset": "default-debug",
+      "log": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+      "log_sha256": "1B2FB838F29364B92333F0A30140CE07922D71336C34234D949A1EE8ED863DFA",
+      "registered_tests": 1364,
+      "failed": 0,
+      "skipped": 1,
+      "skipped_tests": [
+        85
+      ],
+      "summary": "100% tests passed, 0 tests failed out of 1364",
+      "total_test_time_seconds": 737.34,
+      "note": "At instruction time the matrix was still running; a later read-only check saw the terminal summary. This is default Debug CTest evidence, not Release or stage acceptance."
+    }
+  },
+  "review_20261215": {
+    "measured": {
+      "locator-red.log": "9e663e5494024bc8c4ae985ca270ed1d8a7f6d73f1cce60479ab027d2e4f45f5",
+      "locator-green.log": "d1e766b4641010a0d96d0b1d10dd9e6469f1418a388afe0464f29aab4fddd086",
+      "f506-b/result.json": "1c9bb717891d0ae1781d557b870305ab0bb8e5dac7971d5d5081b31afa4946a3",
+      "resume-target-01.log": "b8446e18945c646ab02dcbd83c7b8fd173719b49b07547f749b1da79f267eaa3",
+      "resume-p412-02-ctest.log": "2306e6a76b5be8ac0de3c66c88bddbb5e3b7f619ac3d59a898f30990498c42e6",
+      "resume-shared-03-ctest.log": "f654841d5d10757cfffd33005586fcc3a94b18113cfb28e3e6d8a583b976b0c2",
+      "current-candidate-debug-01-ctest.log": "1ee0593e9798b893d19db0e7338370cf4608ee123548eee782fd888f9745c149",
+      "lock-isolation-01-ctest.log": "f5e16984137e0d2adeff33148446e57137b2e1c0a2609243ccd3e844b8147e22"
+    },
+    "t07": {
+      "reviewed": 20,
+      "dispositions": 18,
+      "open": [
+        "RR-F210",
+        "RR-F408"
+      ],
+      "historical_manifest": "missing"
+    },
+    "d19": "Future transition releases govern retirement, not this round of compatible additions."
+  }
+}

@@ -1,7 +1,7 @@
 #include "execution_host.hpp"
 
-#include "../../../engine/playback/src/replay_identity.hpp"
 #include "execution_host_units_internal.hpp"
+#include <cuexis/playback/replay_identity.hpp>
 
 #include <algorithm>
 #include <cuexis_internal/execution_diagnostics.hpp>
@@ -188,6 +188,97 @@ auto ExecutionHost::seek(const GameplayReplay& archive, const GameplayReplayCut&
     failed();
     return core::unexpected(error("capacity_exceeded"));
 }
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+auto ExecutionHost::retry() -> core::Result<void> try {
+    checkOwner();
+    Busy operation{busy_};
+    if (windowPausePending_ || suspended_ ||
+        (state() != HostState::running && state() != HostState::paused) || !options_.realtime ||
+        !capture_ || resumePolicy_ != ResumeEpochPolicy::keepRun)
+        return core::unexpected(error("control_pending"));
+    Busy retryCaptureGate{retrying_};
+    drainSettlementRecovery();
+    if (recoveredSettlementError_)
+        throw Failure{*recoveredSettlementError_};
+    if (!settlementBuffer_ || settlementRecoveryId_ || settlementAckRetryId_ ||
+        settlementRecoveryExhausted_)
+        return core::unexpected(error("control_pending"));
+    if (context_.runEpoch == UINT64_MAX || context_.clockSegment == UINT64_MAX ||
+        context_.controlSequence == UINT64_MAX)
+        throw Failure{error("capacity_exceeded")};
+
+    auto next = context_;
+    ++next.runEpoch;
+    ++next.clockSegment;
+    ++next.controlSequence;
+    const auto& start = *options_.realtime;
+    auto clock = take(RealtimeClock::create(start.profile, start.mapping, start.monotonicDomain,
+                                            next.clockSegment));
+    auto capture = take(CaptureRouteOwner::create(
+        {next.sessionScope, next.clockSegment, next.runEpoch}, options_.captureCapacity,
+        options_.captureReserve, 2, resumePolicy_));
+    retireRenderer();
+    StepTarget target;
+    target.candidateId = candidate_->candidateId;
+    target.nextContext = next;
+    target.audioClip = clip_;
+    target.audioPositionMs = 0;
+    // Use the existing discontinuity fence for renderer/audio, without a replay or capture cut.
+    // The old route is gated above and only the new route will deliver after publication.
+    begin(ControlKind::seek, std::move(target), {false, true, bool(audio_), true});
+    // Retry can interrupt Playing. Confirm the audio pause before validating the retained clip.
+    audioStep(AudioWorkerCommandKind::fence, StepPhase::fence);
+    softwarePrepared();
+    observed(take(rendererOwner_->prepareActive(step(Participant::renderer, StepPhase::prepare))));
+    audioStep(AudioWorkerCommandKind::prepareActive, StepPhase::prepare);
+    observed(take(rendererOwner_->fence(step(Participant::renderer, StepPhase::fence))));
+    observed(value<StepReceipt>(
+        session(SessionSoftwareFence{step(Participant::software, StepPhase::fence), proof()})));
+    observed(value<StepReceipt>(
+        session(SessionRetry{step(Participant::software, StepPhase::softwareCommit), proof()})));
+    take(host_->markSoftwareApplied());
+    capture_.emplace(std::move(capture));
+    clock_.emplace(std::move(clock));
+    settlementBuffer_.reset();
+    retained_.clear();
+    waitingAdvance_.reset();
+    waitingRequest_.reset();
+    capturedSealedAdvance_.reset();
+    expectedSettlementRequest_.reset();
+    natural_.reset();
+    runRail_.reset();
+    completedRun_.reset();
+    resultDelivered_ = false;
+    lastObservation_.reset();
+    lastObservedTick_.reset();
+    tail_.reset();
+    pendingTailProfile_.reset();
+    clockTransitionInputs_.clear();
+    tailPreparing_ = tailFrozen_ = routePaused_ = false;
+    cut_.reset();
+    earlyCut_.reset();
+    reconciliationOrdinal_ = pauseEpoch_ = 0;
+    advanceControlPendingRun_ = sampleControlPendingRun_ = 0;
+    advanceControlPendingSince_.reset();
+    sampleControlPendingSince_.reset();
+
+    observed(take(rendererOwner_->activate(step(Participant::renderer, StepPhase::activate))));
+    audioStep(AudioWorkerCommandKind::activate, StepPhase::activate);
+    finish();
+    auto started = value<SessionRealtimeStarted>(session(SessionRetryBuffer{}));
+    if (!started.buffer)
+        throw Failure{error("capacity_exceeded")};
+    settlementBuffer_.emplace(std::move(*started.buffer));
+    registerRenderer();
+    return {};
+} catch (const Failure& failure) {
+    failed();
+    return core::unexpected(failure.error);
+} catch (...) {
+    failed();
+    return core::unexpected(error("capacity_exceeded"));
+}
+#endif
 void ExecutionHost::cleanup() {
     // A lost transport reply is queried under its original ID before any retirement. Timeout
     // never manufactures Cancel or authorizes an alternative operation.
@@ -197,8 +288,11 @@ void ExecutionHost::cleanup() {
     const auto cleanupBudgetUs =
         std::chrono::duration_cast<std::chrono::microseconds>(options_.replyDeadline).count();
 #endif
-    auto deadline = closePhase_ == ExecutionClosePhase::idle ? closeNow() + options_.replyDeadline
-                                                             : closeDeadline_;
+    auto deadline =
+        closePhase_ == ExecutionClosePhase::idle
+            ? (options_.deviceWaitUnbounded ? std::chrono::steady_clock::time_point::max()
+                                            : closeNow() + options_.replyDeadline)
+            : closeDeadline_;
     if (sessionJob_)
         deadline = std::min(deadline, closeOldSessionDeadline_.value_or(sessionDeadline_));
     if (audioJob_)
@@ -217,7 +311,20 @@ void ExecutionHost::cleanup() {
         if (sessionJob_) {
             auto result = take(session_->poll(*sessionJob_));
             if (result) {
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                // A timed-out or faulted ordinary Pause/Resume/Stop can become terminal later.
+                // The sealed prefix belongs to the reply we are taking now, so deliver it before
+                // its terminal ACK just like awaitSession(). The consumed-job latch also prevents
+                // a retried cleanup from delivering the same prefix twice if the ACK fails.
+                if (*result && consumedSessionSettlementJob_ != sessionJob_) {
+                    consumedSessionSettlementJob_ = sessionJob_;
+                    consumeSessionReply(**result);
+                }
+#endif
                 take(session_->acknowledge(*sessionJob_));
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+                settlementJobPending_ = false;
+#endif
                 sessionJob_.reset();
                 closeOldSessionDeadline_.reset();
                 if (*result) {
@@ -250,8 +357,7 @@ void ExecutionHost::cleanup() {
         if (audioJob_) {
             auto result = take(audio_->poll(*audioJob_));
             if (result) {
-                take(audio_->acknowledge(*audioJob_));
-                audioJob_.reset();
+                acknowledgeAudio();
                 closeOldAudioDeadline_.reset();
                 if (*result && (**result).step) {
                     if ((**result).step->cause)
@@ -305,7 +411,12 @@ void ExecutionHost::cleanup() {
         if (aborted && capture_)
             capture_->abortResume();
     }
-    audioStep(AudioWorkerCommandKind::stop, StepPhase::stop);
+    // A1 may already have stopped the device, including via the reply drained above.
+    // Reuse that same Resume receipt; the new Close operation still owns its own fence.
+    const auto& stop = original.steps[static_cast<unsigned>(Participant::audio)]
+                                     [static_cast<unsigned>(StepPhase::stop)];
+    if (control_.kind != ControlKind::resume || !stop || stop->status != StepStatus::applied)
+        audioStep(AudioWorkerCommandKind::stop, StepPhase::stop);
 #if defined(CUEXIS_RPA_OBSERVATION_TEST_ONLY)
     rpaMark(rpa::CloseStage::cleanupAudioStop);
 #endif
@@ -340,12 +451,35 @@ void ExecutionHost::cleanup() {
 }
 auto ExecutionHost::resize(FrameViewport viewport) -> core::Result<void> try {
     checkOwner();
-    if (busy_ || suspended_ || !viewport.width || !viewport.height)
+    const bool laidOut = options_.frameLayout && options_.frameLayout->valid();
+    if (busy_ || suspended_ || (!laidOut && (!viewport.width || !viewport.height)))
         return core::unexpected(error("control_pending"));
     Busy operation{busy_};
     take(renderer_.resize(viewport.width, viewport.height));
-    pendingFrame_.reset();
+    // The laid-out path keeps the transferred attempt so present can classify the changed target
+    // as a non-fault stale drop. Legacy presentation keeps the old immediate invalidation.
+    if (!laidOut)
+        pendingFrame_.reset();
     options_.viewport = viewport;
+    frameTarget_ = playback::experimental::FrameTarget{viewport,
+                                                       {0, 0, viewport.width, viewport.height},
+                                                       playback::experimental::FrameRotation::Deg0};
+    return {};
+} catch (const Failure& failure) {
+    failed();
+    return core::unexpected(failure.error);
+} catch (...) {
+    failed();
+    return core::unexpected(error("capacity_exceeded"));
+}
+
+auto ExecutionHost::setFrameTarget(playback::experimental::FrameTarget target)
+    -> core::Result<void> try {
+    checkOwner();
+    if (suspended_ || !host_)
+        return core::unexpected(error("control_pending"));
+    Busy operation{busy_};
+    frameTarget_ = std::move(target);
     return {};
 } catch (const Failure& failure) {
     failed();

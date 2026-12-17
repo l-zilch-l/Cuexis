@@ -375,7 +375,8 @@ parameterizedMaterialIdentity(const PortableParameterizedMaterial& material) noe
     return kind >= 1 && kind <= 5 && version == 1 && byteCount == bytes.size();
 }
 
-[[nodiscard]] auto collectRequiredResources(const chart::ChartRuntime& chartRuntime)
+[[nodiscard]] auto collectRequiredResources(const chart::ChartRuntime& chartRuntime,
+                                            std::span<const std::string> compiledMaterials)
     -> core::Result<std::map<std::string, PresentationResourceType, std::less<>>> {
     std::map<std::string, PresentationResourceType, std::less<>> required;
     const auto add = [&](std::string_view assetId,
@@ -429,6 +430,11 @@ parameterizedMaterialIdentity(const PortableParameterizedMaterial& material) noe
                 }
             }
         }
+    }
+    for (const auto& id : compiledMaterials) {
+        auto added = add(id, PresentationResourceType::UnlitMaterial);
+        if (!added)
+            return core::unexpected(std::move(added.error()));
     }
     return required;
 }

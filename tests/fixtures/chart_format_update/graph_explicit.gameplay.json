@@ -1,0 +1,433 @@
+{
+  "version": 3,
+  "authorProfile": "gameplay.author.beat-us.v1",
+  "sourceDocumentId": "doc.alpha",
+  "common": {
+    "chartEntryId": "chart.entry.one",
+    "graphRevision": "3",
+    "normalizationProfileToken": "normalization.one",
+    "coordinatorPolicy": "coordinator.policy.greedy_v1",
+    "executionProfile": "gameplay.execution.t4-k4.v1",
+    "latePolicy": {
+      "mode": "queue_next_tick",
+      "finalizationWatermark": {
+        "state": "measured",
+        "value": "8"
+      },
+      "maxQueueHop": {
+        "state": "measured",
+        "value": "4"
+      },
+      "windowCloseThreshold": {
+        "state": "measured",
+        "value": "3"
+      },
+      "windowOpenThreshold": {
+        "state": "measured",
+        "value": "2"
+      }
+    },
+    "graceInputs": [
+      {
+        "requirement": {
+          "sourceDocumentId": "doc.alpha",
+          "declarationOrdinal": 4
+        },
+        "inputs": {
+          "unitInTicks": {
+            "numerator": "1",
+            "denominator": "1"
+          },
+          "minimumCanonical": "0",
+          "maximumCanonical": "1000",
+          "chartDuration": {
+            "numerator": "0",
+            "denominator": "1"
+          }
+        }
+      }
+    ],
+    "declarations": [
+      {
+        "stableId": {
+          "sourceDocumentId": "doc.alpha",
+          "declarationOrdinal": 1
+        },
+        "kind": "judgementDomain",
+        "localName": "domain.main",
+        "references": [],
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      },
+      {
+        "stableId": {
+          "sourceDocumentId": "doc.alpha",
+          "declarationOrdinal": 3
+        },
+        "kind": "solverProfile",
+        "localName": "solver.exclusive",
+        "references": [],
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      },
+      {
+        "stableId": {
+          "sourceDocumentId": "doc.alpha",
+          "declarationOrdinal": 4
+        },
+        "kind": "requirement",
+        "localName": "requirement.0",
+        "references": [],
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      },
+      {
+        "stableId": {
+          "sourceDocumentId": "doc.alpha",
+          "declarationOrdinal": 100
+        },
+        "kind": "patternDefinition",
+        "localName": "unused.pattern",
+        "references": [],
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      },
+      {
+        "stableId": {
+          "sourceDocumentId": "doc.alpha",
+          "declarationOrdinal": 101
+        },
+        "kind": "measureDefinition",
+        "localName": "unused.measure",
+        "references": [],
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      }
+    ],
+    "resources": [],
+    "relations": [],
+    "solverProfiles": [
+      {
+        "solverId": "solver.exclusive",
+        "revision": "revision.one",
+        "algorithmToken": "coordinator.policy.greedy_v1",
+        "objective": [
+          "first-eligible"
+        ],
+        "tieBreak": [
+          "priority.asc",
+          "tieRank.asc"
+        ],
+        "rejectIfNonUnique": true,
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      }
+    ],
+    "factBindings": [],
+    "judgementDomains": [
+      {
+        "domainId": "domain.main",
+        "coordinateSystemToken": "coordinate.plane",
+        "axes": [
+          {
+            "axisToken": "axis.horizontal",
+            "minimum": "0",
+            "maximum": "1000"
+          }
+        ],
+        "frame": "static",
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      }
+    ],
+    "declaredFeatures": [],
+    "declaredCapabilities": [],
+    "namedGraceDurations": [],
+    "patternDefinitions": [
+      {
+        "patternId": "unused.pattern",
+        "matchPolicy": "leftmost-first",
+        "root": {
+          "primitive": "instant",
+          "operands": []
+        },
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      }
+    ],
+    "measureDefinitions": [
+      {
+        "id": "unused.measure",
+        "declaration": {
+          "components": [
+            {
+              "phase": "tap",
+              "categoryToken": "tap",
+              "gradeTokens": []
+            }
+          ],
+          "requiredRefs": {
+            "features": [],
+            "capabilities": []
+          }
+        }
+      }
+    ],
+    "gradeTables": [
+      {
+        "id": "main",
+        "exact": {
+          "startMs": -10,
+          "endMs": 15
+        },
+        "intervals": [
+          {
+            "grade": "Good",
+            "startMs": 10,
+            "endMs": 50
+          },
+          {
+            "grade": "Great",
+            "startMs": -10,
+            "endMs": 10
+          },
+          {
+            "grade": "Good",
+            "startMs": -50,
+            "endMs": -10
+          }
+        ]
+      }
+    ],
+    "noteTypes": [
+      {
+        "id": "tap",
+        "gradeTables": [
+          {
+            "phase": "tap",
+            "gradeTable": "main"
+          }
+        ]
+      }
+    ],
+    "scoreMode": {
+      "id": "standard",
+      "total": 100,
+      "mj": 90,
+      "mc": 10,
+      "onExhausted": "reset",
+      "comboRewards": [
+        {
+          "from": 1,
+          "rewardAtFrom": 1,
+          "slope": 1
+        }
+      ],
+      "rules": [
+        {
+          "phase": "tap",
+          "outcome": "hit",
+          "grade": "Good",
+          "qualifies": true,
+          "judgePoints": 1,
+          "combo": "increment"
+        },
+        {
+          "phase": "tap",
+          "outcome": "hit",
+          "grade": "Great",
+          "qualifies": true,
+          "judgePoints": 2,
+          "combo": "increment"
+        },
+        {
+          "phase": "tap",
+          "outcome": "miss",
+          "grade": null,
+          "qualifies": false,
+          "judgePoints": 0,
+          "combo": "keep"
+        },
+        {
+          "phase": "body",
+          "outcome": "miss",
+          "grade": "Great",
+          "qualifies": true,
+          "judgePoints": 1,
+          "combo": "keep"
+        },
+        {
+          "phase": "tail",
+          "outcome": "miss",
+          "grade": "Good",
+          "qualifies": true,
+          "judgePoints": 1,
+          "combo": "keep"
+        }
+      ]
+    }
+  },
+  "requirements": [
+    {
+      "stableId": {
+        "sourceDocumentId": "doc.alpha",
+        "declarationOrdinal": 4
+      },
+      "identity": {
+        "chartEntryId": "chart.entry.one",
+        "invocationId": "019c0000-0000-5abc-8def-000000000002",
+        "moduleId": "__chart__",
+        "exportId": "__object__",
+        "emissionPath": [
+          {
+            "nodeId": "__direct__",
+            "repeatIndex": "0"
+          }
+        ],
+        "requirementLocalId": "requirement.one"
+      },
+      "requiredActions": [
+        "action.primary"
+      ],
+      "domainBinding": "domain.binding.one",
+      "judgementDomainId": "domain.main",
+      "phases": [
+        {
+          "kind": "tap",
+          "declarationOrdinal": 1
+        }
+      ],
+      "requiresReleaseTailSemantics": false,
+      "pattern": {
+        "matchPolicy": "leftmost-first",
+        "root": {
+          "primitive": "atom",
+          "atomRef": "atom.one",
+          "operands": []
+        },
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      },
+      "patternArmRefs": [
+        "atom.one"
+      ],
+      "maxArmElements": {
+        "state": "measured",
+        "value": "1"
+      },
+      "maxDeadlineElements": {
+        "state": "measured",
+        "value": "1"
+      },
+      "measure": {
+        "components": [
+          {
+            "phase": "tap",
+            "categoryToken": "tap",
+            "gradeTokens": []
+          }
+        ],
+        "requiredRefs": {
+          "features": [],
+          "capabilities": []
+        }
+      },
+      "resourceClaims": [],
+      "grace": {
+        "policy": "explicit",
+        "allowChartGrace": true
+      },
+      "timing": {
+        "endBeat": {
+          "numerator": 21,
+          "denominator": 10
+        },
+        "phaseTargets": [
+          {
+            "phase": "tap",
+            "beat": {
+              "numerator": 2,
+              "denominator": 1
+            }
+          }
+        ],
+        "successWindows": [
+          {
+            "phase": {
+              "kind": "tap",
+              "declarationOrdinal": 1
+            },
+            "startMs": -50,
+            "endMs": 50
+          }
+        ]
+      },
+      "atomBindings": [
+        {
+          "atomRef": "atom.one",
+          "domainToken": "domain.binding.one",
+          "sourceClass": "keyboard",
+          "channelToken": "lane.one",
+          "action": "press",
+          "tailOnly": false
+        }
+      ],
+      "solverProfileRef": "solver.exclusive",
+      "localClosePolicyToken": "local.close.t4.v1",
+      "factBindingRefs": [],
+      "requiredRefs": {
+        "features": [],
+        "capabilities": []
+      },
+      "noteType": "tap",
+      "gradeTables": [
+        {
+          "phase": "tap",
+          "gradeTable": "main"
+        }
+      ],
+      "scoring": []
+    }
+  ],
+  "rankAssignment": {
+    "mode": "explicit",
+    "rows": [
+      {
+        "identity": {
+          "chartEntryId": "chart.entry.one",
+          "invocationId": "019c0000-0000-5abc-8def-000000000002",
+          "moduleId": "__chart__",
+          "exportId": "__object__",
+          "emissionPath": [
+            {
+              "nodeId": "__direct__",
+              "repeatIndex": "0"
+            }
+          ],
+          "requirementLocalId": "requirement.one"
+        },
+        "priority": "-1",
+        "tieRank": "10",
+        "namespace": "@independent"
+      }
+    ]
+  }
+}

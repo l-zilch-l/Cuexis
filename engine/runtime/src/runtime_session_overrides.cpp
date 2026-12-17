@@ -90,6 +90,14 @@ auto RuntimeSession::acquireOverride(world::OverrideKind kind, std::string owner
                                         .withContext("object_id", write.objectId.value)
                                         .withContext("owner", token.ownerId));
         }
+        // Validate the complete batch against the existing captured baseline rules before any
+        // token or override becomes observable. The update path still performs its own full
+        // evaluation; this only rejects batches that are already known to be refused there.
+        if (auto valid = world::detail::ResolverAccess::validatePropertyValue(
+                evaluation_->resolver, *entity, write.property, write.value);
+            !valid) {
+            return core::unexpected(std::move(valid.error()));
+        }
         token.writes.push_back(world::OverrideWrite{
             .entity = *entity, .property = write.property, .value = write.value});
     }
@@ -229,7 +237,7 @@ auto RuntimeSession::applyBaseProperty(const chart::ChartObjectId& objectId,
     publishPresentation(*mutation, internal::presentation::Source::Mutation);
     return {};
 } catch (...) {
-    if (transformUpdate_)
+    if (threadChecker_.isCurrent() && transformUpdate_)
         transformUpdate_->cancel();
     return core::unexpected(
         core::Error{"runtime.session.update_exception", "Base property preparation failed"});
@@ -240,11 +248,19 @@ auto RuntimeSession::applyBaseProperty(const BasePropertyCommand& command) -> co
 }
 
 auto RuntimeSession::baseRevision() const noexcept -> std::uint64_t {
-    threadChecker_.assertCurrent();
+    if (!threadChecker_.isCurrent()) {
+        threadChecker_.assertCurrent();
+        return 0;
+    }
     return evaluation_ ? evaluation_->resolver.baseRevision() : 0;
 }
 
 auto RuntimeSession::reload(chart::ChartRuntime replacement) -> RuntimeSessionReloadResult {
+    // The common overload reports wrong-thread calls before inspecting the supplied frame.
+    // Do not sample the owner-only last frame on that path.
+    if (!threadChecker_.isCurrent()) {
+        return reload(std::move(replacement), RuntimeFrame{}, ReloadPolicy::KeepChartTime);
+    }
     const RuntimeFrame target = lastFrame_.value_or(RuntimeFrame{});
     return reload(std::move(replacement), target, ReloadPolicy::KeepChartTime);
 }
@@ -267,6 +283,7 @@ auto RuntimeSession::reload(chart::ChartRuntime replacement, const RuntimeFrame&
     reloadFrame.simulationDeltaTimeMs = 0.0;
     if (policy == ReloadPolicy::RestartAtZero) {
         reloadFrame.chartTimeMs = 0.0;
+        reloadFrame.chartTick = 0;
     }
     auto frameValidation = validateFrame(reloadFrame, std::nullopt);
     if (!frameValidation) {
@@ -336,7 +353,7 @@ auto RuntimeSession::reload(chart::ChartRuntime replacement, const RuntimeFrame&
     result.reloaded = true;
     return result;
 } catch (...) {
-    if (transformUpdate_)
+    if (threadChecker_.isCurrent() && transformUpdate_)
         transformUpdate_->cancel();
     RuntimeSessionReloadResult result;
     addSessionError(result.diagnostics, "runtime.session.update_exception",
@@ -372,22 +389,35 @@ auto RuntimeSession::unload() -> core::Result<void> {
 }
 
 auto RuntimeSession::empty() const noexcept -> bool {
-    threadChecker_.assertCurrent();
+    if (!threadChecker_.isCurrent()) {
+        threadChecker_.assertCurrent();
+        return true;
+    }
     return !world_;
 }
 
 auto RuntimeSession::objectCount() const noexcept -> std::size_t {
-    threadChecker_.assertCurrent();
+    if (!threadChecker_.isCurrent()) {
+        threadChecker_.assertCurrent();
+        return 0;
+    }
     return objects_.size();
 }
 
 auto RuntimeSession::resourceCount() const noexcept -> std::size_t {
-    threadChecker_.assertCurrent();
+    if (!threadChecker_.isCurrent()) {
+        threadChecker_.assertCurrent();
+        return 0;
+    }
     return resourceScope_.has_value() ? resourceScope_->size() : 0;
 }
 
 auto RuntimeSession::activeDiagnostics() const noexcept -> const core::Diagnostics& {
-    threadChecker_.assertCurrent();
+    if (!threadChecker_.isCurrent()) {
+        threadChecker_.assertCurrent();
+        static const core::Diagnostics emptyDiagnostics;
+        return emptyDiagnostics;
+    }
     return activeDiagnostics_;
 }
 

@@ -22,13 +22,13 @@ auto PublicationRead::validate() const -> core::Result<void> {
         return core::unexpected(publicationError("stale or reentrant publication read"));
     return {};
 }
-auto PublicationRead::metadata() const
-    -> core::Result<std::reference_wrapper<const PublicationMetadata>> {
+auto PublicationRead::metadata()
+    const& -> core::Result<std::reference_wrapper<const PublicationMetadata>> {
     if (auto valid = validate(); !valid)
         return core::unexpected(std::move(valid.error()));
     return std::cref(metadata_);
 }
-auto PublicationRead::fact(std::uint64_t ordinal) const -> core::Result<PublicationFact> {
+auto PublicationRead::fact(std::uint64_t ordinal) const& -> core::Result<PublicationFact> {
     if (auto valid = validate(); !valid)
         return core::unexpected(std::move(valid.error()));
     if (ordinal < metadata_.fromCursor || ordinal >= metadata_.publishableCursor)

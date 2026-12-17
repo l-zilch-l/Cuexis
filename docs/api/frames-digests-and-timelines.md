@@ -2,9 +2,9 @@
 
 状态：active
 
-更新日期：2026-11-23
+更新日期：2026-12-17
 
-适用版本：SDK API `0.9.1`
+适用版本：SDK API `0.10.0`
 
 文档角色：公共 API 参考
 
@@ -29,16 +29,17 @@ authority: owns
 
 这四类合同不可互换。identity 描述 prepared 内容，FrameDigest 描述指定输入下的帧观察结果。
 
-Stage 7-RPA子阶段实时解耦的首用设计见[宿主边界草案](realtime-host-boundary.md)和
-[ADR0046](../adr/0046-realtime-playback-coordination.md)。草案未实施，不改变本页API；owning
-FrameSnapshot可独立存活不等于已具备跨线程资源激活/代数校验协议，RuntimeFrame也不能反推判定Tick。
+实时解耦与宿主时钟的合同见[实时宿主边界](realtime-host-boundary.md)和
+[ADR0046](../adr/0046-realtime-playback-coordination.md)。该边界是 candidate contract 且已有
+candidate 实施；它不改变本页 active API，owning FrameSnapshot可独立存活不等于已具备跨线程
+资源激活/代数校验协议，RuntimeFrame也不能反推判定Tick。
 
 ## `RuntimeFrame` 速查
 
 | 字段 | 含义 |
 | --- | --- |
 | `chartTimeMs` | 当前 chart-local 时间。 |
-| `simulationDeltaTimeMs` | 当前模拟帧的增量。 |
+| `simulationDeltaTimeMs` | 有限、非负的模拟增量，单位为毫秒。发生时间跳变时必须为零；它参与帧摘要，不能由采样间隔或音频回调间隔代替。 |
 | `timeDiscontinuityId` | seek、stop、reset 或 clock jump 的单调标识。 |
 
 时间发生非连续变化时必须提升 discontinuity ID，不能只修改 `chartTimeMs`。
@@ -68,8 +69,9 @@ canonical bytes/order 和合法输入结果是兼容合同。
   默认版本入口是 `computeFrameDigest`：它不接受版本入参，只返回 `algorithmVersion` 与 `value`；
   当前默认版本为 3。内部定版本比较（v1、v2、v3 分别固定）由
   `playback::detail::computeFrameDigestVersion` 承担，声明在
-  `engine/playback/src/frame_digest_internal.hpp`，不安装、不属于公开 API；测试为固定版本单独
-  编译 `src/frame_digest_version.cpp` 的安排归 T-04/RR-F214，不改变公开可达性。
+  `engine/playback/src/frame_digest_internal.hpp`，不安装、不属于公开 API。
+  `cuexis_playback_frame_helpers_object` 统一编译 `frame_digest_version.cpp` 和
+  `presentation_extraction.cpp`。共享库构建中，访问私有入口的测试复用这些对象。
 
 ## 时间线速查
 
@@ -81,10 +83,23 @@ canonical bytes/order 和合法输入结果是兼容合同。
 `PlaybackMode::ChartClock`、`HostClock` 和 `CuexisAudio` 选择 Session 的时钟模式。具体 SDL audio backend
 不是 Playback 的传递依赖。
 
+`audio::HostClock` 仅允许一个写入者。`snapshot()` 可并发读取，最多尝试 8 次，不分配、不抛异常。
+若每次都遇到写入，只有读取线程缓存的样本与本次调用开始时该时钟最后一次完整发布匹配，才返回该缓存。
+首次读取、切换对象或错过发布等情况下若没有匹配缓存，返回默认样本 `Stopped`、0 ms、`discontinuityId = 0`。
+调用方不能据此推断采样新鲜度或设备刚刚停止。
+
+SDL 音频传输的 `snapshot()` 和 `effectiveSettings()` 可并发读取。发布者写完备用槽后切换，
+若写入停在中途，读取方仍可取得前一份完整结果。每次读取最多尝试 8 次，不分配、不等待、不抛异常。
+若每次都遇到覆盖，返回空时钟观察或空设备设置。`PlaybackState::Empty` 也可表示尚未装载或已卸载，
+不能作为源时钟样本提交给 `HostClock`。SDL 音频子系统和传输的非空对象须在创建线程移动和析构，
+违反该约束会调用 `std::terminate()`。上述并发读取要求对象一直存活。
+
 ## 失败与边界
 
 - NaN、无穷值、负 viewport 或无效 timing offset 必须通过 Result/diagnostics 拒绝。
 - seek/stop 后必须显式表达 discontinuity。
+- 两类逆向映射使用不同输入。普通 Player 音频定位把目标和谱面偏移分别从毫秒舍入到整数微秒，恰好一半时远离零，再检查加法和输出校正。实时映射按时钟段和有理数比例反解源位置；输入和显示投影采用半偶舍入。不能把两次舍入改成相加后一次舍入。
+- 同一连续运行段内，位置回退必须先声明跳变。跳变后的首帧和从暂停恢复的首帧，模拟增量均为零。
 - snapshot 对象顺序和 digest canonical order 不得依赖 unordered traversal。
 - 帧 API 不暴露 renderer backend 或内部 World 生命周期。
 
@@ -107,4 +122,4 @@ Runtime-only 更新有实际 frame，但不伪造 Gameplay cursor。该描述不
 读取结果独立存活；它不锁定随后另一次查询的修订。需要配对时，宿主在同一不重入 owner
 操作中读取来源和 Snapshot。Pause/Resume 控制完成及纯 clock 换段不更新来源；其后真正
 sample 才发布新描述。保留重绘继续携带原描述，不从当前 session 的较新 drain 前缀补字段。
-新 API 消费者应 `find_package(Cuexis 0.9.1 CONFIG REQUIRED COMPONENTS Playback)`。
+新 API 消费者应 `find_package(Cuexis 0.10.0 CONFIG REQUIRED COMPONENTS Playback)`。

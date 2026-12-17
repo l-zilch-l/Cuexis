@@ -1,0 +1,45 @@
+T-08 checkpoint evidence summary
+================================
+
+Captured: 2026-12-03 (Asia/Shanghai)
+Checkpoint commits: 9cefa5fe5a0a227e8d4d58462fc8e8b247a79a04, aab5c7ddd48f61c96b962556ed7e17b807b6f983
+Source-freeze HEAD: ef9793d78f293b95f7ee0a681e3adcce898d5f22
+Final source-manifest SHA-256: 1847E8637D9274175A9B7D1BC9B8FEB16A275C0C7D0B8934EEBF25F505EB9C2B
+Raw evidence root: out/review/stage-07-rr/T-08/20261203/
+Raw logs are review-workspace artifacts and are not part of an independent checkout. This summary and the reports retain the commands, source hashes and results needed to reproduce or cross-check the bounded claims.
+
+T-08 checkpoint source hashes
+-----------------------------
+EA9459BFE0B0F9D1535EE49482B0D067C4CA63AD2B49C666D5C01392F8D83ECA  cmake/VerifyReferenceHost.cmake
+CA408B8BDEF8F105884601F1839FCF2B001ADCE8D41107EE350EEC3B699E18F8  cmake/VerifySharedExports.cmake
+24F1758936795CD0F6F16C904648B98A80A817A299AA83D1C3BB090838D545CF  examples/reference_host/tests/verify_operation_failure.cmake
+024FD898F577B4468BFCE07B3C65C373926B6230B1F8A1F4313AD37D9A5B2805  tests/external/find_package_playback_abi/CMakeLists.txt
+90560C1EB5D1B6BCEB1EDE4697CC434801C81DF5BC7E67B8058A6F15874AD302  tests/external/playback_abi_consumer.cpp
+4B8149D699A214BB34A80BF9F9BB7325F13DE9BC7436386AA66A976E5F42C958  tests/rpa/rr_sdk_execution_host_shared_tests.cpp
+D7E74328638CACE9ED65831C0D5B79AAB65827F81F0F890B864FDA630267DD43  tests/rpa/run_rr_sdk_execution_host_shared.cmake
+
+The find-package CMake file's final-freeze hash was BCF5BE4DBD38B747115480779D6E149EF8269EEFB6A3F7F27069494E86949EFD. The checkpoint normalizes its final blank line to satisfy git diff --check; behavior is unchanged. All other source hashes above match the final source freeze.
+
+F135 final7 slice source hashes
+-------------------------------
+A9F0333E66FB7BA5EBEECEB83BF9109C999BD34D210BB3EFF6EDDCA03E51E902  tests/core/CMakeLists.txt
+DF7158B4C3D3208023EB5EFFFD81F56255B79AD414FCF487E1ED0B608F37D404  tests/core/f135_interned_error_tests.cpp
+9B62DC474E5F1845DB4228EF5402936B5349136B7B414D2289D2D7913016F7DD  tests/support/f135_allocation_probe.hpp
+584DDC90781614B78C5E7E7FFCD589F22B6C92221CB1BEB391EF3E8182EB0403  tests/support/f135_allocation_probe.cpp
+6CFB263ADE4811173513F9DC6EB0660EFBEC763E5BDBA1254DCCD2853F1FDB82  tests/rpa/f135_owner_channel_error_tests.cpp
+
+Bounded results recorded by the checkpoint
+------------------------------------------
+default export gate: exit=0
+candidate export gate: exit=0
+gate source SHA-256: CA408B8BDEF8F105884601F1839FCF2B001ADCE8D41107EE350EEC3B699E18F8
+candidate shared boundary/export: 6/6
+candidate shared F135: 7/7
+candidate shared real host: 1/1 (23/31/39/68 assertions across the existing cases)
+candidate shared rr-frame: 11/11
+F310 full classification: 1,381 rows; G08=4 dormant and 2 active-public-retention; no unclassified rows
+F135 final7: four Debug configurations and Release static at 49 assertions / 6 cases; Release shared owning-copy evidence with three count cases explicitly skipped
+
+Boundary
+--------
+This is a checkpoint evidence summary, not a final source freeze or T-08 acceptance. The full four-configuration matrix, final F310/ABI receipt, and final stable-tree replay remain outstanding. No T-10 product implementation is included in these checkpoint commits.

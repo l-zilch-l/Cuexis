@@ -18,13 +18,14 @@ void readAnimatorFromComponents(const json::Reader& componentsReader, AnimatorOw
                                 std::string ownerId, const ChartLimits& limits,
                                 core::Diagnostics& diagnostics,
                                 std::vector<ParameterUse>& parameterUses,
-                                std::vector<AnimatorSource>& animators) {
+                                std::vector<AnimatorSource>& animators,
+                                detail::AnimationAuthorSyntax syntax) {
     const auto animatorReader = componentsReader.optionalField("cuexis.animator");
     if (!animatorReader) {
         return;
     }
     auto component =
-        detail::readAnimatorComponent(*animatorReader, limits, diagnostics, parameterUses);
+        detail::readAnimatorComponent(*animatorReader, limits, diagnostics, parameterUses, syntax);
     if (component) {
         animators.push_back(AnimatorSource{ownerKind, std::move(ownerId), std::move(*component),
                                            std::string{animatorReader->fieldPath()}});
@@ -35,7 +36,8 @@ void readAnimatorFromPatches(const json::Reader& patchesReader, AnimatorOwnerKin
                              const std::string& ownerId, const ChartLimits& limits,
                              core::Diagnostics& diagnostics,
                              std::vector<ParameterUse>& parameterUses,
-                             std::vector<AnimatorSource>& animators) {
+                             std::vector<AnimatorSource>& animators,
+                             detail::AnimationAuthorSyntax syntax) {
     const auto* patches = patchesReader.readArray();
     if (patches == nullptr) {
         return;
@@ -76,7 +78,7 @@ void readAnimatorFromPatches(const json::Reader& patchesReader, AnimatorOwnerKin
             continue;
         }
         auto component =
-            detail::readAnimatorComponent(*valueReader, limits, diagnostics, parameterUses);
+            detail::readAnimatorComponent(*valueReader, limits, diagnostics, parameterUses, syntax);
         if (component) {
             animators.push_back(AnimatorSource{ownerKind, ownerId, std::move(*component),
                                                std::string{valueReader->fieldPath()}});
@@ -86,9 +88,9 @@ void readAnimatorFromPatches(const json::Reader& patchesReader, AnimatorOwnerKin
 
 } // namespace
 
-[[nodiscard]] auto readAnimators(const json::Reader& root, const ChartLimits& limits,
-                                 core::Diagnostics& diagnostics,
-                                 std::vector<ParameterUse>& parameterUses)
+[[nodiscard]] auto
+readAnimators(const json::Reader& root, const ChartLimits& limits, core::Diagnostics& diagnostics,
+              std::vector<ParameterUse>& parameterUses, detail::AnimationAuthorSyntax syntax)
     -> std::vector<AnimatorSource> {
     std::vector<AnimatorSource> result;
     const auto readOwners = [&](std::string_view field, AnimatorOwnerKind ownerKind) {
@@ -111,21 +113,21 @@ void readAnimatorFromPatches(const json::Reader& patchesReader, AnimatorOwnerKin
                 if (const auto prototype = ownerReader->optionalField("prototype")) {
                     if (const auto components = prototype->optionalField("components")) {
                         readAnimatorFromComponents(*components, ownerKind, std::string{*id}, limits,
-                                                   diagnostics, parameterUses, result);
+                                                   diagnostics, parameterUses, result, syntax);
                     }
                 }
                 if (const auto patches = ownerReader->optionalField("patch")) {
                     readAnimatorFromPatches(*patches, ownerKind, std::string{*id}, limits,
-                                            diagnostics, parameterUses, result);
+                                            diagnostics, parameterUses, result, syntax);
                 }
             } else {
                 if (const auto components = ownerReader->optionalField("components")) {
                     readAnimatorFromComponents(*components, ownerKind, std::string{*id}, limits,
-                                               diagnostics, parameterUses, result);
+                                               diagnostics, parameterUses, result, syntax);
                 }
                 if (const auto patches = ownerReader->optionalField("overrides")) {
                     readAnimatorFromPatches(*patches, ownerKind, std::string{*id}, limits,
-                                            diagnostics, parameterUses, result);
+                                            diagnostics, parameterUses, result, syntax);
                 }
             }
         }
@@ -147,7 +149,7 @@ void readAnimatorFromPatches(const json::Reader& patchesReader, AnimatorOwnerKin
 void validateAnimationReferences(const std::vector<AnimationTemplateImport>& imports,
                                  const std::vector<AnimationClip>& clips,
                                  const std::vector<AnimatorSource>& animators,
-                                 core::Diagnostics& diagnostics) {
+                                 core::Diagnostics& diagnostics, bool validateClips) {
     std::set<std::string, std::less<>> importIds;
     std::set<std::string, std::less<>> clipIds;
     for (const auto& item : imports) {
@@ -167,7 +169,7 @@ void validateAnimationReferences(const std::vector<AnimationTemplateImport>& imp
         for (const auto& layer : animator.component.layers) {
             for (const auto& group : layer.blendGroups) {
                 for (const auto& instance : group.instances) {
-                    if (!clipIds.contains(instance.clipId)) {
+                    if (validateClips && !clipIds.contains(instance.clipId)) {
                         detail::addV4Error(diagnostics, "chart.animation.reference_missing",
                                            "Clip instance refers to an unknown AnimationClip",
                                            instance.fieldPath + "/clip");

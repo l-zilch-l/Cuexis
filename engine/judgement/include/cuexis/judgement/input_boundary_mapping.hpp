@@ -5,6 +5,7 @@
 #include "input_boundary_amount.hpp"
 
 #include <cuexis/core/result.hpp>
+#include <cuexis/judgement/runtime_input.hpp>
 
 #include <compare>
 #include <cstdint>
@@ -17,17 +18,6 @@ namespace cuexis::judgement {
 //  ---------------------------------------------------------------------------------------------
 //  InputDomain, InputAction, ChannelRef, SourceClass (ABI domain 2)
 //  ---------------------------------------------------------------------------------------------
-
-//  The input-side verb. The announced 7A set is press / release / update (ABI domain 2, plan S7A-2
-//  item 2). The broader ABI verb list stays open: it names begin / end / press / release / update /
-//  step, and whether begin / end are the same verbs under a different spelling or a second set is a
-//  question the ABI has not settled. Only the three announced 7A verbs are represented, so a caller
-//  cannot select a verb 7A never opened, and there is no default enumerator.
-enum class InputAction : std::uint8_t {
-    press,
-    release,
-    update,
-};
 
 //  A logical input channel. It is a declared token, never a device scan code (ABI domain 2), so the
 //  device layer cannot leak through it.
@@ -70,26 +60,6 @@ class SourceClass final {
     explicit constexpr SourceClass(std::string_view token) noexcept : token_(token) {}
 
     std::string_view token_{};
-};
-
-//  The monotonic in-session ingress ordinal supplied by the host adapter before an event enters the
-//  session (ABI domain 2, CM-T06). It is the host's single submission order. It is deliberately not
-//  an input to the canonical observation identity: Spec 3.7.4 item 4 and Spec 3.7.2 item 4 forbid
-//  using it to decide duplication or ordering.
-class IngressSequence final {
-  public:
-    constexpr IngressSequence() noexcept = default;
-    explicit constexpr IngressSequence(std::uint64_t value) noexcept : value_(value) {}
-
-    [[nodiscard]] constexpr auto value() const noexcept -> std::uint64_t {
-        return value_;
-    }
-
-    friend constexpr auto operator==(IngressSequence, IngressSequence) noexcept -> bool = default;
-    friend constexpr auto operator<=>(IngressSequence, IngressSequence) noexcept = default;
-
-  private:
-    std::uint64_t value_{0};
 };
 
 //  The session-monotonic observation identity (ABI domain 2). It is derived by the session, never

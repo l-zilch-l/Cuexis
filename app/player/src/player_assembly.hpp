@@ -2,6 +2,7 @@
 
 // SDL, OpenGL, and AudioSDL factories for the reference Player.
 
+#include "../../execution_host/frame_layout_binding.hpp"
 #include "player_audio_seat.hpp"
 #include "player_log.hpp"
 #include "player_surface.hpp"
@@ -15,6 +16,7 @@
 #include <cuexis/render_opengl/open_gl_backend.hpp>
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -36,6 +38,15 @@ namespace cuexis::player {
                                          audio::AudioClipStore& store, PlayerLogger& logger)
     -> PlayerAudioOpener;
 
+// Builds an opener whose seats run device creation, transport operations, and release on a
+// dedicated AudioWorker. The clip is leased from `store` on the caller thread and copied into the
+// worker's own store. pumpWhileWaiting is called on the caller thread roughly every 1-5 ms while a
+// worker command is pending; it must not re-enter the controller.
+[[nodiscard]] auto makeWorkerAudioOpener(const player_support::AudioDeviceProfile& profile,
+                                         audio::AudioClipStore& store, PlayerLogger& logger,
+                                         std::function<void()> pumpWhileWaiting)
+    -> PlayerAudioOpener;
+
 [[nodiscard]] auto createPlayerRuntime(PlayerLogger& logger)
     -> core::Result<platform_sdl::SdlRuntime>;
 
@@ -43,10 +54,23 @@ namespace cuexis::player {
                                       const player_support::UserPreferences& requested)
     -> core::Result<platform_sdl::SdlWindow>;
 
+// Creates the closable D-16 state window: no source, or a startup failure that can still retry.
+// It has no OpenGL context and no renderer, because the visible state is its title; this also lets
+// the process tests drive it under the SDL dummy video driver.
+[[nodiscard]] auto createPlayerShellWindow(platform_sdl::SdlRuntime& runtime,
+                                           const player_support::UserPreferences& requested,
+                                           std::string_view title)
+    -> core::Result<platform_sdl::SdlWindow>;
+
 [[nodiscard]] auto
 createPlayerBackend(platform_sdl::SdlRuntime& runtime, platform_sdl::SdlWindow& window, bool vsync,
                     const std::optional<std::filesystem::path>& shaderCache, PlayerLogger& logger)
     -> core::Result<render_opengl::OpenGlBackend>;
+
+// Creates the private frame-layout bridge on the final backend instance. The returned binding
+// stores the same renderer and an opaque pointer to that backend; it must not outlive it.
+[[nodiscard]] auto makePlayerFrameLayoutBinding(render_opengl::OpenGlBackend& backend)
+    -> playback::detail::FrameLayoutRendererBinding;
 
 // Records the settings the subsystems actually reached. `requestedVsync` is named as a request
 // because the swap interval cannot be read back; every other field is read from live state.

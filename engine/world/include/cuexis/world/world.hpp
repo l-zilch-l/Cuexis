@@ -1,9 +1,9 @@
 #pragma once
 
-//  World - thread-safe wrapper around the EnTT registry
+//  World - owner-thread wrapper around the EnTT registry
 //  Accessed through the withRegistry() callback; returning internal registry pointers or
 //  references is forbidden
-//  ThreadChecker ensures every operation runs on the owning thread (asserted in Debug builds)
+//  ThreadChecker enforces owner-thread access (Debug assert); concurrent access is not supported
 //  World does not depend on the SDL, OpenGL, Chart or Asset modules
 
 #include <functional>
@@ -122,6 +122,9 @@ class World final {
     entt::registry registry_{};
     std::vector<TransformCacheEntry> transformCache_;
     std::vector<std::size_t> transformOrder_;
+    //  Caller-maintained trust flag: RuntimeSession invalidates it on the mutable withWorld()
+    //  boundary (runtime_session.hpp); updateWorldTransforms() still validates cache topology
+    //  before using it. World does not invalidate this flag on its own.
     bool transformCacheValid_{false};
     mutable bool callbackActive_{false};
     core::ThreadChecker threadChecker_{};

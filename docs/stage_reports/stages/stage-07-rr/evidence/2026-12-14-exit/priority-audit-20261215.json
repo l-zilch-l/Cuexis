@@ -1,0 +1,3193 @@
+{
+  "schema": "cuexis.stage7rr.priority-audit.v1",
+  "captured_at_utc": "2026-12-14T20:41:58Z",
+  "captured_at_local": "2026-12-15T04:41:58+08:00",
+  "purpose": "对 rr-dispositions-20261215.json 中 evidence_status=migration_assignment_only 且 severity 为 P0/P1 的 31 项逐 ID 独立核查当前源码、合同、任务卡/报告、历史接受记录及本轮既有证据；明确已能核实的档位、未满足条件与责任，不批量关闭、不代签。",
+  "authority_and_limits": {
+    "governing_inputs": [
+      {
+        "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+        "role": "当前登记册行、行哈希与历史处置文本；只读，不回写"
+      },
+      {
+        "path": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/rr-dispositions-20261215.json",
+        "role": "153 项当前处置机器清单与筛选来源；只读"
+      },
+      {
+        "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+        "role": "退出要求、具名运行/处置边界；只读"
+      },
+      {
+        "path": "docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "role": "阶段接受与保护规则；只读"
+      },
+      {
+        "path": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/exit-gate-index.json",
+        "role": "当前退出索引快照；仅作权限/状态边界，未被本审计改写"
+      },
+      {
+        "path": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/a01-limited-acceptance.json",
+        "role": "A-01 有限接受范围；仅覆盖基线与派单，不覆盖阶段接受"
+      }
+    ],
+    "stage_accepted": false,
+    "t09_status": "active/不成立",
+    "a01_limited_acceptance": {
+      "status": "accepted-limited",
+      "scope": "A-01 baseline and dispatch range",
+      "not_scope": "stage acceptance, A-05 acceptance, task completion, product capability acceptance"
+    },
+    "constraints": [
+      "唯一允许写入本 JSON；未修改 findings、合同、任务卡、其他证据或产品源码。",
+      "未构建、未自行重跑测试、未提交、未回滚或覆盖并行工作人员的变化。",
+      "历史状态、历史任务卡通过与当前处置分开；历史接受不得被当成本轮关闭。",
+      "任何受保护旧入口不得据本阶段不发布退役或假定已发布；未来恢复门槛按各自卡面保留。",
+      "本审计不代替 T-09、owner 或 Lead 的当前处置、签署或阶段接受。",
+      "逐 ID 判断，不把 default Debug CTest 总数或单个测试目标通过外推到未具名范围。"
+    ]
+  },
+  "source_snapshot": {
+    "repository": "E:/Cuexis-latest",
+    "branch": "stage-7-rr",
+    "head": "17a3318aed37dc0a34946fff8a6945623e0eb70e",
+    "tree": "086c3f501b87150bd147cdf0aff321c9bbf47ca5",
+    "working_tree_dirty": true,
+    "tracked_modified_entries_at_capture": 63,
+    "untracked_entries_at_capture": 155,
+    "concurrent_work_note": "仓库存在多人未提交变化；本审计只读除本目标 JSON 外的内容。",
+    "audit_target_previously_absent": true,
+    "inputs": {
+      "findings": {
+        "path": "E:/Cuexis-latest/docs/stage_plans/active/stage-07-rr/findings.md",
+        "sha256": "29c17f925a7a90c80600eca5ac1a87e62cae607e4dc240b47266ff2ee03645c6",
+        "bytes": 248459,
+        "lines": 1104
+      },
+      "dispositions": {
+        "path": "E:/Cuexis-latest/docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/rr-dispositions-20261215.json",
+        "sha256": "788450701928d7cb7647b81ad4152105675d14622fc6b7671b492c54aa5a850a",
+        "bytes": 714363,
+        "lines": 20025
+      },
+      "t09": {
+        "path": "E:/Cuexis-latest/docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+        "sha256": "3f3bb6db6a22bd2905ba87556f51fffc766c73ab584dcf2f62ea971303475273",
+        "bytes": 16178,
+        "lines": 106
+      },
+      "acceptance": {
+        "path": "E:/Cuexis-latest/docs/stage_plans/active/stage-07-rr/acceptance.md",
+        "sha256": "77cfa64894edd2b452d383c338e9a37886fe89c193d6dde7b16cb02faa1f92b8",
+        "bytes": 13744,
+        "lines": 64
+      },
+      "exit_gate_index": {
+        "path": "E:/Cuexis-latest/docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/exit-gate-index.json",
+        "sha256": "e32a8d6259b635315290580b48c9d2f28609d816c635fc0a875810821bc72990",
+        "bytes": 9251,
+        "lines": 221
+      },
+      "a01_limited_acceptance": {
+        "path": "E:/Cuexis-latest/docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/a01-limited-acceptance.json",
+        "sha256": "06432359279b56266a5d25b48ce3ed75e829bf089484916399986d22516dbf03",
+        "bytes": 1056,
+        "lines": 23
+      }
+    }
+  },
+  "inventory_check": {
+    "disposition_items_total": 153,
+    "migration_assignment_only_total": 98,
+    "selected_migration_p0_p1_total": 31,
+    "severity_counts": {
+      "P0": 6,
+      "P1": 25
+    },
+    "selected_ids_in_register_order": [
+      "RR-F111",
+      "RR-F114",
+      "RR-F122",
+      "RR-F123",
+      "RR-F124",
+      "RR-F125",
+      "RR-F131",
+      "RR-F132",
+      "RR-F134",
+      "RR-F135",
+      "RR-F136",
+      "RR-F142",
+      "RR-F143",
+      "RR-F401",
+      "RR-F417",
+      "RR-F428",
+      "RR-F430",
+      "RR-F433",
+      "RR-F434",
+      "RR-F435",
+      "RR-F436",
+      "RR-F501",
+      "RR-F507",
+      "RR-F508",
+      "RR-F509",
+      "RR-F523",
+      "RR-F524",
+      "RR-F525",
+      "RR-F526",
+      "RR-F530",
+      "RR-F531"
+    ],
+    "selected_ids_unique": true,
+    "all_selected_evidence_status_migration_assignment_only": true,
+    "all_selected_currently_unreviewed_open": true,
+    "all_selected_row_hashes_match_current_findings": true
+  },
+  "method": {
+    "selection": "读取当前 rr-dispositions-20261215.json；筛选 evidence_status==\"migration_assignment_only\" 且 severity∈{\"P0\",\"P1\"}；按登记册原序逐 ID 处理。",
+    "current_state_rule": "当前处置、责任与未复核/开放状态取自 dispositions 当前行，并用 findings.md 当前行 SHA-256 核对；原问题原文和历史段落仅作来源说明，不能替代当前处置。",
+    "evidence_categories": [
+      "source",
+      "card_and_report",
+      "historical_acceptance",
+      "current_round"
+    ],
+    "search_roots": [
+      "E:/cx13-evidence/stage7rr-resume-20261214",
+      "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-findings",
+      "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit"
+    ],
+    "search_method": "对当前轮证据根目录做只读文件名与文本关键词检索（同时使用 RR-Fxxx、裸 Fxxx 与相关用例/主题名），命中项记录为具名 current_round_log；未命中的缺口显式记为 not_found，不用总测试数推断。",
+    "not_found_semantics": "not_found 表示在本轮可见的证据根与检索词范围内未找到该具名证据，不等于证明仓库/外部历史绝不存在。",
+    "tier_order": [
+      "source_defect_still_present",
+      "source_defect_still_present_with_transition_exception",
+      "source_fix_present_with_residual",
+      "source_fix_present_current_round_test_logged",
+      "source_fix_present_historical_evidence_only",
+      "contract_or_plan_clarified_runtime_acceptance_missing",
+      "original_claim_overbroad_or_obsolete_documented",
+      "original_partly_overbroad_residual_persists",
+      "protected_open_future_release_gate"
+    ],
+    "tier_definitions": {
+      "source_defect_still_present": "当前源码或合同仍可直接静态确认原缺陷/未满足条件，未找到当前轮具名修复证据。",
+      "source_defect_still_present_with_transition_exception": "原路径缺陷仍在，但已有 owner 批准的分期过渡例外；收敛与实测条件仍未满足。",
+      "source_fix_present_with_residual": "主要缺陷路径已修正，但存在明确的当前残余或合同边界未决。",
+      "source_fix_present_current_round_test_logged": "当前源码呈修复，本轮既存具名回归日志记录通过；审计未自行重跑，且无 T-09 当前处置/签署。",
+      "source_fix_present_historical_evidence_only": "当前源码/测试呈修复，但只找到历史任务级运行证据，本轮未找到具名执行日志。",
+      "contract_or_plan_clarified_runtime_acceptance_missing": "合同或计划已澄清/订正，源码可能已对齐，但运行时矩阵、外部互操作或最终接受仍缺。",
+      "original_claim_overbroad_or_obsolete_documented": "当前源码/文档证明原判断过宽或已被后续合同处理取代；仍无 T-09 当前处置/签署。",
+      "original_partly_overbroad_residual_persists": "原判断部分不再成立，但仍存在当前文档或实现残余。",
+      "protected_open_future_release_gate": "受保护旧入口/门禁按当前规则保留；未来实际过渡发布、稳定替代、独立消费者/ABI 证据与批准未满足。"
+    },
+    "close_rule": "31 项在本审计中全部 can_close=false；源码已修、局部日志通过、合同已澄清或原判断过宽，均仍需 T-09 按责任卡和具名证据作当前处置并由有权方签署。",
+    "historical_vs_current": "历史任务通过、历史提交和既有接受原则可证明来源与已成立范围，但在无本轮具名回执/当前处置时不得提升为当前关闭。"
+  },
+  "summary": {
+    "total_items": 31,
+    "severity_counts": {
+      "P0": 6,
+      "P1": 25
+    },
+    "verified_tier_counts": {
+      "source_defect_still_present": 7,
+      "source_defect_still_present_with_transition_exception": 1,
+      "source_fix_present_with_residual": 1,
+      "source_fix_present_current_round_test_logged": 7,
+      "source_fix_present_historical_evidence_only": 1,
+      "contract_or_plan_clarified_runtime_acceptance_missing": 5,
+      "original_claim_overbroad_or_obsolete_documented": 3,
+      "original_partly_overbroad_residual_persists": 4,
+      "protected_open_future_release_gate": 2
+    },
+    "responsibility_counts": {
+      "T-03": 4,
+      "T-04/T-07": 1,
+      "T-06": 1,
+      "T-06/T-14": 1,
+      "T-06/T-14/T-16/T-09": 1,
+      "T-07": 1,
+      "T-08": 1,
+      "T-08/T-09": 2,
+      "T-09（核 profile 合同与实际读取，再确定实现责任）": 1,
+      "T-09（核 shader profile 接受集与既有裁定）": 1,
+      "T-09（核文档订正后的实现残余及具名处置）": 1,
+      "T-10": 1,
+      "T-10/T-12": 1,
+      "T-14": 4,
+      "T-14/T-15": 1,
+      "T-15": 2,
+      "T-16": 3,
+      "T-17": 4
+    },
+    "items_with_current_round_named_log": 20,
+    "items_with_current_round_gap_marker": 31,
+    "all_items_unreviewed_open_in_register": true,
+    "all_items_can_close_false": true,
+    "all_items_require_t09_or_owner_signoff": true,
+    "stage_or_task_completion_claimed": false,
+    "full_matrix_or_stage_acceptance_claimed": false
+  },
+  "verification": {
+    "schema_roundtrip_ok": true,
+    "selected_ids_and_order_match_dispositions": true,
+    "severity_counts_match_6_p0_25_p1": true,
+    "all_register_states_unreviewed_open_preserved": true,
+    "all_item_evidence_categories_nonempty": true,
+    "all_item_tiers_in_enum": true,
+    "repo_file_anchors_checked": 181,
+    "external_log_anchors_checked": 40,
+    "git_commit_anchors_checked": 1,
+    "not_found_markers": 49,
+    "all_referenced_paths_exist_and_line_ranges_in_bounds": true,
+    "findings_and_dispositions_sha256_rechecked_before_write": true,
+    "serialized_utf8_no_bom": true,
+    "serialized_no_tabs_or_trailing_spaces": true,
+    "only_target_file_written_by_this_audit": true,
+    "build_executed": false,
+    "tests_executed_by_this_audit": false,
+    "commit_created": false,
+    "existing_working_tree_changes_preserved": true
+  },
+  "items": [
+    {
+      "id": "RR-F111",
+      "severity": "P1",
+      "responsibility": "T-03",
+      "register": {
+        "line": 85,
+        "table_section": "2.2",
+        "row_sha256": "46a685aa5f056b746737ba7512725ff9697b0d4cea8dc515fc72defd281fd1d9",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "Packed Header 原合同写完整 96 字节置零算 CRC，与现行 Reader/Writer 的 [0,92) 算法冲突；合同已按现行实现更正，外部旧文件互操作保留为迁移边界。",
+      "verified_tier": "contract_or_plan_clarified_runtime_acceptance_missing",
+      "tier_rationale": "合同、实现与内部回归已对齐；缺口是外部旧文件/消费者互操作与迁移证据，以及 T-09 当前处置。",
+      "established_scope": [
+        "Packed §5.1 与 Reader/Writer 均采用 96 字节 Header、CRC 覆盖 [0,92) 并存于 [92,96)。",
+        "内部用例 rr2_contract_packed 验证旧算法值被拒；合同明确旧工具生成文件不自动兼容，需要显式迁移并更新 artifact identity。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/formats/PACKED_CHART_FORMAT.md",
+            "lines": "230-266",
+            "observation": "固定 96-byte Header；headerCrc32 对 [0,92) 计算并写入 [92,96)；旧 96 字节置零算法不兼容，须显式迁移并更新受影响 entry 的 artifact SHA-256。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "engine/chart/src/packed_chart_tables_writer.cpp",
+            "lines": "425-430",
+            "observation": "Writer 对写出结果前 92 字节计算 CRC 并写入 [92,96)。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/chart/src/packed_chart_tables_inspect.cpp",
+            "lines": "73-74",
+            "observation": "inspect 用 bytes.first(92) 重算并与保存的 CRC 比较。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/chart/packed_chart_io_tests.cpp",
+            "lines": "99-121",
+            "observation": "rr2_contract_packed 检查保存 CRC 并构造旧算法值，期望 packed.header.crc。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-23-t-03-contracts-and-diagnostics.md",
+            "lines": "158-171",
+            "observation": "T-03 记录合同更正、实现对照与补 rr2_contract_packed；未验证外部旧文件互操作。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/finding-disposition.md",
+            "lines": "16",
+            "observation": "明确未改算法/产物、未验证外部旧文件互操作，外部迁移按 D-25 保留说明。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "477",
+            "observation": "D-25 记录 owner 选择现行 Reader/Writer 前 92 字节算法；不代表外部互操作或 F111 当前关闭。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "1968",
+            "observation": "本轮 default-debug 日志记录 rr2_contract_packed Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "2046",
+            "observation": "本轮 candidate-debug 日志记录 rr2_contract_packed Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "在三处本轮证据树按 RR-F111/F111、rr2_contract_packed 和外部消费者/迁移关键词检索，未找到真实外部旧文件或独立消费者的迁移执行证据。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "真实外部旧文件/消费者互操作与显式迁移证据仍未取得（D-25 保留）。",
+        "本轮既有内部日志不能替代外部互操作验收，也未见 T-09 当前处置或 owner 签署。"
+      ],
+      "searched_but_not_found": [
+        "外部旧文件迁移或独立消费者互操作的本轮具名日志。"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F114",
+      "severity": "P1",
+      "responsibility": "T-03",
+      "register": {
+        "line": 88,
+        "table_section": "2.2",
+        "row_sha256": "2c746ddac883f1d30f3f2ed19e21412209e5d8f3a4883964f2d162803432b3a0",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "candidate playback encoding 合同原范围不一致；owner 已接受按具名 profile 对齐：静态 profile 必须 packed-chart，Behavior profile 必须 source-json，普通 CXC v1 默认入口保持原路径。",
+      "verified_tier": "contract_or_plan_clarified_runtime_acceptance_missing",
+      "tier_rationale": "两份合同与编码门实现一致，内部桥接测试有本轮通过日志；缺完整候选播放验收、独立消费者证据和 T-09 处置。",
+      "established_scope": [
+        "CXC_FORMAT 与 CHART_ENTRY_V1_FORMAT 均规定静态 profile 用 packed-chart、Behavior profile 用 source-json。",
+        "validateCandidateChartBytes 在内容验证前按 profile 校验 encoding；普通 CXC v1 入口不探测该候选扩展。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/formats/CXC_FORMAT.md",
+            "lines": "191-195,256-260",
+            "observation": "明确静态 profile 必须 packed-chart、Behavior profile 必须 source-json，普通 CXC v1 默认入口不变。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/formats/CHART_ENTRY_V1_FORMAT.md",
+            "lines": "72-78,337-341",
+            "observation": "同一 encoding 规则和 Behavior source profile 的强制约束。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "engine/cxc/src/cxc_candidate.cpp",
+            "lines": "431-441,573-581",
+            "observation": "候选入口按 compilerProfile 推导动态/静态并拒绝不匹配 encoding。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/cxc/cxc_candidate_bridge_tests.cpp",
+            "lines": "218-270",
+            "observation": "rr2_contract_entry 覆盖两种 profile 正例及交换 encoding 拒绝。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-23-t-03-contracts-and-diagnostics.md",
+            "lines": "161,169-171",
+            "observation": "T-03 对照 cxc_candidate 实现并补 rr2_contract_entry；明确未重跑候选播放验收。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/finding-disposition.md",
+            "lines": "19",
+            "observation": "记录合同已对齐、上一版 rr2_contract_entry 实测通过，未重跑候选播放验收、未改 cxc_candidate.cpp。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "88",
+            "observation": "登记册记录 owner 已接受按具名 profile 对齐；当前行仍为未复核/开放，不构成 F114 当前关闭。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "1558",
+            "observation": "本轮 default-debug 日志记录 rr2_contract_entry Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "2482",
+            "observation": "本轮 candidate-debug 日志记录 rr2_contract_entry Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树检索到内部 entry 桥接日志，但未找到独立候选播放端到端验收或外部消费者执行日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "仍需本轮候选播放端到端验收与独立消费者/安装面证据，不能仅以 entry 校验用例代替。",
+        "未见 T-09 当前处置/签署；T-13/T-14 关联项仍按各自卡面开放。"
+      ],
+      "searched_but_not_found": [
+        "独立候选播放消费者或端到端候选播放验收的本轮具名日志。"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F122",
+      "severity": "P1",
+      "responsibility": "T-08",
+      "register": {
+        "line": 98,
+        "table_section": "2.3",
+        "row_sha256": "6da9d019ea9d263a8009ecfeb785c3fd3fd6781fb26dbb9ac288bbf296a38536",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "materializePresentation 原先无候选宏门，默认 production 安装头与 RPA candidate 入口/host.rpa.* 暴露相关；当前仍按独立 R5 窗口保留。",
+      "verified_tier": "protected_open_future_release_gate",
+      "tier_rationale": "源码仍无条件声明并安装该入口，但当前合同明确不得由 T-08 删除，须待实际过渡发布、稳定替代、消费者/ABI 与 owner 批准后处理。",
+      "established_scope": [
+        "当前默认安装的 playback_session.hpp 仍声明 PreparedPlayback::materializePresentation，CMake FILE_SET 仍安装该头。",
+        "合同将它与 RR-4 窄迁移分开，归独立 R5 兼容窗口保护。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/playback/include/cuexis/playback/playback_session.hpp",
+            "lines": "256-260",
+            "observation": "PreparedPlayback::materializePresentation 仍为无条件声明。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/CMakeLists.txt",
+            "lines": "148-163",
+            "observation": "默认 PUBLIC FILE_SET 仍包含 playback_session.hpp。",
+            "nature": "source_code"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md",
+            "lines": "135,150",
+            "observation": "明确 materializePresentation 不在 RR-4 窄迁移范围，须另行获准并按 ABI 窗口检查。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+            "lines": "163",
+            "observation": "明确 T-08 不授权删除 materializePresentation，保护入口须经历实际过渡发布并待稳定后另裁定。",
+            "nature": "contract_doc"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-08.md",
+            "lines": "27,35,54",
+            "observation": "T-08 将 F122 列为独立 R5 窗口，要求候选宏拆分后同批核对默认闭包和安装消费者证据。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "347-351",
+            "observation": "owner 已接受 D-19 分组迁移与稳定性规则；该记录不构成 materializePresentation 的退役批准。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树按 RR-F122/F122、materializePresentation、安装/宏门禁关键词检索，未找到具名关闭日志；当前源码与安装面仍保留该声明。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "实际过渡发布版本、稳定替代入口、代表性仓外宿主/安装消费者正反证据、受影响类 ABI/布局门禁与 owner 退出批准均未取得。",
+        "不能删除或假定已发布；T-09 当前处置/签署缺失。"
+      ],
+      "searched_but_not_found": [
+        "F122 候选宏/默认安装面退出的当前轮闭合证据。"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F123",
+      "severity": "P1",
+      "responsibility": "T-09（核 profile 合同与实际读取，再确定实现责任）",
+      "register": {
+        "line": 99,
+        "table_section": "2.3",
+        "row_sha256": "21e3d26fb1c8a72af49ca84566e213a57164f4f53904873e5cf5d6c85e853e22",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "builtInRendererProfileVersion 仅有写入点和测试读取，无生产读取；requiredRendererProfile 与 adapter profile 不匹配时未构成失败，合同项可能静默通过。",
+      "verified_tier": "source_defect_still_present",
+      "tier_rationale": "当前源码仍无 builtInRendererProfileVersion 的生产读取/与 requiredRendererProfile 的匹配检查；合同要求不匹配失败，缺陷可直接静态确认。",
+      "established_scope": [
+        "OpenGL adapter 声明 builtInRendererProfileVersion=1；validatePresentation 仅收集并核对 requiredHostExtensions，不读取 builtInRendererProfileVersion 或比较 adapter profile。",
+        "MATERIAL_SHADER 要求 profile/host extension 不匹配时返回 playback.presentation.capability.required_missing。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/render_opengl/src/open_gl_presentation.cpp",
+            "lines": "100-110",
+            "observation": "OpenGL 能力写 builtInRendererProfileVersion=1。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/include/cuexis/playback/presentation.hpp",
+            "lines": "186-216",
+            "observation": "能力结构提供 builtInRendererProfileVersion、hostExtensionIds等，但没有与 requiredRendererProfile 的显式匹配接口。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/playback_session_prepared.cpp",
+            "lines": "340-390",
+            "observation": "validatePresentation 汇总 shader 的 requiredHostExtensions，核对 capabilities/hostExtensionIds；未读取 builtInRendererProfileVersion 或按 requiredRendererProfile 拒绝。",
+            "nature": "source_code"
+          },
+          {
+            "path": "docs/formats/MATERIAL_SHADER.md",
+            "lines": "481-503",
+            "observation": "version 2 定义 builtInRendererProfileVersion；要求 profile/host extension 不匹配时失败并报 playback.presentation.capability.required_missing。",
+            "nature": "contract_doc"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+            "lines": "32",
+            "observation": "T-09 要求逐项核验并区分修复/限制/延期；当前责任列仍写 T-09 先核 profile 合同与实际读取再定实现责任。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "在 tasks 与 stage_reports 中检索 F123/requiredRendererProfile/builtInRendererProfileVersion，未找到具名实现修复或回归报告；owner 实现责任未裁定。",
+            "nature": "not_found"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 builtInRendererProfileVersion 与 adapter profile 匹配失败的历史关闭接受记录；MATERIAL_SHADER 合同文本本身不等于运行验收。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "534",
+            "observation": "本轮日志记录 Built-in OpenGL presentation capabilities advertise parameterized GLSL 330 Passed；只证明能力广告。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到 profile 不匹配拒绝的具名日志或 F123 修复测试。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需落实生产匹配检查（或具名收窄合同），覆盖 built-in profile 版本与 host-extension profile 不匹配的失败路径。",
+        "需补针对性负例/正例、当前轮运行证据、明确实现责任及 T-09 处置；T-09 核验责任不能代替实现责任。"
+      ],
+      "searched_but_not_found": [
+        "production 对 builtInRendererProfileVersion 的读取点",
+        "requiredRendererProfile 与 adapter profile 不匹配的拒绝测试/日志",
+        "F123 的 owner 实现责任或 T-09 处置记录"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F124",
+      "severity": "P1",
+      "responsibility": "T-09（核 shader profile 接受集与既有裁定）",
+      "register": {
+        "line": 100,
+        "table_section": "2.3",
+        "row_sha256": "a656b2f202e85100ea3bf70f658a2506e7ba82e913b78967f5c5e0871b7e1c9c",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原实现额外要求 host-extension profile 出现在 requiredHostExtensions（文档未写），且 profile ID 仅允许 ASCII identifier 与禁 cuexis 前缀，曾与旧文档的点号风格冲突。",
+      "verified_tier": "original_partly_overbroad_residual_persists",
+      "tier_rationale": "当前 MATERIAL_SHADER 已写 ASCII identifier/禁 cuexis 前缀，点号冲突不再成立；但 parser 额外要求的 host-extension profile 成员关系仍未见合同明文。",
+      "established_scope": [
+        "当前合同 §5 与 presentation_reader 均使用 ^[A-Za-z][A-Za-z0-9_]{0,31}$ 且禁 cuexis 前缀，原“文档允许点号”对当前文本不成立。",
+        "profileByteCount [1,64] 与 maxEntryBytes=64 对齐；但非 builtin profile 必须出现在 requiredHostExtensions 的规则仍只在 parser 中强制。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/formats/MATERIAL_SHADER.md",
+            "lines": "295-310",
+            "observation": "profile ID 当前要求 ASCII identifier 且不得使用 cuexis 前缀；未写“必须同时列入 requiredHostExtensions”。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "engine/playback/src/presentation_reader.cpp",
+            "lines": "440-456",
+            "observation": "isShaderIdentifier 只允许 ASCII 字母数字/下划线，isUserIdentifier 禁 cuexis 前缀。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/presentation_parse.cpp",
+            "lines": "192-205,404-413",
+            "observation": "profile 长度 [1,64]；非 builtin profile 不在 requiredHostExtensions 时报 profile_unsupported。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/playback/presentation_shader_tests.cpp",
+            "lines": "651-672",
+            "observation": "现有用例让 profile 同时出现在 requiredHostExtensions，只测 capability 中 hostExtension 缺失/存在，不测 parser 的额外成员条件。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+            "lines": "32",
+            "observation": "责任列仍为 T-09 核 shader profile 接受集与既有裁定；未找到实现卡级修复/关闭记录。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "在 cards/reports 中未找到把该额外成员要求写明为合同规则或予以移除的具名处置。",
+            "nature": "not_found"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F124 的 owner 接受记录或 T-09 当前处置；当前合同文本与残留成员规则之间仍有未决关系。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "694",
+            "observation": "本轮日志记录 Host extension IDs must be advertised by presentation capabilities Passed；该用例仍同时设置 profile 与 hostExtension，未验证额外成员要求。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到仅凭 requiredRendererProfile 而不列入 requiredHostExtensions 的拒绝/接受对照日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需要 T-09/owner 明确 host-extension profile 是否必须同时列入 requiredHostExtensions，并同步合同与 parser；若应保留则补文档与负例。",
+        "需补接受集/长度/前缀和成员条件的完整正反回归及当前轮执行证据。"
+      ],
+      "searched_but_not_found": [
+        "额外 requiredHostExtensions 成员规则的具名合同条款、修复测试或 T-09 裁定"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F125",
+      "severity": "P1",
+      "responsibility": "T-09（核文档订正后的实现残余及具名处置）",
+      "register": {
+        "line": 101,
+        "table_section": "2.3",
+        "row_sha256": "dca5b6142b8867c2ef9988011e53008b41aca5661d5b759c654f5b358d7ea72f",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "子集预检只覆盖大小/BOM-CR/#version/#include；geometry/tessellation/compute 等子集违规可能落到 shaderc → shader.compile.failed，而 subset_invalid 并非零产出。",
+      "verified_tier": "original_partly_overbroad_residual_persists",
+      "tier_rationale": "当前实现确实产出 subset_invalid（故“并非零产出”已明确）；但只对少数项目显式预检，其他禁止子集项到 shader.compile.failed 的映射仍缺证据。",
+      "established_scope": [
+        "source_encoding_invalid/subset_invalid 在当前实现中存在，覆盖大小、BOM/CR、#version、#include 等路径。",
+        "MATERIAL_SHADER 列出 geometry/tessellation/compute 等禁止项及 shader.compile.failed；当前源码没有逐项预检这些语法/阶段。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/shader/src/shader_compiler_sources.cpp",
+            "lines": "113-137",
+            "observation": "validateSource 对空/大小/BOM/CR 报 source_encoding_invalid 或 compile_failed，对首行非 #version 450 和 #include 报 subset_invalid。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/presentation_reader.cpp",
+            "lines": "540-566",
+            "observation": "Reader 显式识别 #include 并返回 playback.presentation.shader.subset_invalid。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/presentation_parse.cpp",
+            "lines": "192-205",
+            "observation": "source 长度越界返回 subset_invalid。",
+            "nature": "source_code"
+          },
+          {
+            "path": "docs/formats/MATERIAL_SHADER.md",
+            "lines": "343-356,608,618",
+            "observation": "列出禁止的 GLSL 450 子集项；subset_invalid 定义为 subset violation/include，编译/校验失败定义为 shader.compile.failed。",
+            "nature": "contract_doc"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+            "lines": "32",
+            "observation": "责任列仍为 T-09 核文档订正后的实现残余及具名处置；未找到实现修复卡。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "在 cards/reports 中未找到 geometry/tessellation/compute 等子集项专用错误码或具名处置。",
+            "nature": "not_found"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F125 的 owner 当前处置/接受记录；未发现明确允许这些项归 shader.compile.failed 的具名裁定。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "420",
+            "observation": "本轮日志记录 Shader payload rejects source encoding and subset violations Passed，覆盖既有显式源码/子集检查。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "790",
+            "observation": "本轮日志记录 Kind 4 shader source with CR is rejected without a compiler Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到 geometry/tessellation/compute 或其他禁止子集项映射到稳定码的具名负例日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需明确并验证geometry/tessellation/compute等禁止项的错误码归属，或在合同中明确保留 shader.compile.failed 的边界。",
+        "需补对应负例与当前轮日志、T-09 具名处置；不能以已有 CR/#include 用例外推全部子集。"
+      ],
+      "searched_but_not_found": [
+        "geometry/tessellation/compute 子集违规的具名错误码测试或关闭裁定"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F131",
+      "severity": "P1",
+      "responsibility": "T-03",
+      "register": {
+        "line": 109,
+        "table_section": "2.4",
+        "row_sha256": "1e3befa118eeb08f54429bdad9888907ef40223d2064a0d924f3c2f88b857b0f",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 same-tick 与 duplicate queue 两个稳定码被互换且被测试固化；实际需区分 sequence、普通规范化/旧执行 profile 与 RPA 三个入口的三层首错规则。",
+      "verified_tier": "original_claim_overbroad_or_obsolete_documented",
+      "tier_rationale": "当前实现与 Spec 已按三个入口分层，原“稳定码互换”判断过宽；未改生产输入逻辑，仍缺 T-09 当前处置/签署。",
+      "established_scope": [
+        "sequence 重复具有最高优先级；resolveDomains=true 时同 subject 重复报 late.duplicate_queue_entry，同 Tick 不同 subject 报 same_tick_collision；普通规范化入口按自身规则报 same_tick_collision。",
+        "旧执行 profile 与 RPA 各自按原首错/occurrence 规则保留，不能用普通入口规则覆盖。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/judgement/src/input.cpp",
+            "lines": "129-140,174-204",
+            "observation": "展示 sequence 优先、resolveDomains 分支下的 duplicate_queue/same_tick_collision 首错次序。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/judgement/execution_profile_tests.cpp",
+            "lines": "256-289",
+            "observation": "Late parameter invalidity and same Tick precedence 用例断言同 Tick 不同身份 same_tick_collision、同 subject 重复 late.duplicate_queue_entry。",
+            "nature": "source_test"
+          },
+          {
+            "path": "docs/formats/GAMEPLAY_V2_SPEC.md",
+            "lines": "544-565",
+            "observation": "明写普通规范化、旧执行 profile 与 RPA 三层入口及各首错，不能再互换。",
+            "nature": "contract_doc"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-23-t-03-contracts-and-diagnostics.md",
+            "lines": "164,169-171,222-236",
+            "observation": "T-03 记录三层取证、未改输入逻辑，并说明 RPA 现有 B3 覆盖与 rr2_contract_input 的边界。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/finding-disposition.md",
+            "lines": "23",
+            "observation": "明确生产逻辑未改，需在登记册追加分层纠正并保留原记录。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/verification/2026-11-22-astra-review-resolution.md",
+            "lines": "45",
+            "observation": "Astra 复核记录 AX-05/RR-F131 纠正，确认不同入口与同 Tick 碰撞来源。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到将原“稳定码互换”判断整体撤回或正式关闭的 owner/T-09 记录；历史记录只证明分层纠正。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "358",
+            "observation": "本轮 default-debug 日志记录 Late parameter invalidity and same Tick precedence never publish ingress Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未见 F131 三个入口的完整当前轮具名日志集合或 T-09 处置。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需 T-09 按当前证据区分原判断过宽并形成当前处置；不能把本审计静态澄清当作关闭或生产修改。",
+        "当前轮只确认一项分层回归，RPA/旧 profile 的其余运行证据仍需按各自卡面保留；owner/T-09 签署缺失。"
+      ],
+      "searched_but_not_found": [
+        "F131 的 T-09 当前处置或完整三入口当前轮闭合日志"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F132",
+      "severity": "P1",
+      "responsibility": "T-03",
+      "register": {
+        "line": 110,
+        "table_section": "2.4",
+        "row_sha256": "2eb9fa81726583324489dac5916cd368855b05130304f3984f60b5f5f583cdd8",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称派生语义修订未覆盖折叠后缀与 grade 签名间隔语义；当前代码已把它们绑定到候选语义身份，但旧发行身份字节对照未闭合。",
+      "verified_tier": "original_claim_overbroad_or_obsolete_documented",
+      "tier_rationale": "当前源码与 Spec 已把 fold/grade 语义版本写入派生修订，原“未覆盖”判断不再可按现状成立；旧发行身份字节与 parity 缺证，仍须 T-09 正式处置。",
+      "established_scope": [
+        "prepare 阶段将 ;gameplay.fold.finite.v1 写入 judgementSemanticRevision，将 ;grade.signed-interval.v1 写入 factSemanticRevision。",
+        "规则集、session 等 identity 组成另有 token/build/module/loadout 绑定，运行身份回归保留。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/judgement/src/execution_kernel_prepare.cpp",
+            "lines": "134-154",
+            "observation": "fold 后缀进入 judgementSemanticRevision，grade 后缀进入 factSemanticRevision；ruleset/session 身份另含 token/build/module/loadout。",
+            "nature": "source_code"
+          },
+          {
+            "path": "docs/formats/GAMEPLAY_V2_SPEC.md",
+            "lines": "2816-2835",
+            "observation": "Spec 已对齐 fold 后缀进入 judgement 语义修订、grade 后缀进入 fact 语义修订。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "tests/judgement/runtime_identity_tests.cpp",
+            "lines": "42-67",
+            "observation": "保留 runtime_instrument_identity 的运行身份回归。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-23-t-03-contracts-and-diagnostics.md",
+            "lines": "165,238-255",
+            "observation": "T-03 记录语义身份修复及回归，未据此声称旧发行字节一致。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/rr-f132-identity-binding.md",
+            "lines": "14-35",
+            "observation": "记录现行绑定与核对范围。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/identity-baseline/identity-baseline.md",
+            "lines": "1-52",
+            "observation": "仅固定改前 Debug 3425/3592 B 等基线，不是历史发行身份值。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到历史发行版 hex 身份或旧 Replay parity 接受记录，也未找到 T-09 对 F132 的当前处置。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "808",
+            "observation": "本轮 default-debug 日志记录 cuexis_runtime_prepared_identity Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到旧发行身份字节对照或旧 Replay parity 的具名日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "旧发行身份字节/旧 Replay parity 对照缺失，无法证明跨版本字节兼容。",
+        "需 T-09 处置原判断在当前代码下已过宽，并保留旧发行路径门禁；本审计不代签。"
+      ],
+      "searched_but_not_found": [
+        "旧发行身份 hex/Replay parity 证据与 F132 的 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F134",
+      "severity": "P1",
+      "responsibility": "T-14",
+      "register": {
+        "line": 112,
+        "table_section": "2.4",
+        "row_sha256": "a360a7572d8587c54937a0ba1bae8aa330c4316115ae9105b6e0a1c6709978f0",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 SDL transport replacement 不重置时钟并可能暴露旧样本；当前 activateReplacement 仍未完整重置呈现时钟状态。",
+      "verified_tier": "source_defect_still_present",
+      "tier_rationale": "activateReplacement 只 closeStream/openLease，未显式重置 clockAnchorUs、presentedSampleUs、clockErrorUs；虽 openLease 已推进 discontinuity（原“不推进”表述过时），旧 anchor 仍可能参与 min 计算。",
+      "established_scope": [
+        "activateReplacement 当前未清零或重建 clockAnchorUs/presentedSampleUs/clockErrorUs。",
+        "Playing/Ended 仍可返回旧 presentedSampleUs/clockErrorUs；closeStream 不清时钟，openLease 调用 advanceDiscontinuity 但未消除 stale anchor 风险。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/audio_sdl/src/sdl_audio_transport.cpp",
+            "lines": "490-518",
+            "observation": "activateReplacement 只 closeStream 后 openLease，未重置时钟三字段。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/audio_sdl/src/sdl_audio_transport.cpp",
+            "lines": "150-166",
+            "observation": "Playing/Ended 返回已有 presentedSampleUs 与 clockErrorUs。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/audio_sdl/src/sdl_audio_impl.hpp",
+            "lines": "218-227,302-304,364-371",
+            "observation": "closeStream 不清时钟；openLease 会 advanceDiscontinuity；旧 clockAnchorUs 仍参与 min，提示原表述须收窄为 stale anchor/样本残余。",
+            "nature": "source_code"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F134 的修复提交、实现报告或 T-09 当前处置；既有记录不足以关闭该 SDL replacement 路径。",
+            "nature": "not_found"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 owner 接受 replacement 保持旧时钟/样本语义的具名裁定。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮 evidence 树检索未发现 replacement 时钟重置或新 segment 语义的具名正反日志；device1/play1 常规 smoke 不覆盖该分支。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需在 replacement 时定义并实现新 segment 的 anchor/样本/错误/代际语义，消除 stale anchor 对 min 的影响。",
+        "需补 SDK transport replacement 正反测试、设备验证与 T-14/T-09 当前处置。"
+      ],
+      "searched_but_not_found": [
+        "F134 replacement 时钟重置修复、负例日志与 owner/T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F135",
+      "severity": "P1",
+      "responsibility": "T-06",
+      "register": {
+        "line": 113,
+        "table_section": "2.4",
+        "row_sha256": "6ad7fd9a85c020cdc31f4ba51555e0546737330b063d66835106193e3e5a797d",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记指向 frame observation 分配失败路径不稳定/不可区分；当前源码使用 interned 稳定码与 ErrorStage，并有错误路径回归。",
+      "verified_tier": "source_fix_present_current_round_test_logged",
+      "tier_rationale": "当前实现以 interned host.rpa.allocation_failed 与 ErrorStage 暴露分配失败，并有持续 OOM 零分配/故障槽回归；本轮两份既有具名日志通过。审计未自跑且 T-06 整卡仍非全闭合。",
+      "established_scope": [
+        "frame observation 分配失败走稳定 interned 码 host.rpa.allocation_failed 及 ErrorStage，不依赖分配中的动态字符串错误构造。",
+        "源码测试覆盖实际 allocation_failure/stage、持续 OOM 零分配与故障槽行为。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "app/execution_host/frame_observation.cpp",
+            "lines": "14-28,739-758",
+            "observation": "定义并使用 interned host.rpa.allocation_failed 与 ErrorStage。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/core/include/cuexis/core/error.hpp",
+            "lines": "42-139",
+            "observation": "InternedText/ErrorStage 的稳定承载定义。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/rpa/rr_frame_observation_errors_tests.cpp",
+            "lines": "89-260",
+            "observation": "覆盖 allocation_failure/stage、持续 OOM 零分配和故障槽回归。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-06.md",
+            "lines": "23,31,44,84,92",
+            "observation": "T-06 记录稳定诊断实施及回归要求；整卡仍有其它开放项。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "941-949",
+            "observation": "§44 记录历史 MSVC/GCC/Clang、布局与独立复核结果，不构成 T-09 当前关闭。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "941-949",
+            "observation": "历史复核支持实现方向，但不是 T-09 对 F135 的签署或整卡接受。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "1494",
+            "observation": "candidate-debug 日志记录 rr_frame_observation_errors Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "3202",
+            "observation": "shared-12 日志记录 rr_frame_observation_errors Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F135 的 T-09 当前处置/签署。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "本审计只读且未重跑，不能把上述日志外推到未列平台或全矩阵。",
+        "T-06 整卡仍 partial；需 T-09 记录 F135 当前处置并完成相应签署，不能代替 owner 关闭。"
+      ],
+      "searched_but_not_found": [
+        "F135 的 T-09 当前处置或整卡最终接受记录"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F136",
+      "severity": "P1",
+      "responsibility": "T-15",
+      "register": {
+        "line": 114,
+        "table_section": "2.4",
+        "row_sha256": "3b643c8b4f231bb05b4d5ea99093fbba43d9af5fdb9eb22af48b95847c935496",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 player 代表入口绕过统一 PlayerCommand/执行准入；当前存在 owner 批准的 S2 过渡例外，但普通主线与测试入口仍未全部收敛。",
+      "verified_tier": "source_defect_still_present_with_transition_exception",
+      "tier_rationale": "candidate executionTestOnly 路径仍在 PlayerController 前直接创建 runtime/window/surface/backend 并调用执行；T-14 owner 批准了临时 realtime owner 例外，S3/S4 收敛尚未完成。",
+      "established_scope": [
+        "candidate executionTestOnly 分支绕过 PlayerController 直接装配并驱动 realtime player。",
+        "普通路径走 controller.apply(PlayerCommand)；owner 已批准 realtime owner 在过渡期直接消费 PlayerCommandKind，controller.stopExecution 暂不注入生产。",
+        "例外是分阶段批准，不是永久允许绕过或关闭。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "app/player/src/player_app.cpp",
+            "lines": "408-456,837-865",
+            "observation": "executionTestOnly 候选路径在 controller 之前直接装配 window/surface/backend 并 runRealtimePlayer；普通路径才 apply PlayerCommand。",
+            "nature": "source_code"
+          },
+          {
+            "path": "app/player/src/player_execution.cpp",
+            "lines": "131-170",
+            "observation": "realtime owner 入口直接消费路径。",
+            "nature": "source_code"
+          },
+          {
+            "path": "docs/architecture/PLAYER_APPLICATION.md",
+            "lines": "36,188,222",
+            "observation": "统一 PlayerCommand 与应用入口合同。",
+            "nature": "contract_doc"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-15.md",
+            "lines": "49,77-84,102",
+            "observation": "要求代表入口不绕准入；F136 仍列部分成立/待收敛。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "161-168,181-182",
+            "observation": "owner 2026-12-08 批准 S2 过渡例外，并列明 S3/S4 待收敛。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "161-168,181-182",
+            "observation": "现有过渡例外是已知 owner 决定，不是永久绕过例外或当前关闭。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到 S3/S4 收敛后的统一入口对照日志，也未找到该例外的永久裁定。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "S3/S4 控制路线收敛或 owner 对永久例外作明确裁定尚未完成。",
+        "需代表入口对照实测与 T-14/T-15/T-09 当前处置；不能把 S2 临时例外写成已修。"
+      ],
+      "searched_but_not_found": [
+        "S3/S4 入口收敛日志、永久例外裁定与 F136 的 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F142",
+      "severity": "P1",
+      "responsibility": "T-15",
+      "register": {
+        "line": 122,
+        "table_section": "2.5",
+        "row_sha256": "c7756e7c71fdba7c5bc20f165fccaea52a728288bb5b0168a0896e565e31e5f8",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记指向 player 执行错误诊断不够生产化；现行普通执行路径仍有大量失败共用 test_only 码。",
+      "verified_tier": "source_defect_still_present",
+      "tier_rationale": "player_execution.cpp 的 error() 仍固定返回 player.execution.test_only，普通音频、时钟、呈现与 owner 失败持续复用，未形成生产稳定分类。",
+      "established_scope": [
+        "error() helper 返回 player.execution.test_only，并在多个非测试专用失败分支调用。",
+        "T-15 仍要求替换生产诊断；历史说明只纠正最初 7 个通道判断，不关闭实际更广错误面。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "app/player/src/player_execution.cpp",
+            "lines": "42-44",
+            "observation": "error() helper 固定返回 player.execution.test_only。",
+            "nature": "source_code"
+          },
+          {
+            "path": "app/player/src/player_execution.cpp",
+            "lines": "100-135,190-249,520-605",
+            "observation": "多条普通音频/时钟/呈现/owner 失败仍调用该 helper。",
+            "nature": "source_code"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-15.md",
+            "lines": "74,77-84,101-103",
+            "observation": "T-15 要求替换生产诊断，当前仍标 partial。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-03/finding-disposition.md",
+            "lines": "26",
+            "observation": "纠正原始 7 个 player.execution.* 多为 logger.info 通道而非错误码，实际错误面更广。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 owner 接受普通失败继续统一使用 player.execution.test_only 的记录。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到生产诊断替换或 F142 对应正反错误路径的当前轮具名日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需定义稳定生产诊断分类并移除普通失败对 player.execution.test_only 的依赖。",
+        "需补对应正反测试、当前轮日志及 T-15/T-09 当前处置。"
+      ],
+      "searched_but_not_found": [
+        "F142 生产诊断替换实现/测试日志与 T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F143",
+      "severity": "P1",
+      "responsibility": "T-16",
+      "register": {
+        "line": 123,
+        "table_section": "2.5",
+        "row_sha256": "2f7ea8a507b97040b43ce47207e32e394a9f748f50022d7276a5883a8d411944",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原复合发现将 media worker 的非 ASCII/编码问题与“脚本零引用”混在一起；当前编码路径已有实现和测试，历史 T-16 Windows 有运行证据，但脚本引用未被简单删除。",
+      "verified_tier": "source_fix_present_historical_evidence_only",
+      "tier_rationale": "worker 源码与测试呈 Windows UTF-8/宽字符/argv 路径修复，T-16 保留历史 Windows 通过表；本轮证据树未找到 rr_f143/media worker 当前轮具名日志。",
+      "established_scope": [
+        "worker 将 UTF-8 参数转 wide 并处理无效编码，Windows 侧使用宽路径与 CreateProcessW 语义。",
+        "测试覆盖非 ASCII、引号、反斜杠与非法编码；T-16 历史 Windows MSVC Debug 记录 rr_f143 与工具用例通过。",
+        "原“零引用”部分已按 T-07 纠正：引用少不是删除脚本依据，编码归 T-16。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "tools/media/media_importer/src/worker_process.cpp",
+            "lines": "17-85,128-166",
+            "observation": "UTF-8→wide（MB_ERR_INVALID_CHARS）、Windows argv 与 native wide path/CreateProcessW 处理。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/media_import/media_import_tests.cpp",
+            "lines": "782-810",
+            "observation": "真实子进程覆盖非 ASCII、quote、backslash 与非法编码。",
+            "nature": "source_test"
+          },
+          {
+            "path": "tests/media_import/CMakeLists.txt",
+            "lines": "18-19",
+            "observation": "注册对应媒体导入测试目标。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md",
+            "lines": "31,37,51,57-66,99-102,113-124",
+            "observation": "T-16 记录历史 Windows MSVC Debug 通过数：media_import_tests 647/25、[rr_f143] 15/1、tool 1/1；非 Windows 不属原验收面。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-07.md",
+            "lines": "38",
+            "observation": "纠正原“脚本零引用”部分：引用少不作删除依据，编码归 T-16。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md",
+            "lines": "57-66,113-124",
+            "observation": "历史任务级交付表确认 Windows 通过，不等同于 T-09 当前签署。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树按 rr_f143、media worker、media_import_tests 检索未找到当前轮具名执行日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "退出快照缺少受支持 Windows 环境的当前轮具名执行回执。",
+        "需 T-09 对编码修复与“脚本零引用”纠正分别形成当前处置；不能以历史结果直接关闭。"
+      ],
+      "searched_but_not_found": [
+        "rr_f143/media worker 本轮具名日志与 F143 的 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F401",
+      "severity": "P0",
+      "responsibility": "T-16",
+      "register": {
+        "line": 244,
+        "table_section": "7.1",
+        "row_sha256": "651c5259e7260ea0efd7c98cdb3dd4f2ffaa601ba03452c72f462cd70d61404a",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 Writer 过滤/丢失展示行为、对象、模板等数据；当前 v3 Writer 已写出主要结构，但 requiredExtensions 仍恒为空且缺少该边界裁定。",
+      "verified_tier": "source_fix_present_with_residual",
+      "tier_rationale": "主要 authoring 数据已写入 artifact，P5-01 与 ChartWriter 用例覆盖；但 Writer 对 requiredExtensions 仍固定空集，测试也未验证该字段，残留合同边界未决。",
+      "established_scope": [
+        "ChartWriter v3 写出 behaviors、objects、templates、timing、version 等主要数据，原有大范围丢弃问题已收窄。",
+        "现状测试不验证 requiredExtensions；Writer 仍写入空集，不能宣称字段保真已整体闭合。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/chart/src/chart_writer.cpp",
+            "lines": "922-960",
+            "observation": "写 behaviors/objects/requiredExtensions（951 行仍恒空）/templates/timing/version 3。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/chart/chart_writer_tests.cpp",
+            "lines": "737-803",
+            "observation": "P5-01 断言 v3 tempo/stops/templates/objects 与 losses 空，未断言 requiredExtensions。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md",
+            "lines": "23,49,53-66,113-124",
+            "observation": "T-16 记录 Writer 历史通过及仍保留边界。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+            "lines": "32",
+            "observation": "T-09 要求 F401 随 T-16 本轮实际运行，不可整体延期。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md",
+            "lines": "53-66,113-124",
+            "observation": "历史 T-16 通过记录不是 requiredExtensions 恒空边界的 owner 裁定或 T-09 关闭。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "144",
+            "observation": "default-debug 日志记录 rr_chart_write Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "2132",
+            "observation": "candidate-debug 日志记录 rr_chart_write Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 requiredExtensions 恒空合法性裁定或字段保真断言/当前轮日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需明确 requiredExtensions 恒空是否属于合法边界；若要求保真则需实现并补断言。",
+        "需 T-16/T-09 对上述残余形成当前处置；不能用整体 Passed 外推字段闭合。"
+      ],
+      "searched_but_not_found": [
+        "requiredExtensions 合同边界裁定、专项断言日志及 F401 的 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F417",
+      "severity": "P0",
+      "responsibility": "T-14",
+      "register": {
+        "line": 260,
+        "table_section": "7.1",
+        "row_sha256": "b82803866e573a8cc97d68d3bc85414f214f247e066a06e3f5a161cb8a939922",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称执行宿主析构可能无限等待关闭；主宿主析构虽已不等，ExecutionHostLifetime 包装析构仍是无限轮询。",
+      "verified_tier": "source_defect_still_present",
+      "tier_rationale": "ExecutionHostLifetime::~ExecutionHostLifetime 仍以 while(host_ && state()!=closed) close(); waitFor(1ms) 无上界等待，直接违背 T-14 bounded retry 原则。",
+      "established_scope": [
+        "主 ExecutionHost 析构当前不等待；但外部生命周期包装析构仍无上界轮询关闭。",
+        "T-14 明确要求 bounded retry、不依赖无限重试，当前未找到实现或负例。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "app/player/src/execution_host.cpp",
+            "lines": "47-79",
+            "observation": "主 ExecutionHost 析构已不等待，但 ExecutionHostLifetime::~ExecutionHostLifetime 仍无上界循环 close()+waitFor(1ms)。",
+            "nature": "source_code"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "169-171",
+            "observation": "T-14 裁定 bounded retry，不依赖无限重试；未见 F417 实现/负例报告。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "169-171",
+            "observation": "owner 接受的是有界原则，不是当前无限-wrapper 例外。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到 bounded 析构、超时放弃策略或假时钟关闭负例的具名日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需实现有上界的析构等待/放弃策略并明确关闭失败后果，覆盖不关闭/超时分支。",
+        "需补生命周期负例、当前轮日志与 T-14/T-09 当前处置。"
+      ],
+      "searched_but_not_found": [
+        "F417 bounded 析构实现、超时/假时钟负例日志与 T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F428",
+      "severity": "P1",
+      "responsibility": "T-06/T-14",
+      "register": {
+        "line": 277,
+        "table_section": "7.2",
+        "row_sha256": "4acc1d03387104d6da7ed92d7126d2584586a14d862a6569bd73d9b9e9e15a80",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称关闭后 rebuild/resize 可能产生新代际或错误分类不稳；当前源码与测试在 closed 状态返回稳定码且不增代际，尚缺沿 T-14 终态的端到端传播证据。",
+      "verified_tier": "source_fix_present_current_round_test_logged",
+      "tier_rationale": "renderer closed 返回 presentation.renderer.closed，OpenGL 缺 window/context 返回 backend_unavailable，测试断言 closed rebuild/resize 失败且 generation 不变；本轮具名日志通过，但 T-14 终态传播未直接日志化。",
+      "established_scope": [
+        "closed renderer 拒绝 rebuild/resize 并保持代际不变，OpenGL 无 window/context 使用稳定后端不可用码。",
+        "sys 级测试与帧生命周期回归存在，本轮两份具名日志通过。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/presentation_renderer/src/presentation_renderer.cpp",
+            "lines": "464-485",
+            "observation": "closed 返回 presentation.renderer.closed，不增加 generation。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/render_opengl/src/open_gl_presentation_frame.cpp",
+            "lines": "430-447",
+            "observation": "无 window/context 返回 render.opengl.backend_unavailable，不改变状态。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/render/frame_bridge_tests.cpp",
+            "lines": "684-704",
+            "observation": "真实 closed rebuild/resize 失败且 generation 不变。",
+            "nature": "source_test"
+          },
+          {
+            "path": "tests/presentation_renderer/presentation_renderer_tests.cpp",
+            "lines": "353-372",
+            "observation": "假 backend closed 码与代际不增断言。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-06.md",
+            "lines": "33,78,84,90",
+            "observation": "记录稳定关闭后错误与代际要求。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "85",
+            "observation": "要求 rebuild 失败沿 T-14 终态返回。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "900-904",
+            "observation": "历史复核记录 closed 稳定返回方向。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "900-904",
+            "observation": "历史复核不是 T-09 当前裁决，也未证明 T-14 全链终态传播完成。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "90",
+            "observation": "default-debug 日志记录 rr_frame_lifecycle_after_close Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "203",
+            "observation": "shared-12 日志记录 rr_frame_lifecycle_after_close Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到真实 rebuild 失败沿 T-14 终态返回的端到端日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "closed 后局部稳定返回尚不能替代 rebuild 失败到 T-14 终态传播的端到端验证。",
+        "需 T-09 对 F428 当前处置/签署；不能由测试目标名外推整链闭合。"
+      ],
+      "searched_but_not_found": [
+        "rebuild 失败沿 T-14 终态传播的当前轮具名日志与 F428 的 T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F430",
+      "severity": "P1",
+      "responsibility": "T-14",
+      "register": {
+        "line": 279,
+        "table_section": "7.2",
+        "row_sha256": "9fac68604987a2fe832de0625d4e72ca5043eb6b752fa18542472d10655f89a7",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 HostClock/快照在并发或提交失败下语义不清；当前 thread_local cache 在 8 次尝试全部失败后会返回默认或旧样本，且合同未明确该语义。",
+      "verified_tier": "source_defect_still_present",
+      "tier_rationale": "audio_transport 的 seqlock 读取最多尝试 8 次，全部失败时直接返回 cache.sample；首次调用将是默认 Stopped/0，后续是旧样本。头文件只承诺 complete/nonalloc/nonthrow，未声明 stale/default。",
+      "established_scope": [
+        "全失败返回 cache.sample 是现有实现行为，首次与后续调用结果不同。",
+        "现有测试只覆盖 rejected submit 保留旧样本，不覆盖连续 8 次读取失败/首次未初始化语义。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/audio/src/audio_transport.cpp",
+            "lines": "59-89",
+            "observation": "thread_local cache；maxAttempts=8 全失败返回 cache.sample（首次默认 Stopped/0，后续旧样本）。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/audio/include/cuexis/audio/audio_transport.hpp",
+            "lines": "62-74",
+            "observation": "接口只声明 complete/nonalloc/nonthrow，未声明 stale/default/降级语义。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "tests/audio/audio_tests.cpp",
+            "lines": "92-121",
+            "observation": "只测 rejected submit 保留旧样本，未覆盖 seqlock 读取全失败与首次调用。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F430 的实现修复、owner 接受默认/旧样本语义或 T-09 当前处置。",
+            "nature": "not_found"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到明确授权首次默认 Stopped/0 或读取全失败返回旧样本的 owner 记录。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "1688",
+            "observation": "HostClock concurrent snapshots self-consistent Passed，仅覆盖并发一致性。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "2412",
+            "observation": "rejected input keeps last sample Passed，仅覆盖拒绝提交保留样本。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮未见连续 8 次失败、首次初始化或可控 seqlock 全失败负例日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需明确首次调用及 bounded 重试全部失败时应返回的错误/默认/stale 语义，并同步头文件、实现与调用方。",
+        "需补可控 seqlock 全失败负例、当前轮日志与 T-14/T-09 当前处置；现有两项通过不能覆盖该路径。"
+      ],
+      "searched_but_not_found": [
+        "全失败/首次调用语义裁定、可控负例日志与 F430 的 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F433",
+      "severity": "P1",
+      "responsibility": "T-16",
+      "register": {
+        "line": 282,
+        "table_section": "7.2",
+        "row_sha256": "300d3920014f790d12b24cae4e2e0e7a1c0888dafada01ab2cffc6a0574807b8",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称迁移转换丢失模板 authoring 数据却不报告；当前 Migrator 已合并 conversion 与 Writer 损失，结构化报告并在有损时阻止 artifact。",
+      "verified_tier": "source_fix_present_current_round_test_logged",
+      "tier_rationale": "当前源码合并两类 losses、发出诊断、有损时不产 artifact，成功无损时 discardedFields 为空；本轮两份具名日志记录数据损失用例通过。",
+      "established_scope": [
+        "conversion 与 Writer 的结构化损失合并报告，有损转换不得输出成功 artifact。",
+        "有损时报告诊断，成功无损时 report.discardedFields 为空。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/chart/src/chart_migrator.cpp",
+            "lines": "223-299",
+            "observation": "合并 conversion+Writer losses；有损时发诊断且无 artifact；成功无损 report.discardedFields={}。",
+            "nature": "source_code"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+            "lines": "450-460",
+            "observation": "合同要求结构化损失、成功无损 report 空、失败无 report。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "tests/chart/chart_migrator_tests.cpp",
+            "lines": "369-414",
+            "observation": "覆盖合并、诊断与无 artifact。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md",
+            "lines": "49,53-66,113-124",
+            "observation": "T-16 记录迁移损失报告历史通过。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md",
+            "lines": "53-66,113-124",
+            "observation": "任务级历史证据可核实实现方向，不是 T-09 当前关闭。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "1734",
+            "observation": "default-debug 记录 ChartMigrator reports a conversion data loss instead of dropping template authoring data Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "761",
+            "observation": "shared-12 记录同一 ChartMigrator 数据损失用例 Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F433 的 T-09 当前处置/签署。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "当前实现已用结构化损失取代原“静默丢失”判断，仍需 T-09 记录该当前处置，不能由本审计代签。",
+        "审计未重跑且不将单用例通过外推所有迁移路径。"
+      ],
+      "searched_but_not_found": [
+        "F433 的 T-09 当前处置或最终接受记录"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F434",
+      "severity": "P1",
+      "responsibility": "T-04/T-07",
+      "register": {
+        "line": 283,
+        "table_section": "7.2",
+        "row_sha256": "9efdde20e8700d7e7aff81755a7ef11b9805fc690a4e4657c2dd9c3482c059e0",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 frame digest 版本边界可能静默接受未知版本；当前源码显式限制 v1-v3，非法版本返回稳定不支持码，属保留防御与历史兼容验证。",
+      "verified_tier": "source_fix_present_current_round_test_logged",
+      "tier_rationale": "frame_digest_version 对 <1 或 >3 返回 playback.frame_digest.version_unsupported；历史 v1/v2 与当前版本测试/本轮日志可见。这是已有防御边界，不代表生产代码在本轮新改。",
+      "established_scope": [
+        "支持版本限定为 0x01/0x02/0x03，另外值返回稳定不支持错误。",
+        "v1/v2 历史兼容、v3 默认与 0/4 拒绝由测试和当前轮日志分别记录。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/playback/src/frame_digest_version.cpp",
+            "lines": "75-82",
+            "observation": "小于 1 或大于 3 返回 playback.frame_digest.version_unsupported。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/playback/frame_digest_tests.cpp",
+            "lines": "41-76",
+            "observation": "覆盖历史 v1/v2、v3 默认及 0/4 拒绝。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-04.md",
+            "lines": "35,52,67",
+            "observation": "T-04 记录版本拒绝边界及测试要求。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-04-build-isolation.md",
+            "lines": "22,65-69,101",
+            "observation": "记录边界实现/验证范围。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-04/t-04-rr-cases.md",
+            "lines": "233-298",
+            "observation": "说明生产代码未改、无新增调用方，原缺陷实为防御性边界测试。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-04/rr-f434-ctest-run.log",
+            "lines": "1-9",
+            "observation": "历史 rr-f434 运行回执记录固定版本拒绝与 v1/v2 兼容用例 2/2 通过；仅历史范围。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "2020",
+            "observation": "default-debug 记录固定版本拒绝用例 Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "2404",
+            "observation": "default-debug 记录历史 v1/v2 兼容用例 Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "952",
+            "observation": "candidate-debug 记录固定版本拒绝用例 Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 T-09 对 F434 当前判断/处置的签署。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需 T-09 明确记录原判断已由既有防御边界与历史兼容说明覆盖，不能写成生产缺陷本轮已改。",
+        "本审计未自行重跑；T-09 当前处置缺失。"
+      ],
+      "searched_but_not_found": [
+        "F434 的 T-09 当前处置/签署"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F435",
+      "severity": "P1",
+      "responsibility": "T-17",
+      "register": {
+        "line": 284,
+        "table_section": "7.2",
+        "row_sha256": "7815d9bf84fb32635fd8db71586cfd5a954ed39a99d27b8d8fb23967fcc9dfe3",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记将 GameplayOnly 无 Runtime/World 当作无法推进或会话不完整；当前合同明确 GameplayOnly 可合法无 Runtime/World，游戏逻辑推进与表现访问是独立边界。",
+      "verified_tier": "original_claim_overbroad_or_obsolete_documented",
+      "tier_rationale": "合同、实现与 rr_gameplay_only_accept 表明 GameplayOnly 合法无 Runtime/World；更新/提取表现仍应拒绝，advance 可推进游戏玩法。原判断过宽，但 T-09 尚未处置。",
+      "established_scope": [
+        "GameplayOnly 合法无 Runtime/World，advance 执行 gameplay 逻辑。",
+        "update/extract 等表现操作对该模式拒绝，不能把无 World 扩写成可呈现。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/api/playback-session.md",
+            "lines": "158-187",
+            "observation": "明确 GameplayOnly 无 Runtime/World 合法，表现访问独立。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "engine/playback/src/playback_session_gameplay.cpp",
+            "lines": "160-205",
+            "observation": "GameplayOnly advance 驱动 gameplay 的现行实现。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/playback/rr_t17_session_tests.cpp",
+            "lines": "169-244",
+            "observation": "rr_gameplay_only_accept 验证 valid、无 Runtime/World、update/extract 拒绝、advance 可推。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md",
+            "lines": "42,48-59,65-69",
+            "observation": "T-17 记录 GameplayOnly 合法边界与共用修复证据。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md",
+            "lines": "22,24,45-47,79-85",
+            "observation": "T-17 报告记录 GameplayOnly 行为和验证范围。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md",
+            "lines": "65-69",
+            "observation": "T-17 卡将 F435/F501 归共用证据，但这是历史任务修复记录，不是 T-09 当前关闭。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "784",
+            "observation": "candidate-debug 日志记录 rr_gameplay_only_accept Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "676",
+            "observation": "shared-12 日志记录 rr_gameplay_only_accept Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F435 的 T-09 当前处置/签署。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "T-09 需记录原判断过宽并保留“无 World 不可呈现”的边界，不能用 advance 成功消解表现拒绝合同。",
+        "需当前处置/签署；本审计不代签。"
+      ],
+      "searched_but_not_found": [
+        "F435 的 T-09 当前处置或最终接受记录"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F436",
+      "severity": "P1",
+      "responsibility": "T-10/T-12",
+      "register": {
+        "line": 285,
+        "table_section": "7.2",
+        "row_sha256": "32052bf9da0beb3f171dd439265a2ce0df2a391d16c870aa63215d7ac5bc70b2",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 Judgement publication 向调用方借出内部引用，校验只覆盖当次生命周期而未形成逃逸安全；当前 API 仍返回借用引用。",
+      "verified_tier": "source_defect_still_present",
+      "tier_rationale": "PublicationMetadata 持有 const PreparedIdentity& 与 const core::Error*，PublicationFact 持 const RequirementIdentity*，metadata()/fact() 继续借出；validate 只检查 lifetime/epoch/owner/mutation，不阻止引用逃逸。",
+      "established_scope": [
+        "公开头文件明确 borrowed refs，返回对象含裸指针/引用。",
+        "现有测试只验证同一读取后源变化使后续访问失败，不验证保存引用/指针后逃逸。",
+        "未找到按值、租约或 token 改造及逃逸负例。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/judgement/internal/cuexis/judgement/publication.hpp",
+            "lines": "1-48",
+            "observation": "注释为 borrowed refs；PublicationMetadata 持 const PreparedIdentity& 与 const core::Error*；PublicationFact 持 const RequirementIdentity*；metadata()/fact() 借出。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/judgement/src/publication.cpp",
+            "lines": "14-42",
+            "observation": "validate 仅检查 lifetime/epoch/owner/mutation，不能阻止调用方保存内部引用。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/judgement/publication_tests.cpp",
+            "lines": "87-115,200-239",
+            "observation": "仅验证同次读取后源变化导致后续失败，未覆盖引用/指针逃逸。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F436 修复报告、责任卡收敛记录或 T-10/T-12 的当前闭环说明。",
+            "nature": "not_found"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 owner 接受 borrowed reference 逃逸风险或明确租约规则的记录。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到 F436 的引用逃逸负例或按值/租约改造的当前轮具名日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需改为按值或带生命周期约束的租约/token 接口，阻止保存裸引用/指针逃逸；明确 T-10/T-12 责任边界。",
+        "需引用逃逸负例、当前轮日志与 T-09 当前处置；历史测试不能关闭该问题。"
+      ],
+      "searched_but_not_found": [
+        "F436 逃逸负例、接口改造记录与 T-10/T-12/T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F501",
+      "severity": "P0",
+      "responsibility": "T-17",
+      "register": {
+        "line": 318,
+        "table_section": "8.2",
+        "row_sha256": "9af36516ee8cf46de6bcfb02ad505c9959c9e9e4a2bad6efb71817b7c147f57b",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 GameplayOnly/候选 prepared session 的提交与表现所有权边界不完整；当前源码与 rr_gameplay_only_accept 已覆盖合法模式和部分独立提交门禁。",
+      "verified_tier": "source_fix_present_current_round_test_logged",
+      "tier_rationale": "prepare 对 GameplayOnly 不建 Runtime 仍可 Ready，valid candidate 接受 runtimeSession||gameplay；本轮两份具名日志通过 rr_gameplay_only_accept。证据只覆盖该测试范围，T-17 其余项仍开放。",
+      "established_scope": [
+        "候选有效条件允许 runtimeSession 或 gameplay；GameplayOnly 不创建 Runtime 仍可 Ready。",
+        "rr_gameplay_only_accept 覆盖无 Runtime/World、表现拒绝及 wrong_session/stale 等独立提交门禁。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/playback/src/playback_session_prepared.cpp",
+            "lines": "133-142",
+            "observation": "valid candidate 接受 runtimeSession||gameplay。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/playback_session_prepare.cpp",
+            "lines": "412-417,516",
+            "observation": "GameplayOnly 不建 Runtime，仍进入 Ready。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/playback/rr_t17_session_tests.cpp",
+            "lines": "169-244",
+            "observation": "rr_gameplay_only_accept 覆盖两类会话、无 Runtime/World、表现拒绝、wrong_session/stale 独立提交门禁。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md",
+            "lines": "17,41-42,48-59,65-69",
+            "observation": "T-17 记录 F501 修复及共用证据范围。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md",
+            "lines": "22,24,45-47,79-85",
+            "observation": "T-17 报告记录 GameplayOnly 与所有权边界验证及未做项。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md",
+            "lines": "65-69",
+            "observation": "历史任务级修复记录，不关闭 T-17 全卡，也不是 T-09 当前签署。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "784",
+            "observation": "candidate-debug 日志记录 rr_gameplay_only_accept Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "676",
+            "observation": "shared-12 日志记录 rr_gameplay_only_accept Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 T-09 对 F501 的当前处置，也未找到 T-17 全部未做项（shared 导出/无 fence 独立 worker/设备）的闭合日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "T-17 未做项仍开放，包括 shared 导出、无 fence 独立 worker 与设备验证；不能以本回归外推整卡。",
+        "需 T-09 当前处置/最终签署；本审计不代签。"
+      ],
+      "searched_but_not_found": [
+        "T-17 全部余项当前轮闭合证据与 F501 的 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F507",
+      "severity": "P0",
+      "responsibility": "T-10",
+      "register": {
+        "line": 324,
+        "table_section": "8.2",
+        "row_sha256": "e5a29a0ce50292efed00775cb1d191d6d708e7853876bc9d56b8eeefed35523b",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称执行内核对缺失资源/ownership 查找解引用未检查 end；当前源码仍有多处 find_if 未判断 end。",
+      "verified_tier": "source_defect_still_present",
+      "tier_rationale": "execution_kernel_impl_phases 的 endOwnership、success 等路径仍对 find_if 结果直接解引用，只有 available 分支有 end 检查。历史提交仅拆分文件，未见修复。",
+      "established_scope": [
+        "缺失 ownership/resource 时，多个 find_if 结果未判 end 即解引用，静态上仍可触达未定义/崩溃路径。",
+        "仅可用资源分支含 end 检查，不能代表整体安全。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/judgement/src/execution_kernel_impl_phases.cpp",
+            "lines": "71-90,134-160",
+            "observation": "endOwnership 与 success 多处 find_if 未判 end 即解引用；available 的 105-112 行才有 end 检查。",
+            "nature": "source_code"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F507/endOwnership 修复报告、专门负例，T-10 卡亦无对应关闭记录。",
+            "nature": "not_found"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "git:19581f2c",
+            "lines": "1",
+            "observation": "实际历史提交仅拆分 execution_kernel.cpp，未发现随后修复或 owner 接受缺失资源解引用行为。",
+            "nature": "historical_git_commit"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "本轮证据树未找到缺失资源/ownership 负例或 T-10/T-09 当前处置日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需在所有 find_if 解引用前做 end/缺失处理并定义稳定失败结果。",
+        "需补缺失资源/ownership 负例、当前轮日志与 T-10/T-09 当前处置。"
+      ],
+      "searched_but_not_found": [
+        "F507 end 检查修复、缺失资源负例日志与 T-10/T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F508",
+      "severity": "P0",
+      "responsibility": "T-17",
+      "register": {
+        "line": 325,
+        "table_section": "8.2",
+        "row_sha256": "04c7716f8e84a74f88b072c020f3b6a8eb506ee7902e241605f9f81daf8152a2",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 unloadContent 未充分清理会话内容状态；后续提交已将内容与控制状态分离并补六 SECTION 生命周期测试，但旧实现报告仍保留较早开放判断。",
+      "verified_tier": "source_fix_present_current_round_test_logged",
+      "tier_rationale": "当前 unloadContent 清理 runtime/gameplay/executionMapping/tailTransition/framings/committedPresentationToken 等内容状态，unload 路径另清 control identity；六 SECTION 与当前轮具名日志可见。旧报告保留历史判断，需 T-09 区分时序。",
+      "established_scope": [
+        "unloadContent 清理内容相关状态；Close 路径另行清理 hostFence/accepted control/decision/context 等控制状态。",
+        "rr_session_unload_lifecycle 六 SECTION 已注册，本轮两份日志通过。",
+        "§42/§43 记录内容/控制分离历史；旧实现报告中的“F508 保持开放”属较早状态，不得改写。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/playback/src/playback_session.cpp",
+            "lines": "385-425,428-457",
+            "observation": "unloadContent 清内容状态（runtime/gameplay/executionMapping/tailTransition/framings/committedPresentationToken 等），unload 后清 control identity；Close 路径清 hostFence/accepted control/decision/context。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/playback/rr_session_unload_lifecycle_tests.cpp",
+            "lines": "248-534",
+            "observation": "六 SECTION 生命周期回归。",
+            "nature": "source_test"
+          },
+          {
+            "path": "tests/playback/CMakeLists.txt",
+            "lines": "125",
+            "observation": "注册 rr_session_unload_lifecycle 测试目标。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md",
+            "lines": "50,67",
+            "observation": "T-17 记六 SECTION 通过，同时列 shared/独立 worker/设备未做。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "926-939",
+            "observation": "§42/§43 记录提交 c85cfa61 内容/控制分离、六 SECTION 及更早 8383672c 回退。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md",
+            "lines": "175-179",
+            "observation": "较早报告仍写 F508 保持开放，属历史状态，应保留而不改写。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "926-939",
+            "observation": "§43 历史复核成立但不等于 T-09 当前关闭；旧报告与时序证据并存。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "872",
+            "observation": "candidate-debug 日志记录 rr_session_unload_lifecycle Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "1341",
+            "observation": "shared-12 日志记录 rr_session_unload_lifecycle Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 T-09 对旧报告与后续证据并存的当前处置，亦未见完整 shared/设备闭合。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "T-09 需明确以当前实现与 §43 后续证据更新处置，同时保留旧报告历史记录和 T-17 其余未做项。",
+        "需 T-09 当前处置/签署；本审计不代签或改写历史。"
+      ],
+      "searched_but_not_found": [
+        "F508 当前处置、完整 shared/设备闭合证据与最终签署"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F509",
+      "severity": "P0",
+      "responsibility": "T-17",
+      "register": {
+        "line": 326,
+        "table_section": "8.2",
+        "row_sha256": "05a73c3cf4616470b8c3d001b5d5ef76bdd74056b172bcd0f5e0f4cccc688ed9",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 prepared session 在 owner 失效后可能先解引用裸指针；当前实现改为先验证 weak lease/token 再访问 owner，并有销毁/计数回归。",
+      "verified_tier": "source_fix_present_current_round_test_logged",
+      "tier_rationale": "prepared session 在解引用 owner 前检查 weak lease/token，失败返回 host.rpa.context_stale；本轮 rr_session_prepared_owner 日志通过。但公共所有权/ABI 等 D-04 其他门禁仍开放。",
+      "established_scope": [
+        "当前 prepared 路径持有 weak lease/counter，先校验 token 再解引用 owner。",
+        "rr_session_prepared_owner 覆盖过期、真实销毁与计数；本轮两份日志通过。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "engine/playback/src/playback_session_prepared.cpp",
+            "lines": "28-66",
+            "observation": "weak lease/token 校验先于 owner 解引用，失败返回 host.rpa.context_stale。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/playback_session_internal.hpp",
+            "lines": "399-400",
+            "observation": "lease/counter 字段定义。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/playback_session_prepare.cpp",
+            "lines": "484-488",
+            "observation": "prepare 时绑定 lease。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/playback/rr_t17_session_tests.cpp",
+            "lines": "86-135",
+            "observation": "rr_session_prepared_owner 覆盖 expired、真实销毁与计数。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md",
+            "lines": "17,48-49,65-73",
+            "observation": "T-17 记 F509 已修，同时列公共所有权/ABI 等 D-04 门禁继续有效。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/implementation/2026-11-24-t-17-session-correctness.md",
+            "lines": "22,37-39,79-85",
+            "observation": "报告记录 prepared owner 修复与验证范围。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-17.md",
+            "lines": "65-73",
+            "observation": "历史任务级记录支持该路径已修，但不是 T-09 当前关闭，也不消解其余 D-04 门禁。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "1396",
+            "observation": "candidate-debug 日志记录 rr_session_prepared_owner Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "1253",
+            "observation": "shared-12 日志记录 rr_session_prepared_owner Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到公共所有权/ABI 等其他 D-04 门禁的完整当前轮闭合证据或 F509 的 T-09 处置。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "D-04 公共所有权/ABI 其他门禁与 T-17 未做项尚未闭合，不能用本路径测试关闭整个主题。",
+        "需 T-09 当前处置/签署；本审计不自跑或代签。"
+      ],
+      "searched_but_not_found": [
+        "其他 D-04 公共所有权/ABI 当前轮闭合证据与 F509 的 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F523",
+      "severity": "P1",
+      "responsibility": "T-06/T-14/T-16/T-09",
+      "register": {
+        "line": 513,
+        "table_section": "17.1",
+        "row_sha256": "6f154d959ed05bc0dcd97915cea02e635e91022e170bb4aa02e438cb06668f2c",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称跨阶段观察/遥测缺口未被实际运行覆盖或责任未落地；当前 T-09 已把 F401/F420 纳入本轮运行，并有局部具名日志，但相关卡仍开放。",
+      "verified_tier": "contract_or_plan_clarified_runtime_acceptance_missing",
+      "tier_rationale": "T-09 已澄清 F401/F420 随 T-16/T-14 实际运行、F306/F405 分别窗口；源码有 F420 缺失计数与 frame diagnostics hook，局部本轮日志通过。但 F401 requiredExtensions、F420 登记与 owner 签署仍未闭合。",
+      "established_scope": [
+        "T-09 已把 F401 随 T-16、F420 随 T-14 纳入本轮实际运行，F306/F405 按各自窗口处理。",
+        "frame diagnostics hook 在渲染耗时写入后触发，存在 rr_frame_diagnostics 与 F420 exact coverage 局部日志。",
+        "这不构成 F523 整体关闭或阶段接受。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+            "lines": "32",
+            "observation": "明确 F401/F420 分别随 T-16/T-14 纳入本轮实际运行，F306/F405 分别窗口。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-16.md",
+            "lines": "23,49",
+            "observation": "T-16 对 F401 的责任与证据边界。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-06.md",
+            "lines": "37,61",
+            "observation": "T-06 对 F419 的归口与证据要求。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "246-285,425",
+            "observation": "T-14 对 F420 缺失计数/方案 1/B6 的约束。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "app/player/src/player_control_frame_loop.cpp",
+            "lines": "436-451",
+            "observation": "赋 renderMicroseconds 后调用 hook。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/player/frame_diagnostics_loop_tests.cpp",
+            "lines": "190-226",
+            "observation": "rr_frame_diagnostics 测试覆盖 hook。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+            "lines": "32,48,59",
+            "observation": "T-09 区分本轮应运行项与仍待 owner/签署项。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-findings/2026-12-14-t07-t08-static-review.md",
+            "lines": "81-88",
+            "observation": "静态复核交叉证据，仅用于说明职责边界，不是关闭签署。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "246-248,267",
+            "observation": "owner 2026-12-13 方案 1/B6 留 T-14；不等同于 F523 当前关闭。",
+            "nature": "owner_or_lead_record"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+            "lines": "32",
+            "observation": "T-09 仅澄清应纳入实际运行，不等同于 F523 关闭。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "144",
+            "observation": "default-debug 日志记录 rr_chart_write Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/default-ctest-02.log",
+            "lines": "230",
+            "observation": "default-debug 日志记录 rr_frame_diagnostics Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "1504",
+            "observation": "candidate-debug 日志记录 rr_session_control F420 reports exact coverage through SessionObservationQuery Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "1494",
+            "observation": "candidate-debug 日志记录 rr_frame_observation_errors Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F523 关闭/签署；F420 登记仍开放，T-06/T-14/T-16 亦非全部完成。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "F401 的 requiredExtensions 残余与 F420 开放项仍需各自责任卡闭合，不能用局部诊断日志合并关闭 F523。",
+        "需 T-09 final/owner 签署，且不能以“已安排运行”代替实际接受。"
+      ],
+      "searched_but_not_found": [
+        "F523 关闭或 owner/T-09 签署、F420 最终闭合与相关卡全量接受"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F524",
+      "severity": "P1",
+      "responsibility": "T-08/T-09",
+      "register": {
+        "line": 514,
+        "table_section": "17.1",
+        "row_sha256": "cf07d11898a6010ba601d6d00846af474cfcfdcf7e0baebe2ef196b9bcec5889",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称受保护旧 API/过渡面缺少退役安排或应在本阶段清理；当前规则明确本阶段不发布，须未来逐 API 实际过渡发布后按门禁退出。",
+      "verified_tier": "protected_open_future_release_gate",
+      "tier_rationale": "acceptance 与 D-19/合同要求保留保护入口，未来实际发布、稳定替代、独立消费者/ABI 和 owner 批准缺一不可；本轮没有这些未来门槛证据，不能删除或假定发布。",
+      "established_scope": [
+        "本阶段不发布；A-04 与实际逐 API 过渡发布后的兼容清理是未来门槛。",
+        "RenderFrame/renderFrame 等受保护入口与 materializePresentation 等独立窗口仍按合同保留，T-08 不得删除。",
+        "历史安装面/代表性仓外消费者证据未核实，不能据此宣称已可退役。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/acceptance.md",
+            "lines": "43-45",
+            "observation": "本阶段不发布；A-04 分类/兼容清理/消费者按未来逐 API 实际发布后退出。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "471-475",
+            "observation": "D-25 保护 RenderFrame/renderFrame，历史安装面未核实。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+            "lines": "163-165",
+            "observation": "保护旧入口须经历实际过渡发布并待稳定后再裁定。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-08.md",
+            "lines": "35-36,71",
+            "observation": "T-08 只做兼容核对，不得移除受保护项；仍待 owner。",
+            "nature": "contract_doc"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-08/2026-12-03/final-matrix-summary.txt",
+            "lines": "50-79",
+            "observation": "T-08 四配置/分类兼容保留历史矩阵，不关闭退役/独立消费者。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-09.md",
+            "lines": "59",
+            "observation": "F306/F405/F510 仍待 owner 处置。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "473",
+            "observation": "owner 已接受“先替代、逐项退出”的方向（拟实施），不等于当前批准退出。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到实际过渡发布、代表性仓外宿主/安装消费者、稳定替代 ABI 门禁或 owner 退出批准的本轮证据。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "未来须先有实际过渡发布，再以稳定替代、独立消费者/ABI、安装面证据与 owner 批准逐组退出。",
+        "本轮不得退役或假定已发布；T-09 当前处置/签署缺失。"
+      ],
+      "searched_but_not_found": [
+        "实际过渡发布/仓外安装消费者/稳定替代 ABI 回执、owner 退出批准与 F524 的 T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F525",
+      "severity": "P1",
+      "responsibility": "T-14/T-15",
+      "register": {
+        "line": 515,
+        "table_section": "17.1",
+        "row_sha256": "deb792395ae0ac1dda7c6de00bac1a135cd8c368eab3cb6172e5df786f59d1ea",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称无期限等待/超时/迟到回执语义不清或所有等待必须有限；owner 已接受平台 Player 决定等待期限且 SDK 不设默认期限的规则，仍缺完整运行矩阵。",
+      "verified_tier": "contract_or_plan_clarified_runtime_acceptance_missing",
+      "tier_rationale": "D-14 规则已澄清：Player 可无期限等待，SDK 不按等待时长判失败；超时不等于取消/回滚/安全续局，迟到回执不影响后继。现有日志只有一条无期限等待通过，未覆盖短/长期限、Retry/Escape/关窗、非阻塞 poll/ack 与设备。",
+      "established_scope": [
+        "等待/超时策略由平台 Player 决定；SDK 无默认期限，超时非取消/回滚/安全续局，500ms 仅观测窗。",
+        "迟到回执不影响后继，Player 可选择无期限。",
+        "单条无期限用例与纯值窗口测试不足以覆盖 T-15 全矩阵。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "165-169",
+            "observation": "owner 2026-11-23 接受平台决定期限、SDK 无默认期限、超时非取消及迟到回执不影响后继；500ms 仅观测窗。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "83,123",
+            "observation": "要求短/长/无期限、Retry/Escape/关窗、非阻塞 poll/ack 与设备验证；当前仍 open。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-15.md",
+            "lines": "55,73",
+            "observation": "T-15 同样要求完整等待策略运行矩阵。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "tests/player/session_control_policy_tests.cpp",
+            "lines": "142-168",
+            "observation": "仅有 bounded/unbounded 纯值窗口测试。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-15.md",
+            "lines": "73,77-84,101-103",
+            "observation": "T-15 仍写部分成立，D-14/F525 未闭。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "123",
+            "observation": "T-14 仍列多项开放要求。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "165-169",
+            "observation": "历史 owner 只接受规则，不提供运行矩阵接受或 F525 关闭。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "1506",
+            "observation": "candidate-debug 记录 waits past the observation window when the Player sets no deadline Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "3011",
+            "observation": "shared-12 记录同一无期限等待用例 Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到短/长期限、Retry/Escape/关窗待决回执、非阻塞 poll/ack 与真实设备全矩阵的当前轮具名日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需按 T-15:73 补齐短/长期限与无期限、Retry/Escape/关窗、非阻塞 poll/ack、迟到回执及真实设备正反矩阵。",
+        "单条无期限日志与纯值测试不足；需 T-09 当前处置/签署。"
+      ],
+      "searched_but_not_found": [
+        "F525 完整运行矩阵具名日志、设备证据与 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F526",
+      "severity": "P1",
+      "responsibility": "T-14",
+      "register": {
+        "line": 516,
+        "table_section": "17.1",
+        "row_sha256": "44049d324cb8e0ec03a9120878eced9ad1efb5f373c8dea0db77782e78390282",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记称 observation tick 可能重复应用设备校正、谱面 offset、输入补偿或把显示提前混入判定；现行合同/映射注释已拆分 observation/horizon/presentation 分支。",
+      "verified_tier": "contract_or_plan_clarified_runtime_acceptance_missing",
+      "tier_rationale": "合同明确 observationTick 已含设备校正、图表 offset 与输入补偿，不含 display lead；compiled mapping 把 observation=logical-inputCompensation、horizon=logical、presentation=logical+displayLead，并有 CLK-01 分离测试。仍未找到补偿/offset 组合到 Event error/方向/Exact/早晚的端到端组合日志，也未见 owner/T-09 正式签署。",
+      "established_scope": [
+        "error=observationTick-target；observation 含设备校正、图表 offset 与输入补偿，不含显示提前；display lead 只进 presentationTick。",
+        "设备 correction/chart offset 在分支转换前处理，输入与显示偏移各应用一次。",
+        "CLK-01 覆盖 observation/horizon/presentation 的 I/D 分离，但未与 offset/correction/display lead 组合验证事件误差方向。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md",
+            "lines": "260",
+            "observation": "明写 observationTick 为已含设备校正、谱面 offset、输入补偿的观测值，不含显示提前；display lead 仅进 presentationTick。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+            "lines": "345",
+            "observation": "尾段说明设备 correction/chart offset 不再重复应用，输入/显示偏移各在分支转换时一次。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "engine/playback/src/compiled_clock_mapping.hpp",
+            "lines": "8-13",
+            "observation": "注释给出 p/c/L 映射公式。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/compiled_clock_mapping.cpp",
+            "lines": "142-149",
+            "observation": "c→logical；observation=logical-inputCompensation；horizon=logical；presentation=logical+displayLead。",
+            "nature": "source_code"
+          },
+          {
+            "path": "engine/playback/src/realtime_clock.cpp",
+            "lines": "96-103,165-171",
+            "observation": "realtime tick 同样分离 I/D。",
+            "nature": "source_code"
+          },
+          {
+            "path": "tests/player/compiled_clock_mapping_tests.cpp",
+            "lines": "73-116",
+            "observation": "CLK-01 覆盖 correction/chartOffset 与 I/D 分离。",
+            "nature": "source_test"
+          },
+          {
+            "path": "tests/playback/rr_compiled_capsule_contract_tests.cpp",
+            "lines": "1066-1190",
+            "observation": "覆盖 event error/direction，但未与 offset/correction 端到端组合。",
+            "nature": "source_test"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-14.md",
+            "lines": "100,366-386",
+            "observation": "T-14 记录 S5/CLK 历史与部分成立边界。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "546-551,583",
+            "observation": "§24 方案 A 与落点；推荐文字仍需 owner 确认，未见明确签署。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/findings.md",
+            "lines": "546-551,583",
+            "observation": "§24 方案 A/落点是设计澄清与实施落点，不是 T-09 当前处置或明确 owner 签署。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "1456",
+            "observation": "candidate-debug 记录 CLK-01 observation,horizon,presentation apply I/D Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/current-candidate-debug-01-ctest.log",
+            "lines": "3344",
+            "observation": "candidate-debug 同例另有通过记录。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "E:/cx13-evidence/stage7rr-resume-20261214/final-shared-12-ctest.log",
+            "lines": "2807",
+            "observation": "shared-12 记录 CLK-01 observation,horizon,presentation apply I/D Passed。",
+            "nature": "current_round_log"
+          },
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到非零 offset/correction/inputComp/displayLead 组合到事件 error/Early/Exact/Late 的端到端日志。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需真实 Playback 换算到事件误差/方向/Exact/早晚的端到端正反测试，确认设备校正、chart offset、输入补偿、display lead 各只应用一次。",
+        "需 owner/T-09 对方案 A 和当前处置作正式确认；局部 CLK-01 不能外推全链。"
+      ],
+      "searched_but_not_found": [
+        "补偿/offset 组合端到端误差方向日志、owner 明确签署与 F526 的 T-09 当前处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F530",
+      "severity": "P1",
+      "responsibility": "T-07",
+      "register": {
+        "line": 597,
+        "table_section": "18",
+        "row_sha256": "8cca16c26313ab9a3495cb0633f05b5bceada5be7320bd3d37560d3645518cd5",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记按旧口径把 candidate 一律解释为未实施、未发布；现行总计划已区分 accepted/implemented/released，但部分合同与简化提案仍保留旧 absolute 表述。",
+      "verified_tier": "original_partly_overbroad_residual_persists",
+      "tier_rationale": "plan.md 等已明确 candidate 是候选合同而非实现状态，可能已有实验实现；但 render-player-writer 与 simplification-proposal 仍有“candidate 表示未实施/未发布”残余，需统一口径或标明历史基线。",
+      "established_scope": [
+        "现行计划明确 accepted≠implemented≠released，candidate 指候选合同，发布需另证。",
+        "contracts/render-player-writer.md:16 与 simplification-proposal.md:3,13 仍保留 candidate=未实施/未发布旧口径。",
+        "纯文档核对项，无运行测试可替代口径统一。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/plan.md",
+            "lines": "40,119",
+            "observation": "明确 accepted≠implemented≠released；candidate 为候选合同，可能已有实验实现。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "18,173",
+            "observation": "当前架构口径区分候选与发布。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/adr/0046-realtime-playback-coordination.md",
+            "lines": "3",
+            "observation": "记录 candidate 可实施但未发行的现行说明，可用于历史基线解释。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+            "lines": "16",
+            "observation": "仍写 candidate 表示未实施、未发布，与 plan 新口径并存。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/simplification-proposal.md",
+            "lines": "3,13",
+            "observation": "仍保留 candidate/未实施/未发布旧表述。",
+            "nature": "contract_doc"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到 F530 的统一口径修复、T-07/owner 接受或 T-09 当前处置。",
+            "nature": "not_found"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到允许各文档继续使用互斥 candidate 定义且无需标明历史基线的接受记录。",
+            "nature": "not_found"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "纯文档项，本轮证据树无运行测试；未找到统一残余表述的当前处置。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需统一残余合同/简化提案的 candidate 口径，或清楚标注其为历史基线并指向当前 definition。",
+        "需 T-07/owner/T-09 当前处置；不能改写受保护历史行。"
+      ],
+      "searched_but_not_found": [
+        "F530 口径统一变更、历史基线标注、owner/T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    },
+    {
+      "id": "RR-F531",
+      "severity": "P1",
+      "responsibility": "T-08/T-09",
+      "register": {
+        "line": 598,
+        "table_section": "18",
+        "row_sha256": "61e927a74e8cb4785912f77498d33590a9c2055ff540c4a022d4d7a79fc9238b",
+        "current_basis_sha256": "a0769d1291f6ff40ffb34e981f399e298975cb16df5bc7d12327810b3957b832",
+        "evidence_status": "migration_assignment_only",
+        "current_verification": "未复核",
+        "current_disposition": "开放",
+        "note": "原登记当前行保持未复核/开放；本审计仅输出证据核查，不回写登记册。"
+      },
+      "origin_summary": "原登记把兼容/退役表述视为可直接清理或统一截止；当前 acceptance/D-19 要求本阶段不发布、未来逐组按实际过渡发布退出，但计划/简化提案仍有旧措辞残余。",
+      "verified_tier": "original_partly_overbroad_residual_persists",
+      "tier_rationale": "当前合同明确旧 API 逐组保护、未来实际发布后再逐组退出且不强绑 Stage14；但 plan.md 仍写 T-06/T-08 按 D-19 兼容新增，简化提案仍用旧 candidate 词义。实际发布/消费者/退出批准均无。",
+      "established_scope": [
+        "现行 acceptance 与 D-19 要求旧 API 逐组门禁；本阶段不发布；未来逐 API 实际过渡发布后再逐组退出。",
+        "RenderFrame 等受保护入口、materialize 独立窗口、Judgement 各自门槛并存。",
+        "plan/simplification 仍保留旧措辞，文档层面未完全统一。"
+      ],
+      "evidence": {
+        "source": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/acceptance.md",
+            "lines": "43-45",
+            "observation": "旧 API 逐组门禁、本阶段不发布、未来实际发布后逐组退出，不强绑 Stage14。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "343-351",
+            "observation": "D-19 分组/实际过渡/稳定/独立消费者规则。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/runtime-timing.md",
+            "lines": "131-135,150",
+            "observation": "materialize 独立门禁与 ABI 窗口要求。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/contracts/render-player-writer.md",
+            "lines": "163-165",
+            "observation": "RenderFrame 等保护与独立消费者/稳定替代门槛。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/plan.md",
+            "lines": "142",
+            "observation": "仍写 T-06 与 T-08 按 D-19 兼容新增，保留旧计划表述。",
+            "nature": "contract_doc"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/simplification-proposal.md",
+            "lines": "3,13",
+            "observation": "仍使用旧 candidate/未实施/未发布词义。",
+            "nature": "contract_doc"
+          }
+        ],
+        "card_and_report": [
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/t-08/2026-12-03/final-matrix-summary.txt",
+            "lines": "76-79",
+            "observation": "历史兼容矩阵保留旧入口，不构成退役/独立消费者证据。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-findings/2026-12-14-t07-t08-static-review.md",
+            "lines": "84-90",
+            "observation": "静态复核交叉记录本轮兼容保留，不代签退出。",
+            "nature": "plan_card_report"
+          },
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/tasks/T-08.md",
+            "lines": "35-36,71",
+            "observation": "T-08 只可核对，退役待 owner 与未来条件。",
+            "nature": "plan_card_report"
+          }
+        ],
+        "historical_acceptance": [
+          {
+            "path": "docs/stage_plans/active/stage-07-rr/architecture-design.md",
+            "lines": "347-351",
+            "observation": "owner 接受 D-19 原则，但无实际发布/消费者/退出批准。",
+            "nature": "owner_or_lead_record"
+          }
+        ],
+        "current_round": [
+          {
+            "path": "SEARCH_ROOTS",
+            "lines": null,
+            "observation": "未找到全旧 API 组实际过渡发布、独立消费者/ABI 与退出批准的当前轮具名证据；未见文档残余统一记录。",
+            "nature": "not_found"
+          }
+        ]
+      },
+      "unmet_conditions": [
+        "需统一 plan/simplification 与 acceptance/contracts 的现行口径，并保留历史记录不改写。",
+        "实际过渡发布、独立消费者、ABI/安装面和 owner 退出批准仍缺；不得据本阶段不发布退役。"
+      ],
+      "searched_but_not_found": [
+        "全旧 API 组实际发布/消费者/ABI 退出证据、口径统一变更与 F531 的 T-09 处置"
+      ],
+      "can_close_in_this_audit": false,
+      "requires_t09_disposition_or_owner_signoff": true,
+      "limits": "仅基于当前源码/合同静态核对与本轮既有证据检索；未构建、未重跑测试、未修改登记册、未代签或批量关闭；既有日志只按其具名范围引用。"
+    }
+  ]
+}

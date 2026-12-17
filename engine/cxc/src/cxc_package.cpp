@@ -12,6 +12,7 @@
 #include <cuexis/json/reader.hpp>
 #include <cuexis/project/project_loader.hpp>
 
+#include "cxc_directory_internal.hpp"
 #include "cxc_hash_internal.hpp"
 #include "cxc_path_internal.hpp"
 #include "zip32_envelope_internal.hpp"
@@ -38,8 +39,8 @@ namespace cuexis::cxc {
 
 using namespace package_internal;
 
-[[nodiscard]] auto buildPackage(std::vector<std::byte> archiveBytes, const CxcPackageLimits& limits)
-    -> CxcPackageResult {
+[[nodiscard]] auto buildPackage(std::vector<std::byte> archiveBytes, const CxcPackageLimits& limits,
+                                detail::DirectoryInspection inspection) -> CxcPackageResult {
     auto envelope = detail::validateZip32Envelope(archiveBytes, limits);
     if (!envelope.hasValue()) {
         return {std::nullopt, std::move(envelope.diagnostics)};
@@ -274,78 +275,89 @@ using namespace package_internal;
                  "$/project/entry/chart", *chartPath);
     }
     reachable.insert(*chartPath);
-    const auto chartText = *entryText(*data, *chartPath);
-    data->projectDocuments.push_back(chart::ProjectDocument{*chartPath, chartText});
+    const bool handled =
+        inspection.inspect &&
+        inspection.inspect(*data, *chartPath, reachable, diagnostics, limits, inspection.context);
+    if (diagnostics.hasErrors()) {
+        diagnostics.sortDeterministically();
+        return {std::nullopt, std::move(diagnostics)};
+    }
+    if (!handled) {
+        const auto chartText = *entryText(*data, *chartPath);
+        data->projectDocuments.push_back(chart::ProjectDocument{*chartPath, chartText});
 
-    auto chartLimits = limits.chart;
-    chartLimits.maxInputBytes = std::min(chartLimits.maxInputBytes, limits.maxEntryBytes);
-    chartLimits.maxDiagnostics = std::min(chartLimits.maxDiagnostics, limits.maxDiagnostics);
-    auto chartResult = chart::detail::loadChartForPlayback(chartText, chartLimits);
-    const auto chartInvalid = !chartResult.hasValue();
-    appendDiagnostics(diagnostics, std::move(chartResult.diagnostics));
-    if (chartResult.isV4) {
-        if (!chartInvalid && chartResult.v4Document) {
-            validateLegacyResources(diagnostics, assets, chartResult.v4Document->legacyProjection,
-                                    *chartPath);
-            for (const auto& clip : chartResult.v4Document->animationClips) {
-                validateClipResources(diagnostics, assets, clip, *chartPath);
-            }
-            std::set<std::string, std::less<>> documentPaths;
-            for (const auto& import : chartResult.v4Document->animationTemplateImports) {
-                if (!documentPaths.emplace(import.source).second) {
-                    addError(diagnostics, "cxc.project.invalid",
-                             "CXC Chart imports the same project document more than once",
-                             import.fieldPath, import.source);
-                    continue;
+        auto chartLimits = limits.chart;
+        chartLimits.maxInputBytes = std::min(chartLimits.maxInputBytes, limits.maxEntryBytes);
+        chartLimits.maxDiagnostics = std::min(chartLimits.maxDiagnostics, limits.maxDiagnostics);
+        auto chartResult = chart::detail::loadChartForPlayback(chartText, chartLimits);
+        const auto chartInvalid = !chartResult.hasValue();
+        appendDiagnostics(diagnostics, std::move(chartResult.diagnostics));
+        if (chartResult.isV4) {
+            if (!chartInvalid && chartResult.v4Document) {
+                validateLegacyResources(diagnostics, assets,
+                                        chartResult.v4Document->legacyProjection, *chartPath);
+                for (const auto& clip : chartResult.v4Document->animationClips) {
+                    validateClipResources(diagnostics, assets, clip, *chartPath);
                 }
-                const auto cxtText = entryText(*data, import.source);
-                if (!cxtText) {
-                    addError(diagnostics, "cxc.entry.missing", "CXC CXT import is missing",
-                             import.fieldPath, import.source);
-                    continue;
+                std::set<std::string, std::less<>> documentPaths;
+                for (const auto& import : chartResult.v4Document->animationTemplateImports) {
+                    if (!documentPaths.emplace(import.source).second) {
+                        addError(diagnostics, "cxc.project.invalid",
+                                 "CXC Chart imports the same project document more than once",
+                                 import.fieldPath, import.source);
+                        continue;
+                    }
+                    const auto cxtText = entryText(*data, import.source);
+                    if (!cxtText) {
+                        addError(diagnostics, "cxc.entry.missing", "CXC CXT import is missing",
+                                 import.fieldPath, import.source);
+                        continue;
+                    }
+                    if (contentOwners.contains(import.source)) {
+                        addError(diagnostics, "cxc.project.invalid",
+                                 "CXC project documents must not also be Asset Index sources",
+                                 import.fieldPath, import.source);
+                        continue;
+                    }
+                    reachable.insert(import.source);
+                    auto templateResult =
+                        chart::AnimationTemplateLoader::load(*cxtText, chartLimits);
+                    const auto templateInvalid = !templateResult.hasValue();
+                    appendDiagnostics(diagnostics, std::move(templateResult.diagnostics));
+                    if (templateInvalid || !templateResult.document) {
+                        addError(diagnostics, "cxc.project.invalid", "CXC CXT import is invalid",
+                                 import.fieldPath, import.source);
+                        continue;
+                    }
+                    if (templateResult.document->templateId != import.id) {
+                        auto diagnostic = core::Diagnostic{
+                            core::DiagnosticSeverity::Error, "cxt.template.id_mismatch",
+                            "CXT templateId does not match the Chart import ID", import.fieldPath};
+                        diagnostic.withContext("source", import.source)
+                            .withContext("import_id", import.id)
+                            .withContext("template_id", templateResult.document->templateId);
+                        static_cast<void>(diagnostics.add(std::move(diagnostic)));
+                        continue;
+                    }
+                    validateClipResources(diagnostics, assets, templateResult.document->clip,
+                                          import.source);
+                    data->projectDocuments.push_back(
+                        chart::ProjectDocument{import.source, *cxtText});
                 }
-                if (contentOwners.contains(import.source)) {
-                    addError(diagnostics, "cxc.project.invalid",
-                             "CXC project documents must not also be Asset Index sources",
-                             import.fieldPath, import.source);
-                    continue;
-                }
-                reachable.insert(import.source);
-                auto templateResult = chart::AnimationTemplateLoader::load(*cxtText, chartLimits);
-                const auto templateInvalid = !templateResult.hasValue();
-                appendDiagnostics(diagnostics, std::move(templateResult.diagnostics));
-                if (templateInvalid || !templateResult.document) {
-                    addError(diagnostics, "cxc.project.invalid", "CXC CXT import is invalid",
-                             import.fieldPath, import.source);
-                    continue;
-                }
-                if (templateResult.document->templateId != import.id) {
-                    auto diagnostic = core::Diagnostic{
-                        core::DiagnosticSeverity::Error, "cxt.template.id_mismatch",
-                        "CXT templateId does not match the Chart import ID", import.fieldPath};
-                    diagnostic.withContext("source", import.source)
-                        .withContext("import_id", import.id)
-                        .withContext("template_id", templateResult.document->templateId);
-                    static_cast<void>(diagnostics.add(std::move(diagnostic)));
-                    continue;
-                }
-                validateClipResources(diagnostics, assets, templateResult.document->clip,
-                                      import.source);
-                data->projectDocuments.push_back(chart::ProjectDocument{import.source, *cxtText});
+            } else {
+                addError(diagnostics, "cxc.project.invalid", "CXC entry Chart is invalid",
+                         "$/project/entry/chart", *chartPath);
             }
         } else {
-            addError(diagnostics, "cxc.project.invalid", "CXC entry Chart is invalid",
-                     "$/project/entry/chart", *chartPath);
-        }
-    } else {
-        if (!chartInvalid && chartResult.legacyDocument) {
-            validateLegacyResources(diagnostics, assets, *chartResult.legacyDocument, *chartPath);
-        } else {
-            addError(diagnostics, "cxc.project.invalid", "CXC entry Chart is invalid",
-                     "$/project/entry/chart", *chartPath);
+            if (!chartInvalid && chartResult.legacyDocument) {
+                validateLegacyResources(diagnostics, assets, *chartResult.legacyDocument,
+                                        *chartPath);
+            } else {
+                addError(diagnostics, "cxc.project.invalid", "CXC entry Chart is invalid",
+                         "$/project/entry/chart", *chartPath);
+            }
         }
     }
-
     // The registered candidate chart-entry extension declares the compiled playback entries it
     // needs. CXC Spec 4 requires such an entry to exist in the same package, so those declared
     // playback paths join the project-declared closure. Malformed or incomplete extension data
@@ -464,9 +476,12 @@ using namespace package_internal;
 
     for (const auto& declared : data->manifest.entries) {
         if (!reachable.contains(declared.path)) {
-            addError(diagnostics, "cxc.entry.unlisted",
-                     "CXC entry is outside the project-declared closure", declared.fieldPath,
-                     declared.path);
+            auto diagnostic = core::Diagnostic{
+                core::DiagnosticSeverity::Error, "cxc.entry.unlisted",
+                "CXC entry is outside the project-declared closure", declared.fieldPath};
+            diagnostic.withContext("path", declared.path)
+                .withContext("reason", "unreachable_entry");
+            static_cast<void>(diagnostics.add(std::move(diagnostic)));
         }
     }
     diagnostics.sortDeterministically();
@@ -636,8 +651,12 @@ auto CxcPackageLoader::loadMemory(std::span<const std::byte> bytes, const CxcPac
 
 auto CxcPackageLoader::loadMemory(std::vector<std::byte> bytes, const CxcPackageLimits& limits)
     -> CxcPackageResult {
+    return detail::loadWithDirectory(std::move(bytes), limits, {});
+}
+auto detail::loadWithDirectory(std::vector<std::byte> bytes, const CxcPackageLimits& limits,
+                               DirectoryInspection directory) -> CxcPackageResult {
     try {
-        return buildPackage(std::move(bytes), limits);
+        return buildPackage(std::move(bytes), limits, directory);
     } catch (const std::bad_alloc&) {
         throw;
     } catch (const std::exception& exception) {
@@ -648,6 +667,11 @@ auto CxcPackageLoader::loadMemory(std::vector<std::byte> bytes, const CxcPackage
 }
 
 auto CxcPackageLoader::loadFile(const std::filesystem::path& path, const CxcPackageLimits& limits)
+    -> CxcPackageResult {
+    return detail::loadFileWithDirectory(path, limits, {});
+}
+auto detail::loadFileWithDirectory(const std::filesystem::path& path,
+                                   const CxcPackageLimits& limits, DirectoryInspection directory)
     -> CxcPackageResult {
     try {
         auto diagnostics = makeDiagnostics(limits);
@@ -675,7 +699,7 @@ auto CxcPackageLoader::loadFile(const std::filesystem::path& path, const CxcPack
             diagnostics.sortDeterministically();
             return {std::nullopt, std::move(diagnostics)};
         }
-        return loadMemory(std::move(contents->bytes), limits);
+        return loadWithDirectory(std::move(contents->bytes), limits, directory);
     } catch (const std::bad_alloc&) {
         throw;
     } catch (const std::exception& exception) {

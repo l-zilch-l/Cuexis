@@ -1,0 +1,27 @@
+{
+  "format": "cuexis.animation-template",
+  "version": 2,
+  "moduleId": "module.one",
+  "moduleKind": "prototype",
+  "metadata": {},
+  "parameters": [],
+  "prototypes": [
+    {
+      "id": "export.one",
+      "slots": [],
+      "components": [],
+      "requirements": [],
+      "extensions": {}
+    }
+  ],
+  "patterns": [],
+  "animations": [],
+  "exports": [
+    {
+      "kind": "prototype",
+      "id": "export.one"
+    }
+  ],
+  "requiredExtensions": [],
+  "extensions": {}
+}

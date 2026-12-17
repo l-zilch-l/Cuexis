@@ -1,3 +1,6 @@
+#if defined(CUEXIS_PLAYBACK_GAMEPLAY_CANDIDATE)
+#include <cuexis/playback/experimental/gameplay.hpp>
+#endif
 #include "host_content.hpp"
 
 #include <cstddef>
@@ -165,10 +168,10 @@ auto buildProjectSource(const HostContent& content, HostReport& report, bool fau
                                                                 g.budget.maxContainerElements,
                                                                 g.budget.maxStringBytes};
         if (content.projectDirectory.extension() == ".cxc")
-            return cuexis::playback::PlaybackSource::fromCxcFileGameplayEntry(
+            return cuexis::playback::experimental::fromCxcFileGameplayEntry(
                 content.projectDirectory, *content.candidateEntry, g.configuration, g.budget, graph,
                 cuexis::playback::GameplayPrepareIntent::Presentation);
-        return cuexis::playback::PlaybackSource::fromFilesystemGameplayEntry(
+        return cuexis::playback::experimental::fromFilesystemGameplayEntry(
             content.projectDirectory, *content.candidateEntry, g.configuration, g.budget, graph,
             cuexis::playback::GameplayPrepareIntent::Presentation);
     }

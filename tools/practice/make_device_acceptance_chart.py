@@ -30,14 +30,14 @@ def json_bytes(value):
     return (json.dumps(value, ensure_ascii=True, sort_keys=True, indent=2) + "\n").encode()
 
 
-def click_audio():
-    # Sixty seconds, mono PCM16/48 kHz. Accented 120 BPM beats and alternating
+def click_audio(seconds=60, pitch=1):
+    # Mono PCM16/48 kHz. Accented 120 BPM beats and alternating
     # quiet left/right-independent tones make output and pause/resume audible.
-    rate, seconds = 48000, 60
+    rate = 48000
     samples = bytearray(rate * seconds * 2)
     for beat in range(seconds * 2):
         start = beat * (rate // 2)
-        frequency = 1320 if beat % 4 == 0 else 880
+        frequency = (1320 if beat % 4 == 0 else 880) * pitch
         for i in range(rate // 20):
             envelope = (1 - i / (rate / 20)) ** 2
             value = round(8000 * envelope * math.sin(2 * math.pi * frequency * i / rate))
@@ -73,6 +73,10 @@ def write_base(path, music):
         chart = json.loads(entries["assets/charts/main.cuexis.chart.json"])
         chart["audio"] = dict(version=1, mainMusic=dict(domain="asset", id="audio.main"))
         entries["assets/charts/main.cuexis.chart.json"] = json_bytes(chart)
+    write_package(path, entries)
+
+
+def write_package(path, entries):
     manifest = dict(format="cuexis.cxc", version=1, project="cuexis.project.json",
                     entries=[dict(path=name, byteCount=len(data), sha256=hashlib.sha256(data).hexdigest())
                              for name, data in sorted(entries.items())],

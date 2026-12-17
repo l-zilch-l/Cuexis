@@ -71,11 +71,6 @@ enum class PresentationResourceType : std::uint8_t {
     ParameterizedMaterial = 5,
 };
 
-enum class ShaderStage : std::uint8_t {
-    Vertex = 1,
-    Fragment = 2,
-};
-
 enum class ShaderParameterType : std::uint8_t {
     Float = 1,
     Vec2 = 2,
@@ -298,9 +293,11 @@ Shader body 紧随 common envelope。整数为 little-endian；字符串先写 u
 cuexis.renderer.builtin.v1
 ```
 
-或一个 host-extension ID。不得填写 Portable profile；Portable 内容使用 Unlit payload。
+或一个 host-extension ID。该 ID 必须同时列入 `requiredHostExtensions`，否则返回
+`playback.presentation.shader.profile_unsupported`。不得填写 Portable profile；Portable 内容使用 Unlit payload。
 
-Keyword、parameter name、binding name、entry 与 profile ID 必须匹配：
+`profileByteCount` 是编码长度上限。内置 ID 为上述固定字面量，允许点号与保留前缀。
+Keyword、parameter name、binding name、entry 与用户自定义 host-extension ID 必须匹配：
 
 ```text
 ^[A-Za-z][A-Za-z0-9_]{0,31}$
@@ -482,12 +479,10 @@ cuexis.material.parameterized.v1
 默认全 false / 0：
 
 ```text
-builtInRendererProfileVersion     0 = none, 1 = builtin.v1
 parameterizedMaterial
 shaderGlsl450Source
 shaderSpirv
 shaderGlsl330
-shaderGlslEs300
 declaredVariants
 maxShaderSourceBytes
 maxSpirvBytes
@@ -499,8 +494,11 @@ hostExtensionIds                  owning ASCII IDs, sorted unique
 ```
 
 Portable-only adapter 保持 version 1。ParameterizedMaterial 候选在 version < 2 或
-`parameterizedMaterial == false` 或 profile/host extension 不匹配时失败，诊断
-`playback.presentation.capability.required_missing`。不存在项目级静默降级字段。
+`parameterizedMaterial == false` 或缺少声明的 host extension 时失败，诊断
+`playback.presentation.capability.required_missing`。自定义 profile 受同一扩展检查约束。
+内置 profile 的 ID 在解析时检查。预检按实际能力、资源限额和声明的扩展检查，headless 可据此校验内容。
+着色器使用固定的顶点和片段阶段。GLSL ES 300 是离线编译器输出，不作为适配器能力声明。
+校验成功不证明能在具体后端编译或渲染。
 
 `PresentationRequest` version 2 增加：
 
@@ -604,8 +602,7 @@ Portable v1 已有 presentation code 保持含义。Stage 5 新增 code 不得�
 | Code | Meaning |
 | --- | --- |
 | `playback.presentation.shader.source_encoding_invalid` | BOM, CR, or non-UTF-8 shader source |
-| `playback.presentation.shader.stage_unsupported` | Stage other than vertex/fragment（当前实现尚未产出该码：v1 没有 stage 选择器，见 Stage 7-RR RR-F210） |
-| `playback.presentation.shader.subset_invalid` | Portable GLSL subset violation or `#include` |
+| `playback.presentation.shader.subset_invalid` | 读取或编译前预检能识别的子集错误，例如首行版本错误或 `#include`。其余由工具链检出的编译错误走 `shader.compile.failed` |
 | `playback.presentation.shader.entry_invalid` | Entry name empty, too long, or not ASCII identifier |
 | `playback.presentation.shader.keyword_invalid` | Duplicate, too many, or illegal keyword |
 | `playback.presentation.shader.schema_invalid` | Parameter/binding name, type, set/binding illegal |
@@ -630,7 +627,7 @@ Portable v1 已有 presentation code 保持含义。Stage 5 新增 code 不得�
 
 ## 13. SDK、Digest 与 package（S5A-12）
 
-下表 SDK 版本记录 S5-C 公开类型引入时的历史基线；当前 SDK API 为 0.9.1，见 [CURRENT_STATUS](../CURRENT_STATUS.md)。
+下表 SDK 版本记录 S5-C 公开类型引入时的历史基线；当前 SDK API 为 0.10.0，见 [CURRENT_STATUS](../CURRENT_STATUS.md)。
 
 ```text
 CUEXIS_SDK_API_VERSION: 0.7.0            public types landed in S5-C

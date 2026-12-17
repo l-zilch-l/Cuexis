@@ -65,7 +65,7 @@ auto ExecutionKernel::restore(const SnapshotStorage& saved, const RecoveryInputs
         return core::unexpected(initialCandidate.error());
     }
     auto& k = **initialCandidate;
-    const auto& dto = saved.dto;
+    const auto& dto = saved.dto.value();
     if (dto.kernel.rpa) {
         // The initial candidate already owns fresh matchers, indices and fault reserve.
         // Reuse it for validation replay; no state has been applied to it yet.
@@ -118,7 +118,7 @@ auto ExecutionKernel::restore(const SnapshotStorage& saved, const RecoveryInputs
                     error("execution.relation_invalid", "RPA snapshot result mismatch"));
         }
         auto actual = (*candidate)->captureState();
-        if (!actual || !sameSnapshot((*actual)->dto, dto))
+        if (!actual || !sameSnapshot((*actual)->dto.value(), dto))
             return core::unexpected(
                 error("execution.relation_invalid", "RPA snapshot state unreachable"));
         return std::move(candidate);

@@ -430,12 +430,38 @@ auto Decoder::readRequirements() -> core::Result<void> {
     }
     if (!req.empty())
         return core::unexpected(fail("packed.requirements.trailing", "REQ0 has trailing bytes"));
-    for (std::uint32_t i = 0; i < entityCount; ++i) {
-        if (parents[i] != 0)
-            entities[i].parent = entities[parents[i] - 1U].identity;
-        if (!entities[i].requirements.empty() && !(entities[i].componentMask() & (1U << 2U)))
-            return core::unexpected(
-                fail("packed.requirements.component", "Requirement presence bit is missing"));
+    if (!gameplay) {
+        // A gameplay static chart carries its requirement rows in GPR0 and intentionally writes an
+        // empty REQ0; its owner masks are checked against GPR0 in the gameplay reader. Only the
+        // standalone Foundation Packed chart relates ARCH bit 2 to REQ0 rows.
+        for (std::uint32_t i = 0; i < entityCount; ++i) {
+            if (parents[i] != 0)
+                entities[i].parent = entities[parents[i] - 1U].identity;
+            // Spec 7.1: component bit 2 in the wire ARCH row is the only requirement-presence
+            // evidence. The canonical `componentMask()` derives that bit from the rows, so it
+            // cannot validate the wire; compare the ARCH mask against REQ0 in both directions.
+            const bool hasRequirements = !entities[i].requirements.empty();
+            const bool hasWireBit = (arches[archetypes[i]].mask & (std::uint64_t{1} << 2U)) != 0U;
+            if (hasRequirements != hasWireBit) {
+                return core::unexpected(fail(
+                    "packed.requirements.component",
+                    hasWireBit ? "Requirement presence bit has no REQ0 row"
+                               : "Requirement presence bit is missing from the entity archetype"));
+            }
+        }
+    } else {
+        // Contract: a gameplay static chart carries requirements in GPR0 and its header fixes the
+        // REQ0 counter at zero. Keep an explicit decoder-side guard for completeness; the header
+        // counter/CRC gate normally rejects a non-empty table before this point.
+        const auto* staticReqSection = section("REQ0");
+        if (staticReqSection->data.size() > 2U) {
+            return core::unexpected(fail("packed.requirements.component",
+                                         "Gameplay static chart must not carry REQ0 rows"));
+        }
+        for (std::uint32_t i = 0; i < entityCount; ++i) {
+            if (parents[i] != 0)
+                entities[i].parent = entities[parents[i] - 1U].identity;
+        }
     }
     return {};
 }
