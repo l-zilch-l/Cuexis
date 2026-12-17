@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-15
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: INDEX-reports.stage-07-rr
@@ -86,7 +86,9 @@ authority: index
 
 | 日期 | 报告 | 内容 |
 | --- | --- | --- |
-| 2026-12-15 | [Stage 7-RR 退出与交接（当前工作树证据索引与草案）](handoffs/2026-12-14-exit-and-handoff.md) | A-01 限范围接受。补入 T-07 逐项核对、F506 进程、真实设备、Retry、R14、D-16、P4-12 和 F420 复验。A-05 不成立，阶段仍 active |
+| 2026-12-17 | [T-09 当前 HEAD 技术核对（不关闭阶段）](handoffs/2026-12-17-exit-and-handoff.md) | A-01–A-10、F506/F551、写回及反向检查；A-05 待 owner 六项实机与最终阶段接受 |
+| 2026-12-17 | [历史证据索引与收口顺序](handoffs/2026-12-14-exit-and-handoff.md#2026-12-17-当前状态与收口顺序) | 当前 HEAD 22fe33f3 的直接迁移范围；历史结论保留原时点，owner 实机可留到最后 |
+| 2026-12-16 | [Stage 7-RR 退出与交接（2026-12-16 历史工作树快照）](handoffs/2026-12-14-exit-and-handoff.md) | A-01 限范围接受。补入 T-07 逐项核对、F506 进程、真实设备、Retry、R14、D-16、P4-12 和 F420 复验。A-05 不成立，阶段仍 active；当前收口状态见 2026-12-17 摘要 |
 | 2026-12-08 | [Stage 7-RR 退出与交接（草案）](handoffs/2026-12-08-exit-and-handoff.md) | 只读收尾审计：A-01–A-10、T-10/T-11 completed、T-13/T-14/T-15 部分成立、设备 D-01–D-08 状态、owner 剩余项；未接受 |
 | 2026-11-23 | [实施可执行性复查与接手](handoffs/2026-11-23-execution-readiness-handoff.md) | 复查全部任务的决策、输入、依赖和验收，订正执行口径并提供当前接手入口 |
 

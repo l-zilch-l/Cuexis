@@ -102,6 +102,24 @@ function(require_case_line_output expected_pattern)
         "No single Cuexis Player log line matched '${expected_pattern}'\n${case_output}")
 endfunction()
 
+# Like require_case_line_output, but requires an exact number of matching log lines.
+function(require_case_line_output_count expected_pattern expected_count)
+    string(ASCII 13 carriage_return)
+    string(ASCII 10 line_feed)
+    string(REPLACE "${carriage_return}" "" normalized "${case_output}")
+    string(REPLACE "${line_feed}" ";" lines "${normalized}")
+    set(match_count 0)
+    foreach(line IN LISTS lines)
+        if(line MATCHES "${expected_pattern}")
+            math(EXPR match_count "${match_count} + 1")
+        endif()
+    endforeach()
+    if(NOT match_count EQUAL "${expected_count}")
+        message(FATAL_ERROR
+            "Expected ${expected_count} Cuexis Player log lines matching '${expected_pattern}', found ${match_count}\n${case_output}")
+    endif()
+endfunction()
+
 function(require_case_absent_output forbidden_pattern)
     if(case_output MATCHES "${forbidden_pattern}")
         message(FATAL_ERROR
@@ -428,7 +446,40 @@ elseif(CUEXIS_CASE STREQUAL "reload_fail_after_success")
         message(FATAL_ERROR "Cuexis Player exited with ${case_result}, expected 1\n${case_output}")
     endif()
     require_case_line_output("player.startup_phase\\] transport_playing")
+    require_case_line_output("player\\.reload\\.error_page\\] message=Reload failed.*commands=[1-9][0-9]*")
     require_case_output("player.session.failure_unresolved")
+elseif(CUEXIS_CASE STREQUAL "reload_invalid_recovered")
+    # Use a fresh case-only copy of the demo package. The product hook replaces only
+    # rr-reload-test.cxc with the adjacent rr-reload-test.cxc.invalid bytes, then restores it
+    # after exercising F5 recovery into paused playback.
+    if(NOT DEFINED CUEXIS_SOURCE_DIR)
+        message(FATAL_ERROR "CUEXIS_SOURCE_DIR must name the source tree")
+    endif()
+    set(reload_case_dir
+        "${CMAKE_CURRENT_BINARY_DIR}/rr_player_startup_reload_invalid_recovered")
+    file(REMOVE_RECURSE "${reload_case_dir}")
+    file(MAKE_DIRECTORY "${reload_case_dir}")
+    set(reload_package "${reload_case_dir}/rr-reload-test.cxc")
+    set(reload_invalid_package "${reload_package}.invalid")
+    file(COPY_FILE "${CUEXIS_SOURCE_DIR}/assets/projects/demo20s.cxc" "${reload_package}")
+    file(WRITE "${reload_invalid_package}" "not a valid CXC package\n")
+    run_player_case_allow_any_result(
+        CUEXIS_PLAYER_TEST_RELOAD_AFTER_FRAMES=5
+        CUEXIS_PLAYER_TEST_RELOAD_INVALID_CXC=1
+        "${CUEXIS_PLAYER}" --cxc "${reload_package}" --mode chart
+    )
+    skip_without_display()
+    if(skip_without_display_result)
+        return()
+    endif()
+    if(NOT case_result EQUAL 0)
+        message(FATAL_ERROR "Cuexis Player exited with ${case_result}, expected 0\n${case_output}")
+    endif()
+    require_case_line_output_count(
+        "player\\.reload\\.error_page\\] message=Invalid CXC package.*F5: retry.*Esc: close.*commands=[1-9][0-9]*"
+        2)
+    require_case_output("playback\\.source\\.cxc_invalid")
+    require_case_line_output("player\\.reload\\.recovered\\] state=paused")
 elseif(CUEXIS_CASE STREQUAL "release_error_window")
     # Registered in both configurations. Debug/candidate builds close through the automation hooks;
     # a hook-less Release build must keep the real error window open, report the diagnostic on

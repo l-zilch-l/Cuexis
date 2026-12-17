@@ -44,3 +44,9 @@ docs/stage_reports/stages/stage-07/05-rpa-new/r3/2026-11-04-r3c-formal-adoption-
 docs/stage_reports/stages/stage-07-rr/evidence/t-01-baseline/legacy-corpus/fixtures/** binary
 # The exit index binds these three negative samples by their original byte hashes.
 docs/stage_reports/stages/stage-07-rr/evidence/2026-12-14-exit/negative/* binary
+# Preserve raw Windows log bytes and LF manifests referenced by the RR verification hashes.
+docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/*.log binary
+docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/*.json text eol=lf
+docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/*.log binary
+docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-device/*.json text eol=lf
+docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/source/HANDOFF.txt text eol=lf

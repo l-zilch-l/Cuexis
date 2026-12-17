@@ -460,6 +460,9 @@ struct PlayerFrameLoop final {
     PlayerLogger& logger;
     // Optional worker-wait input source. When absent the loop polls the surface directly.
     PlayerWindowEventPump* inputPump{};
+    // Only an interactive Reload that entered Failed replaces the content with this page.
+    std::function<core::Result<void>(std::string_view, PlayerDrawableSize, bool)>
+        presentReloadFailure{};
 };
 
 struct PlayerOpenedSource final {

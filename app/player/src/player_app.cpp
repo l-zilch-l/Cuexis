@@ -158,6 +158,7 @@ struct StartupTestHooks final {
     std::optional<std::uint32_t> pressEscapeAfterFrames;
     std::optional<std::uint32_t> reloadAfterFrames;
     bool reloadRemoveSource{false};
+    bool reloadInvalidCxc{false};
     bool quitAfterRecovery{false};
 };
 
@@ -202,6 +203,8 @@ struct StartupTestHooks final {
     hooks.reloadAfterFrames = testFrameLimit("CUEXIS_PLAYER_TEST_RELOAD_AFTER_FRAMES");
     hooks.reloadRemoveSource =
         testEnvironmentValue("CUEXIS_PLAYER_TEST_RELOAD_REMOVE_SOURCE").has_value();
+    hooks.reloadInvalidCxc =
+        testEnvironmentValue("CUEXIS_PLAYER_TEST_RELOAD_INVALID_CXC").has_value();
     hooks.quitAfterRecovery =
         testEnvironmentValue("CUEXIS_PLAYER_TEST_QUIT_AFTER_RECOVERY").has_value();
     return hooks;
@@ -949,6 +952,8 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
             return {};
         };
     }
+    unsigned failurePages = 0;
+    unsigned failureFrames = 0;
     if (testHooks.reloadAfterFrames) {
         const auto scenarioWindowId =
             SDL_GetWindowID(static_cast<SDL_Window*>(window.lease().nativeHandle()));
@@ -959,15 +964,26 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
         hooks.validatePresented =
             [inner = std::move(inner), limit = *testHooks.reloadAfterFrames,
              removeSource = testHooks.reloadRemoveSource, sourcePath, primaryPushed = false,
-             secondaryPushed = false, pushPlayerKey, scenarioWindowId,
+             invalidCxc = testHooks.reloadInvalidCxc, &failurePages, pushPlayerKey,
+             scenarioWindowId,
              &logger](const PlayerPresentedFrame& presented) mutable -> core::Result<void> {
             if (!primaryPushed && presented.renderedFrames >= limit) {
                 primaryPushed = true;
-                if (removeSource) {
+                if (removeSource || invalidCxc) {
+                    if (invalidCxc &&
+                        (sourcePath.filename() != "rr-reload-test.cxc" ||
+                         !std::filesystem::is_regular_file(sourcePath.string() + ".invalid")))
+                        return core::unexpected(core::Error{"player.test.reload_scenario_failed",
+                                                            "Expected the disposable test CXC"});
                     std::error_code renameError;
                     auto hidden = std::filesystem::path{sourcePath};
                     hidden += ".t15-hidden";
                     std::filesystem::rename(sourcePath, hidden, renameError);
+                    if (!renameError && invalidCxc) {
+                        auto invalid = sourcePath;
+                        invalid += ".invalid";
+                        std::filesystem::rename(invalid, sourcePath, renameError);
+                    }
                     if (renameError) {
                         return core::unexpected(
                             core::Error{"player.test.reload_scenario_failed",
@@ -975,17 +991,22 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
                                 .withContext("detail", renameError.message()));
                     }
                 }
-                if (!pushPlayerKey(SDL_SCANCODE_F5, scenarioWindowId)) {
-                    logger.warn("player.startup.test_key",
-                                std::string{"Could not push the F5 test event: "} + SDL_GetError());
-                }
+                if (!pushPlayerKey(SDL_SCANCODE_F5, scenarioWindowId))
+                    return core::unexpected(
+                        core::Error{"player.test.reload_scenario_failed", SDL_GetError()});
             }
-            if (removeSource && !secondaryPushed && presented.renderedFrames >= limit + 60) {
-                // The unresolved failure keeps the window open; close it with a real Escape event
-                // so the process ends through the normal loop and the post-loop unresolved check
-                // decides the non-zero exit code. Never leave the process running.
-                secondaryPushed = true;
-                static_cast<void>(pushPlayerKey(SDL_SCANCODE_ESCAPE, scenarioWindowId));
+            if (invalidCxc && failurePages > 0) {
+                if (failurePages != 2 ||
+                    presented.controller.state() != player_support::PlayerAppState::Paused ||
+                    presented.controller.lastRuntimeFrame().chartTimeMs != 0.0) {
+                    return core::unexpected(core::Error{
+                        "player.test.reload_scenario_failed",
+                        "Expected two failed reloads and a paused first frame at zero"});
+                }
+                logger.info("player.reload.recovered", "state=paused positionMs=0");
+                if (!pushPlayerKey(SDL_SCANCODE_ESCAPE, scenarioWindowId))
+                    return core::unexpected(
+                        core::Error{"player.test.reload_scenario_failed", SDL_GetError()});
             }
             if (inner) {
                 return inner(presented);
@@ -1071,6 +1092,45 @@ auto run(int argumentCount, char** arguments, PlayerLogger& logger) -> core::Res
                          .measurementTrace = &measurementTrace,
 #endif
                          .logger = logger};
+    ReloadFailurePage failurePage;
+    loop.presentReloadFailure = [&](std::string_view code, PlayerDrawableSize size,
+                                    bool first) -> core::Result<void> {
+        if (auto drawn = failurePage.draw(backend, code, size, first, logger); !drawn)
+            return drawn;
+#if defined(CUEXIS_PLAYER_TEST_HOOKS)
+        if (testHooks.reloadAfterFrames &&
+            (testHooks.reloadRemoveSource || testHooks.reloadInvalidCxc)) {
+            if (first) {
+                ++failurePages;
+                failureFrames = 0;
+            }
+            // Give the failed loop time to redraw. An ordinary frame here would expose the old
+            // chart.
+            if (++failureFrames != testHooks.autoReloadAfterFrames.value_or(3))
+                return {};
+            if (testHooks.reloadInvalidCxc && failurePages == 2 && options.cxcPath) {
+                auto hidden = *options.cxcPath;
+                hidden += ".t15-hidden";
+                auto invalid = *options.cxcPath;
+                invalid += ".invalid";
+                std::error_code error;
+                std::filesystem::rename(*options.cxcPath, invalid, error);
+                if (!error)
+                    std::filesystem::rename(hidden, *options.cxcPath, error);
+                if (error)
+                    return core::unexpected(
+                        core::Error{"player.test.reload_scenario_failed", error.message()});
+            }
+            const auto key = testHooks.reloadInvalidCxc && failurePages <= 2 ? SDL_SCANCODE_F5
+                                                                             : SDL_SCANCODE_ESCAPE;
+            if (!pushPlayerKey(
+                    key, SDL_GetWindowID(static_cast<SDL_Window*>(window.lease().nativeHandle()))))
+                return core::unexpected(
+                    core::Error{"player.test.reload_scenario_failed", SDL_GetError()});
+        }
+#endif
+        return {};
+    };
     loop.inputPump = waitingInput.get();
     if (!quitBeforeFrameLoop) {
         if (auto ran = runPlayerFrameLoop(loop); !ran) {

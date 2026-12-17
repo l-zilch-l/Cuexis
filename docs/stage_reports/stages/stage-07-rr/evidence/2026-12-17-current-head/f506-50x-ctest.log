@@ -1,0 +1,423 @@
+UpdateCTestConfiguration  from :E:/Cuexis-latest/out/build/candidate-debug/DartConfiguration.tcl
+Parse Config file:E:/Cuexis-latest/out/build/candidate-debug/DartConfiguration.tcl
+Test project E:/Cuexis-latest/out/build/candidate-debug
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1811
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=30 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.90 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=30 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.89 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=19 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.80 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=15 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.77 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=21 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.77 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=34 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.86 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=29 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.83 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=33 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.83 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=31 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.81 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=33 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.13 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=23 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.86 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=26 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.92 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=32 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.00 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=43 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.92 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=36 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.82 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=27 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.80 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=19 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.80 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=20 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.84 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=21 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.91 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=29 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.88 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=37 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.28 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=32 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.18 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=34 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.18 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=35 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.23 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=53 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.13 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=61 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    5.05 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=44 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.61 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=48 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.38 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=34 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.89 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=38 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.98 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=35 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.10 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=45 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.17 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=44 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.16 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=42 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.37 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=27 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.21 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=27 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.06 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=16 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.68 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=27 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.74 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=23 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.73 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=19 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.77 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=22 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.83 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=29 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    3.01 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=28 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.83 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=23 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.75 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=26 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.75 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=29 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.78 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=20 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.74 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=27 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.75 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=29 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+    Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.73 sec
+    Start 1811: rr_player_realtime_positive_f506_retry_reload_source_swap
+
+1811: Test command: "C:\Program Files\WindowsApps\OpenAI.CodexPrimaryRuntime.v26-1215-218-0_26.1215.218.0_x64__3k8sg7r9htsxt\dependencies\native\powershell\pwsh.exe" "-NoProfile" "-File" "E:/Cuexis-latest/tests/player/run_player_positive_realtime.ps1" "-Player" "E:/Cuexis-latest/out/build/candidate-debug/bin/cuexis_player.exe" "-Fixture" "E:/Cuexis-latest/tests/player/fixtures/realtime-carrier" "-Case" "f506_retry_reload_source_swap" "-LogPath" "E:/Cuexis-latest/out/build/candidate-debug/tests/player/realtime-positive-f506_retry_reload_source_swap.log"
+1811: Working Directory: E:/Cuexis-latest/out/build/candidate-debug/tests/player
+1811: Test timeout computed to be: 240
+1811: F506 source verified: reads=1/1/2 gateFrame=25 A=101247af B=bc36f41e reloadState=paused
+1811: PASS f506_retry_reload_source_swap exit=0 retry=1 stop=0 completed=0
+1/1 Test #1811: rr_player_realtime_positive_f506_retry_reload_source_swap ...   Passed    2.72 sec
+
+The following tests passed:
+	rr_player_realtime_positive_f506_retry_reload_source_swap
+
+100% tests passed, 0 tests failed out of 1
+
+Label Time Summary:
+player      =   2.72 sec*proc (1 test)
+positive    =   2.72 sec*proc (1 test)
+process     =   2.72 sec*proc (1 test)
+realtime    =   2.72 sec*proc (1 test)
+
+Total Test time (real) = 149.51 sec

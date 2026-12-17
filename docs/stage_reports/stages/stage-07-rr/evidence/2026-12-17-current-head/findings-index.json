@@ -1,0 +1,1316 @@
+{
+  "source": {
+    "head": "22fe33f339a9b8599a709180afabda19baea13ab",
+    "tree": "aa738da1a5f53a5d960acce0f77007aa8c6d178a"
+  },
+  "register": "docs/stage_plans/active/stage-07-rr/findings.md",
+  "register_sha256": "028befedc3f535317c693ddbe7dc4de99ce697bf2dc42f339526b9c7644978c2",
+  "severity_source": "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-16-closure/review.json",
+  "P0_P1": [
+    "RR-F001",
+    "RR-F002",
+    "RR-F101",
+    "RR-F102",
+    "RR-F103",
+    "RR-F105",
+    "RR-F111",
+    "RR-F112",
+    "RR-F113",
+    "RR-F114",
+    "RR-F115",
+    "RR-F116",
+    "RR-F121",
+    "RR-F122",
+    "RR-F123",
+    "RR-F124",
+    "RR-F125",
+    "RR-F126",
+    "RR-F131",
+    "RR-F132",
+    "RR-F133",
+    "RR-F134",
+    "RR-F135",
+    "RR-F136",
+    "RR-F141",
+    "RR-F142",
+    "RR-F143",
+    "RR-F401",
+    "RR-F417",
+    "RR-F427",
+    "RR-F428",
+    "RR-F429",
+    "RR-F430",
+    "RR-F431",
+    "RR-F432",
+    "RR-F433",
+    "RR-F434",
+    "RR-F435",
+    "RR-F436",
+    "RR-F437",
+    "RR-F438",
+    "RR-F501",
+    "RR-F506",
+    "RR-F507",
+    "RR-F508",
+    "RR-F509",
+    "RR-F523",
+    "RR-F524",
+    "RR-F525",
+    "RR-F526",
+    "RR-F530",
+    "RR-F531",
+    "RR-F548"
+  ],
+  "T07": [
+    "RR-F133",
+    "RR-F201",
+    "RR-F204",
+    "RR-F205",
+    "RR-F206",
+    "RR-F210",
+    "RR-F218",
+    "RR-F404",
+    "RR-F406",
+    "RR-F407",
+    "RR-F408",
+    "RR-F409",
+    "RR-F411",
+    "RR-F413",
+    "RR-F414",
+    "RR-F416",
+    "RR-F422",
+    "RR-F429",
+    "RR-F437",
+    "RR-F438"
+  ],
+  "summary": {
+    "已修": 76,
+    "已处置": 77
+  },
+  "items": {
+    "RR-F001": {
+      "line": 62,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-02",
+      "row_sha256_utf8": "692484b9a2d6e86aab002ab31c0d6b059551e5d943f7b7a71a08739982650b52",
+      "direct_migration_review": false
+    },
+    "RR-F002": {
+      "line": 63,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-02",
+      "row_sha256_utf8": "3dca3cab97383d63d5c99e77e04c30903be41232d16b8baf7841cf3ead556f4b",
+      "direct_migration_review": false
+    },
+    "RR-F101": {
+      "line": 74,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-02",
+      "row_sha256_utf8": "9076754020028b00a4254d2f45374228bec488ca8ae1a5816b7dbba951bb50ad",
+      "direct_migration_review": false
+    },
+    "RR-F102": {
+      "line": 75,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-02",
+      "row_sha256_utf8": "5982f4f9ae87d810654880b49903b0645f53f74aaf7f828cd42cb4ecac9ffb47",
+      "direct_migration_review": false
+    },
+    "RR-F103": {
+      "line": 76,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-02",
+      "row_sha256_utf8": "fbc2cf8702380b697c71983cde0823033f70ab72961e163dc0acc4ce6ced008d",
+      "direct_migration_review": false
+    },
+    "RR-F104": {
+      "line": 77,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-02",
+      "row_sha256_utf8": "fb0735b060d4136337173a9d7ddbb18e170155820070081c8dc7237116ab9fce",
+      "direct_migration_review": false
+    },
+    "RR-F105": {
+      "line": 78,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-02",
+      "row_sha256_utf8": "599e6b2cd38b2d09adbda6db091b36cf8ff734b8e2256ff3a41511c0e9ad2c8d",
+      "direct_migration_review": false
+    },
+    "RR-F111": {
+      "line": 85,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-03",
+      "row_sha256_utf8": "edc678149a41d31641464c9f2b7636fcc3764fdaaf41d90b1e0ed9e34f311d7e",
+      "direct_migration_review": true
+    },
+    "RR-F112": {
+      "line": 86,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-03",
+      "row_sha256_utf8": "cee81ceeab4ee33fd882f10281877916d5ed20ec7c0bd41995bdacfee430cf5d",
+      "direct_migration_review": true
+    },
+    "RR-F113": {
+      "line": 87,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-03",
+      "row_sha256_utf8": "0a358374d536026eedf89c996cd7140e552a5406550da25257ebae2f212aecdd",
+      "direct_migration_review": false
+    },
+    "RR-F114": {
+      "line": 88,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-03",
+      "row_sha256_utf8": "065342862d114e0e8c3c95450f940f09ec99800243405d5ca7e268e7dc6d6dc8",
+      "direct_migration_review": true
+    },
+    "RR-F115": {
+      "line": 89,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-07（文档状态）；T-11/T-13（后继能力按原卡另验）",
+      "row_sha256_utf8": "f1fb5c94562deacd00fdef317b451f24e02b24dc34b7c97d927f3ba62b0df276",
+      "direct_migration_review": true
+    },
+    "RR-F116": {
+      "line": 90,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-03（诊断合同）；T-09（核旧处置）",
+      "row_sha256_utf8": "e13d96228f87c52065814a281d3a38071b649e6f6d75133798bf909a9d8da667",
+      "direct_migration_review": false
+    },
+    "RR-F121": {
+      "line": 97,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-04/T-07",
+      "row_sha256_utf8": "9d694043585a294175d4eadf272b63664381ba341cba1603bc714db9d8e9f097",
+      "direct_migration_review": false
+    },
+    "RR-F122": {
+      "line": 98,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-08",
+      "row_sha256_utf8": "a9c6d0d34cb541fffcd6589ce7aa008edfcffbec10795d0340d7415e666535b3",
+      "direct_migration_review": true
+    },
+    "RR-F123": {
+      "line": 99,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-09（核 profile 合同与实际读取，再确定实现责任）",
+      "row_sha256_utf8": "4582c5a9f579fce05adbb4da9e14d78ad245932f4274a8f384131d3e8e125583",
+      "direct_migration_review": true
+    },
+    "RR-F124": {
+      "line": 100,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-09（核 shader profile 接受集与既有裁定）",
+      "row_sha256_utf8": "2a347ee087ebaa380b82e4e0f9d916dcae2f4ee602165fdf18d665e2604594b2",
+      "direct_migration_review": false
+    },
+    "RR-F125": {
+      "line": 101,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-09（核文档订正后的实现残余及具名处置）",
+      "row_sha256_utf8": "56ff27e52744c8204f77726bae1567d64e2b5d92412ffc61da7ddc11e857cbd8",
+      "direct_migration_review": true
+    },
+    "RR-F126": {
+      "line": 102,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-07（文档边界）；T-09（确认未承诺热重载实现）",
+      "row_sha256_utf8": "3960de3633dff737b86323c06bbf49e736aef033fb41806a231f7b505a1cb9b3",
+      "direct_migration_review": true
+    },
+    "RR-F131": {
+      "line": 109,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-03",
+      "row_sha256_utf8": "166744a60994d5232af7e2d30992fc7c8776e99eadddb46784ab6f337444fa3f",
+      "direct_migration_review": true
+    },
+    "RR-F132": {
+      "line": 110,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-03",
+      "row_sha256_utf8": "9d412b2c8dd2173de2b0e824764a5a3ba60de947a3f6d5bbdbbd98082f10e070",
+      "direct_migration_review": true
+    },
+    "RR-F133": {
+      "line": 111,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-07/T-12（旧采样限制说明与完整 sample 仓内迁移）",
+      "row_sha256_utf8": "0922b6a174a1433e91f7a574785ad05f5f81acb91bf1497cf81ef93ecf763e89",
+      "direct_migration_review": true
+    },
+    "RR-F134": {
+      "line": 112,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-14",
+      "row_sha256_utf8": "d0bb0bde8e0fba87392ab9ab8ba4cc00b2affa888e002953e1ffe6431e919dbc",
+      "direct_migration_review": false
+    },
+    "RR-F135": {
+      "line": 113,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-06",
+      "row_sha256_utf8": "55680a339ad08d3281c3163d127b6141c392d336986364ff4c69df4c0ef17b09",
+      "direct_migration_review": false
+    },
+    "RR-F136": {
+      "line": 114,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-15",
+      "row_sha256_utf8": "061a0fefbea6309283aec713a9b885dbea5550e4149df941f3d6962c0049cef8",
+      "direct_migration_review": true
+    },
+    "RR-F141": {
+      "line": 121,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-07",
+      "row_sha256_utf8": "0d52f8acf4b7036afa54b78ada1cdeb5dda274b0a822e19b0aaab29d431bfcde",
+      "direct_migration_review": false
+    },
+    "RR-F142": {
+      "line": 122,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-15",
+      "row_sha256_utf8": "8452b614001379ef0e0ab44f08fa8dba2399bbab1c2249b4a631af82cc30ac5d",
+      "direct_migration_review": true
+    },
+    "RR-F143": {
+      "line": 123,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-16",
+      "row_sha256_utf8": "2b34d68a648f8226349de72714df9cb65df9a7623129032a849e88d71e9acae7",
+      "direct_migration_review": false
+    },
+    "RR-F201": {
+      "line": 130,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "040e5d97d343a3b9edf8444ffdd2d354e612638e2d91673ac1913eb484a6d933",
+      "direct_migration_review": true
+    },
+    "RR-F202": {
+      "line": 131,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-07",
+      "row_sha256_utf8": "9c3a911b39c67c9f83c54d71f00614ac2f652b94eeefc40b5e3cc3df03fcd122",
+      "direct_migration_review": false
+    },
+    "RR-F203": {
+      "line": 132,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-17",
+      "row_sha256_utf8": "e173683865a47b20ed6c18d480ad478f575e21d3a183d73d48960a685e11ea9f",
+      "direct_migration_review": false
+    },
+    "RR-F204": {
+      "line": 133,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "5c2c49834e5061a0bcc8a1ba395a3cf88acb65221ff286c88f4833c821542490",
+      "direct_migration_review": true
+    },
+    "RR-F205": {
+      "line": 134,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "55042cb1905f2dc2caa90d5b914d7a3bf6683b0d28c0e55e673e0a84506bedb0",
+      "direct_migration_review": true
+    },
+    "RR-F206": {
+      "line": 135,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "8d3f70418388de01afbec9f9273b9d2b4dc1d8a764f959eedda1080d1fd2fd9c",
+      "direct_migration_review": true
+    },
+    "RR-F207": {
+      "line": 136,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-06",
+      "row_sha256_utf8": "5c9eef52727f258a312c2ca8fdef6bcebe7fb85ff969c20d9bb97ac605691345",
+      "direct_migration_review": false
+    },
+    "RR-F208": {
+      "line": 137,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-04",
+      "row_sha256_utf8": "259d5139292190eb9491cfc88af5d16ec704e102590272b5eedac00caf12fb33",
+      "direct_migration_review": false
+    },
+    "RR-F209": {
+      "line": 138,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-07/T-08",
+      "row_sha256_utf8": "6933a1e8822eb662e9b1e2738dcd5d5a3d4a859cf9510c74de5c1411b09e0f2b",
+      "direct_migration_review": true
+    },
+    "RR-F210": {
+      "line": 139,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-07/T-08",
+      "row_sha256_utf8": "f957e8278cbb44cd5734a9c7aea0d31c364075c1db0e2b6f67e43eaa8dcc89f4",
+      "direct_migration_review": true
+    },
+    "RR-F211": {
+      "line": 140,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-14",
+      "row_sha256_utf8": "1534cb28c46b56203e33fb8a36d704c21a64ed06253fde46b7d40ef536cd8f27",
+      "direct_migration_review": false
+    },
+    "RR-F212": {
+      "line": 141,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-14",
+      "row_sha256_utf8": "48c614472fe65c0e6a1c060a89b32a271c8ed1505248f5a8707c33e473a36161",
+      "direct_migration_review": false
+    },
+    "RR-F213": {
+      "line": 142,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-14",
+      "row_sha256_utf8": "1b945be5a5aee8956893cafda6e7561f0b45d2bec9faf82c989b58402dbfb0d4",
+      "direct_migration_review": true
+    },
+    "RR-F214": {
+      "line": 143,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-04",
+      "row_sha256_utf8": "374fa558d867cbc9d873950771c08c915fd11dc822c485ae79b3c6007fc55eff",
+      "direct_migration_review": false
+    },
+    "RR-F215": {
+      "line": 144,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-15",
+      "row_sha256_utf8": "f335ae12856795a0d9a60d00efed637cdf9670cb225f3b452ce614f6ccb613ad",
+      "direct_migration_review": true
+    },
+    "RR-F216": {
+      "line": 145,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-04",
+      "row_sha256_utf8": "65eaaaab0e71b8937347fa73badfe4c4983a729fb041e1376c1cd20349fd9f9f",
+      "direct_migration_review": true
+    },
+    "RR-F217": {
+      "line": 146,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-04",
+      "row_sha256_utf8": "61921de8c5c9319c2d2fa8700931cfd37ed69997959170ab1c5227b40d2cb086",
+      "direct_migration_review": true
+    },
+    "RR-F218": {
+      "line": 147,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "4a3ecdb7b56e1714d53f7f23d64dbc3b0fafb24bfc2975b59cf62d9391abbc43",
+      "direct_migration_review": true
+    },
+    "RR-F219": {
+      "line": 148,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-10/T-12",
+      "row_sha256_utf8": "ae84dcdfb42fd68c7e4b8920c971088a3a9d9a2fed0d10b8ec609774d6f674cd",
+      "direct_migration_review": true
+    },
+    "RR-F220": {
+      "line": 149,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-04",
+      "row_sha256_utf8": "6b7a239f3170b1673831b1c0959138118721c43337a351df9962b9bef47ebffe",
+      "direct_migration_review": true
+    },
+    "RR-F301": {
+      "line": 214,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-04",
+      "row_sha256_utf8": "3fe0d73822854b6393c8b1e0b59a4c54c53657e38f041d16725687181a1307be",
+      "direct_migration_review": false
+    },
+    "RR-F302": {
+      "line": 215,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-04",
+      "row_sha256_utf8": "ec37c83ef31f7a5093f4bdd29ddb2d390abc729dc74a5e3464fefd8d8fde6676",
+      "direct_migration_review": false
+    },
+    "RR-F303": {
+      "line": 216,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-10/T-12/T-13",
+      "row_sha256_utf8": "a4a896a40559d33987394a0f0fbd69e95cebe09866b68811e01ac683ef254ba5",
+      "direct_migration_review": false
+    },
+    "RR-F304": {
+      "line": 217,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-13",
+      "row_sha256_utf8": "d1a582defcd143d5628a5933d4a64e086ad4f6507973e2d291bbd5b5c91c55d7",
+      "direct_migration_review": true
+    },
+    "RR-F305": {
+      "line": 218,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-06/T-13",
+      "row_sha256_utf8": "26bf512e34a4d81aba14bd7072e734d0b6ff701226397fc8b4830f94fe3bc8f8",
+      "direct_migration_review": false
+    },
+    "RR-F306": {
+      "line": 219,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-08/T-09",
+      "row_sha256_utf8": "bb1a20bfe090c65fc7499e9ed91943016b7c635b46fe0e711056a20aa0412837",
+      "direct_migration_review": true
+    },
+    "RR-F307": {
+      "line": 220,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-14",
+      "row_sha256_utf8": "70babf6ccd59f8a950b69834cb61f4111b148a358086e409634907d42cceed56",
+      "direct_migration_review": true
+    },
+    "RR-F308": {
+      "line": 221,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-10/T-12",
+      "row_sha256_utf8": "79ea84d0c718c214117fad1ac976823e0294182fc73539dafdc4e29d14fe925d",
+      "direct_migration_review": true
+    },
+    "RR-F309": {
+      "line": 222,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-06",
+      "row_sha256_utf8": "0d1d6ec3cb3e7a62f86d01c8b49ad83b73692b1e2d9389e1f0cc30c3a969491a",
+      "direct_migration_review": true
+    },
+    "RR-F310": {
+      "line": 223,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-08",
+      "row_sha256_utf8": "7638fd1b3a9cfbf0ea0b4516ab123f4aaa1a10a93d079c829ff01fd3b3ceac56",
+      "direct_migration_review": true
+    },
+    "RR-F311": {
+      "line": 224,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-02/T-09",
+      "row_sha256_utf8": "18353cf67115f473667327e1791181786ffe9ca118cf4ae6a40c25fedf9e8c62",
+      "direct_migration_review": true
+    },
+    "RR-F312": {
+      "line": 225,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-07",
+      "row_sha256_utf8": "e65f904f07b82e83e090daa68d59ab8d852d7bac8e47f2eb79351dbefd18b14e",
+      "direct_migration_review": false
+    },
+    "RR-F313": {
+      "line": 226,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-08/T-14",
+      "row_sha256_utf8": "9635c413fc8e65f7aa83daf042bf5ccf73344b045e119cf3b446f71dd695d897",
+      "direct_migration_review": true
+    },
+    "RR-F314": {
+      "line": 227,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-10/T-12",
+      "row_sha256_utf8": "0089530e24c8b95df9c57dc0537a703d641465cfc8604180a80f3afef74f954d",
+      "direct_migration_review": false
+    },
+    "RR-F315": {
+      "line": 228,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+      "row_sha256_utf8": "30c0f4ec1186cb2082a518e0941cd1852278e3276895d24ab147a69cfbfd60c3",
+      "direct_migration_review": true
+    },
+    "RR-F316": {
+      "line": 229,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-08/T-14",
+      "row_sha256_utf8": "6befd461090c52308144ce2081f18d6742d8a7beda0f2f8ad5a21bfb69ee3d03",
+      "direct_migration_review": false
+    },
+    "RR-F401": {
+      "line": 244,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-16",
+      "row_sha256_utf8": "c8930ea8c5cd22ae35f0e448f9b60abe0d1ab7a65b665d332a650480d9e984bd",
+      "direct_migration_review": false
+    },
+    "RR-F402": {
+      "line": 245,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-16",
+      "row_sha256_utf8": "ed6807b47cb721c2cf86216a4a04c14a590b40a82d6043a23811b0627f781d50",
+      "direct_migration_review": true
+    },
+    "RR-F403": {
+      "line": 246,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-16",
+      "row_sha256_utf8": "197ee597b18de65c46421e28291f6120a391d9fde728935dc254f4f98f6a30e5",
+      "direct_migration_review": false
+    },
+    "RR-F404": {
+      "line": 247,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "3ef94ab1c4a36a46b0e25a524e291f7f35b1153f37b53d084c86f660a55e972f",
+      "direct_migration_review": true
+    },
+    "RR-F405": {
+      "line": 248,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-08/T-09",
+      "row_sha256_utf8": "cb141d8cafca656de5b8c579625a4b87cd016dd259d14e3d888b9a10095f8664",
+      "direct_migration_review": true
+    },
+    "RR-F406": {
+      "line": 249,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07/T-14",
+      "row_sha256_utf8": "c5986aad9970639407afb6ba9d88b5ca9e5fc0e8c26407a2bef2fe4d095df8e9",
+      "direct_migration_review": true
+    },
+    "RR-F407": {
+      "line": 250,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07/T-14",
+      "row_sha256_utf8": "86ae713d3cd2b648a2bdedd55598adcd0c6bb1b087b302cf4f15b910f3fac97a",
+      "direct_migration_review": true
+    },
+    "RR-F408": {
+      "line": 251,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-07/T-08",
+      "row_sha256_utf8": "f05e4a7dbc6aa3bd37b6a14996094f198305e8d3e3742f7ca9947d0a2352c5fa",
+      "direct_migration_review": true
+    },
+    "RR-F409": {
+      "line": 252,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "d3735664be4224d0abc6a062cf109881f40579f7cbced43053b12e21ca9294f5",
+      "direct_migration_review": true
+    },
+    "RR-F410": {
+      "line": 253,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-10/T-12",
+      "row_sha256_utf8": "5c0613394050527dca8848e37baaf83dac429b34b6f7723eb6ca81de8cc70b34",
+      "direct_migration_review": true
+    },
+    "RR-F411": {
+      "line": 254,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "f9941eb8dad28e777aef90a9d0e6958f8597d268c5c2919cdaf9ebf914802294",
+      "direct_migration_review": true
+    },
+    "RR-F412": {
+      "line": 255,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07/T-08",
+      "row_sha256_utf8": "ed88ea50af269385ada0a4b3c2da6b840309c8fe006b64b55a3f283c8774a67d",
+      "direct_migration_review": true
+    },
+    "RR-F413": {
+      "line": 256,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "29a03c467d5c106ead870379f46e2454c12505555b4b9309e633e21e5ebc1f09",
+      "direct_migration_review": true
+    },
+    "RR-F414": {
+      "line": 257,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "23f4b0ea5b5dd151911d640058d192fc371e7595e994fab9b94ba22a050327e5",
+      "direct_migration_review": true
+    },
+    "RR-F415": {
+      "line": 258,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-06",
+      "row_sha256_utf8": "89844b2d91f5ac6035abdd6f5480d474579e88478f920120d1337c3e3d78e9e4",
+      "direct_migration_review": true
+    },
+    "RR-F416": {
+      "line": 259,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "63f6dda5d9f1d7e88e6d0f57409c2c8d07ecf54072100ef0b0177bc2ba41e770",
+      "direct_migration_review": true
+    },
+    "RR-F417": {
+      "line": 260,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-14",
+      "row_sha256_utf8": "fdbad23b13aea20875a9343e319048cd58acac30c4c167c77bf39ed0082db5af",
+      "direct_migration_review": false
+    },
+    "RR-F418": {
+      "line": 261,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-15",
+      "row_sha256_utf8": "7feadb35f692dc9091814e5dccb8ca6b8e75539b01a51b5378048ab787c771cc",
+      "direct_migration_review": false
+    },
+    "RR-F419": {
+      "line": 262,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-06",
+      "row_sha256_utf8": "9155ee5dfbbeb3608da70c6f0d4aefa0444552c95765df31e1ec3036cd234458",
+      "direct_migration_review": false
+    },
+    "RR-F420": {
+      "line": 263,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-14",
+      "row_sha256_utf8": "562dcb7301b11eb05f0e7dd7d13d2905adbbe0d96daecb766f3df69b7c1c5437",
+      "direct_migration_review": false
+    },
+    "RR-F421": {
+      "line": 264,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-06",
+      "row_sha256_utf8": "f2f7075c1e8756a7280961e01e9b16913813ada16d46f9a45e0607ad6f8633fe",
+      "direct_migration_review": false
+    },
+    "RR-F422": {
+      "line": 265,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "8bac1b3d3aca65a911266c089ed853f3af9e356de503adf327e71ce7c3e6e739",
+      "direct_migration_review": true
+    },
+    "RR-F423": {
+      "line": 266,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-07",
+      "row_sha256_utf8": "c0959920654820137b4d2f0330a2c6b9a502e0000b2f282a69fc69b1f96231ea",
+      "direct_migration_review": false
+    },
+    "RR-F424": {
+      "line": 267,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-02",
+      "row_sha256_utf8": "82d63aaa6ad08c7d4fecf6e84489a8b6bd6a76e482191a158fcff17aec24d4ce",
+      "direct_migration_review": false
+    },
+    "RR-F425": {
+      "line": 268,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-07",
+      "row_sha256_utf8": "563a0c58f945a463100e727396c2a6a98a467a11c30a408dac3cb65dce848ced",
+      "direct_migration_review": false
+    },
+    "RR-F426": {
+      "line": 269,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-18",
+      "row_sha256_utf8": "c1000bd1e4abfc9886f8d0e03a20383375f677511fdca4b3059415a637b2074e",
+      "direct_migration_review": false
+    },
+    "RR-F427": {
+      "line": 276,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-06/T-14",
+      "row_sha256_utf8": "0907bc7f0ed8ccb3df9adc67d707f61e250806f95891ebdb86a11145c74793d9",
+      "direct_migration_review": false
+    },
+    "RR-F428": {
+      "line": 277,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-06/T-14",
+      "row_sha256_utf8": "7222d0fdc95a098986fcd947d6e71f6c0065042d0390e994fccce825f7815159",
+      "direct_migration_review": false
+    },
+    "RR-F429": {
+      "line": 278,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "7aead237fe27212362459a5e299012e6799f63f7107c5f1d6003525dd90afc48",
+      "direct_migration_review": true
+    },
+    "RR-F430": {
+      "line": 279,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-14",
+      "row_sha256_utf8": "e97f8d0c175e29e946517ae7a7f87b2dce77e7971785400d7d6bc2575a1247b5",
+      "direct_migration_review": false
+    },
+    "RR-F431": {
+      "line": 280,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-13",
+      "row_sha256_utf8": "5c4bf177515366be02e6e6ee54ac6ebebc6750dc199c020503dbc357d40e37da",
+      "direct_migration_review": false
+    },
+    "RR-F432": {
+      "line": 281,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-13",
+      "row_sha256_utf8": "96fd68b29002b05771546b3078fea1d2fbfe9d58f4f18e408f20ed5aef76dc54",
+      "direct_migration_review": false
+    },
+    "RR-F433": {
+      "line": 282,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-16",
+      "row_sha256_utf8": "a1bd25744aa5313b92ce9f45e452b5b23d260a75161cbd6bc410e6b3fcfcb87d",
+      "direct_migration_review": false
+    },
+    "RR-F434": {
+      "line": 283,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-04/T-07",
+      "row_sha256_utf8": "c4ac5166656938f85da8258f2fbb880e9bd3170415afa92069ab60e41d5387a1",
+      "direct_migration_review": false
+    },
+    "RR-F435": {
+      "line": 284,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-17",
+      "row_sha256_utf8": "d940d50e20c4af1f218b24311654f578f5990820b98dbfee73d4216eff40fb27",
+      "direct_migration_review": true
+    },
+    "RR-F436": {
+      "line": 285,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-10/T-12",
+      "row_sha256_utf8": "a5a009f866f88d31aa558d0d775cf2191a4d4bff8534f67c08c2d7e2c26da7f9",
+      "direct_migration_review": true
+    },
+    "RR-F437": {
+      "line": 286,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "231eed4627a36d198829b0c50616a9c8ee1f2d792088aacf2bdf90bba2ccdc45",
+      "direct_migration_review": true
+    },
+    "RR-F438": {
+      "line": 287,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "842443fefcbbb3b770ae1f90af820f1ddf541190678875f2b67dfe07e68044ec",
+      "direct_migration_review": true
+    },
+    "RR-F501": {
+      "line": 318,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-17",
+      "row_sha256_utf8": "ac9728db66969c2da1b3d73037c72f7579625c6c770d43a0889efbe5a856d273",
+      "direct_migration_review": false
+    },
+    "RR-F502": {
+      "line": 319,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-13",
+      "row_sha256_utf8": "d9c09e00b73538312f8ba58c1ba558b7870c30e8e82a214422fcc384dda4c319",
+      "direct_migration_review": false
+    },
+    "RR-F503": {
+      "line": 320,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-06（既有合同范围内归一化；其余差异交 T-09 登记）",
+      "row_sha256_utf8": "970429e64bcb7d43e2fab6721336e6df563becb6a5c4e58a3f2e58bb0cc92961",
+      "direct_migration_review": true
+    },
+    "RR-F504": {
+      "line": 321,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-10/T-12",
+      "row_sha256_utf8": "78319d8cbaf7d3acc6ab7dd54dc0c5ffc85976ce923928581ffb945e7cede176",
+      "direct_migration_review": false
+    },
+    "RR-F505": {
+      "line": 322,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-12",
+      "row_sha256_utf8": "769cd5bcf4c16ec1db35d0fae536291274737322d5d042f9e09936fae5698e81",
+      "direct_migration_review": true
+    },
+    "RR-F506": {
+      "line": 323,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-15",
+      "row_sha256_utf8": "7c23df5eb079ee0e80d8ee5664ac649d458b767f2bf5c675b722cda712ec74e5",
+      "direct_migration_review": false
+    },
+    "RR-F507": {
+      "line": 324,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-10",
+      "row_sha256_utf8": "ff51944d4527a513f13c02848631886d7191c6fd84eea5ce218d323b92d09155",
+      "direct_migration_review": false
+    },
+    "RR-F508": {
+      "line": 325,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-17",
+      "row_sha256_utf8": "900c3595952724e0c0af26b8ba46ba660e906df6dd72199af283f56e198fa353",
+      "direct_migration_review": false
+    },
+    "RR-F509": {
+      "line": 326,
+      "severity": "P0",
+      "disposition": "已修",
+      "owner": "T-17",
+      "row_sha256_utf8": "28e02dc9080ebe96ad8a282e2ce7f593ad6a5243750279762f9b27e0faca1e7c",
+      "direct_migration_review": false
+    },
+    "RR-F510": {
+      "line": 327,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-08/T-09",
+      "row_sha256_utf8": "5035824084ae8c8a3b7b4fd42898cc0c9af02e3223bb825263017d2447812ef1",
+      "direct_migration_review": true
+    },
+    "RR-F511": {
+      "line": 439,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-04",
+      "row_sha256_utf8": "c05a9924991afdda3445e22049c0da7a5639f633266529d295c56529a76aca05",
+      "direct_migration_review": true
+    },
+    "RR-F512": {
+      "line": 440,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-04",
+      "row_sha256_utf8": "d440dd86c3f1b3e9ede7066a8a6655432ecc56537910d75b86184d45fa6e3176",
+      "direct_migration_review": false
+    },
+    "RR-F513": {
+      "line": 441,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-04",
+      "row_sha256_utf8": "fe3e8fed3e544ea208d5a6f3de5c4c2544af66f8d91b647fc7e9749056a50bf5",
+      "direct_migration_review": true
+    },
+    "RR-F514": {
+      "line": 442,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-18",
+      "row_sha256_utf8": "fff2dfb2575f29170ade0697fcad557c7476112e3f7d81c47689bd5dea08e3e3",
+      "direct_migration_review": false
+    },
+    "RR-F515": {
+      "line": 443,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-18",
+      "row_sha256_utf8": "1125d58493c4abead8c44138d6781e7c86a8e8caa431e4e70a381202cfa1ca9b",
+      "direct_migration_review": false
+    },
+    "RR-F516": {
+      "line": 444,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+      "row_sha256_utf8": "6114c0b6d24d94034601a88b61674aa8ed2f8e4331f21f6431f625c1f9338a13",
+      "direct_migration_review": true
+    },
+    "RR-F517": {
+      "line": 445,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-09（核原处置及缺失证据，按实际结果具名交接）",
+      "row_sha256_utf8": "ca1282c4919cd9b57fa11aa0746e713ebb1b4a74de9b078488e2af22b276253f",
+      "direct_migration_review": false
+    },
+    "RR-F518": {
+      "line": 446,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-18",
+      "row_sha256_utf8": "567c4fe90bc6eb9994ed2f55334349e1206d9f3a7f7b393a33faf0c1b6ebdd3a",
+      "direct_migration_review": true
+    },
+    "RR-F519": {
+      "line": 447,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-18",
+      "row_sha256_utf8": "c63f7437dd05583d73b7b2f8b910185f72b6e41e7e45eb90da1ac28ee5ba1f1c",
+      "direct_migration_review": false
+    },
+    "RR-F520": {
+      "line": 448,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-18",
+      "row_sha256_utf8": "c79c1f002cac1887f28d6bcb4166422f547e74dc327daed0704b1adf63d7cc00",
+      "direct_migration_review": false
+    },
+    "RR-F521": {
+      "line": 497,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-07",
+      "row_sha256_utf8": "289989da033381e0423890b0c7cdbdda3a8c18334ee1e91731e94b9ec35f5d2a",
+      "direct_migration_review": false
+    },
+    "RR-F522": {
+      "line": 498,
+      "severity": null,
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "5f00c6427ed12d1922e8c08f034101f6eee38298b5f729dd001d9aeca22060ba",
+      "direct_migration_review": true
+    },
+    "RR-F523": {
+      "line": 513,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-06/T-14/T-16/T-09",
+      "row_sha256_utf8": "62a48f64d3fb8629aef89c1d5a71e75ddfb48c49073edca63bc189d867d0adc8",
+      "direct_migration_review": true
+    },
+    "RR-F524": {
+      "line": 514,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-08/T-09",
+      "row_sha256_utf8": "f18f615242f77f8af7307feb43eed6d1790cf8c48efea4800260e5f2f06027cb",
+      "direct_migration_review": true
+    },
+    "RR-F525": {
+      "line": 515,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-14/T-15",
+      "row_sha256_utf8": "0f0126d78ea10830db75c0da50a8edd169437c0fb27aa7d7ce49176c4c91340e",
+      "direct_migration_review": true
+    },
+    "RR-F526": {
+      "line": 516,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-14",
+      "row_sha256_utf8": "4a10f156c966bbbcb24031ec64a9050efde4c2a79ae6c0cf3b1d26330bfe1d8a",
+      "direct_migration_review": true
+    },
+    "RR-F527": {
+      "line": 517,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-14",
+      "row_sha256_utf8": "bff055d296752346b404c16f9c2c33bc0b4d7edb6d875eb9158c746dd2f72d25",
+      "direct_migration_review": true
+    },
+    "RR-F528": {
+      "line": 518,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-15",
+      "row_sha256_utf8": "088ed8de26da13259772222595b18d8de26fdc4af08deab13be0e98e93a09969",
+      "direct_migration_review": true
+    },
+    "RR-F529": {
+      "line": 519,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-14",
+      "row_sha256_utf8": "ddc5b0d90e62d79fb394af9f4bc3a34075b7bb9326017d408abb21b44d00dc76",
+      "direct_migration_review": false
+    },
+    "RR-F530": {
+      "line": 597,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-07",
+      "row_sha256_utf8": "876324e07553f2011458d433ce28a85f68d7a8d7e57b79c0768da7fc011d25bd",
+      "direct_migration_review": true
+    },
+    "RR-F531": {
+      "line": 598,
+      "severity": "P1",
+      "disposition": "已处置",
+      "owner": "T-08/T-09",
+      "row_sha256_utf8": "fdda3fb94f56555d6d974df94ab1259e1954f3313941d0cb88b1a236db4a2aed",
+      "direct_migration_review": true
+    },
+    "RR-F532": {
+      "line": 599,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-07/T-15",
+      "row_sha256_utf8": "268f731ffeefccc577ad7ff018fb4db128be47bb17b21827f64c77c79730a8b5",
+      "direct_migration_review": true
+    },
+    "RR-F533": {
+      "line": 608,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-18",
+      "row_sha256_utf8": "3161e90f29cf69baac2d00518e2eb087572a4200521a96bec70000df1bbbf0d1",
+      "direct_migration_review": true
+    },
+    "RR-F534": {
+      "line": 609,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-01/T-09",
+      "row_sha256_utf8": "da678f7445c82f4218762e7ca089814d57f86a4af926e19b9f371445a0f1b985",
+      "direct_migration_review": true
+    },
+    "RR-F535": {
+      "line": 610,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-09",
+      "row_sha256_utf8": "e09aa3b29bcc0bd0538fb84baecb56f9f44f479bc7007139370cc0a833b9d02d",
+      "direct_migration_review": true
+    },
+    "RR-F536": {
+      "line": 611,
+      "severity": "P3",
+      "disposition": "已处置",
+      "owner": "T-18",
+      "row_sha256_utf8": "7eb4953beb0e9059f423b969eaf36cd09da4856617ca7707e57b4c22266fa866",
+      "direct_migration_review": true
+    },
+    "RR-F537": {
+      "line": 612,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-18",
+      "row_sha256_utf8": "b8f060574800ab4b795e8fbc5e6c922707b786c6041737b90b5f17383bcd3a0b",
+      "direct_migration_review": true
+    },
+    "RR-F538": {
+      "line": 613,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-18",
+      "row_sha256_utf8": "95e283a65e9356a96fff2fab63a022b79ed44d29bc39cfc9752e5c3f3ecf6659",
+      "direct_migration_review": false
+    },
+    "RR-F539": {
+      "line": 677,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-09",
+      "row_sha256_utf8": "5ffd7d8d3871b1587160d5117bb29ed331e8cf53f5a03e386bbfa628b93780a9",
+      "direct_migration_review": true
+    },
+    "RR-F540": {
+      "line": 678,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-06/T-17",
+      "row_sha256_utf8": "20ab655ae0d7674d3b4e6611c8ec653af77b1beb7b2312e510dc022e97431cb7",
+      "direct_migration_review": true
+    },
+    "RR-F541": {
+      "line": 679,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-06",
+      "row_sha256_utf8": "7b8cc2683ace6ca45c5f0aa770aa3c1c4184bc1b41444c37a9be300729f18deb",
+      "direct_migration_review": true
+    },
+    "RR-F542": {
+      "line": 680,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-08/T-09",
+      "row_sha256_utf8": "9510f7f8a2059736c1c149b22717ee3cbfb8f34849d9ba546a8e971b908a8f8c",
+      "direct_migration_review": true
+    },
+    "RR-F543": {
+      "line": 681,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-11/T-12/T-13",
+      "row_sha256_utf8": "628bcb56baa08b3a7a1ec56e59f9043dcb03ee27aa33b2a9612e8806f0c38d57",
+      "direct_migration_review": true
+    },
+    "RR-F544": {
+      "line": 682,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-10",
+      "row_sha256_utf8": "5e81345ccac98ccbb1bed5246aaeda56d2dcc8b1547d41de17a8d9f8f8b49589",
+      "direct_migration_review": true
+    },
+    "RR-F545": {
+      "line": 683,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-13",
+      "row_sha256_utf8": "b3fe90b3e9592d8ab9f3e5672ac825e31790c9ed66d128a2d51489ffd0080d13",
+      "direct_migration_review": true
+    },
+    "RR-F546": {
+      "line": 684,
+      "severity": "P2",
+      "disposition": "已处置",
+      "owner": "T-14/T-15",
+      "row_sha256_utf8": "53898c62905df40da27aabe4164b9ed8cad4d710fb3434894cf495bcf6236a3c",
+      "direct_migration_review": true
+    },
+    "RR-F547": {
+      "line": 701,
+      "severity": null,
+      "disposition": "已修",
+      "owner": "T-11/T-13",
+      "row_sha256_utf8": "232c898da7ae8b4b011b409ac40f4c72120852a68c26a81e31c476cd79038274",
+      "direct_migration_review": false
+    },
+    "RR-F548": {
+      "line": 1023,
+      "severity": "P1",
+      "disposition": "已修",
+      "owner": "T-13",
+      "row_sha256_utf8": "06de6f6d7ffe6378b7586bde4e24a9c23feb90899c7d6e674fccfd621d6e8460",
+      "direct_migration_review": false
+    },
+    "RR-F549": {
+      "line": 1030,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-13",
+      "row_sha256_utf8": "efc05d5341f692d34c8670cdfce7cf6b313e59ba3c7a0919d7fdcebd34843d1b",
+      "direct_migration_review": false
+    },
+    "RR-F550": {
+      "line": 1037,
+      "severity": "P3",
+      "disposition": "已修",
+      "owner": "T-13",
+      "row_sha256_utf8": "98619efde9959529d15d9f24b81c0e4985aac8528c4d913837dced0f95b36f15",
+      "direct_migration_review": false
+    },
+    "RR-F551": {
+      "line": 1044,
+      "severity": "P2",
+      "disposition": "已修",
+      "owner": "T-15",
+      "row_sha256_utf8": "9dfd73df2e17f99ad8d0cc8ba54931c5a68bb4fe30413954f2b802f70203b1ed",
+      "direct_migration_review": false
+    }
+  }
+}

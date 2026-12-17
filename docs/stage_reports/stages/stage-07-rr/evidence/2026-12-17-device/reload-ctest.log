@@ -1,0 +1,55 @@
+Test project E:/Cuexis-latest/out/build/candidate-debug
+      Start 1793: cuexis_gameplay_player_fixture
+ 1/20 Test #1793: cuexis_gameplay_player_fixture ............................................................   Passed    0.71 sec
+      Start 1685: PlayerController reload never switches the active PlaybackMode and Load is initial-only
+ 2/20 Test #1685: PlayerController reload never switches the active PlaybackMode and Load is initial-only ...   Passed    0.06 sec
+      Start 1686: PlayerController recovers Failed through Reload and keeps a non-picture fault
+ 3/20 Test #1686: PlayerController recovers Failed through Reload and keeps a non-picture fault .............   Passed    0.08 sec
+      Start 1692: PlayerController binds a pause accepted during a Reload to the new run
+ 4/20 Test #1692: PlayerController binds a pause accepted during a Reload to the new run ....................   Passed    0.06 sec
+      Start 1710: PlayerController reload reopens the first locked source
+ 5/20 Test #1710: PlayerController reload reopens the first locked source ...................................   Passed    0.09 sec
+      Start 1715: PlayerController leaves a failed same-device Reload silent
+ 6/20 Test #1715: PlayerController leaves a failed same-device Reload silent ................................   Passed    0.07 sec
+      Start 1734: PlayerController silences the outgoing stream before activating a Reload replacement
+ 7/20 Test #1734: PlayerController silences the outgoing stream before activating a Reload replacement ......   Passed    0.06 sec
+      Start 1748: PlayerController explicit mode Reload recovers audio content
+ 8/20 Test #1748: PlayerController explicit mode Reload recovers audio content ..............................   Passed    0.05 sec
+      Start 1750: PlayerController cleans an activated Reload replacement when commit fails
+ 9/20 Test #1750: PlayerController cleans an activated Reload replacement when commit fails .................   Passed    0.07 sec
+      Start 1772: PlayerController keeps the published bundle when a decoder-stage reload fails
+10/20 Test #1772: PlayerController keeps the published bundle when a decoder-stage reload fails .............   Passed    0.07 sec
+      Start 1785: PlayerController unloads a newly opened Reload seat when commit fails
+11/20 Test #1785: PlayerController unloads a newly opened Reload seat when commit fails .....................   Passed    0.06 sec
+      Start 1796: rr_player_startup_esc_close
+12/20 Test #1796: rr_player_startup_esc_close ...............................................................   Passed    0.23 sec
+      Start 1798: rr_player_startup_failed_repeated
+13/20 Test #1798: rr_player_startup_failed_repeated .........................................................   Passed    0.47 sec
+      Start 1799: rr_player_startup_failed_recovered
+14/20 Test #1799: rr_player_startup_failed_recovered ........................................................   Passed    0.87 sec
+      Start 1803: rr_player_startup_loaded_then_runtime_failure
+15/20 Test #1803: rr_player_startup_loaded_then_runtime_failure .............................................   Passed    0.75 sec
+      Start 1804: rr_player_startup_reload_fail_after_success
+16/20 Test #1804: rr_player_startup_reload_fail_after_success ...............................................   Passed    0.86 sec
+      Start 1805: rr_player_startup_reload_invalid_recovered
+17/20 Test #1805: rr_player_startup_reload_invalid_recovered ................................................   Passed    0.98 sec
+      Start 1818: rr_player_realtime_positive_retry_reload
+18/20 Test #1818: rr_player_realtime_positive_retry_reload ..................................................   Passed    1.89 sec
+      Start 1820: rr_player_realtime_positive_f506_retry_reload_source_swap
+19/20 Test #1820: rr_player_realtime_positive_f506_retry_reload_source_swap .................................   Passed    2.79 sec
+      Start 1823: rr_player_realtime_positive_reload_close_failure
+20/20 Test #1823: rr_player_realtime_positive_reload_close_failure ..........................................   Passed    1.63 sec
+
+100% tests passed, 0 tests failed out of 20
+
+Label Time Summary:
+candidate    =   0.71 sec*proc (1 test)
+gameplay     =   0.71 sec*proc (1 test)
+headless     =   0.71 sec*proc (1 test)
+player       =  11.19 sec*proc (10 tests)
+positive     =   6.31 sec*proc (3 tests)
+process      =  10.48 sec*proc (9 tests)
+realtime     =   6.31 sec*proc (3 tests)
+startup      =   4.17 sec*proc (6 tests)
+
+Total Test time (real) =  11.99 sec

@@ -1,8 +1,8 @@
-# Stage 7-RR 退出与交接（当前工作树证据索引与草案）
+# Stage 7-RR 退出与交接（证据索引与当前收口状态）
 
 状态：evidence
 
-更新日期：2026-12-16
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: REPORT-stage-07-rr.exit-and-handoff-20261214
@@ -13,7 +13,17 @@ date: 2026-12-14
 
 ## 结论
 
-### 2026-12-16 登记册修复与 Player 复验（`e98ea2b9`）
+### 2026-12-17 当前状态与收口顺序
+
+当前代码快照为 `stage-7-rr` / `22fe33f339a9b8599a709180afabda19baea13ab`。直接迁移后，五配置选定自动回归 765/765，候选 Player 后续定向复验 85/85；详细范围与文件身份见[矩阵](../evidence/2026-12-16-direct-migration/matrix.json)和[逐项复核](../evidence/2026-12-16-direct-migration/review.json)。这不是完整 Release、跨平台或发行认证。
+
+当前阶段仍为 active。`22fe33f3` 的 T-09/A-05 非设备证据复核已另见[2026-12-17 当前 HEAD 技术核对](2026-12-17-exit-and-handoff.md)；该报告记录当前复核范围；A-05 仍待 owner 实机结果与最终接受。迁移前列出的 10 项开放记录已在直接迁移中逐项复核，当前逐项状态以[登记册](../../../../stage_plans/active/stage-07-rr/findings.md)为准。
+
+F506 旧程序在单独复测第 44 次于 Retry 成功后、Reload 确认前再次失败，原因未知。当前版本的复验见上方报告。
+
+owner 的六项真实设备与主观体验复核仍属 Stage 7-RR，**可留到最后完成**，按[验收清单](../../../../stage_plans/active/stage-07-rr/acceptance.md#真实设备与主观体验复核)回填；设备异常仍由 RR 处理。T-13 candidate Release 延至 Stage 8、S3 容量由 Stage 7.5 GE-R 测量且 Stage 8 正式准入前复核，是已有 owner 接受的具名延期。最终阶段接受由 owner 决定；Stage 7.5 前置在接受前保持有效。
+
+### 历史快照（2026-12-16 登记册修复与 Player 复验，`e98ea2b9`）
 
 2026-12-16，受验源码 `e98ea2b9355d99e5e55c0411957d137eb40b35a1`。F305、F312、F314、F403、F504 已按新源码核对。登记册保留 10 项开放，涉及原有保护边界的决定沿用原范围。F506 已补关闭诊断并隔离换包准备时间，旧版关闭失败的首因未证实。阶段仍 active，待 owner 最终裁定。 旧版 `9f8fffd0` 的结果与当时待办见下方历史记录。受验 tree `ee9b246399d134bf52243dca12f3b141463f8cd0`，五套构建前后输入清单 SHA-256 `CB349EF07AE646BE3AF73843C7D85999A985B241F7145CE0138FB85256BD969A`。原始日志在 `E:\cx13-evidence\stage7rr-resume-20261214\closure-final`，按[矩阵](../evidence/2026-12-16-closure/matrix.json)中的 tag 复核。[分项索引](../evidence/2026-12-16-closure/trace.json)关联 T-01、合同修订、任务卡、测试日志和回滚基线。
 
@@ -46,7 +56,7 @@ date: 2026-12-14
 
 登记册 153 项，已修 68 项、已处置 75 项、开放 10 项。保留 P0/P1 共 53 行的原严重度和责任。开放项为 RR-F122、RR-F209、RR-F210、RR-F306、RR-F308、RR-F309、RR-F405、RR-F408、RR-F410、RR-F510。F122 为 P1，默认安装面的兼容限制继续保留。F308 分开核对普通音频 Seek、实时有理数映射和时间跳变。F410 区分宿主配置与内核投影。各项责任、恢复条件和同名通过记录见逐项复核的 `retained` 字段。正式支持行为空时拒绝，S3 正式容量和 A/B 并存峰值由 GE-R 标定，Stage 8 在正式准入前验证。阶段退出不成立。
 
-### 2026-12-16 技术复核
+### 历史快照（2026-12-16 技术复核）
 
 阶段退出不成立。A-05 不成立，阶段仍 active。T-09 在此提交技术复核结果，最终接受由 owner 决定。A-01 只接受基线和派单。T-13、T-14、T-15 沿用部分成立的卡级范围。Stage 7.5 入场前置仍然有效。
 
@@ -146,9 +156,9 @@ Windows MSVC Debug 冻结源码 `9f8fffd0`。候选 Static 1841/1842（跳过 1�
 
 | 项 | 事实 | 证据 |
 | --- | --- | --- |
-| 分支/HEAD | `stage-7-rr` / `17a3318a`，本地 ahead 30、behind 0，未推送 | `git` 只读清点；[CURRENT_STATUS](../../../../CURRENT_STATUS.md#L22) 的 20:30 快照仅作历史对照 |
+| 分支/HEAD | `stage-7-rr` / `17a3318a`，本地 ahead 30、behind 0，未推送 | `git` 只读清点；本表为报告采集时的历史快照 |
 | 工作树 | 00:34:12 清点 41 tracked modified、148 untracked（含并行新增与本报告/README）；T-09 卡早期为 35 tracked modified | [T-09](../../../../stage_plans/active/stage-07-rr/tasks/T-09.md#L15-L20)、本次只读清点；未冻结，并发文件不得覆盖 |
-| 阶段状态 | Stage 7-RR active；T-09 不成立/active；T-13/T-14/T-15 active/部分成立 | [T-09](../../../../stage_plans/active/stage-07-rr/tasks/T-09.md#L45-L45)、[CURRENT_STATUS](../../../../CURRENT_STATUS.md#L24-L28)、[T-14](../../../../stage_plans/active/stage-07-rr/tasks/T-14.md#L422-L428)、[T-15](../../../../stage_plans/active/stage-07-rr/tasks/T-15.md#L162-L179) |
+| 阶段状态 | Stage 7-RR active；T-09 不成立/active；T-13/T-14/T-15 active/部分成立 | [T-09](../../../../stage_plans/active/stage-07-rr/tasks/T-09.md)、[T-14](../../../../stage_plans/active/stage-07-rr/tasks/T-14.md#L422-L428)、[T-15](../../../../stage_plans/active/stage-07-rr/tasks/T-15.md#L162-L179) |
 | 阶段 7.5 | 仍要求 Stage 7-RR 当前计划范围完成并取得 owner 接受；本报告未提供该接受 | [Stage 7.5 计划](../../../../stage_plans/active/stage-07-5/plan.md#L54-L60) |
 | 阶段 8 | 只承接已接受的 candidate Release 延后；不等于 Stage 7-RR 阶段接受 | [Stage 8 计划](../../../../stage_plans/future/stage-08/plan.md#L23-L40) |
 

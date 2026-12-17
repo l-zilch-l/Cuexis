@@ -179,6 +179,7 @@ if(TARGET cuexis_player)
         missing_resource
         loaded_then_runtime_failure
         reload_fail_after_success
+        reload_invalid_recovered
         release_error_window
         no_source_release_probe
     )
@@ -212,7 +213,8 @@ if(TARGET cuexis_player)
     endforeach()
     # Real rendered-window cases on a machine without a display: the script prints this line before
     # returning, and ctest turns it into Skipped instead of Passed.
-    foreach(display_case IN ITEMS failed_recovered loaded_then_runtime_failure reload_fail_after_success)
+    foreach(display_case IN ITEMS
+            failed_recovered loaded_then_runtime_failure reload_fail_after_success reload_invalid_recovered)
         if(TEST rr_player_startup_${display_case})
             set_tests_properties(rr_player_startup_${display_case} PROPERTIES
                 SKIP_REGULAR_EXPRESSION "skipped \\(no usable display\\)")

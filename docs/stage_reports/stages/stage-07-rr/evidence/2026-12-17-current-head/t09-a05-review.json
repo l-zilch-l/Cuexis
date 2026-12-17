@@ -1,0 +1,177 @@
+{
+  "source": {
+    "head": "22fe33f339a9b8599a709180afabda19baea13ab",
+    "tree": "aa738da1a5f53a5d960acce0f77007aa8c6d178a"
+  },
+  "stage": "active",
+  "A05": "pending owner device results and final decision",
+  "owner_acceptance": null,
+  "device_checklist": [
+    "音画同步",
+    "窗口恢复",
+    "重开与重载",
+    "真实设备与显示",
+    "启动清屏",
+    "普通播放定位与结束"
+  ],
+  "files": {
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/acceptance-index.json": "9b82ed835371cce5d599677376b67b7db20f16d831fa49b765fe726c9f5dbc6c",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/f506-50x-ctest.log": "12d899defcfe0b2642e087f48b5c54f33ca7291f4edf238038d481ded2bc636f",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/f506-build.log": "c68f37ae72d50a18f7a472a08d70f77ff5eb280eeb0252d327b05942bb343528",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/findings-index.json": "b694f999648e3d7bdf489797fbb5d94a078100c224c54f0b97dc3e8438db0a43",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/isolation.json": "f245d64135e202e4b70a29fd5a11128028279a53ac571e96899d7db8a9016682",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/regression.json": "3a858e6e20ee94c1c1746bdf1ac3e687603f773d9220663e2b36aa3a93e0f5c0",
+    "docs/stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/source-and-f506.json": "c29a4706677bcd133f888969c4416065238c4d6a57f631e7beab9f3b9f63949a",
+    "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-17-exit-and-handoff.md": "b5204f2883f1ba59733eae4d82147c090b546814a508d6abd312bbfd681fe216",
+    "docs/stage_plans/active/stage-07-rr/tasks/T-09.md": "18188a4781464e57a91a252e2562a29098b61b7c49250bccb460c7c32eee3330",
+    "docs/HANDOFF.md": "14b3d774542f61e76ad5023d5d9e28c74c2177fae3de023bad4e7a4b65a164b7",
+    "docs/CURRENT_STATUS.md": "c54590dff07f9727a85f1dbad178b43d94d29302b2d3ff91fc3720a98dbe1390",
+    "docs/stage_plans/active/stage-07-rr/findings.md": "028befedc3f535317c693ddbe7dc4de99ce697bf2dc42f339526b9c7644978c2",
+    "docs/stage_plans/active/stage-07-rr/acceptance.md": "31c9f826f99b0d7ffe2b1336df8144f56b5a0973edb5ac5769f209a8c8cbc597",
+    "docs/stage_reports/stages/stage-07-rr/README.md": "43ab1b84c203f77f40ea68e1252fe9b5d0f73cbd8bbcaa43bae332b0daabdb7e",
+    "docs/stage_reports/stages/stage-07-rr/handoffs/2026-12-14-exit-and-handoff.md": "1719a94a29f209cf47b2c7c368873e037c1536ed2a3dce5c62e672f9d2b5325d"
+  },
+  "selftests": [
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/verification/test_check_docs_governance.py"
+      ],
+      "exit": 0,
+      "sha256": "4f5c2fcfcfa1f29f0f7c96ed2f0e7ac1eb8c987a9bb143f15e72e3c5dad8b3f0",
+      "tail": "...................................................\r\n----------------------------------------------------------------------\r\nRan 51 tests in 30.218s\r\n\r\nOK\r\n"
+    },
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/verification/test_check_docs_facts.py"
+      ],
+      "exit": 0,
+      "sha256": "6f33157b34612482fc5632f11a8d746b563c148c4baf91db7cb5b8de4240d5f7",
+      "tail": ".............\r\n----------------------------------------------------------------------\r\nRan 13 tests in 0.207s\r\n\r\nOK\r\nNOT CHECKED: CMake target facts are missing; set CUEXIS_TARGETS_FILE to fresh configure output\r\nNOT CHECKED: CMake target facts are missing; set CUEXIS_TARGETS_FILE to fresh configure output\r\n"
+    },
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/verification/test_check_plan_schedule.py"
+      ],
+      "exit": 0,
+      "sha256": "aab7e6c935ab770518b450e572acecf6f1af1429adcf4b83ac4ef439ca47f2bf",
+      "tail": "...........................\r\n----------------------------------------------------------------------\r\nRan 27 tests in 1.133s\r\n\r\nOK\r\n"
+    },
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/verification/test_check_findings.py"
+      ],
+      "exit": 0,
+      "sha256": "01100f7372e794e44d63b60ea04144c449b84afc3821880bad8185a5954ce695",
+      "tail": "...................................\r\n----------------------------------------------------------------------\r\nRan 35 tests in 8.739s\r\n\r\nOK\r\n"
+    },
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/update_version.py",
+        "--check"
+      ],
+      "exit": 0,
+      "sha256": "f078b064931829234eb512421df035e128cb483200bcc9aeac4bd586f4114402",
+      "tail": "Cuexis version is consistent: 26.12.12-1\r\n"
+    }
+  ],
+  "strict_target_facts": {
+    "path": "out/build/debug/generated/cuexis-targets.txt",
+    "sha256": "8f17015345940ebae432ee617cfb996db5467854949e04f62567363fef686501"
+  },
+  "gates": [
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/verification/gen_docs_map.py"
+      ],
+      "exit": 0,
+      "output_sha256": "6b0693b2ffe066a28bd60cde290e12ae4b80646e5c54472b473e11a60aebd708",
+      "lines": [
+        "wrote docs/MAP.md (271 lines) and AGENTS.md state block"
+      ]
+    },
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/check_docs.py"
+      ],
+      "exit": 0,
+      "output_sha256": "7e8bd61e67016fb5a4f2652e4539ab0c68e6ab7b804f5bc30ba1f4a869902fd3",
+      "lines": [
+        "NOTICE: Git protection checked against 22fe33f339a9b8599a709180afabda19baea13ab: 153 definitions",
+        "NOTICE: current definitions: 153; evidence sufficiency remains a human review",
+        "NOTICE: topics covered: 8; unregistered/synonymous topics are not covered; semantic correctness is not checked",
+        "NOTICE: templates, fenced examples and original evidence attachments are excluded; functional semantics are not checked",
+        "NOTICE: source naming: 扫描 939 个路径段，0 个遗留例外",
+        "Documentation checks passed: 826 Markdown files and 20 candidate JSON/CXT files validated."
+      ]
+    },
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/verification/check_docs_facts.py",
+        "--list"
+      ],
+      "exit": 0,
+      "output_sha256": "754315ac54b4e843bfbd8a77c82b607fbba87865692be4a89a244191522dbae7",
+      "lines": [
+        "version-drift findings: 0 (current claims fail; see --list)",
+        "documentation facts are current (SDK 0.10.0, build 26.12.12-1)"
+      ]
+    },
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/verification/check_plan_schedule.py",
+        "--stage-dir",
+        "docs/stage_plans/active/stage-07-rr"
+      ],
+      "exit": 0,
+      "output_sha256": "dc868f9f7679ad31da14a01e0ebee3fcbdac48490d2005e0c6325227b4c3997d",
+      "lines": [
+        "Plan schedule checks passed: 13 active task cards; 0 candidate cards; 5 completed cards.",
+        "Current-stage cards (adoption and prerequisites still apply): T-01, T-02, T-03, T-04, T-05, T-06, T-07, T-08, T-09, T-13, T-14, T-15, T-17",
+        "Candidate-only cards (separate adoption required): none",
+        "Completed cards: T-10, T-11, T-12, T-16, T-18"
+      ]
+    },
+    {
+      "argv": [
+        "python",
+        "-B",
+        "tools/verification/gen_docs_map.py",
+        "--check"
+      ],
+      "exit": 0,
+      "output_sha256": "b26425b6f0da1e3ff0f7f1bce86470baebb23cc09bbcb3212cbcf2a9f870d48f",
+      "lines": [
+        "generated documentation is current (806 documents)"
+      ]
+    },
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit": 0,
+      "output_sha256": "23e1d5e4f5f25b83fbb053c7fc992ac7280f23911c053b50cbbd0dacf6d0b83d",
+      "lines": []
+    }
+  ],
+  "status_delta": "docs/CURRENT_STATUS.md                             | 111 +-----\n docs/HANDOFF.md                                    | 378 +--------------------\n docs/stage_plans/active/stage-07-rr/acceptance.md  |  16 +-\n docs/stage_plans/active/stage-07-rr/findings.md    |   8 +-\n docs/stage_plans/active/stage-07-rr/tasks/T-09.md  |  14 +-\n docs/stage_reports/stages/stage-07-rr/README.md    |   6 +-\n .../handoffs/2026-12-14-exit-and-handoff.md        |  22 +-\n 7 files changed, 77 insertions(+), 478 deletions(-)"
+}

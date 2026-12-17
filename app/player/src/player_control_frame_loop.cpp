@@ -75,6 +75,8 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
     PlayerFpsMeter fpsMeter;
     bool quitRequested = false;
     bool traceReloadFrame = false;
+    std::string reloadError;
+    bool newFailure = false;
     playback::FrameSnapshot snapshot;
     std::optional<playback::experimental::LaidOutFrame> laidOutFrame;
     render::RenderScene scene;
@@ -324,6 +326,12 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
 #endif
                 input.logger.warn("player.command", std::string{"Input action rejected: "} +
                                                         std::string{applied.error().code()});
+                if (action == PlayerInputAction::Reload && input.presentReloadFailure &&
+                    controller.state() == player_support::PlayerAppState::Failed) {
+                    reloadError = applied.error().code();
+                    newFailure = true;
+                    traceReloadFrame = false;
+                }
             } else {
 #if defined(CUEXIS_PLAYBACK_TRACE_HARNESS)
                 if (input.measurementTrace)
@@ -347,6 +355,24 @@ auto runPlayerFrameLoop(PlayerFrameLoop& input) -> core::Result<void> {
         if (frameSuperseded) {
             // Do not advance or submit a frame from the run that the pending Retry replaced.
             continue;
+        }
+        // Retain the prepared bundle for recovery without advancing or resubmitting its last
+        // frame. Keep polling the same window, including while minimized or after a bad retry.
+        if (!reloadError.empty()) {
+            if (controller.state() == player_support::PlayerAppState::Failed) {
+                auto size = input.surface.drawableSize();
+                if (!size)
+                    return core::unexpected(std::move(size.error()));
+                if (size->width > 0 && size->height > 0) {
+                    if (auto drawn = input.presentReloadFailure(reloadError, *size, newFailure);
+                        !drawn)
+                        return drawn;
+                    newFailure = false;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds{16});
+                continue;
+            }
+            reloadError.clear();
         }
         // A natural no-audio end is a run terminal, not a process terminal. Keep the window and
         // its event loop alive for Quit/recovery, but do not keep advancing or presenting the

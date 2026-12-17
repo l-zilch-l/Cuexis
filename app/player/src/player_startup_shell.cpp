@@ -1,5 +1,7 @@
 #include "player_startup_shell.hpp"
 
+#include "player_log.hpp"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -19,7 +21,109 @@ namespace {
         .withContext("sdl_error", SDL_GetError());
 }
 
+constexpr char reloadKeys[] = "F5: retry    Esc: close";
+
+auto makeReloadFailureScene(std::string_view message, int width, int height)
+    -> core::Result<render::RenderScene> {
+    constexpr int cell = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
+    constexpr int columns = 32;
+    constexpr int rows = 9;
+    constexpr int w = columns * cell;
+    constexpr int h = rows * cell;
+    const auto failure = [] {
+        return core::Error{"player.reload.text_failed", "Could not draw the reload error page"}
+            .withContext("sdl_error", SDL_GetError());
+    };
+    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> mask{
+        SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface};
+    if (!mask)
+        return core::unexpected(failure());
+    std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)> painter{
+        SDL_CreateSoftwareRenderer(mask.get()), SDL_DestroyRenderer};
+    if (!painter || !SDL_SetRenderDrawColor(painter.get(), 0, 0, 0, 255) ||
+        !SDL_RenderClear(painter.get()) ||
+        !SDL_SetRenderDrawColor(painter.get(), 255, 255, 255, 255))
+        return core::unexpected(failure());
+    const auto line = [&](int row, const std::string& text) {
+        const int left = (w - static_cast<int>(text.size()) * cell) / 2;
+        return SDL_RenderDebugText(painter.get(), static_cast<float>(left),
+                                   static_cast<float>(row * cell), text.c_str());
+    };
+    if (!line(0, std::string{message}) || !line(3, "Check the file and try again.") ||
+        !line(6, reloadKeys) || !SDL_RenderPresent(painter.get()))
+        return core::unexpected(failure());
+
+    render::RenderScene scene;
+    const int scale = std::clamp(std::min(width / (w + 32), height / (h + 32)), 1, 6);
+    const int left = (width - w * scale) / 2;
+    const int top = (height - 7 * cell * scale) / 2;
+    const auto point = [&](int x, int y) {
+        return core::Vec3{
+            2.0F * static_cast<float>(left + x * scale) / static_cast<float>(width) - 1.0F,
+            1.0F - 2.0F * (static_cast<float>(top + y) + 0.5F) / static_cast<float>(height), 0.0F};
+    };
+    for (int y = 0; y < h; ++y) {
+        const auto color = y < cell       ? render::Color{1.0F, 0.53F, 0.42F, 1.0F}
+                           : y < 6 * cell ? render::Color{0.9F, 0.91F, 0.96F, 1.0F}
+                                          : render::Color{0.44F, 0.87F, 1.0F, 1.0F};
+        int start = -1;
+        for (int x = 0; x <= w; ++x) {
+            Uint8 ink = 0;
+            if (x < w && !SDL_ReadSurfacePixel(mask.get(), x, y, &ink, nullptr, nullptr, nullptr))
+                return core::unexpected(failure());
+            if (ink && start < 0)
+                start = x;
+            if (!ink && start >= 0) {
+                for (int stroke = 0; stroke < scale; ++stroke) {
+                    const int row = y * scale + stroke;
+                    if (auto added = scene.addDebugLine(point(start, row), point(x, row), color);
+                        !added)
+                        return core::unexpected(std::move(added.error()));
+                }
+                start = -1;
+            }
+        }
+    }
+    return scene;
+}
+
 } // namespace
+
+// Preserve the active cache for recovery, but never submit any of its chart objects here.
+auto ReloadFailurePage::draw(presentation_renderer::IPresentationRenderer& renderer,
+                             std::string_view code, PlayerDrawableSize size, bool first,
+                             PlayerLogger& logger) -> core::Result<void> {
+    const auto width = static_cast<std::uint32_t>(size.width);
+    const auto height = static_cast<std::uint32_t>(size.height);
+    const std::string_view message =
+        code == "playback.source.cxc_invalid" ? "Invalid CXC package" : "Reload failed";
+    if (first || width != frame_.viewportWidth || height != frame_.viewportHeight) {
+        auto scene = makeReloadFailureScene(message, size.width, size.height);
+        if (!scene)
+            return core::unexpected(std::move(scene.error()));
+        scene_ = std::move(*scene);
+        frame_.viewportWidth = width;
+        frame_.viewportHeight = height;
+        frame_.camera.active = true;
+        for (const int i : {0, 5, 10, 15}) {
+            frame_.camera.viewMatrix[i] = 1.0F;
+            frame_.camera.projectionMatrix[i] = 1.0F;
+        }
+        if (auto resized = renderer.resize(width, height); !resized)
+            return resized;
+    }
+    auto submitted = renderer.submit(frame_, &scene_);
+    if (!submitted)
+        return core::unexpected(std::move(submitted.error()));
+    if (auto shown = renderer.present(); !shown)
+        return shown;
+    if (first) {
+        logger.info("player.reload.error_page",
+                    std::string{"message="} + std::string{message} + " " + reloadKeys +
+                        " commands=" + std::to_string(submitted->debugCommandCount));
+    }
+    return {};
+}
 
 StartupShellRenderer::StartupShellRenderer(platform_sdl::SdlWindow& window,
                                            SDL_Renderer* renderer) noexcept

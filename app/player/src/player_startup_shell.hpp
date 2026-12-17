@@ -6,17 +6,36 @@
 // text line is ASCII rendered with SDL_RenderDebugText; hand-drawn glyphs and CJK glyphs are not
 // used, so the window shows English only. SDL types stay out of the header.
 
+#include "player_surface.hpp"
+
 #include <cuexis/core/result.hpp>
 #include <cuexis/platform_sdl/sdl_window.hpp>
+#include <cuexis/presentation_renderer/presentation_renderer.hpp>
+#include <cuexis/render/render_scene.hpp>
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 
 struct SDL_Renderer;
 
 namespace cuexis::player {
+
+// The playback window already owns a GL context. Rasterize the same SDL font offscreen
+// and send its horizontal spans through the existing debug pass on an empty frame.
+class PlayerLogger;
+class ReloadFailurePage final {
+  public:
+    [[nodiscard]] auto draw(presentation_renderer::IPresentationRenderer& renderer,
+                            std::string_view code, PlayerDrawableSize size, bool first,
+                            PlayerLogger& logger) -> core::Result<void>;
+
+  private:
+    render::RenderScene scene_;
+    playback::FrameSnapshot frame_;
+};
 
 struct StartupShellText final {
     // UTF-8 window title. Error windows carry the short real reason here as well.

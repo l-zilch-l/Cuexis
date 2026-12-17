@@ -2,7 +2,7 @@
 
 状态：active；登记原始发现、核验与处置，不代替修复证据或实施授权
 
-更新日期：2026-12-16
+更新日期：2026-12-17
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-rr.findings
@@ -1109,7 +1109,7 @@ owner 转交对 `8599c83a` 的复审，按 IR-01–IR-20 分开核对类型与�
 
 ### 直接迁移复验进展（2026-12-16）
 
-本轮复核 10 项开放记录和 75 项既有处置。历史证据只对应各自基线；最新结论以定义行末的直接迁移复核为准。[逐项复核](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/review.json)、[验证矩阵](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/matrix.json)。
+本轮复核迁移前登记为开放的 10 项及 75 项既有处置。原“10 项开放”仅表示迁移前状态，不代表当前仍有 10 项开放；这 10 项均已逐项复核，现行状态以各定义行末的“直接迁移复核”处置为准。历史证据只对应各自基线。[逐项复核](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/review.json)、[验证矩阵](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-16-direct-migration/matrix.json)。
 
 | 发现 | 现行行为与复核范围 |
 | --- | --- |
@@ -1135,3 +1135,7 @@ owner 转交对 `8599c83a` 的复审，按 IR-01–IR-20 分开核对类型与�
 直接迁移同源基线（Windows MSVC，选定用例）：`debug` 272/272、`candidate-debug` 454/454、`shared-debug` 12/12、`candidate-shared-debug` 18/18、`candidate-headless-debug` 9/9。默认与候选均验证安装消费者和运行/编译库符号，两套 Shared 验证导出。F505 的旧区间 Stop 映射由编译库独占，运行库无此符号。F510 只接受实验范围内的实现和拒绝路径。
 
 后续候选 Player 定向复验：`candidate-debug` 32/32、`candidate-shared-debug` 31/31、`candidate-headless-debug` 22/22。恢复激活后失败先请求停音，首帧暂停等待可处理退出。测试音轨准备失败及复验见验证矩阵 `player_followup`。
+
+### 2026-12-17 RR-F506 当前 HEAD 复核
+
+在 `22fe33f339a9b8599a709180afabda19baea13ab` 上执行 Candidate Static Player 增量构建（运行前后程序哈希一致），并将 `rr_player_realtime_positive_f506_retry_reload_source_swap` 连续执行 50 次，50/50 通过。每次均核对 A→Retry 保持 A、F5 读取 B 后暂停及逻辑读取数 1/1/2。旧版首轮失败后，同一程序单独复验前 43 次通过，第 44 次在 Retry 成功后、确认 Reload 前再次失败。旧日志未证实是关闭失败，根因未知，保留原判。当前 50 次通过确认修正路径在此用例的当前 HEAD 行为，不证明旧故障根因，也不覆盖 Release、并发 TOCTOU 或物理设备。二进制身份、测试脚本与日志哈希见[T-09 当前 HEAD 回执](../../../stage_reports/stages/stage-07-rr/evidence/2026-12-17-current-head/t09-a05-review.json)。
