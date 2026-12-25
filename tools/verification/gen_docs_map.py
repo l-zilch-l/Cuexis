@@ -148,7 +148,8 @@ def current_field(rows: list[dict[str, object]], field: str) -> str:
     for row in rows:
         if row["rel"] == "CURRENT_STATUS.md":
             candidate = str(row["meta"].get(field, ""))
-            if candidate and (DOCS / candidate).is_file():
+            path = candidate.partition("#")[0] if field == "current_register" else candidate
+            if path and (DOCS / path).is_file():
                 return candidate
     return ""
 
@@ -195,6 +196,7 @@ def build_map(rows: list[dict[str, object]], stage: str, item: str, register: st
     lines.append("")
     lines.append("| 要改什么 | 先读 |")
     lines.append("| --- | --- |")
+    lines.append("| 玩法设计、实现与评审 | [Cuexis 设计原则](architecture/gameplay-design-principles.md) → [玩法抽象模型](architecture/GAMEPLAY_ABSTRACTION_MODEL.md) → 对应合同 |")
     lines.append("| 公共 API 签名/语义 | [api/README.md](api/README.md) → 对应 api 页 → [ADR 0030](adr/0030-playback-preview-api-version-and-result.md) |")
     lines.append("| 格式字段/预算 | [formats/README.md](formats/README.md) → 对应 Spec → [guides/LIMITS.md](guides/LIMITS.md) |")
     lines.append("| 格式 Schema/校验 | `schemas/*.schema.json`（如 [cuexis.chart.v4.schema.json](../schemas/cuexis.chart.v4.schema.json)）→ 对应 Spec |")

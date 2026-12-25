@@ -8,7 +8,7 @@ authority: index
 
 状态：current index
 
-更新日期：2026-11-23
+更新日期：2026-12-21
 
 报告保存带日期的实施、审查和验证证据。报告中的“下一步”只代表其快照日期，不能重新定义
 [CURRENT_STATUS.md](../CURRENT_STATUS.md)。
@@ -37,7 +37,7 @@ Standards / Spec 记录），由该专题自己的 `README.md` 承担导航；�
 
 - [Stage 7-RR：Review and Refactoring After Stage-7](stages/stage-07-rr/README.md)：复核、设计裁定、实施与交接证据。
 
-- [Stage 7.5：Gameplay Evolution](stages/stage-07-5/README.md)：独立能力演进、局部重构与性能稳定。
+- [Stage 7.5：Partita Foundation](stages/stage-07-5/README.md)：玩法设计复审、两次交付与性能验证的证据入口。
 
 ## 跨阶段专题
 

@@ -433,7 +433,8 @@ def check_current_status_contract(
         if Path(pointer).is_absolute() or pointer.startswith("/") or ":" in pointer or "\\" in pointer:
             failures.append(CheckFailure(status, f"{key} must be a relative docs path"))
             continue
-        path = status_contract_path(root, "docs/" + pointer, key, failures, contract)
+        path_part = pointer.partition("#")[0] if key == "current_register" else pointer
+        path = status_contract_path(root, "docs/" + path_part, key, failures, contract)
         if path is None:
             continue
         if not is_within(path, (root / "docs" / "stage_plans").resolve()):
@@ -450,8 +451,14 @@ def check_current_status_contract(
             re.escape(stage) + r"(?![A-Za-z0-9.-])", heading
         ) is None:
             failures.append(CheckFailure(status, "current_stage must match the selected plan heading"))
-        if register is not None and (register.parent != item.parent or register.name != "findings.md"):
-            failures.append(CheckFailure(status, "current_register must be the selected plan's findings.md"))
+        if register is not None:
+            register_ref = fields["current_register"]
+            if register == item and register_ref == fields["current_item"] + "#新增问题登记":
+                if "## 新增问题登记" not in lines_outside_fences(plan_text):
+                    failures.append(CheckFailure(status, "current_register section is missing from the selected plan"))
+            elif register.parent != item.parent or register.name != "findings.md" or "#" in register_ref:
+                failures.append(CheckFailure(status, "current_register must use the selected plan's findings.md "
+                                                      "or plan.md#新增问题登记"))
     for heading in ("当前任务", "阶段状态", "当前遗留问题与生产关闭前置"):
         if f"## {heading}" not in lines_outside_fences(text):
             failures.append(CheckFailure(status, f"current status is missing section {heading}"))

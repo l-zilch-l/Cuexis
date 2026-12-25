@@ -15,12 +15,13 @@ authority: index
 3. `docs/stage_reports/**` 与 `docs/archive/**` 是**证据**，不是权威；不得据其推断当前实现。
 4. `status` 为 `completed`/`historical` 的文档只用于追溯；`candidate`/`future`/`deferred` 不是已实现能力。
 
-当前阶段：**Stage 7.5**（见 [CURRENT_STATUS.md](CURRENT_STATUS.md)）；当前工作项：[stage_plans/active/stage-07-5/plan.md](stage_plans/active/stage-07-5/plan.md)；当前登记册：[stage_plans/active/stage-07-5/findings.md](stage_plans/active/stage-07-5/findings.md)。
+当前阶段：**Stage 7.5**（见 [CURRENT_STATUS.md](CURRENT_STATUS.md)）；当前工作项：[stage_plans/active/stage-07-5/plan.md](stage_plans/active/stage-07-5/plan.md)；当前登记册：[stage_plans/active/stage-07-5/plan.md#新增问题登记](stage_plans/active/stage-07-5/plan.md#新增问题登记)。
 
 ## 常见变更的阅读路径
 
 | 要改什么 | 先读 |
 | --- | --- |
+| 玩法设计、实现与评审 | [Cuexis 设计原则](architecture/gameplay-design-principles.md) → [玩法抽象模型](architecture/GAMEPLAY_ABSTRACTION_MODEL.md) → 对应合同 |
 | 公共 API 签名/语义 | [api/README.md](api/README.md) → 对应 api 页 → [ADR 0030](adr/0030-playback-preview-api-version-and-result.md) |
 | 格式字段/预算 | [formats/README.md](formats/README.md) → 对应 Spec → [guides/LIMITS.md](guides/LIMITS.md) |
 | 格式 Schema/校验 | `schemas/*.schema.json`（如 [cuexis.chart.v4.schema.json](../schemas/cuexis.chart.v4.schema.json)）→ 对应 Spec |
@@ -59,6 +60,7 @@ authority: index
 | [architecture/PLAYER_APPLICATION.md](architecture/PLAYER_APPLICATION.md) | active | owns | Player 应用结构 |
 | [architecture/README.md](architecture/README.md) | active | index | Architecture Index |
 | [architecture/RUNTIME_SESSION.md](architecture/RUNTIME_SESSION.md) | active | owns | Cuexis RuntimeSession 规范 |
+| [architecture/gameplay-design-principles.md](architecture/gameplay-design-principles.md) | active | owns | Cuexis 设计原则：玩法表达与执行 |
 | [formats/CHART_FORMAT.md](formats/CHART_FORMAT.md) | active | owns | Cuexis Chart Format v1/v2/v3 |
 | [formats/README.md](formats/README.md) | active | index | Cuexis Format Index |
 | [formats/TIMING_MODEL.md](formats/TIMING_MODEL.md) | active | owns | Cuexis TimingMap 规范 |
@@ -112,6 +114,7 @@ authority: index
 | [adr/0046-realtime-playback-coordination.md](adr/0046-realtime-playback-coordination.md) | accepted | owns | ADR 0046: 实时播放的时间、执行与发布边界 |
 | [adr/0047-pd-feedback-lifetime-and-delivery-retirement.md](adr/0047-pd-feedback-lifetime-and-delivery-retirement.md) | accepted | owns | ADR 0047: PD 反馈寿命、交付许可与回收边界 |
 | [adr/0048-latest-chart-gameplay-only.md](adr/0048-latest-chart-gameplay-only.md) | accepted | owns | ADR 0048：只维护当前 Chart 与 Gameplay 目标 |
+| [adr/0049-cpp-gameplay-authoring.md](adr/0049-cpp-gameplay-authoring.md) | accepted | owns | ADR 0049：用 C++ 离线构建玩法，Player 只执行有界产物 |
 | [formats/ANIMATION_MIXING.md](formats/ANIMATION_MIXING.md) | accepted | owns | Cuexis Animation Mixing 规范 |
 | [formats/CHART_V4_FORMAT.md](formats/CHART_V4_FORMAT.md) | accepted | owns | Cuexis Chart Format v4 |
 | [formats/CXC_FORMAT.md](formats/CXC_FORMAT.md) | accepted | owns | Cuexis CXC v1 |
@@ -154,9 +157,17 @@ authority: index
 | --- | --- | --- | --- |
 | [stage_plans/README.md](stage_plans/README.md) | active | index | Stage Plan Index |
 | [stage_plans/active/chart-format-update-for-v5/plan.md](stage_plans/active/chart-format-update-for-v5/plan.md) | active | owns | chart-format-update-for-v5：Chart v5 谱面格式与采样合同 |
-| [stage_plans/active/stage-07-5/README.md](stage_plans/active/stage-07-5/README.md) | active | index | Stage 7.5: Gameplay Evolution Plans |
-| [stage_plans/active/stage-07-5/findings.md](stage_plans/active/stage-07-5/findings.md) | active | owns | Stage 7.5 发现登记册 |
-| [stage_plans/active/stage-07-5/plan.md](stage_plans/active/stage-07-5/plan.md) | active | owns | Stage 7.5 Plan: Gameplay Evolution |
+| [stage_plans/active/stage-07-5/README.md](stage_plans/active/stage-07-5/README.md) | active | index | Stage 7.5: Partita Foundation（通用玩法基础） |
+| [stage_plans/active/stage-07-5/acceptance.md](stage_plans/active/stage-07-5/acceptance.md) | active | owns | Stage 7.5 GE-A 验收 |
+| [stage_plans/active/stage-07-5/plan.md](stage_plans/active/stage-07-5/plan.md) | active | owns | Stage 7.5 Plan: Partita Foundation（通用玩法基础） |
+| [stage_plans/active/stage-07-5/schedule.md](stage_plans/active/stage-07-5/schedule.md) | active | owns | Stage 7.5 调度 |
+| [stage_plans/active/stage-07-5/tasks/T-01.md](stage_plans/active/stage-07-5/tasks/T-01.md) | active | owns | T-01 GE-A1 基线与受验工程 |
+| [stage_plans/active/stage-07-5/tasks/T-02.md](stage_plans/active/stage-07-5/tasks/T-02.md) | active | owns | T-02 GE-A1 类型计划、预检与诊断 |
+| [stage_plans/active/stage-07-5/tasks/T-03.md](stage_plans/active/stage-07-5/tasks/T-03.md) | active | owns | T-03 GE-A2 C++ 编译、链接与 Chart/CXT 绑定 |
+| [stage_plans/active/stage-07-5/tasks/T-04.md](stage_plans/active/stage-07-5/tasks/T-04.md) | active | owns | T-04 GE-A3 基础规则执行与有界状态 |
+| [stage_plans/active/stage-07-5/tasks/T-05.md](stage_plans/active/stage-07-5/tasks/T-05.md) | active | owns | T-05 GE-A4 Player、暂停恢复、记录与回放 |
+| [stage_plans/active/stage-07-5/tasks/T-06.md](stage_plans/active/stage-07-5/tasks/T-06.md) | active | owns | T-06 GE-A5 首次交付与差分验收 |
+| [stage_plans/active/stage-07-5/tasks/T-07.md](stage_plans/active/stage-07-5/tasks/T-07.md) | active | owns | T-07 GE-A5 交付复审与实施交接 |
 | [stage_plans/completed/stage-07/04-pd/pd-5/pd5-read-candidate-and-memory-domains-plan.md](stage_plans/completed/stage-07/04-pd/pd-5/pd5-read-candidate-and-memory-domains-plan.md) | accepted | owns | PD-5 读取候选与分域内存观测实施方案 |
 | [stage_plans/completed/stage-07/05-rpa-new/r4/caps-proposal.md](stage_plans/completed/stage-07/05-rpa-new/r4/caps-proposal.md) | accepted | owns | R4 O1 预算与生产参数裁定包 |
 | [stage_plans/completed/stage-07/05-rpa-new/r4/decision-proposal.md](stage_plans/completed/stage-07/05-rpa-new/r4/decision-proposal.md) | accepted | owns | R4 独立推进与 owner 裁定方案 |
@@ -169,6 +180,7 @@ authority: index
 | [stage_plans/completed/stage-07/05-rpa-new/r3/trusted-restore-candidate.md](stage_plans/completed/stage-07/05-rpa-new/r3/trusted-restore-candidate.md) | candidate | owns | R3b explicit trusted restore candidate |
 | [stage_plans/future/realtime-playback-foundation/plan.md](stage_plans/future/realtime-playback-foundation/plan.md) | future | owns | Stage 7-RPA 计划迁移入口 |
 | [stage_plans/future/stage-08/plan.md](stage_plans/future/stage-08/plan.md) | future | none | Stage 8 计划（提纲）：Chart v5 正式发行与语义收敛 |
+| [stage_plans/future/stage-09-5/plan.md](stage_plans/future/stage-09-5/plan.md) | future | none | Stage 9.5 计划（提纲）：Motif 原生语言与 Partita 工具链 |
 | [stage_plans/future/stage-09/plan.md](stage_plans/future/stage-09/plan.md) | future | none | Stage 9 计划（提纲）：Presentation Foundation 与 Chart v6 |
 | [stage_plans/future/stage-10/plan.md](stage_plans/future/stage-10/plan.md) | future | none | Stage 10 计划（提纲）：Studio 与创作/发行工作流 |
 | [stage_plans/future/stage-11/plan.md](stage_plans/future/stage-11/plan.md) | future | none | Stage 11 计划（提纲）：Chart v7 几何表现与二维判定遮罩 |

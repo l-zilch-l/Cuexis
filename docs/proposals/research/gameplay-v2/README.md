@@ -10,6 +10,8 @@ authority: none
 
 更新日期：2026-10-02
 
+> **与当前 Stage 7.5 设计的关系：** 本目录是 2026-10-02 的候选研究稿，不是现行合同。本文组提出的全局 Gameplay `capabilityId` 注册、按注册项判断玩法支持等内容没有被 Stage 7.5 采用；当前方向取消独立的玩法能力注册表，见[现行 Stage 7.5 计划](../../../stage_plans/active/stage-07-5/plan.md#s7b-0执行计划预检与拒绝验证)。这里的输入端口、执行规范版本、运算支持、预算、Replay 与身份讨论仍可作为研究材料，但各自须按现行计划重新核对，不能从本文组直接继承为实现要求。
+
 本文档组是对现有 Gameplay I 工作稿的结构性重写提案。它不是 ADR、生产格式、ABI 或实现声明。
 现有研究稿、ADR 0043、Gameplay Judgement Spec 和候选 ABI 仍保留为历史基线与差异对照；它们
 不再是 Stage 7A 的实施授权。Stage 7A 必须先完成一份以本文档组为输入的 V2 acceptance package，

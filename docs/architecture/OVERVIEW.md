@@ -27,6 +27,8 @@ Cuexis Studio
 
 RuntimeSession、World、EnTT、SDL 和 OpenGL 是内部实现或可选 adapter，不是宿主集成接口。
 
+设计、实现和评审玩法时，先按 [Cuexis 设计原则](gameplay-design-principles.md) 检查新原语的必要性、组合能力和执行边界。
+
 Cuexis 对狭义音乐游戏的统一玩法模型见
 [音乐游戏玩法抽象模型](GAMEPLAY_ABSTRACTION_MODEL.md)。该模型将核心要求归纳为：
 在正确的时间区间内，针对正确的判定位置或输入域，执行正确的动作；画面表现、

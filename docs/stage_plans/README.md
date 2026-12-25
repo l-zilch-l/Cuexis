@@ -2,7 +2,7 @@
 
 状态：current
 
-更新日期：2026-11-29
+更新日期：2026-12-21
 
 <!-- cuexis-meta
 id: INDEX-stage_plans
@@ -30,10 +30,11 @@ authority: index
 | 计划 | 定位 |
 | --- | --- |
 | [Stage 7-RR](completed/stage-07-rr/plan.md) | 已接受并归档，含[文档管理与整理（T-18）](completed/stage-07-rr/documentation-governance.md)；[任务与分册](completed/stage-07-rr/README.md)、[发现登记](completed/stage-07-rr/findings.md) |
-| [Stage 7.5](active/stage-07-5/plan.md) | RR 入场前置已满足，尚未启动产品实施；完成 Gameplay Evolution 与性能稳定的当前计划后，旧开发线冻结 |
+| [Stage 7.5](active/stage-07-5/plan.md) | Partita Foundation：GE-A 最小可用玩法引擎，GE-B 完整候选玩法引擎；阶段接受后冻结旧开发线 |
 | [Stage 8](future/stage-08/plan.md) | 长期主线起点；Chart v5＋Gameplay v3 正式发行；完整发行与消费者门禁不变 |
 | [Stage 9](future/stage-09/plan.md) | Presentation Foundation、Chart v6 / Model v1 与二维渲染遮罩 |
-| [Stage 10](future/stage-10/plan.md) | Studio 与创作/打包工作流 |
+| [Stage 9.5](future/stage-09-5/plan.md) | Motif 原生玩法描述语言、最小标准库、Partita 公开模块规范与跨语言链接验证 |
+| [Stage 10](future/stage-10/plan.md) | Studio、玩法包、依赖管理与创作发行工作流 |
 | [Stage 11](future/stage-11/plan.md) | Chart v7 几何表现、shader.json 与二维基础判定遮罩 |
 | [Stage 12](future/stage-12/plan.md) | 规模化、桌面性能、Android 与 Vulkan |
 | [Stage 13](future/stage-13/plan.md) | Chart v8、后处理与确定性粒子 |

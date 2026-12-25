@@ -2,7 +2,7 @@
 
 状态：现行 ADR 索引
 
-更新日期：2026-11-29
+更新日期：2026-12-21
 
 <!-- cuexis-meta
 id: INDEX-adr
@@ -63,3 +63,4 @@ ADR 是决策理由的权威来源。字段级合同和实施证据分别见 [�
 | [0046](0046-realtime-playback-coordination.md) | 实时播放的时间、执行与发布边界 | accepted design；当前分支已有 candidate 实施，未发行；接受状态见 CURRENT_STATUS |
 | [0047](0047-pd-feedback-lifetime-and-delivery-retirement.md) | PD 显式反馈寿命、交付许可与回收边界 | accepted design；2026-10-19 owner 接受三项决定，SDK 0.9.0；PD-4 内部实施/适用本地门禁完成，设备/正式性能未验收 |
 | [0048](0048-latest-chart-gameplay-only.md) | 只维护当前 Chart 与 Gameplay 目标 | 已接受；仅一份 Chart 与一份 Gameplay，不维护跨代兼容矩阵；实现切换待验收 |
+| [0049](0049-cpp-gameplay-authoring.md) | C++ 离线玩法构建与播放边界 | 已接受首版路线；独立原生语言前端暂缓，产品实施与验收另计 |
