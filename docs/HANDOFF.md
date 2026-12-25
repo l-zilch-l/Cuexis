@@ -2,7 +2,7 @@
 
 状态：active
 
-更新日期：2026-12-21
+更新日期：2026-12-25
 
 <!-- cuexis-meta
 id: STATUS-HANDOFF
@@ -18,30 +18,31 @@ authority: owns
 
 ## 工作树状态
 
-分支：`cuexis-worktree`；当前 HEAD：`62a7f0cd6939200e4b6aaba0424a738fa6eb864b`。工作树含未提交的 Stage 7.5 设计、计划、导航与校验改动；T-01 将重新固定实际受验基线。版本权威见 [`CuexisVersion.cmake`](../cmake/CuexisVersion.cmake)。
+分支：`stage-7-5-ge-a`；当前 HEAD：`dfe6749ee7ce5bc5b2cebaec16f267ccc037048e`。当前草稿 PR 为 `#49`，目标分支为 `master`。工作树保留既有未跟踪 `docs/proposals/research/bounded-functional-calculus/debug.log`，T-01 证据位于 `out/review/stage-07-5/ge-a/T-01/`。版本权威见 [`CuexisVersion.cmake`](../cmake/CuexisVersion.cmake)。
 
 ## 当前任务
 
-GE-A 范围已确认，owner 已授权按调度推进。T-01 至 T-07 已按任务模板建立；本轮完成设计资料导航整理和本交接精简，尚未开始产品代码实现。GE-A1 合同与证据基线仍为候选文档。
+GE-A 范围已确认，owner 已授权按调度推进。T-01 基线证据已完成并通过独立 reviewer 复核。T-01 结论限于基线、入口、独立预期和文档检查，产品构建、Player、设备、回放运行时和容量仍无法核实。GE-A1 合同与证据基线仍为候选文档。
 
 ## 下一步
 
-1. 从 [T-01 基线与受验工程](stage_plans/active/stage-07-5/tasks/T-01.md)开始，固定源码、工具链、配置、Chart/CXT、资源、入口和首谱预期。
-2. 在 T-01 中补充 fresh configure 生成的 CMake target facts；若受环境限制无法取得，记录具体原因，不把检查状态写成通过。
-3. 按[调度表](stage_plans/active/stage-07-5/schedule.md)进入后续任务，不提前扩大 GE-A 范围。
+1. 先裁定 T-02 直接依赖的 candidate 合同项，冻结执行规范与版本、闭合计划字段、逻辑端口与确认接口、诊断载荷、预算 profile、旧入口并行策略和验收工具权限。
+2. 完成裁定后进入 [T-02 类型计划、预检与诊断](stage_plans/active/stage-07-5/tasks/T-02.md)，保留 T-01 的输入快照和独立预期作为前置证据。
+3. 按[调度表](stage_plans/active/stage-07-5/schedule.md)推进后续任务，不把 candidate 文档直接当作已接受 API、ABI 或产品行为。
 
 ## 阻塞与待决
 
-当前没有新增 owner 裁决项。CMake target facts 尚缺 fresh configure 证据。GE-A 合同、实现字段和迁移边界仍按各任务的准入要求处理；candidate 文档不自动成为 API、ABI 或产品行为。
+T-02 正式实现前需要 owner/Lead 裁定 candidate 合同项。目标四轨开区首谱的 Chart/CXT/资源、临时 C++ EDSL 与参考库、旧入口迁移、Player 成品选择和用户级回放入口仍未确定。Node Ajv 8 缺失，候选配置 target facts 与 `BUILDING.md` 默认 `debug` 文档块的口径仍待处理。candidate 文档不自动成为 API、ABI 或产品行为。
 
 ## 验证状态
 
-- 通过：`python -B tools/verification/check_plan_schedule.py --stage-dir docs/stage_plans/active/stage-07-5`（7 张任务卡与调度一致）。
-- 通过：`python -B tools/check_docs.py`、`python -B tools/verification/gen_docs_map.py --check`、`python -B tools/verification/check_docs_facts.py`、`git diff --check`。
-- 未检查：CMake target facts（缺 fresh configure 输出）。本轮未运行产品构建、产品测试、设备验证或性能测量。
+- 通过：T-01 fresh `candidate-debug` configure，97 个 target、639 条编译数据库记录，未执行编译。
+- 通过：T-01 独立清单与 oracle，`checked=814 ok=814 missing=0 mismatch=0`，独立预期 `--check` 退出码 0。
+- 通过：T-01 运行 `python -B tools/check_docs.py`、`python -B tools/verification/check_docs_facts.py`，并由独立 reviewer 复核。
+- 未检查：产品构建、CTest、Player、设备、音频、渲染、容量和持久化回放。候选配置 target facts 不能直接套用默认 `debug` 文档块。
 
 ## 最近改动
 
-- 增补 Stage 7.5 的调度、验收矩阵和 T-01 至 T-07 任务卡入口，详见[阶段 README](stage_plans/active/stage-07-5/README.md)。
-- 明确设计资料阅读顺序；原始研究工作区已另存为 [GE-A 材料快照](proposals/research/bounded-functional-calculus/source-drafts.md)，本机 `out/` 保留为工作副本。
-- 精简本页，移除重复的逐轮设计摘要；候选语义留在对应研究稿，施工与验收留在阶段计划和任务卡。
+- 创建 Stage 7.5 GE-A 草稿 PR #49，源分支为 `stage-7-5-ge-a`。
+- 完成 T-01 基线证据、独立 oracle、输入哈希、fresh configure 记录和入口清单，证据位于 `out/review/stage-07-5/ge-a/T-01/`。
+- 由独立 reviewer 发现并复核了 A-03、A-05、A-08、A-12 的预期覆盖修正，T-01 最终结论为成立。

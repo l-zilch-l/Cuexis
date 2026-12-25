@@ -1,8 +1,8 @@
 # Stage 7.5 Plan: Partita Foundation（通用玩法基础）
 
-状态：active；GE-A 已获授权，T-01 基线工作待开始。
+状态：active；GE-A 已获授权，T-01 基线证据已完成，T-02 实现等待 candidate 合同裁定。
 
-更新日期：2026-12-21
+更新日期：2026-12-25
 
 <!-- cuexis-meta
 id: PLAN-active.stage-07-5.plan
