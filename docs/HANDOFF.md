@@ -18,32 +18,33 @@ authority: owns
 
 ## 工作树状态
 
-分支 `stage-7-5-ge-a` 已将实现提交 `0a995c87` 和交接更新 `827d386e` 通过 `127.0.0.1:7890` 推送到 `origin`。T-02 候选实现、测试和文档已提交；候选合同与受验基线位于 `docs/proposals/implementation-input/stage-07-5/`。`gameplay_prepare.cpp` 保持基线，未跟踪的 `docs/proposals/research/bounded-functional-calculus/debug.log` 保留。草稿 PR #49 仍是交接对象；GitHub Gate/CI 元数据无法核实。
+分支 `stage-7-5-ge-a` 当前 HEAD 为本轮文档提交，继续对应 Draft PR #49；本轮只更新 T-03 审阅记录和交接文档。未跟踪的 `docs/proposals/research/bounded-functional-calculus/debug.log` 保留，不纳入提交。GitHub Gate/CI 元数据仍未核实。
 
 ## 当前任务
 
-T-02 W-06 “有限类型运算与显式值引用”候选实现已完成静态范围实现、测试和独立复核，结论为**成立（候选静态范围）**。覆盖有限运算、显式值引用、完整路径来源、阈值和预算、Found/Empty/Gap 区分、EarliestTime 覆盖、Subtract 有符号范围、具名调用作用域、direct/CXT 差分和原子候选发布。该结论不扩展为正式 API、ABI、成品 wire、真实编译绑定、运行时行为、Player 或容量接受。T-03、T-04、T-05 继续暂停。
+T-03 GE-A2 只读审阅结论为**不成立**。现有候选路径能读取 JSON/CXT、展开绑定、生成 Packed/Graph CXC 并做同进程准备检查，但没有 ADR 0049 要求的真实 C++ 模块编译、玩法链接、T-03 四轨开区成品或独立加载证据。T-02 仍限于候选静态范围，T-03/T-04/T-05 不因本次审阅解除暂停。
 
 ## 下一步
 
-1. 保持 PR #49 为 Draft，等待 owner 的合并授权。
-2. 继续保留 T-02 候选边界；真实编译、绑定、运行和 Player 验收按 T-03/T-04/T-05 顺序处理。
-3. 不启动 T-03/T-04/T-05，不把候选实现写成正式产品能力。
+1. 保持 PR #49 为 Draft，等待 owner 对 T-03 的实现边界和后续批次作决定。
+2. 实施前补齐 C++ 构造程序、编译器/模块/链接产物、四轨 Chart/CXT/资源输入和分阶段失败记录。
+3. 若执行正文、验证依据或外部前提进入成品，需要先完成格式/版本合同评审；未完成前不接入 T-04/T-05。
 
 ## 阻塞与待决
 
-T-02 当前没有实现或静态验收阻断。未核实项为真实输入执行、成品编译/绑定、Player、设备、回放、容量以及 GitHub 在线 Gate/CI 元数据；这些项目属于后续任务或远端环境范围。提交 `0a995c87` 已推送，未跟踪的 `debug.log` 不属于本次提交。
+- 缺少普通 C++ 编译器驱动的作者模块编译和玩法链接阶段，`GeA1Plan` 尚未桥接到成品。
+- 缺少四轨开区 Chart/CXT、资源和 direct/CXT 同局隔离成品证据。
+- 成品没有完整输入快照、验证依据、外部前提和编译/链接/绑定/验证阶段诊断；CLI 仍强制 `--test-only true`，并报告 `productionBudgetAccepted=false`。
+- 候选构建配置成功，但 `cuexis_gameplay_assemble` 编译因 MSVC C1083 缺少标准头而无法运行；该环境失败不能替代产品验收。
 
 ## 验证状态
 
-- clean-first 构建：116/116 步骤成功。
-- `[ge-a1]`：1232 assertions / 29 cases；`[t-02]`：1267 assertions / 30 cases；`[current-publication]`：35 assertions / 1 case；v3 无计分拒绝回归：7 assertions / 1 case，均通过。
-- Sol 独立只读复核：成立；无阻断漏项。
-- `clang-format --dry-run --Werror`、安装头 ASCII、`git diff --check`、源文件命名检查通过；最大生产 `.cpp` 为 795 行，`gameplay_plan.hpp` 为 467 行。
-- `check_docs.py`、`check_docs_facts.py`、`gen_docs_map.py --check` 均通过；文档 876 个 Markdown、20 个 candidate JSON/CXT，生成页 856 documents current。
+- DeepSeek v4.1 flash 与 GPT 6.2 Sol 独立只读复核：均判定 T-03 不成立。
+- `candidate-headless-debug` fresh configure：通过。
+- `cuexis_gameplay_assemble`：无法编译，`cl.exe` 报 `functional`、`cstddef` 等标准头缺失；未运行 CLI、CTest 或 Player。
+- `check_docs.py`、`check_docs_facts.py`、`gen_docs_map.py --check` 和 `git diff --check`：通过；文档检查仍提示未提供 fresh CMake target facts。
 
 ## 最近改动
 
-- 完成有限类型运算、显式值来源和逻辑时刻来源的静态验证与摘要/指纹/差分闭合。
-- 拆分候选实现为中性命名源文件，新增跨实例 predicate 语义映射和四项边界回归。
-- 同步 W-06 合同、受验基线、T-02、验收矩阵、当前状态和本交接页。
+- 记录 T-03 的代码/合同边界审阅，保留现有候选基础设施的成立范围与未核实边界。
+- 保持生产源码、公共成品 wire、Runtime 内核、Player 生命周期和现役支持表不变。
