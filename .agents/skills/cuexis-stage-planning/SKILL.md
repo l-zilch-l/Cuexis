@@ -28,6 +28,8 @@ description: 为 Cuexis 创建、启动、重写或维护阶段计划时使用�
 
 计划中的数字只链接权威源。owner 已决定与待决定分开记录；提案、模型建议和候选能力保持原状态。不可逆点、兼容断点、失败回滚和停工判据要写具体，拒绝类合同准备反例。
 
+Lead 在详细 `plan.md` 的批次内写明 PR 范围、创建和合并条件，以及暂缓时的恢复条件。能一起验收和回退的批次可共用同一 PR。只在计划中维护这份安排，future 提纲不预拆 PR。执行与授权边界见 [Lead 职责](../cuexis-stage-lead/SKILL.md#owner-决策与-pr-纪律)。
+
 ## 调度、任务与验收
 
 任务卡从 `docs/templates/task.md` 复制，保留模板的七段结构和元数据外形。卡片可见状态只写一个稳定值，并与 `cuexis-meta.status` 完全一致；允许值为 `active`、`candidate`、`completed`。任务依赖只写同阶段 `schedule.md`，卡片不得定义 `depends_on`；精确题名和结构以任务模板及 `check_plan_schedule.py` 为准。

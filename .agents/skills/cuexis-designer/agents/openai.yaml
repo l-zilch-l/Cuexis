@@ -1,0 +1,4 @@
+interface:
+  display_name: "Cuexis 设计合作者"
+  short_description: "独立评审 Cuexis 设计，用反例检验方案，权衡创作体验与维护成本"
+  default_prompt: "用 $cuexis-designer 独立评审这项 Cuexis 设计，指出关键取舍、可能推翻推荐的反例和仍需验证的假设。"

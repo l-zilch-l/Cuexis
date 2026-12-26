@@ -43,6 +43,32 @@ class StatusContractTests(unittest.TestCase):
             check_docs.check_cfu_status(errors, contract, root)
             self.assertEqual([], errors)
 
+    def test_plan_register_requires_the_selected_plan_and_a_real_section(self):
+        for target, section, valid in (
+            ("stage-x/plan.md#新增问题登记", "## 新增问题登记", True),
+            ("stage-x/plan.md#新增问题登记", "```\n## 新增问题登记\n```", False),
+            ("stage-x/plan.md#其他", "## 新增问题登记", False),
+            ("stage-x/plan.md", "## 新增问题登记", False),
+            ("stage-y/plan.md#新增问题登记", "## 新增问题登记", False),
+            ("stage-y/findings.md", "## 新增问题登记", False),
+        ):
+            with self.subTest(target=target, section=section), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                status, contract = self.live_fixture(root)
+                stages = root / "docs/stage_plans/active"
+                (stages / "stage-y").mkdir()
+                for stage in ("stage-x", "stage-y"):
+                    (stages / stage / "plan.md").write_text(f"# Stage X Plan\n{section}\n", encoding="utf-8")
+                (stages / "stage-y/findings.md").write_text("# Findings\n", encoding="utf-8")
+                text = status.read_text(encoding="utf-8").replace("stage-x/findings.md", target)
+                status.write_text(text, encoding="utf-8")
+                errors = []
+                check_docs.check_cfu_status(errors, contract, root)
+                if valid:
+                    self.assertEqual([], errors)
+                else:
+                    self.assertTrue(any("current_register" in error.message for error in errors), errors)
+
     def test_fenced_metadata_example_does_not_override_real_header(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -3,7 +3,7 @@
 <!-- CUEXIS_STATE_BEGIN -->
 > 本块由 `tools/verification/gen_docs_map.py` 生成，勿手改；由 `check_docs_facts.py` 在预推送校验。
 
-- 当前阶段：**Stage 7.5**；当前工作项：[stage_plans/active/stage-07-5/plan.md](docs/stage_plans/active/stage-07-5/plan.md)；当前登记册：[stage_plans/active/stage-07-5/findings.md](docs/stage_plans/active/stage-07-5/findings.md)；进度以 [CURRENT_STATUS](docs/CURRENT_STATUS.md) 为准。
+- 当前阶段：**Stage 7.5**；当前工作项：[stage_plans/active/stage-07-5/plan.md](docs/stage_plans/active/stage-07-5/plan.md)；当前登记册：[stage_plans/active/stage-07-5/plan.md#新增问题登记](docs/stage_plans/active/stage-07-5/plan.md#新增问题登记)；进度以 [CURRENT_STATUS](docs/CURRENT_STATUS.md) 为准。
 - 交接：[docs/HANDOFF.md](docs/HANDOFF.md)（当前任务、下一步、阻塞与验证状态）。
 - SDK API：`0.10.0`；日期构建：`26.12.17-1`；权威定义在 `cmake/CuexisVersion.cmake`。
 - 文档入口：[docs/MAP.md](docs/MAP.md)（先读它，再按任务打开 1–3 篇）。
@@ -48,9 +48,15 @@
 - 改 `docs/` 后、声明完成前运行 `python -B tools/check_docs.py` 与 `python -B tools/verification/check_docs_facts.py`，本轮不推送也要执行；
   生成页变化先用对应生成器刷新。缺输入/未运行明确报告，不能计为通过；自测和严格模式见 BUILDING。
 - 长任务（完整构建、容量/内存探针、hosted 重跑）先说明范围、能否做、预计耗时，等 owner 选定后执行。
-- PR 纪律（owner 要求）：一条 PR 尽量承载多件事；只有“不开新 PR 就进行不下去”或“已有证据会作废”才另开。
+- 阶段 Lead 在详细计划 `plan.md` 中写明每批 PR 的创建与合并安排，核验条件后按授权执行。
+  worker 和 reviewer 向 Lead 交付改动与证据。合并授权和版本门禁遵循[版本规范](docs/guides/VERSIONING.md)。
 
 ## 工作规则
+
+- 讨论、研究、选型或评审 Cuexis 各模块的设计时，使用
+  [cuexis-designer](.agents/skills/cuexis-designer/SKILL.md)。
+  设计、规划、实现或评审玩法语义（含输入、判定、规则及影响结果的优化）时同样使用该 skill，
+  并先读 [Cuexis 设计原则](docs/architecture/gameplay-design-principles.md)。
 
 - 新 plan / 报告先复制 [docs/templates/](docs/templates/README.md) 对应模板；active plan 用详细模板，
   `stage_plans/future/**` 只用提纲模板（启动时再细化）；active plan 与 2026-11-17 之后的新报告

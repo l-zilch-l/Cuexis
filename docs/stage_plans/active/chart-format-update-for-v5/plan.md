@@ -11,9 +11,9 @@ Note 表现或渲染后端提升为核心玩法语义。判定域、动作、有
 可分离，以便未来接入不同输入设备与 Presentation。
 
 状态：active；跨阶段 Chart v5 总工作包；不是当前下一实施阶段。Stage 7-RR 已接受并归档，
-Stage 7.5 处于交接准备期；正式发行门禁归 Stage 8。
+[Stage 7.5](../stage-07-5/plan.md) 处于交接准备期；正式发行门禁归 Stage 8。
 
-更新日期：2026-12-17
+更新日期：2026-12-21
 
 2026-11-23 owner 最新裁定：Chart v5 + Gameplay v3 为 Stage 8 正式主线，面向新创作默认与验证过的播放组合；取代此前同日“完整 v2 正式化、v3 仅实验”的发行目标。RR 已按[运行合同](../../completed/stage-07-rr/contracts/runtime-timing.md#范围与授权)完成约定的 v3 实验验证，Stage 7.5 完成其计划完整范围的验收与接受，Stage 8 从已验能力中选择发行组合并完成正式化。CXT2/Clip2/Event2/render.alpha 的 v5 作者规则保持。
 
@@ -30,8 +30,8 @@ SDK 版本遵循 [版本规范](../../../guides/VERSIONING.md)。本文“v5 发
 
 2026-10-10路线补充：诊断码审计与正式化归[独立前置N0–N3](../../completed/stage-07/02-diagnostics/plan.md)；
 [Stage 7-RPA子阶段](../../completed/stage-07/03-rpa-legacy/plan.md)承接实时架构、实体设备/同步及原S7A-9的矩阵、预算、交接和关闭。
-前置交接为7A既有成果 → 诊断独立前置N3退出 → RPA 受限退出及明确交接 → Stage 7-RR 实际验收 → [Stage 7.5](../stage-07-5/plan.md)实施与验收
-→ Stage 8发行收敛。本跨阶段工作包不复制分册计划，也不因归属调整接受生产预算。
+前置交接为 7A 既有成果 → 诊断独立前置 N3 退出 → RPA 受限退出及明确交接 → Stage 7-RR 实际验收
+→ [Stage 7.5 两次交付](../stage-07-5/plan.md#3-工作线与实施顺序)（GE-A5 试用复审，GE-B7 独立验收并获 owner 接受）→ Stage 8 发行收敛。本跨阶段工作包不复制分册计划，也不因归属调整接受生产预算。
 
 2026-11-23 衔接：RR [T-13](../../completed/stage-07-rr/tasks/T-13.md)承担 [CXT2 Animation 源适配与 Animator 绑定](../../../formats/CXT_V2_FORMAT.md#91-chart-v5-动画导入与-animator-映射)及 v3 实验成品。Stage 8 消费实际验收的 Capsule rev5/Graph2、BHV1/ANI1 等统一路径，完成正式 wire、能力、Writer 和默认组合验收；旧 ANM0 等只在仍被构建或调用时保留原有检查，不为旧 v2 正式目标强制双套新实现。当前设计接受不代表已实现或已正式发行。
 
@@ -647,7 +647,7 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 - `behavior.event` v2 schema/Reader 沿用 RR 通过的表现接受集并在正式组合复验；Chart v5 拒绝 event v1，不因共享内部 helper 放宽作者语法。
 - CXC v1 pack/validate 按内层文档版本路由 Chart v5 与 CXT v2；发行包的 Chart v5 入口必须是
   经正式接受的 Capsule rev5 `packed-chart` 或 Graph2 `gameplay-graph` entry；两者恢复同一完整表现/时间/玩法准备产物及 prepared identity，进入同一执行路径。作者层 JSON/CXT 作为
-  Source Project 输入或显式 source entry 保留。
+  Source Project 输入或显式 source entry 保留。仅播放精简包的保源例外须经 [Stage 8 格式评审](../../future/stage-08/plan.md#待决问题启动前必须回答)。
 - 复用 RR 成品编译/验证路径，在正式基线核实 header、section、count、decoded-size、identity 和 capability 校验后再交付可提交准备内容，不重新构造旧 v2 编译路径。
 - 以 RR 实际验收的 SCN1/BHV1/ANI1 及 generated-target 绑定为正式表现编码基础，完成字段、capability、golden 与拒绝矩阵。旧 BEH0/BHD0/ANM0/FXS0 仅按既有承诺的兼容实际需要处理，不列为新主线并行实现的必交项；未支持 section/引用仍拒绝，不能靠 opaque JSON 或 CXT AST 播放。
 - Graph2 与 Capsule rev5 必须在 prepare 前完成版本/profile、身份、能力及资源闭包校验，普通播放与判定按正式矩阵分别验收。按内容意图与版本合同检查：合法 GameplayOnly 不创建 Runtime，但仍须验证该内容必需的 RES1、provider bytes、资源与身份闭包。Headless 不把缺资产自动降级；缺判定 domain/action/table、悬空引用或必需资源时稳定失败，不能沿旧 v2 简化规则绕过新成品准入。
@@ -692,7 +692,8 @@ Capsule rev5/Graph2、SCN1/BHV1/ANI1/TIM1/JPR1/RES1 等以实际通过的 RR 实
 
 ## 6. 验收标准
 
-- 逐项绑定 RR 实际交接的实现提交、输入/独立预期、支持/拒绝组合及残余；Animation/Animator、alpha/mask、能力预检、时间/等级/计分与两种成品在正式 v5/v3 配置复验。正式接受 Capsule rev5/Graph2、BHV1/ANI1 等具体 wire 与组合后才宣称发行支持；不强制另建 ANM0，内部 Writer 不代验默认 v5 Writer。
+- 按 [Stage 8 发行门禁](../../future/stage-08/plan.md#已确认约束)复核 GE-B6 的 S3 容量实测，并补齐 T-13 候选 Release 的验证证据。
+- 逐项绑定 RR 和 Stage 7.5 实际交接的实现提交、输入/独立预期、支持/拒绝组合及残余；Animation/Animator、alpha/mask、能力预检、时间/等级/计分与两种成品在正式 v5/v3 配置复验。正式接受 Capsule rev5/Graph2、BHV1/ANI1 等具体 wire 与组合后才宣称发行支持；不强制另建 ANM0，内部 Writer 不代验默认 v5 Writer。
 - V5-0 在正式发行 Schema/Reader 之前关闭；ADR 与 Spec 覆盖第 2.3 节全部缺口，且未重开第 3/4.1 节已锁定方向。
 - v5 对相同旋转与相机姿态输入的求值与 v4 一致；Seek、Reload、逐帧播放和不同采样帧率下，v4 旋转
   golden 仍然成立。
@@ -789,6 +790,6 @@ Writer 默认 v5；旧目标输出不作为新增维护承诺
 Stage 6 的 v5-first candidate path 使用 Foundation 已接受的 subset，保留当前 SDK API（见
 `cmake/CuexisVersion.cmake`）兼容基线；不得把主要开发基线改回 v4。正式默认 Writer 和发行入口仍要等 Stage 8 关闭。
 
-Stage 10 Studio 以正式 Chart v5 / Gameplay v3 的 typed authoring model 为新创作对象，接入 Stage 8 正式 v5 Writer，通过 PlaybackSession 预览；旧内容由新主线拒绝，必要样谱按当前目标重制。旋转与默认相机
+Stage 10 Studio 接入 [Stage 9.5](../../future/stage-09-5/plan.md) 的原生工具链，以启动时选定的 Chart/Gameplay 目标为创作对象，使用对应的正式 Writer 和 PlaybackSession 预览已接受的表现能力。旧内容由新主线拒绝，必要样谱按当前目标重制。旋转与默认相机
 姿态必须与 v4/Playback 同一套求值，不得另造欧拉曲线或从 Quaternion 反推未展开角度，也不得维护第二套
 alpha 求值语义或 `[0,255]` Mixer。Studio 排在 Stage 6 的 Playback/Player 路径稳定之后。

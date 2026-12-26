@@ -9,6 +9,9 @@
 
 <!-- 按模块列改动；文档/工具/代码分开写。 -->
 
+<!-- 涉及玩法语义时，按 docs/architecture/gameplay-design-principles.md 说明已有构造能否表达、
+     新增限制的依据和能区分行为的用例；验证结果填在下方。 -->
+
 ## Verification
 
 ```text
