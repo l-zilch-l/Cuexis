@@ -18,7 +18,7 @@ authority: owns
 
 ## 工作树状态
 
-分支 `stage-7-5-ge-a`；HEAD `d6e6249c354c0350719700cf5449befd67a14e07`。工作树含未提交的 T-02 候选实现、测试和文档改动；候选合同与受验基线位于 `docs/proposals/implementation-input/stage-07-5/`。`gameplay_prepare.cpp` 保持基线，未跟踪的 `docs/proposals/research/bounded-functional-calculus/debug.log` 保留。草稿 PR #49 仍是交接对象；远端分支和 PR refs 可经 `127.0.0.1:7890` 读取，GitHub Gate/CI 元数据无法核实。
+分支 `stage-7-5-ge-a` 已将提交 `0a995c87` 通过 `127.0.0.1:7890` 推送到 `origin`。T-02 候选实现、测试和文档已提交；候选合同与受验基线位于 `docs/proposals/implementation-input/stage-07-5/`。`gameplay_prepare.cpp` 保持基线，未跟踪的 `docs/proposals/research/bounded-functional-calculus/debug.log` 保留。草稿 PR #49 仍是交接对象；GitHub Gate/CI 元数据无法核实。
 
 ## 当前任务
 
@@ -32,7 +32,7 @@ T-02 W-06 “有限类型运算与显式值引用”候选实现已完成静态�
 
 ## 阻塞与待决
 
-T-02 当前没有实现或静态验收阻断。未核实项为真实输入执行、成品编译/绑定、Player、设备、回放、容量以及 GitHub 在线 Gate/CI 元数据；这些项目属于后续任务或远端环境范围。代码、测试和文档仍未提交、未推送。
+T-02 当前没有实现或静态验收阻断。未核实项为真实输入执行、成品编译/绑定、Player、设备、回放、容量以及 GitHub 在线 Gate/CI 元数据；这些项目属于后续任务或远端环境范围。提交 `0a995c87` 已推送，未跟踪的 `debug.log` 不属于本次提交。
 
 ## 验证状态
 
