@@ -18,7 +18,7 @@ authority: owns
 
 ## 工作树状态
 
-分支 `stage-7-5-ge-a` 已将提交 `0a995c87` 通过 `127.0.0.1:7890` 推送到 `origin`。T-02 候选实现、测试和文档已提交；候选合同与受验基线位于 `docs/proposals/implementation-input/stage-07-5/`。`gameplay_prepare.cpp` 保持基线，未跟踪的 `docs/proposals/research/bounded-functional-calculus/debug.log` 保留。草稿 PR #49 仍是交接对象；GitHub Gate/CI 元数据无法核实。
+分支 `stage-7-5-ge-a` 已将实现提交 `0a995c87` 和交接更新 `827d386e` 通过 `127.0.0.1:7890` 推送到 `origin`。T-02 候选实现、测试和文档已提交；候选合同与受验基线位于 `docs/proposals/implementation-input/stage-07-5/`。`gameplay_prepare.cpp` 保持基线，未跟踪的 `docs/proposals/research/bounded-functional-calculus/debug.log` 保留。草稿 PR #49 仍是交接对象；GitHub Gate/CI 元数据无法核实。
 
 ## 当前任务
 
