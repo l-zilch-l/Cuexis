@@ -57,8 +57,8 @@ Gameplay v2 目录则记录新的候选路线及其尚未闭合的实施合同�
 
 ## Stage 7.5 实施输入
 
-- [GE-A1 首版玩法引擎合同草案](implementation-input/stage-07-5-ge-a1-contract.md)：C++ 构造、Chart/CXT 绑定、闭合成品、Runtime、Player、记录与回放的候选行为合同。
-- [GE-A1 受验配置与证据基线草案](implementation-input/stage-07-5-ge-a1-acceptance-baseline.md)：首谱、输入矩阵、证据登记和实施停止条件。
+- [GE-A1 首版玩法引擎合同草案](implementation-input/stage-07-5/stage-07-5-ge-a1-contract.md)：C++ 构造、Chart/CXT 绑定、闭合成品、Runtime、Player、记录与回放的候选行为合同。
+- [GE-A1 受验配置与证据基线草案](implementation-input/stage-07-5/stage-07-5-ge-a1-acceptance-baseline.md)：首谱、输入矩阵、证据登记和实施停止条件。
 
 ## 当前候选格式提案
 

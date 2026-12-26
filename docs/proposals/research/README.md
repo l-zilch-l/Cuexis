@@ -19,7 +19,7 @@ authority: none
 
 ## 玩法创作与语言
 
-Stage 7.5 GE-A 的阅读顺序是：[C++ 离线构建决策](../../adr/0049-cpp-gameplay-authoring.md) → [GE-A1 合同草案](../implementation-input/stage-07-5-ge-a1-contract.md) → [受验配置与证据基线草案](../implementation-input/stage-07-5-ge-a1-acceptance-baseline.md) → [阶段计划、调度与任务卡](../../stage_plans/active/stage-07-5/README.md)。ADR 记录已确认的路线；两份 GE-A1 文档仍是候选输入，不是已接受 API、ABI 或实现。玩法语义、编译、实体绑定和运行草案从[原型总览](bounded-functional-calculus/README.md)按主题进入；表现、参数与 CXT 展开另见[主题研究稿](bounded-functional-calculus/entity-presentation.md)。19 卷原始讨论稿及配套探针、场景附件已按原路径[归档](bounded-functional-calculus/source-drafts.md)；本机 `out/` 是工作副本，不作为产品验证结论。
+Stage 7.5 GE-A 的阅读顺序是：[C++ 离线构建决策](../../adr/0049-cpp-gameplay-authoring.md) → [GE-A1 合同草案](../implementation-input/stage-07-5/stage-07-5-ge-a1-contract.md) → [受验配置与证据基线草案](../implementation-input/stage-07-5/stage-07-5-ge-a1-acceptance-baseline.md) → [阶段计划、调度与任务卡](../../stage_plans/active/stage-07-5/README.md)。ADR 记录已确认的路线；两份 GE-A1 文档仍是候选输入，不是已接受 API、ABI 或实现。玩法语义、编译、实体绑定和运行草案从[原型总览](bounded-functional-calculus/README.md)按主题进入；表现、参数与 CXT 展开另见[主题研究稿](bounded-functional-calculus/entity-presentation.md)。19 卷原始讨论稿及配套探针、场景附件已按原路径[归档](bounded-functional-calculus/source-drafts.md)；本机 `out/` 是工作副本，不作为产品验证结论。
 
 - **用成熟玩法制谱**：[Studio 工作区和第一张谱](studio/authoring.md) → [玩法包、Chart 与 CXT](studio/gameplay-packages.md) → [实体与函数绑定](bounded-functional-calculus/entity-bindings.md)。
 - **编写和组合玩法**：[双轨练习](bounded-functional-calculus/language-design.md) → [组合对照谱](bounded-functional-calculus/composition-cases.md)。语法、执行与交付按[主稿分工](bounded-functional-calculus/README.md#创作与语言主稿)查阅。

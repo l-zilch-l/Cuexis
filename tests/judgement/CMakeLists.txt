@@ -23,6 +23,7 @@ add_executable(cuexis_judgement_tests
     gameplay_pattern_compile_fixture.hpp
     gameplay_pattern_primitive_tests.cpp
     gameplay_prepare_tests.cpp
+    gameplay_plan_tests.cpp
     input_mapping_tests.cpp
     judgement_boundary_tests.cpp
     judgement_diagnostic_tests.cpp

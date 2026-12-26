@@ -824,3 +824,67 @@ TEST_CASE("legacy codec and seek surfaces reject a v3 recovery marker") {
     REQUIRE_FALSE(decodedReplay);
     CHECK(decodedReplay.error().code() == "codec.version_unsupported");
 }
+
+TEST_CASE("DS-T02 current publication keeps the matching prepared JudgementSession intact after "
+          "a failed B replacement",
+          "[judgement][t-02][atomic][current-publication][session-link]") {
+    KernelFixture fixture;
+    PreparedGameplayPublication publication;
+    REQUIRE(prepareResolvedInto(publication, {fixture.assembly, {}}));
+    const auto* activeAfterA = publication.active();
+    REQUIRE(activeAfterA != nullptr);
+    const auto preparedIdentityAfterA = activeAfterA->assembled().prepared;
+
+    auto created = JudgementSession::create();
+    REQUIRE(created);
+    auto session = std::move(*created);
+    REQUIRE(session.configure(fixture.configuration()));
+    REQUIRE(session.prepare(*activeAfterA));
+    REQUIRE(session.hasPreparedState());
+
+    REQUIRE(session.submit({kernel_fixture::input(900, 1, InputAction::press)}));
+    auto beforeResult = session.advance(Tick{903});
+    REQUIRE(beforeResult);
+    const auto& before = beforeResult->kernelView();
+    REQUIRE_FALSE(before.facts.empty());
+    const auto beforeIdentity = before.judgementIdentity.canonicalBytes().toHex();
+    const auto beforeFacts = before.facts.materialize();
+    const auto beforeSealedCursor = before.sealedFactCursor;
+    const auto beforeFoldCursor = before.fold ? before.fold->factCursor : beforeSealedCursor;
+    const auto beforeProcessedFrontier = before.processedFrontier;
+    const auto beforeFold = before.fold;
+
+    auto planB = fixture.assembly;
+    planB.graphRevision = fixture.assembly.graphRevision + 100U;
+    planB.sources.front().document.requirements.front().timing.reset();
+    auto rejectedB = prepareResolvedInto(publication, {planB, {}});
+    REQUIRE_FALSE(rejectedB);
+    CHECK_FALSE(rejectedB.error().code().empty());
+    CHECK(runtimeContextValue(rejectedB.error(), "category") == "invalid_relation");
+    CHECK(publication.active() == activeAfterA);
+    REQUIRE(publication.active() != nullptr);
+    CHECK(publication.active()->assembled().prepared == preparedIdentityAfterA);
+    CHECK(session.hasPreparedState());
+
+    auto afterFailure = session.query();
+    REQUIRE(afterFailure);
+    const auto& after = afterFailure->kernelView();
+    CHECK(after.judgementIdentity.canonicalBytes().toHex() == beforeIdentity);
+    CHECK(after.facts.materialize() == beforeFacts);
+    CHECK(after.sealedFactCursor == beforeSealedCursor);
+    CHECK((after.fold ? after.fold->factCursor : after.sealedFactCursor) == beforeFoldCursor);
+    CHECK(after.processedFrontier == beforeProcessedFrontier);
+    REQUIRE(after.fold.has_value() == beforeFold.has_value());
+    if (after.fold && beforeFold)
+        CHECK(*after.fold == *beforeFold);
+
+    REQUIRE(session.submit({kernel_fixture::input(1000, 2, InputAction::release)}));
+    auto continued = session.advance(Tick{1103});
+    REQUIRE(continued);
+    const auto& afterContinue = continued->kernelView();
+    CHECK(afterContinue.judgementIdentity.canonicalBytes().toHex() == beforeIdentity);
+    CHECK(afterContinue.facts.size() > beforeFacts.size());
+    CHECK(afterContinue.sealedFactCursor >= beforeSealedCursor);
+    CHECK((afterContinue.fold ? afterContinue.fold->factCursor : afterContinue.sealedFactCursor) >=
+          beforeFoldCursor);
+}

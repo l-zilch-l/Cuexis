@@ -9,6 +9,17 @@ target_sources(cuexis_judgement_compile
         # cuexis_judgement so its execution kernel never links back to the author target.
         ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_assembler_assemble.cpp
         ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_prepare.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_budget.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_diff.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_diff_match.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_diff_order.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_dispatch.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_expansion.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_sources.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_validation.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_value_paths.cpp
+        ${PROJECT_SOURCE_DIR}/engine/judgement/src/gameplay_plan_values.cpp
         src/beat_us_compile.cpp
         src/compiled_gameplay_row_writer.cpp
         src/compiled_gameplay_rows_builder.cpp
